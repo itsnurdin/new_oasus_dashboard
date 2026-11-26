@@ -1,0 +1,3 @@
+time,crossnum,MR,TpPdLnum,TpPdLtime,MC_id,action,route,EntryType,ExitType,AQnum,AQGTAtype,DomainName
+2026-09-08 02:55:00,3xn1stC,2,C5,2026-09-08 01:50:00,sample-02,nothing,2ndC:+ route:right,,,,,
+2026-09-07 17:05:00,1xn1stC,1,,,sample-01,nothing,1stC,,,1.5,,

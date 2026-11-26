@@ -1,0 +1,30 @@
+# The build context is api/. The image needs go.mod, go.sum, cmd/**/*.go and internal/**/*.go only (no go:embed).
+
+# Version control and CI
+.git/
+.gitignore
+.github/
+
+# Local secrets: never in a build context (R4)
+.env
+.env.*
+
+# Host build artifacts
+bin/
+build/
+*.exe
+*.out
+coverage.out
+
+# Test-only sources: the Dockerfile builds ./cmd/server, ./cmd/healthcheck and ./cmd/exportopenapi by name
+**/*_test.go
+internal/testsupport/
+testdata/
+
+# Docs and tooling
+**/*.md
+.golangci.yml
+Makefile
+docker/
+docker-compose.yml
+.dockerignore

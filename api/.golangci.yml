@@ -1,0 +1,191 @@
+version: "2"
+
+# golangci-lint v2.15.0, pinned once in the Makefile (GOLANGCI_LINT_VERSION); CI reads it from there.
+# Same linter families as the reference backend; depguard keeps the layer rules only (no per-module blocks).
+
+run:
+  concurrency: 4
+  timeout: 5m
+  tests: true
+  build-tags:
+    - integration
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 50
+
+linters:
+  enable:
+    # correctness
+    - govet
+    - staticcheck
+    - unused
+    - errcheck
+    - errorlint
+    - nilerr
+    - forcetypeassert
+    - copyloopvar
+    - durationcheck
+    - reassign
+    # style
+    - gocritic
+    - revive
+    - whitespace
+    - godot
+    - misspell
+    - dupword
+    - predeclared
+    - errname
+    - asciicheck
+    # complexity
+    - gocyclo
+    - nestif
+    - funlen
+    # architecture
+    - depguard
+    # performance
+    - perfsprint
+    - unconvert
+    - ineffassign
+    - goconst
+    # security and resources
+    - gosec
+    - bidichk
+    - bodyclose
+    - noctx
+    - containedctx
+    - contextcheck
+    - fatcontext
+    - sqlclosecheck
+    - rowserrcheck
+    # logging
+    - sloglint
+    - loggercheck
+    # testing
+    - testifylint
+    - thelper
+    - usetesting
+    - paralleltest
+    - tparallel
+    # modernization
+    - modernize
+    - intrange
+    - usestdlibvars
+    - exhaustive
+    - nolintlint
+
+  exclusions:
+    rules:
+      # A table of routes and statuses is long by design in tests.
+      - path: _test\.go$
+        linters:
+          - funlen
+          - goconst
+      # Fixtures take the test's own t.Context() through tb.
+      - path: (_test\.go$|internal/testsupport/)
+        linters:
+          - contextcheck
+
+  settings:
+    testifylint:
+      disable:
+        # The v1 handler tests compare bodies byte for byte on purpose: key order, 12.0 and no HTML escaping are the
+        # parity contract, and assert.JSONEq would hide exactly those differences.
+        - encoded-compare
+    funlen:
+      lines: 80
+      statements: 50
+    gocyclo:
+      min-complexity: 15
+    depguard:
+      rules:
+        foundation:
+          list-mode: lax
+          files:
+            - "**/internal/apperror/**"
+            - "**/internal/clock/**"
+            - "**/internal/requestid/**"
+            - "**/internal/config/**"
+          deny:
+            - pkg: github.com/itsnurdin/new_oasus_dashboard/api/internal/storage
+              desc: "L0 foundation imports nothing internal"
+            - pkg: github.com/itsnurdin/new_oasus_dashboard/api/internal/transport
+              desc: "L0 foundation imports nothing internal"
+            - pkg: github.com/itsnurdin/new_oasus_dashboard/api/internal/modules
+              desc: "L0 foundation imports nothing internal"
+        storage:
+          list-mode: lax
+          files:
+            - "**/internal/storage/**"
+          deny:
+            - pkg: github.com/itsnurdin/new_oasus_dashboard/api/internal/transport
+              desc: "L1 storage never imports transport"
+            - pkg: github.com/itsnurdin/new_oasus_dashboard/api/internal/modules
+              desc: "L1 storage never imports a module"
+            - pkg: github.com/itsnurdin/new_oasus_dashboard/api/internal/config
+              desc: "only cmd/server reads config"
+        transport:
+          list-mode: lax
+          files:
+            - "**/internal/transport/**"
+          deny:
+            - pkg: github.com/itsnurdin/new_oasus_dashboard/api/internal/modules
+              desc: "L2 transport never imports a module"
+            - pkg: github.com/itsnurdin/new_oasus_dashboard/api/internal/api
+              desc: "L2 transport never imports api"
+            - pkg: github.com/itsnurdin/new_oasus_dashboard/api/internal/config
+              desc: "only cmd/server reads config"
+        modules:
+          list-mode: lax
+          files:
+            - "**/internal/modules/**"
+          deny:
+            - pkg: github.com/itsnurdin/new_oasus_dashboard/api/internal/api
+              desc: "L3 modules never import api"
+            - pkg: github.com/itsnurdin/new_oasus_dashboard/api/internal/wiring
+              desc: "L3 modules never import wiring"
+            - pkg: github.com/itsnurdin/new_oasus_dashboard/api/internal/config
+              desc: "only cmd/server reads config"
+        handlers:
+          list-mode: lax
+          files:
+            - "**/internal/modules/*/*/handler/**"
+          deny:
+            - pkg: gorm.io/gorm
+              desc: "a handler calls its Service, never the database"
+        services:
+          list-mode: lax
+          files:
+            - "**/internal/modules/*/*/service/**"
+          deny:
+            - pkg: github.com/gin-gonic/gin
+              desc: "a service holds rules, not HTTP"
+            - pkg: gorm.io/gorm
+              desc: "a service reaches the database through its Repository interface"
+        api:
+          list-mode: lax
+          files:
+            - "**/internal/api/**"
+          deny:
+            - pkg: github.com/itsnurdin/new_oasus_dashboard/api/internal/modules
+              desc: "L4 api receives modules from wiring"
+            - pkg: github.com/itsnurdin/new_oasus_dashboard/api/internal/config
+              desc: "only cmd/server reads config"
+        testsupport:
+          list-mode: lax
+          files:
+            - "!$test"
+            - "!**/internal/testsupport/**"
+          deny:
+            - pkg: github.com/itsnurdin/new_oasus_dashboard/api/internal/testsupport
+              desc: "testsupport is imported only from _test.go files"
+
+formatters:
+  enable:
+    - gofmt
+    - gofumpt
+  settings:
+    gofumpt:
+      module-path: github.com/itsnurdin/new_oasus_dashboard/api
+      extra:
+        group-params: true
