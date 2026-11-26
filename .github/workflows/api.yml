@@ -1,0 +1,110 @@
+# api CI. Port of the reference backend's GitLab stages [check, integration, image] to GitHub Actions:
+#   check:       gofmt (baseline zero, first gate) -> go mod verify -> build -> vet -> golangci-lint -> test -race -cover
+#                -> govulncheck
+#   integration: //go:build integration against a throwaway postgres service (database name contains "test")
+#   image:       hadolint -> build --target production -> assert User 65532:65532 and no Entrypoint -> Trivy
+# Go comes from api/go.mod (toolchain line). Tool pins equal the root Makefile (GOLANGCI_LINT_VERSION etc.): keep them
+# equal in one change. Scanner images are pinned by digest.
+# TODO: pin third-party actions by commit SHA once resolved (tags used for now).
+name: api
+
+on:
+  push:
+    branches: [main]
+    paths: ["api/**", "contracts/**", ".github/workflows/api.yml", ".trivyignore"]
+  pull_request:
+    paths: ["api/**", "contracts/**", ".github/workflows/api.yml", ".trivyignore"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOLANGCI_LINT_VERSION: v2.15.0
+  GOVULNCHECK_VERSION: v1.8.0
+  GOFLAGS: -buildvcs=false
+  GOTOOLCHAIN: local
+  HADOLINT_IMAGE: ghcr.io/hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d
+  TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.74.0@sha256:62b1e65e8869bc4b4c6aa4fa2b21595256c7c2f6018a9d9ad61caf87187c1969
+
+defaults:
+  run:
+    working-directory: api
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+      - name: gofmt (baseline zero)
+        run: 'test -z "$(gofmt -l ./cmd/ ./internal/)" || { gofmt -l ./cmd/ ./internal/; echo "gofmt: files above need formatting"; exit 1; }'
+      - run: go mod verify
+      - run: go build ./...
+      - run: go vet ./...
+      - name: golangci-lint
+        run: |
+          go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_LINT_VERSION}"
+          "$(go env GOPATH)/bin/golangci-lint" run --build-tags=integration ./...
+      - name: Unit tests (race, cover)
+        run: go test -race -cover ./...
+      - name: govulncheck
+        run: |
+          go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
+          "$(go env GOPATH)/bin/govulncheck" ./...
+
+  # The parity test (internal/wiring/parity_integration_test.go) needs OASUS_POSTGRES__HOST/PORT/NAME/USER/PASSWORD
+  # pointing at a throwaway database whose name contains "test" AND holds a copy of sst + the *_result tables, plus
+  # OASUS_PIPELINE__ROWS_DIR. CI has no such seeded copy yet, so OASUS_POSTGRES__HOST stays unset and the test skips
+  # (the job still compiles and runs every integration-tagged package). TODO: add a seed step from a sanitised dump,
+  # then a postgres service with POSTGRES_HOST_AUTH_METHOD=trust (no password literal, R4).
+  integration:
+    runs-on: ubuntu-24.04
+    needs: check
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+      - name: Integration tests (throwaway CI database, never the VM)
+        run: go test -race -tags=integration ./...
+
+  image:
+    runs-on: ubuntu-24.04
+    needs: check
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+      - name: hadolint
+        run: docker run --rm -i "$HADOLINT_IMAGE" hadolint --failure-threshold warning - < api/docker/Dockerfile
+      - name: Build production image
+        run: |
+          docker build -f api/docker/Dockerfile --target production \
+            --build-arg GIT_SHA="${GITHUB_SHA}" \
+            --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            -t "oasus-api:${GITHUB_SHA::12}" api
+      - name: Assert User 65532:65532 and no Entrypoint
+        run: |
+          user="$(docker image inspect "oasus-api:${GITHUB_SHA::12}" --format '{{.Config.User}}')"
+          entry="$(docker image inspect "oasus-api:${GITHUB_SHA::12}" --format '{{json .Config.Entrypoint}}')"
+          echo "user=${user} entrypoint=${entry}"
+          [ "$user" = "65532:65532" ] || { echo "expected User 65532:65532"; exit 1; }
+          [ "$entry" = "null" ] || [ "$entry" = "[]" ] || { echo "expected no Entrypoint (CMD only)"; exit 1; }
+      - name: Trivy (HIGH/CRITICAL, vuln + secret)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore:/.trivyignore:ro" \
+            "$TRIVY_IMAGE" image --severity HIGH,CRITICAL --exit-code 1 --scanners vuln,secret \
+            --ignorefile /.trivyignore "oasus-api:${GITHUB_SHA::12}"
