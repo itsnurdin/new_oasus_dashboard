@@ -1,0 +1,26 @@
+.git
+.next
+node_modules
+docker
+.env*
+!.env.example
+npm-debug.log*
+bun-error.pid
+*.tsbuildinfo
+
+# Claude Code tooling (dev-only)
+.claude
+
+# Documentation & markdown
+*.md
+
+# Test files & artifacts
+tests
+coverage
+playwright-report
+test-results
+playwright.config.ts
+vitest.config.ts
+
+# Dev tooling config (not used during `next build`)
+biome.json

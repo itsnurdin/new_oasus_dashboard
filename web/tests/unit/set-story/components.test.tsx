@@ -1,0 +1,163 @@
+// @vitest-environment happy-dom
+import { cleanup, render } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { AqNum, formatAqNum } from '@/components/aq-num';
+import { ChartBadge } from '@/components/chart-badge';
+import { GlossaryLine } from '@/components/glossary-line';
+import { STATUS_BADGE_VARIANT, StatusBadge } from '@/components/status-badge';
+import { StoryAction, TOKEN_ROLE_CLASS, TokenPill } from '@/components/token-pill';
+import { chartById } from '@/config/charts';
+import { STATUS_TONE } from '@/lib/status-class';
+
+afterEach(cleanup);
+
+const RECASE = /(^|\s)(uppercase|lowercase|capitalize)(\s|$)/;
+
+function classesOf(root: HTMLElement): string[] {
+	return [root, ...Array.from(root.querySelectorAll<HTMLElement>('*'))].map(
+		(element) => element.getAttribute('class') ?? '',
+	);
+}
+
+describe('StatusBadge', () => {
+	it('renders one badge per token with its class, text verbatim', () => {
+		const { container } = render(<StatusBadge status="#isoeGVA #dePrio" />);
+		const badges = Array.from(container.querySelectorAll('[data-status-class]'));
+		expect(
+			badges.map((badge) => [badge.textContent, badge.getAttribute('data-status-class')]),
+		).toEqual([
+			['#isoeGVA', 'isoegva'],
+			['#dePrio', 'deprio'],
+		]);
+		expect(badges[0].className).toContain('text-violet');
+		expect(badges[1].className).toContain('text-warning');
+	});
+
+	it.each([
+		['#tSP-2', 'text-success'],
+		['eGVA #tSP-1', 'ring-primary/40'],
+		['#iSP', 'text-info'],
+		['None', 'hatch'],
+	])('%s uses %s', (status, expected) => {
+		const { container } = render(<StatusBadge status={status} />);
+		const badge = container.querySelector('[data-status-class]');
+		expect(badge?.textContent).toBe(status);
+		expect(badge?.className).toContain(expected);
+	});
+
+	it('marks unknown tokens as legacy outline with the full text in the tooltip', () => {
+		const { container } = render(<StatusBadge status="iWinner-1" />);
+		const badge = container.querySelector('[data-status-class="legacy"]');
+		expect(badge?.textContent).toBe('iWinner-1');
+		expect(badge?.getAttribute('title')).toContain('iWinner-1');
+		expect(badge?.className).toContain('border-border');
+	});
+
+	it('shows null as a visible None', () => {
+		const { container } = render(<StatusBadge status={null} />);
+		expect(container.textContent).toBe('None');
+	});
+
+	it('maps every class to the tone of lib/status-class', () => {
+		for (const [statusClass, tone] of Object.entries(STATUS_TONE)) {
+			const variant = STATUS_BADGE_VARIANT[statusClass as keyof typeof STATUS_TONE];
+			expect(variant).toBe(tone === 'primary' ? 'default' : tone);
+		}
+	});
+
+	it('never re-cases the text', () => {
+		const { container } = render(<StatusBadge status="#dePrio #iSP" />);
+		expect(classesOf(container).some((value) => RECASE.test(value))).toBe(false);
+	});
+});
+
+describe('TokenPill / StoryAction', () => {
+	it('renders tokens verbatim with no uppercase class', () => {
+		const { container } = render(<StoryAction value="RT pink normal xPip #Set=3" />);
+		const pills = Array.from(container.querySelectorAll('[data-slot="token-pill"]'));
+		expect(pills.map((pill) => pill.textContent)).toEqual([
+			'RT',
+			'pink',
+			'normal',
+			'xPip',
+			'#Set=3',
+		]);
+		expect(pills.map((pill) => pill.getAttribute('data-role'))).toEqual([
+			'generic',
+			'generic',
+			'generic',
+			'pip',
+			'set',
+		]);
+		expect(classesOf(container).some((value) => RECASE.test(value))).toBe(false);
+		expect(container.querySelector('[title]')?.getAttribute('title')).toBe(
+			'RT pink normal xPip #Set=3',
+		);
+	});
+
+	it('styles roles from the token class map', () => {
+		const { container } = render(<TokenPill token="#Set=12" />);
+		expect(container.firstElementChild?.className).toContain(
+			TOKEN_ROLE_CLASS.set.split(' ')[0],
+		);
+		expect(container.textContent).toBe('#Set=12');
+	});
+
+	it('renders null as an em dash', () => {
+		const { container } = render(<StoryAction value={null} />);
+		expect(container.textContent).toBe('—');
+	});
+});
+
+describe('GlossaryLine', () => {
+	it('keeps each entry character for character and colours the verdict', () => {
+		const entries = ['fail interrupt - {FHR-EZreg.3-2}', 'pass RTQ - {nonP-0SP.RTQ-3or3}'];
+		const { container } = render(<GlossaryLine entries={entries} />);
+		const items = Array.from(container.querySelectorAll('li'));
+		expect(items.map((item) => item.textContent)).toEqual(entries);
+		expect(
+			container.querySelector('[data-verdict="fail"] .text-destructive')?.textContent,
+		).toBe('fail');
+		expect(container.querySelector('[data-verdict="pass"] .text-success')?.textContent).toBe(
+			'pass',
+		);
+	});
+
+	it('shows text outside the grammar raw with a marker', () => {
+		const { container } = render(<GlossaryLine entries={['{MaxCap +7.1}']} />);
+		const raw = container.querySelector('[data-kind="raw"]');
+		expect(raw?.textContent).toBe('{MaxCap +7.1}raw');
+	});
+
+	it('renders an empty glossary as an em dash', () => {
+		const { container } = render(<GlossaryLine entries={[]} />);
+		expect(container.textContent).toBe('—');
+	});
+});
+
+describe('AqNum and ChartBadge', () => {
+	it('formats null as an em dash, never 0', () => {
+		expect(formatAqNum(null)).toBe('—');
+		expect(formatAqNum(4.2)).toBe('+4.2');
+		expect(formatAqNum(-1.5)).toBe('-1.5');
+		expect(formatAqNum(0)).toBe('0');
+		expect(formatAqNum(4.2, false)).toBe('4.2');
+		const { container } = render(<AqNum value={null} />);
+		expect(container.textContent).toContain('—');
+		expect(container.textContent).not.toContain('0');
+	});
+
+	it('colours signed values', () => {
+		const { container } = render(<AqNum value={-2} />);
+		expect(container.firstElementChild?.className).toContain('text-destructive');
+	});
+
+	it('shows the chart id verbatim and a raw pair for an unknown chart', () => {
+		const known = render(<ChartBadge chart={chartById('fxeth')} pair="fx-ethusd" showVenue />);
+		expect(known.container.textContent).toContain('fxeth');
+		expect(known.container.textContent).toContain('FE');
+		cleanup();
+		const unknown = render(<ChartBadge chart={undefined} pair="mystery-pair" />);
+		expect(unknown.container.textContent).toContain('mystery-pair');
+	});
+});

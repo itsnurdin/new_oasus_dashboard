@@ -1,0 +1,67 @@
+import { type DayZone, formatUtcTime, zoneOf } from '@/lib/trading-day';
+import type { SstRecord } from '@/schemas/sst';
+
+/**
+ * Groups the records of one chart into one row per UTC minute. Every record becomes one sub-row
+ * (nothing merged, nothing dropped): `sum(row.records.length) === records.length` always holds.
+ * Input order is kept inside a minute, so pass records already sorted timestamp ASC, id ASC.
+ * A record whose timestamp cannot be parsed gets its own row keyed by the raw text.
+ */
+export interface MinuteRow {
+	/** `YYYY-MM-DDTHH:MM` in UTC, or `raw:<timestamp>` for an unparseable timestamp. */
+	readonly key: string;
+	/** `HH:MM` UTC, or the raw timestamp text. */
+	readonly time: string;
+	/** `YYYY-MM-DD` UTC calendar date of the minute. */
+	readonly date: string;
+	readonly zone: DayZone | null;
+	/** ISO instant of the minute start (for `<time dateTime>`), null when unparseable. */
+	readonly instant: string | null;
+	readonly records: readonly SstRecord[];
+}
+
+interface MinuteParts {
+	key: string;
+	time: string;
+	date: string;
+	zone: DayZone | null;
+	instant: string | null;
+}
+
+function minutePartsOf(timestamp: string): MinuteParts {
+	const time = Date.parse(timestamp);
+	if (Number.isNaN(time)) {
+		return { key: `raw:${timestamp}`, time: timestamp, date: '', zone: null, instant: null };
+	}
+	const minute = new Date(time - (time % 60_000));
+	const iso = minute.toISOString();
+	return {
+		key: iso.slice(0, 16),
+		time: formatUtcTime(minute),
+		date: iso.slice(0, 10),
+		zone: zoneOf(minute),
+		instant: iso,
+	};
+}
+
+export function groupByMinute(records: readonly SstRecord[]): MinuteRow[] {
+	const rows: MinuteRow[] = [];
+	const indexByKey = new Map<string, number>();
+	for (const record of records) {
+		const parts = minutePartsOf(record.timestamp);
+		const index = indexByKey.get(parts.key);
+		if (index === undefined) {
+			indexByKey.set(parts.key, rows.length);
+			rows.push({ ...parts, records: [record] });
+		} else {
+			const row = rows[index];
+			rows[index] = { ...row, records: [...row.records, record] };
+		}
+	}
+	return rows;
+}
+
+/** Total sub-rows of a grouping (equals the input record count). */
+export function countSubRows(rows: readonly MinuteRow[]): number {
+	return rows.reduce((total, row) => total + row.records.length, 0);
+}
