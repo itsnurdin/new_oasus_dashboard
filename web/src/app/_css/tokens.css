@@ -1,0 +1,119 @@
+/*
+ * Design tokens (ciora.id-measured set, adapted for a trading dashboard).
+ * Source: shipped CSS of the reference site, measured 2026-11-26. Tokens only: no logo, copy or brand.
+ * Values marked "inferred" were not measured; values marked "adapted" deviate from the measurement
+ * for a stated reason (tests/unit/app/_css/tokens.test.ts enforces the contrast floors).
+ * Theme follows the OS (next-themes defaultTheme="system", `.dark` on <html>).
+ * Every value is a plain `oklch(l c h)` triple, or a non-colour, so the contrast test can parse it.
+ */
+:root {
+  --radius: 0.875rem;
+  --background: oklch(0.968 0.003 247);
+  --foreground: oklch(0.12 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.12 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.12 0 0);
+  --primary: oklch(0.7163 0.1706 53.4464);
+  /* adapted: measured white on orange is about 2.8:1 (fails AA and the 3:1 large-text rule) */
+  --primary-foreground: oklch(0.145 0 0);
+  --secondary: oklch(0.94 0.005 261);
+  --secondary-foreground: oklch(0.15 0 0);
+  --muted: oklch(0.95 0 0);
+  --muted-foreground: oklch(0.48 0 0);
+  /* adapted: site sets accent = primary; a neutral accent keeps shadcn hover states usable */
+  --accent: oklch(0.95 0 0);
+  --accent-foreground: oklch(0.12 0 0);
+  /* adapted: measured 0.5653 falls below AA on its /15 pill tint */
+  --destructive: oklch(0.49 0.2 27.518);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.91 0 0);
+  --input: oklch(0.91 0 0);
+  --ring: oklch(0.7163 0.1706 53.4464);
+  /* adapted: raised surface for hover and table header bars (between muted and card) */
+  --raised: oklch(0.975 0 0);
+  --frame: oklch(0.91 0 0);
+  /* inferred tones; light values use the -700 step so tinted status pills clear AA */
+  --success: oklch(0.46 0.105 165.612);
+  --success-foreground: oklch(1 0 0);
+  --warning: oklch(0.505 0.14 48.998);
+  --warning-foreground: oklch(1 0 0);
+  --info: oklch(0.488 0.217 264.376);
+  --info-foreground: oklch(1 0 0);
+  --violet: oklch(0.491 0.24 292.581);
+  --violet-foreground: oklch(1 0 0);
+  --chart-1: oklch(0.7163 0.1706 53.4464);
+  --chart-2: oklch(0.4702 0.1909 259.911);
+  --chart-3: oklch(0.6474 0.1842 258.648);
+  --chart-4: oklch(0.4084 0.1165 38.1715);
+  --chart-5: oklch(0.6658 0.1574 58.3183);
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.2101 0.0318 264.665);
+  --sidebar-primary: oklch(0.7163 0.1706 53.4464);
+  --sidebar-primary-foreground: oklch(0.145 0 0);
+  --sidebar-accent: oklch(0.92 0.003 264);
+  --sidebar-accent-foreground: oklch(0.12 0 0);
+  --sidebar-border: transparent;
+  --sidebar-ring: oklch(0.7163 0.1706 53.4464);
+  --skeleton-shine: oklch(1 0 0 / 0.65);
+  --shadow-2xs: 0px 1px 2px 0px #0000000a;
+  --shadow-xs: 0px 1px 2px 0px #0000000d;
+  --shadow-sm: 0px 1px 3px 0px #00000012, 0px 1px 2px -1px #0000000d;
+  --shadow-md: 0px 4px 8px -2px #00000017, 0px 2px 4px -2px #0000000d;
+  --shadow-lg: 0px 8px 16px -6px #0000001c, 0px 3px 6px -3px #0000000f;
+  --glow-primary: 0 0 24px rgb(249 115 22 / 0.35);
+}
+
+.dark {
+  --background: oklch(0.1776 0 0);
+  --foreground: oklch(0.9846 0.0017 247.839);
+  --card: oklch(0.2264 0 0);
+  --card-foreground: oklch(0.9846 0.0017 247.839);
+  --popover: oklch(0.2264 0 0);
+  --popover-foreground: oklch(0.9846 0.0017 247.839);
+  --primary: oklch(0.7128 0.1739 53.575);
+  --primary-foreground: oklch(0.145 0 0);
+  --secondary: oklch(0.3052 0 0);
+  --secondary-foreground: oklch(1 0 0);
+  --muted: oklch(0.2686 0 0);
+  --muted-foreground: oklch(0.7118 0.0129 286.067);
+  --accent: oklch(0.2686 0 0);
+  --accent-foreground: oklch(0.9846 0.0017 247.839);
+  /* adapted: measured 0.6368 falls below AA on its /15 pill tint over the dark card */
+  --destructive: oklch(0.72 0.17 22.216);
+  --destructive-foreground: oklch(1 0 0);
+  /* adapted: measured border 0.23 is invisible on the 0.2264 card; lifted to a visible hairline */
+  --border: oklch(0.3 0 0);
+  --input: oklch(0.3 0 0);
+  --ring: oklch(0.7128 0.1739 53.575);
+  --raised: oklch(0.2686 0 0);
+  --frame: oklch(0.3 0 0);
+  --success: oklch(0.765 0.177 163.223);
+  --success-foreground: oklch(0.129 0.042 264.695);
+  --warning: oklch(0.828 0.189 84.429);
+  --warning-foreground: oklch(0.129 0.042 264.695);
+  --info: oklch(0.707 0.165 254.624);
+  --info-foreground: oklch(0.129 0.042 264.695);
+  --violet: oklch(0.702 0.183 293.541);
+  --violet-foreground: oklch(0.129 0.042 264.695);
+  --chart-1: oklch(0.7128 0.1739 53.575);
+  --chart-2: oklch(0.6474 0.1842 258.648);
+  --chart-3: oklch(0.4882 0.2172 264.376);
+  --chart-4: oklch(0.7576 0.159 55.9344);
+  --chart-5: oklch(0.879 0.1534 91.6054);
+  --sidebar: oklch(0.2264 0 0);
+  --sidebar-foreground: oklch(0.9846 0.0017 247.839);
+  --sidebar-primary: oklch(0.7128 0.1739 53.575);
+  --sidebar-primary-foreground: oklch(0.145 0 0);
+  --sidebar-accent: oklch(0.2686 0 0);
+  --sidebar-accent-foreground: oklch(0.9846 0.0017 247.839);
+  --sidebar-border: transparent;
+  --sidebar-ring: oklch(0.7128 0.1739 53.575);
+  --skeleton-shine: oklch(1 0 0 / 0.06);
+  --shadow-2xs: 0px 4px 10px 0px #00000026;
+  --shadow-xs: 0px 4px 10px 0px #00000026;
+  --shadow-sm: 0px 4px 10px 0px #0000004d, 0px 1px 2px -1px #0000004d;
+  --shadow-md: 0px 4px 10px 0px #0000004d, 0px 2px 4px -1px #0000004d;
+  --shadow-lg: 0px 4px 10px 0px #0000004d, 0px 4px 6px -1px #0000004d;
+  --glow-primary: 0 0 28px rgb(249 115 22 / 0.4);
+}

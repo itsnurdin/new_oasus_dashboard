@@ -1,0 +1,227 @@
+'use client';
+
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from 'lucide-react';
+import type React from 'react';
+import { useEffect, useRef } from 'react';
+import { cn } from '@/lib/utils';
+
+/**
+ * Virtualized read-only table for large result sets (Pipeline: up to 6 x 5000 CSV rows). Only the
+ * rows in view (plus overscan) are in the DOM; spacer rows keep the scroll height exact. The header
+ * is sticky inside the scroll box. Sorting is controlled by the caller (typed sort lives with the
+ * data); this component only reports header clicks: none -> asc -> desc -> none.
+ */
+export type VirtualSortDirection = 'asc' | 'desc';
+
+export interface VirtualSort {
+	readonly columnId: string;
+	readonly direction: VirtualSortDirection;
+}
+
+export interface VirtualColumn<TRow> {
+	readonly id: string;
+	readonly header: string;
+	readonly align?: 'start' | 'end';
+	/** Minimum width in px (columns keep their width while rows scroll in and out). */
+	readonly minWidth?: number;
+	readonly sortable?: boolean;
+	readonly cell: (row: TRow) => React.ReactNode;
+}
+
+export interface VirtualTableProps<TRow> {
+	readonly columns: readonly VirtualColumn<TRow>[];
+	readonly rows: readonly TRow[];
+	readonly getRowKey: (row: TRow, index: number) => string;
+	/** Accessible name of the table, e.g. "Pipeline rows of peth". */
+	readonly label: string;
+	readonly rowHeight?: number;
+	readonly overscan?: number;
+	/** Height of the scroll box in px. */
+	readonly height?: number;
+	readonly sort?: VirtualSort | null;
+	readonly onSortChange?: (next: VirtualSort | null) => void;
+	readonly initialScrollOffset?: number;
+	readonly onScrollOffsetChange?: (offset: number) => void;
+	readonly empty?: React.ReactNode;
+	readonly className?: string;
+}
+
+const DEFAULT_ROW_HEIGHT = 36;
+const DEFAULT_OVERSCAN = 12;
+const DEFAULT_HEIGHT = 640;
+
+export function nextSort(
+	current: VirtualSort | null | undefined,
+	columnId: string,
+): VirtualSort | null {
+	if (!current || current.columnId !== columnId) return { columnId, direction: 'asc' };
+	return current.direction === 'asc' ? { columnId, direction: 'desc' } : null;
+}
+
+function ariaSortOf(sort: VirtualSort | null | undefined, columnId: string) {
+	if (!sort || sort.columnId !== columnId) return 'none' as const;
+	return sort.direction === 'asc' ? ('ascending' as const) : ('descending' as const);
+}
+
+function SortIcon({ sort, columnId }: { sort: VirtualSort | null | undefined; columnId: string }) {
+	const active = sort?.columnId === columnId;
+	const Icon = !active
+		? ChevronsUpDownIcon
+		: sort.direction === 'asc'
+			? ArrowUpIcon
+			: ArrowDownIcon;
+	return <Icon aria-hidden className={cn('size-3', !active && 'opacity-60')} />;
+}
+
+function HeaderCell<TRow>({
+	column,
+	sort,
+	onSortChange,
+}: {
+	column: VirtualColumn<TRow>;
+	sort: VirtualSort | null | undefined;
+	onSortChange?: (next: VirtualSort | null) => void;
+}) {
+	const canSort = column.sortable !== false && Boolean(onSortChange);
+	const isEnd = column.align === 'end';
+	return (
+		<th
+			scope="col"
+			aria-sort={canSort ? ariaSortOf(sort, column.id) : undefined}
+			style={column.minWidth ? { minWidth: column.minWidth } : undefined}
+			className={cn(
+				'h-9 bg-raised px-3 text-left align-middle text-[10px] font-semibold tracking-wider whitespace-nowrap text-muted-foreground first:pl-4 last:pr-4',
+				isEnd && 'text-right',
+			)}
+		>
+			{canSort ? (
+				<button
+					type="button"
+					onClick={() => onSortChange?.(nextSort(sort, column.id))}
+					className={cn(
+						'inline-flex items-center gap-1 rounded-md outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
+						isEnd && 'flex-row-reverse',
+						sort?.columnId === column.id && 'text-foreground',
+					)}
+				>
+					{column.header}
+					<SortIcon sort={sort} columnId={column.id} />
+				</button>
+			) : (
+				column.header
+			)}
+		</th>
+	);
+}
+
+export function VirtualTable<TRow>({
+	columns,
+	rows,
+	getRowKey,
+	label,
+	rowHeight = DEFAULT_ROW_HEIGHT,
+	overscan = DEFAULT_OVERSCAN,
+	height = DEFAULT_HEIGHT,
+	sort,
+	onSortChange,
+	initialScrollOffset = 0,
+	onScrollOffsetChange,
+	empty,
+	className,
+}: VirtualTableProps<TRow>) {
+	'use no memo';
+	const scrollRef = useRef<HTMLDivElement>(null);
+	const virtualizer = useVirtualizer({
+		count: rows.length,
+		getScrollElement: () => scrollRef.current,
+		estimateSize: () => rowHeight,
+		overscan,
+		initialOffset: initialScrollOffset,
+	});
+
+	// Restore the remembered offset once on mount (the virtualizer only knows it as its estimate).
+	// biome-ignore lint/correctness/useExhaustiveDependencies: mount-only restore by design.
+	useEffect(() => {
+		const element = scrollRef.current;
+		if (element && initialScrollOffset > 0) element.scrollTop = initialScrollOffset;
+	}, []);
+
+	const items = virtualizer.getVirtualItems();
+	const totalSize = virtualizer.getTotalSize();
+	const paddingTop = items.length > 0 ? items[0].start : 0;
+	const paddingBottom = items.length > 0 ? totalSize - items[items.length - 1].end : 0;
+
+	return (
+		<div
+			ref={scrollRef}
+			data-slot="virtual-table"
+			onScroll={(event) => onScrollOffsetChange?.(event.currentTarget.scrollTop)}
+			style={{ height }}
+			className={cn('relative w-full overflow-auto overscroll-contain', className)}
+		>
+			<table
+				aria-label={label}
+				aria-rowcount={rows.length + 1}
+				className="w-full border-collapse text-xs"
+			>
+				<thead className="sticky top-0 z-10 [&_tr]:border-b [&_tr]:border-border/60">
+					<tr aria-rowindex={1}>
+						{columns.map((column) => (
+							<HeaderCell
+								key={column.id}
+								column={column}
+								sort={sort}
+								onSortChange={onSortChange}
+							/>
+						))}
+					</tr>
+				</thead>
+				<tbody>
+					{rows.length === 0 && empty ? (
+						<tr>
+							<td colSpan={columns.length} className="p-0">
+								{empty}
+							</td>
+						</tr>
+					) : null}
+					{paddingTop > 0 ? (
+						<tr aria-hidden style={{ height: paddingTop }}>
+							<td colSpan={columns.length} />
+						</tr>
+					) : null}
+					{items.map((item) => {
+						const row = rows[item.index];
+						return (
+							<tr
+								key={getRowKey(row, item.index)}
+								aria-rowindex={item.index + 2}
+								data-index={item.index}
+								style={{ height: rowHeight }}
+								className="border-b border-border/40 transition-colors hover:bg-raised/60"
+							>
+								{columns.map((column) => (
+									<td
+										key={column.id}
+										className={cn(
+											'px-3 align-middle whitespace-nowrap text-foreground first:pl-4 last:pr-4',
+											column.align === 'end' &&
+												'text-right font-mono tabular-nums',
+										)}
+									>
+										{column.cell(row)}
+									</td>
+								))}
+							</tr>
+						);
+					})}
+					{paddingBottom > 0 ? (
+						<tr aria-hidden style={{ height: paddingBottom }}>
+							<td colSpan={columns.length} />
+						</tr>
+					) : null}
+				</tbody>
+			</table>
+		</div>
+	);
+}
