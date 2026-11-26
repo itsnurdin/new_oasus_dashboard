@@ -1,0 +1,24 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# node / next
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+coverage/
+playwright-report/
+test-results/
+
+# go
+/backend/bin/
+*.test
+*.out
+
+# os / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
