@@ -1,4 +1,4 @@
-# new_main_dashboard_v2
+﻿# new_oasus_dashboard
 
 Next-generation OASUS dashboard. Replaces `new_main_dashboard` (React 18/Vite + FastAPI) step by step.
 
