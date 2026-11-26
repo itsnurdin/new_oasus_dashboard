@@ -1,0 +1,249 @@
+{
+  "success": true,
+  "pairs_count": 6,
+  "data": [
+    {
+      "pair": "poly-ethusd",
+      "zone": "Zone 1",
+      "records": [
+        {
+          "id": 31361,
+          "timestamp": "2026-09-23T13:17:00+00:00",
+          "date": "2026-09-23",
+          "story_action": "1SP cMCE #Set=1",
+          "type": "cMCE",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": null,
+          "aq_num": null,
+          "aq_type": "cMCE",
+          "action": "Action Close",
+          "glossary": []
+        },
+        {
+          "id": 31359,
+          "timestamp": "2026-09-23T09:00:00+00:00",
+          "date": "2026-09-23",
+          "story_action": "nP-0SP AQH xPip",
+          "type": "AQH",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": null,
+          "aq_num": null,
+          "aq_type": "AQH",
+          "action": "Action Close",
+          "glossary": [
+            "fail RTQ - {nonP-0SP.RTQ}"
+          ]
+        },
+        {
+          "id": 31358,
+          "timestamp": "2026-09-23T09:00:00+00:00",
+          "date": "2026-09-23",
+          "story_action": "RT pink normal xPip #Set=1",
+          "type": "pink",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": 6.3,
+          "aq_num": 6.3,
+          "aq_type": "normal",
+          "action": "Action Close",
+          "glossary": [
+            "pass RT - {RT Scan}"
+          ]
+        }
+      ],
+      "status": "None",
+      "count": 3
+    },
+    {
+      "pair": "poly-btcusd",
+      "zone": "Zone 1",
+      "records": [
+        {
+          "id": 31353,
+          "timestamp": "2026-09-23T02:22:00+00:00",
+          "date": "2026-09-23",
+          "story_action": "0SP pink cMCE #Set=5",
+          "type": "cMCE",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": null,
+          "aq_num": null,
+          "aq_type": "cMCE",
+          "action": "Action Close",
+          "glossary": []
+        }
+      ],
+      "status": "None",
+      "count": 1
+    },
+    {
+      "pair": "fx-ethusd",
+      "zone": "Zone 1",
+      "records": [
+        {
+          "id": 31360,
+          "timestamp": "2026-09-23T09:00:00+00:00",
+          "date": "2026-09-23",
+          "story_action": "nP-1SP AQH xPip",
+          "type": "AQH",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": 5.8,
+          "aq_num": 5.8,
+          "aq_type": "AQH",
+          "action": "Action Close",
+          "glossary": [
+            "pass RT - {RT Scan}",
+            "valid void - {VoidRTQattempt.nonP1SP-3}"
+          ]
+        },
+        {
+          "id": 31351,
+          "timestamp": "2026-09-23T01:15:00+00:00",
+          "date": "2026-09-23",
+          "story_action": "0SP pink cMCE #Set=2",
+          "type": "cMCE",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": null,
+          "aq_num": null,
+          "aq_type": "cMCE",
+          "action": "Action Close",
+          "glossary": []
+        }
+      ],
+      "status": "None",
+      "count": 2
+    },
+    {
+      "pair": "fx-btcusd",
+      "zone": "Zone 1",
+      "records": [
+        {
+          "id": 31362,
+          "timestamp": "2026-09-23T13:42:00+00:00",
+          "date": "2026-09-23",
+          "story_action": "1SP cMCE #Set=3",
+          "type": "cMCE",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": null,
+          "aq_num": null,
+          "aq_type": "cMCE",
+          "action": "Action Close",
+          "glossary": []
+        },
+        {
+          "id": 31356,
+          "timestamp": "2026-09-23T08:49:00+00:00",
+          "date": "2026-09-23",
+          "story_action": "nP-1SP AQH xPip",
+          "type": "AQH",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": 2.2,
+          "aq_num": 2.2,
+          "aq_type": "AQH",
+          "action": "Action Close",
+          "glossary": [
+            "pass RT - {RT Scan}",
+            "valid void - {VoidRTQattempt.nonP1SP-3}"
+          ]
+        },
+        {
+          "id": 31354,
+          "timestamp": "2026-09-23T02:22:00+00:00",
+          "date": "2026-09-23",
+          "story_action": "0SP pink cMCE #Set=5",
+          "type": "cMCE",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": null,
+          "aq_num": null,
+          "aq_type": "cMCE",
+          "action": "Action Close",
+          "glossary": []
+        }
+      ],
+      "status": "None",
+      "count": 3
+    },
+    {
+      "pair": "amarket-ethusd",
+      "zone": "Zone 1",
+      "records": [
+        {
+          "id": 31352,
+          "timestamp": "2026-09-23T01:15:00+00:00",
+          "date": "2026-09-23",
+          "story_action": "0SP pink cMCE #Set=2",
+          "type": "cMCE",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": null,
+          "aq_num": null,
+          "aq_type": "cMCE",
+          "action": "Action Close",
+          "glossary": []
+        }
+      ],
+      "status": "None",
+      "count": 1
+    },
+    {
+      "pair": "amarket-btcusd",
+      "zone": "Zone 1",
+      "records": [
+        {
+          "id": 31363,
+          "timestamp": "2026-09-23T13:42:00+00:00",
+          "date": "2026-09-23",
+          "story_action": "1SP cMCE #Set=3",
+          "type": "cMCE",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": null,
+          "aq_num": null,
+          "aq_type": "cMCE",
+          "action": "Action Close",
+          "glossary": []
+        },
+        {
+          "id": 31357,
+          "timestamp": "2026-09-23T08:49:00+00:00",
+          "date": "2026-09-23",
+          "story_action": "nP-1SP AQH xPip",
+          "type": "AQH",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": 2.1,
+          "aq_num": 2.1,
+          "aq_type": "AQH",
+          "action": "Action Close",
+          "glossary": [
+            "pass RT - {RT Scan}",
+            "valid void - {VoidRTQattempt.nonP1SP-3}"
+          ]
+        },
+        {
+          "id": 31355,
+          "timestamp": "2026-09-23T02:22:00+00:00",
+          "date": "2026-09-23",
+          "story_action": "0SP pink cMCE #Set=5",
+          "type": "cMCE",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": null,
+          "aq_num": null,
+          "aq_type": "cMCE",
+          "action": "Action Close",
+          "glossary": []
+        }
+      ],
+      "status": "None",
+      "count": 3
+    }
+  ]
+}

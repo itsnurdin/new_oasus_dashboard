@@ -1,0 +1,157 @@
+{
+  "success": true,
+  "pairs_count": 6,
+  "data": [
+    {
+      "pair": "poly-ethusd",
+      "zone": "Zone 1",
+      "records": [],
+      "status": "None",
+      "count": 0
+    },
+    {
+      "pair": "poly-btcusd",
+      "zone": "Zone 1",
+      "records": [],
+      "status": "None",
+      "count": 0
+    },
+    {
+      "pair": "fx-ethusd",
+      "zone": "Zone 1",
+      "records": [
+        {
+          "id": 31140,
+          "timestamp": "2026-09-13T19:40:00+00:00",
+          "date": "2026-09-13",
+          "story_action": "general-preMCE #Set=1",
+          "type": "cMCE",
+          "detection_zone": "Prezone",
+          "status": "None",
+          "pips": null,
+          "aq_num": null,
+          "aq_type": "cMCE",
+          "action": "Action Close",
+          "glossary": []
+        }
+      ],
+      "status": "None",
+      "count": 1
+    },
+    {
+      "pair": "fx-btcusd",
+      "zone": "Zone 1",
+      "records": [
+        {
+          "id": 31145,
+          "timestamp": "2026-09-14T11:50:00+00:00",
+          "date": "2026-09-14",
+          "story_action": "cMCE",
+          "type": "cMCE",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": null,
+          "aq_num": null,
+          "aq_type": "cMCE",
+          "action": "Action Close",
+          "glossary": []
+        },
+        {
+          "id": 31142,
+          "timestamp": "2026-09-14T11:00:00+00:00",
+          "date": "2026-09-14",
+          "story_action": "nP-0SP AQH xPip",
+          "type": "AQH",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": null,
+          "aq_num": null,
+          "aq_type": "AQH",
+          "action": "Action Close",
+          "glossary": [
+            "fail RTQ - {nonP-0SP.RTQ}"
+          ]
+        },
+        {
+          "id": 31141,
+          "timestamp": "2026-09-14T11:00:00+00:00",
+          "date": "2026-09-14",
+          "story_action": "RT pink normal xPip #Set=2",
+          "type": "pink",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": 2.4,
+          "aq_num": 2.4,
+          "aq_type": "normal",
+          "action": "Action Close",
+          "glossary": [
+            "pass RT - {RT Scan}"
+          ]
+        }
+      ],
+      "status": "None",
+      "count": 3
+    },
+    {
+      "pair": "amarket-ethusd",
+      "zone": "Zone 1",
+      "records": [],
+      "status": "None",
+      "count": 0
+    },
+    {
+      "pair": "amarket-btcusd",
+      "zone": "Zone 1",
+      "records": [
+        {
+          "id": 31146,
+          "timestamp": "2026-09-14T11:50:00+00:00",
+          "date": "2026-09-14",
+          "story_action": "cMCE",
+          "type": "cMCE",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": null,
+          "aq_num": null,
+          "aq_type": "cMCE",
+          "action": "Action Close",
+          "glossary": []
+        },
+        {
+          "id": 31144,
+          "timestamp": "2026-09-14T11:00:00+00:00",
+          "date": "2026-09-14",
+          "story_action": "nP-0SP AQH xPip",
+          "type": "AQH",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": null,
+          "aq_num": null,
+          "aq_type": "AQH",
+          "action": "Action Close",
+          "glossary": [
+            "fail RTQ - {nonP-0SP.RTQ}"
+          ]
+        },
+        {
+          "id": 31143,
+          "timestamp": "2026-09-14T11:00:00+00:00",
+          "date": "2026-09-14",
+          "story_action": "RT pink normal xPip #Set=2",
+          "type": "pink",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": 2.5,
+          "aq_num": 2.5,
+          "aq_type": "normal",
+          "action": "Action Close",
+          "glossary": [
+            "pass RT - {RT Scan}"
+          ]
+        }
+      ],
+      "status": "None",
+      "count": 3
+    }
+  ]
+}

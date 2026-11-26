@@ -1,0 +1,6 @@
+{
+  "status": "healthy",
+  "database": "connected",
+  "redis": "connected",
+  "websocket_connections": 0
+}

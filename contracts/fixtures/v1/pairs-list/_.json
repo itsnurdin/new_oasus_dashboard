@@ -1,0 +1,18 @@
+{
+  "crypto": [
+    "amarkets-btcusd",
+    "amarkets-ethusd",
+    "poly-btcusd",
+    "poly-ethusd",
+    "fx-btcusd",
+    "fx-ethusd"
+  ],
+  "forex": [
+    "amarkets-eurusd",
+    "amarkets-usdcad",
+    "metaq-eurusd",
+    "metaq-usdcad",
+    "poly-eurusd",
+    "poly-usdcad"
+  ]
+}

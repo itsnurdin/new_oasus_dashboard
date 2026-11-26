@@ -1,0 +1,1492 @@
+{
+  "capturedAt": "2026-11-26T14:00:48.337Z",
+  "source": "live FastAPI v1 (read-only GET)",
+  "count": 165,
+  "entries": [
+    {
+      "file": "crypto-test/mexico.json",
+      "operation": "crypto-test",
+      "pathTemplate": "/api/v1/crypto-test/{timezone}",
+      "request": "/api/v1/crypto-test/mexico",
+      "status": 200,
+      "volatile": true,
+      "expectFailure": false
+    },
+    {
+      "file": "crypto-test/newyork.json",
+      "operation": "crypto-test",
+      "pathTemplate": "/api/v1/crypto-test/{timezone}",
+      "request": "/api/v1/crypto-test/newyork",
+      "status": 200,
+      "volatile": true,
+      "expectFailure": false
+    },
+    {
+      "file": "crypto-test/rio.json",
+      "operation": "crypto-test",
+      "pathTemplate": "/api/v1/crypto-test/{timezone}",
+      "request": "/api/v1/crypto-test/rio",
+      "status": 200,
+      "volatile": true,
+      "expectFailure": false
+    },
+    {
+      "file": "crypto-test/utc.json",
+      "operation": "crypto-test",
+      "pathTemplate": "/api/v1/crypto-test/{timezone}",
+      "request": "/api/v1/crypto-test/utc",
+      "status": 400,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "crypto/mexico.json",
+      "operation": "crypto",
+      "pathTemplate": "/api/v1/crypto/{timezone}",
+      "request": "/api/v1/crypto/mexico",
+      "status": 200,
+      "volatile": true,
+      "expectFailure": false
+    },
+    {
+      "file": "crypto/newyork.json",
+      "operation": "crypto",
+      "pathTemplate": "/api/v1/crypto/{timezone}",
+      "request": "/api/v1/crypto/newyork",
+      "status": 200,
+      "volatile": true,
+      "expectFailure": false
+    },
+    {
+      "file": "crypto/rio.json",
+      "operation": "crypto",
+      "pathTemplate": "/api/v1/crypto/{timezone}",
+      "request": "/api/v1/crypto/rio",
+      "status": 200,
+      "volatile": true,
+      "expectFailure": false
+    },
+    {
+      "file": "forex/mexico.json",
+      "operation": "forex",
+      "pathTemplate": "/api/v1/forex/{timezone}",
+      "request": "/api/v1/forex/mexico",
+      "status": 200,
+      "volatile": true,
+      "expectFailure": false
+    },
+    {
+      "file": "forex/newyork.json",
+      "operation": "forex",
+      "pathTemplate": "/api/v1/forex/{timezone}",
+      "request": "/api/v1/forex/newyork",
+      "status": 200,
+      "volatile": true,
+      "expectFailure": false
+    },
+    {
+      "file": "forex/rio.json",
+      "operation": "forex",
+      "pathTemplate": "/api/v1/forex/{timezone}",
+      "request": "/api/v1/forex/rio",
+      "status": 200,
+      "volatile": true,
+      "expectFailure": false
+    },
+    {
+      "file": "health/_.json",
+      "operation": "health",
+      "pathTemplate": "/health",
+      "request": "/health",
+      "status": 200,
+      "volatile": true,
+      "expectFailure": false
+    },
+    {
+      "file": "pairs-history/amarkets-btcusd__limit_20.json",
+      "operation": "pairs-history",
+      "pathTemplate": "/api/v1/pairs/{pair_name}/history",
+      "request": "/api/v1/pairs/amarkets-btcusd/history?limit=20",
+      "status": 200,
+      "volatile": true,
+      "expectFailure": false
+    },
+    {
+      "file": "pairs-history/amarkets-ethusd__limit_20.json",
+      "operation": "pairs-history",
+      "pathTemplate": "/api/v1/pairs/{pair_name}/history",
+      "request": "/api/v1/pairs/amarkets-ethusd/history?limit=20",
+      "status": 200,
+      "volatile": true,
+      "expectFailure": false
+    },
+    {
+      "file": "pairs-history/amarkets-eurusd__limit_20.json",
+      "operation": "pairs-history",
+      "pathTemplate": "/api/v1/pairs/{pair_name}/history",
+      "request": "/api/v1/pairs/amarkets-eurusd/history?limit=20",
+      "status": 200,
+      "volatile": true,
+      "expectFailure": false
+    },
+    {
+      "file": "pairs-history/amarkets-usdcad__limit_20.json",
+      "operation": "pairs-history",
+      "pathTemplate": "/api/v1/pairs/{pair_name}/history",
+      "request": "/api/v1/pairs/amarkets-usdcad/history?limit=20",
+      "status": 200,
+      "volatile": true,
+      "expectFailure": false
+    },
+    {
+      "file": "pairs-history/fx-btcusd__limit_20.json",
+      "operation": "pairs-history",
+      "pathTemplate": "/api/v1/pairs/{pair_name}/history",
+      "request": "/api/v1/pairs/fx-btcusd/history?limit=20",
+      "status": 200,
+      "volatile": true,
+      "expectFailure": false
+    },
+    {
+      "file": "pairs-history/fx-ethusd__limit_20.json",
+      "operation": "pairs-history",
+      "pathTemplate": "/api/v1/pairs/{pair_name}/history",
+      "request": "/api/v1/pairs/fx-ethusd/history?limit=20",
+      "status": 200,
+      "volatile": true,
+      "expectFailure": false
+    },
+    {
+      "file": "pairs-history/metaq-eurusd__limit_20.json",
+      "operation": "pairs-history",
+      "pathTemplate": "/api/v1/pairs/{pair_name}/history",
+      "request": "/api/v1/pairs/metaq-eurusd/history?limit=20",
+      "status": 200,
+      "volatile": true,
+      "expectFailure": false
+    },
+    {
+      "file": "pairs-history/metaq-usdcad__limit_20.json",
+      "operation": "pairs-history",
+      "pathTemplate": "/api/v1/pairs/{pair_name}/history",
+      "request": "/api/v1/pairs/metaq-usdcad/history?limit=20",
+      "status": 200,
+      "volatile": true,
+      "expectFailure": false
+    },
+    {
+      "file": "pairs-history/not-a-pair.json",
+      "operation": "pairs-history",
+      "pathTemplate": "/api/v1/pairs/{pair_name}/history",
+      "request": "/api/v1/pairs/not-a-pair/history",
+      "status": 400,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "pairs-history/poly-btcusd__limit_20.json",
+      "operation": "pairs-history",
+      "pathTemplate": "/api/v1/pairs/{pair_name}/history",
+      "request": "/api/v1/pairs/poly-btcusd/history?limit=20",
+      "status": 200,
+      "volatile": true,
+      "expectFailure": false
+    },
+    {
+      "file": "pairs-history/poly-ethusd__limit_20.json",
+      "operation": "pairs-history",
+      "pathTemplate": "/api/v1/pairs/{pair_name}/history",
+      "request": "/api/v1/pairs/poly-ethusd/history?limit=20",
+      "status": 200,
+      "volatile": true,
+      "expectFailure": false
+    },
+    {
+      "file": "pairs-history/poly-eurusd__limit_20.json",
+      "operation": "pairs-history",
+      "pathTemplate": "/api/v1/pairs/{pair_name}/history",
+      "request": "/api/v1/pairs/poly-eurusd/history?limit=20",
+      "status": 200,
+      "volatile": true,
+      "expectFailure": false
+    },
+    {
+      "file": "pairs-history/poly-usdcad__limit_20.json",
+      "operation": "pairs-history",
+      "pathTemplate": "/api/v1/pairs/{pair_name}/history",
+      "request": "/api/v1/pairs/poly-usdcad/history?limit=20",
+      "status": 200,
+      "volatile": true,
+      "expectFailure": false
+    },
+    {
+      "file": "pairs-list/_.json",
+      "operation": "pairs-list",
+      "pathTemplate": "/api/v1/pairs/list",
+      "request": "/api/v1/pairs/list",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "pipeline-all/date_from_2026-09-01__date_to_2026-09-30__limit_5.json",
+      "operation": "pipeline-all",
+      "pathTemplate": "/api/v1/pipeline/all",
+      "request": "/api/v1/pipeline/all?date_from=2026-09-01&date_to=2026-09-30&limit=5",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "pipeline-all/limit_0.json",
+      "operation": "pipeline-all",
+      "pathTemplate": "/api/v1/pipeline/all",
+      "request": "/api/v1/pipeline/all?limit=0",
+      "status": 422,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "pipeline-pair/abtc__sept-2026.json",
+      "operation": "pipeline-pair",
+      "pathTemplate": "/api/v1/pipeline/{pair}",
+      "request": "/api/v1/pipeline/abtc?date_from=2026-09-01&date_to=2026-09-30&limit=5000",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "pipeline-pair/aeth__sept-2026.json",
+      "operation": "pipeline-pair",
+      "pathTemplate": "/api/v1/pipeline/{pair}",
+      "request": "/api/v1/pipeline/aeth?date_from=2026-09-01&date_to=2026-09-30&limit=5000",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "pipeline-pair/fxbtc__sept-2026.json",
+      "operation": "pipeline-pair",
+      "pathTemplate": "/api/v1/pipeline/{pair}",
+      "request": "/api/v1/pipeline/fxbtc?date_from=2026-09-01&date_to=2026-09-30&limit=5000",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "pipeline-pair/fxeth__sept-2026.json",
+      "operation": "pipeline-pair",
+      "pathTemplate": "/api/v1/pipeline/{pair}",
+      "request": "/api/v1/pipeline/fxeth?date_from=2026-09-01&date_to=2026-09-30&limit=5000",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "pipeline-pair/not-a-chart.json",
+      "operation": "pipeline-pair",
+      "pathTemplate": "/api/v1/pipeline/{pair}",
+      "request": "/api/v1/pipeline/not-a-chart",
+      "status": 404,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "pipeline-pair/pbtc__sept-2026.json",
+      "operation": "pipeline-pair",
+      "pathTemplate": "/api/v1/pipeline/{pair}",
+      "request": "/api/v1/pipeline/pbtc?date_from=2026-09-01&date_to=2026-09-30&limit=5000",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "pipeline-pair/peth__sept-2026.json",
+      "operation": "pipeline-pair",
+      "pathTemplate": "/api/v1/pipeline/{pair}",
+      "request": "/api/v1/pipeline/peth?date_from=2026-09-01&date_to=2026-09-30&limit=5000",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "root/_.json",
+      "operation": "root",
+      "pathTemplate": "/",
+      "request": "/",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-dates/_.json",
+      "operation": "sst-dates",
+      "pathTemplate": "/api/v1/sst/dates",
+      "request": "/api/v1/sst/dates",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2025-05-02__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2025-05-02&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2025-05-03__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2025-05-03&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2025-05-04__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2025-05-04&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2025-05-05__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2025-05-05&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2025-05-06__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2025-05-06&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2025-05-07__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2025-05-07&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2025-05-08__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2025-05-08&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2025-05-09__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2025-05-09&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2025-05-13__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2025-05-13&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2025-05-14__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2025-05-14&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-08-31__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-08-31&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-01__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-01&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-02__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-02&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-03__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-03&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-04__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-04&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-05__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-05&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-06__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-06&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-07__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-07&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-08__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-08&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-09__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-09&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-10__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-10&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-11__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-11&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-12__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-12&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-13__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-13&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-14__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-14&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-15__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-15&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-16__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-16&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-17__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-17&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-18__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-18&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-19__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-19&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-20__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-20&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-21__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-21&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-22__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-22&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-23__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-23&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-24__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-24&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-25__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-25&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-26__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-26&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-27__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-27&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-28__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-28&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-29__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-29&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/date_filter_2026-09-30__zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-30&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-grouped/zone_Zone-1.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/_.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2025-05-02.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2025-05-02",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2025-05-03.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2025-05-03",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2025-05-04.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2025-05-04",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2025-05-05.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2025-05-05",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2025-05-06.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2025-05-06",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2025-05-07.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2025-05-07",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2025-05-08.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2025-05-08",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2025-05-09.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2025-05-09",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2025-05-13.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2025-05-13",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2025-05-14.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2025-05-14",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-08-31.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-08-31",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-01.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-01",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-02.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-02",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-03.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-03",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-04.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-04",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-05.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-05",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-06.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-06",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-07.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-07",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-08.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-08",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-09.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-09",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-10.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-10",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-11.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-11",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-12.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-12",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-13.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-13",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-14.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-14",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-15.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-15",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-16.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-16",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-17.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-17",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-18.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-18",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-19.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-19",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-20.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-20",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-21.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-21",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-22.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-22",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-23.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-23",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-24.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-24",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-25.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-25",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-26.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-26",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-27.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-27",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-28.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-28",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-29.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-29",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_2026-09-30.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-30",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-list/date_filter_not-a-date.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=not-a-date",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": true
+    },
+    {
+      "file": "sst-list/pair_fx-ethusd__date_filter_2026-09-08.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?pair=fx-ethusd&date_filter=2026-09-08",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/_.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2025-05-02__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2025-05-02&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2025-05-03__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2025-05-03&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2025-05-04__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2025-05-04&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2025-05-05__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2025-05-05&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2025-05-06__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2025-05-06&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2025-05-07__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2025-05-07&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2025-05-08__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2025-05-08&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2025-05-09__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2025-05-09&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2025-05-13__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2025-05-13&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2025-05-14__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2025-05-14&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-08-31__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-08-31&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-01__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-01&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-02__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-02&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-03__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-03&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-04__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-04&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-05__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-05&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-06__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-06&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-07__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-07&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-08__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-08&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-09__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-09&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-10__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-10&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-11__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-11&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-12__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-12&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-13__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-13&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-14__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-14&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-15__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-15&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-16__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-16&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-17__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-17&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-18__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-18&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-19__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-19&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-20__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-20&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-21__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-21&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-22__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-22&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-23__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-23&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-24__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-24&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-25__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-25&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-26__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-26&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-27__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-27&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-28__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-28&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-29__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-29&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-winners/date_filter_2026-09-30__zone_Zone-1.json",
+      "operation": "sst-winners",
+      "pathTemplate": "/api/v1/sst/winners",
+      "request": "/api/v1/sst/winners?date_filter=2026-09-30&zone=Zone+1",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    },
+    {
+      "file": "sst-zones/_.json",
+      "operation": "sst-zones",
+      "pathTemplate": "/api/v1/sst/zones",
+      "request": "/api/v1/sst/zones",
+      "status": 200,
+      "volatile": false,
+      "expectFailure": false
+    }
+  ]
+}

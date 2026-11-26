@@ -1,0 +1,894 @@
+{
+  "success": true,
+  "winners_count": 2,
+  "data": [
+    {
+      "id": "winner-68",
+      "date": "2025-05-03",
+      "timestamp": "06:53:00",
+      "pair": "amarket-ethusd",
+      "story_action": "InV FrA1-nMR AO",
+      "domain": "FSP",
+      "zone": "Zone 1",
+      "status": "iWinner-2",
+      "pips": 0,
+      "glossary": [],
+      "children": [
+        {
+          "pair": "amarket-btcusd",
+          "status": "None",
+          "history": [
+            {
+              "zone": "Prezone",
+              "time": "00:10:00",
+              "pips": 1.4,
+              "aq_num": 1.4,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": []
+            },
+            {
+              "zone": "Prezone",
+              "time": "00:54:00",
+              "pips": 1.5,
+              "aq_num": 1.5,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": []
+            },
+            {
+              "zone": "Postzone",
+              "time": "01:39:00",
+              "pips": 3.5,
+              "aq_num": 3.5,
+              "aq_type": "normal",
+              "action": "Action Close",
+              "glossary": []
+            },
+            {
+              "zone": "Prezone",
+              "time": "05:49:00",
+              "pips": 4.5,
+              "aq_num": 4.5,
+              "aq_type": "normal",
+              "action": "Action Close",
+              "glossary": [
+                "cMCE"
+              ]
+            }
+          ]
+        },
+        {
+          "pair": "amarket-ethusd",
+          "status": "InV MaxCap +8.1 dePrio #1 iSP-cC",
+          "history": [
+            {
+              "zone": "Prezone",
+              "time": "21:45:00",
+              "pips": 1.9,
+              "aq_num": 1.9,
+              "aq_type": "preAQ",
+              "action": "",
+              "glossary": []
+            },
+            {
+              "zone": "Prezone",
+              "time": "22:19:00",
+              "pips": 15.5,
+              "aq_num": 15.5,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": [
+                "eGVA",
+                "cMCE"
+              ]
+            },
+            {
+              "zone": "Prezone",
+              "time": "22:19:00",
+              "pips": 0,
+              "aq_num": null,
+              "aq_type": "preMCE",
+              "action": "",
+              "glossary": [
+                "eGVA",
+                "cMCE"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "03:23:00",
+              "pips": -11.4,
+              "aq_num": -11.4,
+              "aq_type": "postMCE",
+              "action": "Action Close",
+              "glossary": []
+            },
+            {
+              "zone": "Postzone",
+              "time": "06:18:00",
+              "pips": 0,
+              "aq_num": null,
+              "aq_type": "PoffPostAQH",
+              "action": "",
+              "glossary": [
+                "InV.p-offPost.AQH"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "06:18:00",
+              "pips": 6.4,
+              "aq_num": 6.4,
+              "aq_type": "PoffPostAQH",
+              "action": "Action Close",
+              "glossary": [
+                "p-offPost.RTQ-2",
+                "InV.p-offPost.AQH",
+                "invalidRT"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "06:53:00",
+              "pips": 0,
+              "aq_num": null,
+              "aq_type": "FSP",
+              "action": "Action Open",
+              "glossary": []
+            },
+            {
+              "zone": "Postzone",
+              "time": "07:34:00",
+              "pips": -8.1,
+              "aq_num": -8.1,
+              "aq_type": "FrA-1",
+              "action": "Action Close",
+              "glossary": [
+                "FHR.InV-1"
+              ]
+            }
+          ]
+        },
+        {
+          "pair": "fx-btcusd",
+          "status": "dePrio #2 iSP-cC",
+          "history": [
+            {
+              "zone": "Prezone",
+              "time": "21:32:00",
+              "pips": -11.3,
+              "aq_num": -11.3,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": [
+                "cMCE"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "02:14:00",
+              "pips": 17.6,
+              "aq_num": 17.6,
+              "aq_type": "vGVA",
+              "action": "Action Close",
+              "glossary": [
+                "ShadowVoid",
+                "vGVA.atSP-3.1"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "02:14:00",
+              "pips": 17.6,
+              "aq_num": 17.6,
+              "aq_type": "FrA-1",
+              "action": "Action Close",
+              "glossary": [
+                "cMCE"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "03:23:00",
+              "pips": -11.4,
+              "aq_num": -11.4,
+              "aq_type": "postAQ",
+              "action": "Action Close",
+              "glossary": [
+                "cMCE"
+              ]
+            }
+          ]
+        },
+        {
+          "pair": "fx-ethusd",
+          "status": "fail btSP turn iSO-eGVA anoChart",
+          "history": [
+            {
+              "zone": "Prezone",
+              "time": "19:03:00",
+              "pips": 1,
+              "aq_num": 1,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": []
+            },
+            {
+              "zone": "Prezone",
+              "time": "19:55:00",
+              "pips": 0,
+              "aq_num": null,
+              "aq_type": "preMCE",
+              "action": "",
+              "glossary": [
+                "cMCE"
+              ]
+            },
+            {
+              "zone": "Prezone",
+              "time": "19:55:00",
+              "pips": 1.8,
+              "aq_num": 1.8,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": [
+                "cMCE"
+              ]
+            },
+            {
+              "zone": "Prezone",
+              "time": "22:35:00",
+              "pips": 3.3,
+              "aq_num": 3.3,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": [
+                "cMCE"
+              ]
+            },
+            {
+              "zone": "Prezone",
+              "time": "22:35:00",
+              "pips": 0,
+              "aq_num": null,
+              "aq_type": "preMCE",
+              "action": "",
+              "glossary": [
+                "cMCE"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "01:39:00",
+              "pips": 3.8,
+              "aq_num": 3.8,
+              "aq_type": "vGVA",
+              "action": "Action Close",
+              "glossary": [
+                "vGVA.btSP-01",
+                "vGVA.btSP-4a"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "13:42:00",
+              "pips": 0,
+              "aq_num": 0,
+              "aq_type": "postAQ",
+              "action": "Action Close",
+              "glossary": [
+                "cMCE"
+              ]
+            }
+          ]
+        },
+        {
+          "pair": "poly-btcusd",
+          "status": "InV MaxCap +6.3p dePrio #1 iSP-currChart",
+          "history": [
+            {
+              "zone": "Prezone",
+              "time": "20:55:00",
+              "pips": 2.1,
+              "aq_num": 2.1,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": []
+            },
+            {
+              "zone": "Prezone",
+              "time": "21:26:00",
+              "pips": -4,
+              "aq_num": -4,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": [
+                "cMCE"
+              ]
+            },
+            {
+              "zone": "Prezone",
+              "time": "00:06:00",
+              "pips": 4.1,
+              "aq_num": 4.1,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": []
+            },
+            {
+              "zone": "Prezone",
+              "time": "00:23:00",
+              "pips": 4.4,
+              "aq_num": 4.4,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": []
+            },
+            {
+              "zone": "Prezone",
+              "time": "00:40:00",
+              "pips": 0.8,
+              "aq_num": 0.8,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": []
+            },
+            {
+              "zone": "Postzone",
+              "time": "01:31:00",
+              "pips": 0,
+              "aq_num": 0,
+              "aq_type": "normal",
+              "action": "Action Close",
+              "glossary": [
+                "0sp",
+                "blue-nomal",
+                "cMCE"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "02:24:00",
+              "pips": 0,
+              "aq_num": null,
+              "aq_type": "AQH",
+              "action": "",
+              "glossary": [
+                "InV.nonP-1SP.AQH"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "02:24:00",
+              "pips": 0.8,
+              "aq_num": 0.8,
+              "aq_type": "AQH",
+              "action": "Action Close",
+              "glossary": [
+                "fail RTQ",
+                "InV.nonP-1SP.AQH",
+                "invalidRT"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "03:25:00",
+              "pips": 0,
+              "aq_num": 0,
+              "aq_type": "FSP",
+              "action": "Action Open",
+              "glossary": []
+            },
+            {
+              "zone": "Postzone",
+              "time": "03:27:00",
+              "pips": -1.2,
+              "aq_num": -1.2,
+              "aq_type": "FrA-1",
+              "action": "Action Close",
+              "glossary": [
+                "FrA"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "03:27:00",
+              "pips": 0,
+              "aq_num": 0,
+              "aq_type": "FSP",
+              "action": "Action Open",
+              "glossary": [
+                "FSP"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "03:30:00",
+              "pips": -6.3,
+              "aq_num": -6.3,
+              "aq_type": "FrA-2",
+              "action": "Action Close",
+              "glossary": [
+                "FHR.InV-1"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "05:20:00",
+              "pips": 9.1,
+              "aq_num": 9.1,
+              "aq_type": "cMCE",
+              "action": "Action Close",
+              "glossary": [
+                "cMCE"
+              ]
+            }
+          ]
+        },
+        {
+          "pair": "poly-ethusd",
+          "status": "None",
+          "history": [
+            {
+              "zone": "Prezone",
+              "time": "21:42:00",
+              "pips": -4.3,
+              "aq_num": -4.3,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": [
+                "cMCE"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "winner-44",
+      "date": "2025-05-03",
+      "timestamp": "03:27:00",
+      "pair": "poly-btcusd",
+      "story_action": "InV FrA2-nMR AO",
+      "domain": "FSP",
+      "zone": "Zone 1",
+      "status": "iWinner-1",
+      "pips": 0,
+      "glossary": [
+        "FSP"
+      ],
+      "children": [
+        {
+          "pair": "amarket-btcusd",
+          "status": "None",
+          "history": [
+            {
+              "zone": "Prezone",
+              "time": "00:10:00",
+              "pips": 1.4,
+              "aq_num": 1.4,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": []
+            },
+            {
+              "zone": "Prezone",
+              "time": "00:54:00",
+              "pips": 1.5,
+              "aq_num": 1.5,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": []
+            },
+            {
+              "zone": "Postzone",
+              "time": "01:39:00",
+              "pips": 3.5,
+              "aq_num": 3.5,
+              "aq_type": "normal",
+              "action": "Action Close",
+              "glossary": []
+            },
+            {
+              "zone": "Prezone",
+              "time": "05:49:00",
+              "pips": 4.5,
+              "aq_num": 4.5,
+              "aq_type": "normal",
+              "action": "Action Close",
+              "glossary": [
+                "cMCE"
+              ]
+            }
+          ]
+        },
+        {
+          "pair": "amarket-ethusd",
+          "status": "InV MaxCap +8.1 dePrio #1 iSP-cC",
+          "history": [
+            {
+              "zone": "Prezone",
+              "time": "21:45:00",
+              "pips": 1.9,
+              "aq_num": 1.9,
+              "aq_type": "preAQ",
+              "action": "",
+              "glossary": []
+            },
+            {
+              "zone": "Prezone",
+              "time": "22:19:00",
+              "pips": 15.5,
+              "aq_num": 15.5,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": [
+                "eGVA",
+                "cMCE"
+              ]
+            },
+            {
+              "zone": "Prezone",
+              "time": "22:19:00",
+              "pips": 0,
+              "aq_num": null,
+              "aq_type": "preMCE",
+              "action": "",
+              "glossary": [
+                "eGVA",
+                "cMCE"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "03:23:00",
+              "pips": -11.4,
+              "aq_num": -11.4,
+              "aq_type": "postMCE",
+              "action": "Action Close",
+              "glossary": []
+            },
+            {
+              "zone": "Postzone",
+              "time": "06:18:00",
+              "pips": 0,
+              "aq_num": null,
+              "aq_type": "PoffPostAQH",
+              "action": "",
+              "glossary": [
+                "InV.p-offPost.AQH"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "06:18:00",
+              "pips": 6.4,
+              "aq_num": 6.4,
+              "aq_type": "PoffPostAQH",
+              "action": "Action Close",
+              "glossary": [
+                "p-offPost.RTQ-2",
+                "InV.p-offPost.AQH",
+                "invalidRT"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "06:53:00",
+              "pips": 0,
+              "aq_num": null,
+              "aq_type": "FSP",
+              "action": "Action Open",
+              "glossary": []
+            },
+            {
+              "zone": "Postzone",
+              "time": "07:34:00",
+              "pips": -8.1,
+              "aq_num": -8.1,
+              "aq_type": "FrA-1",
+              "action": "Action Close",
+              "glossary": [
+                "FHR.InV-1"
+              ]
+            }
+          ]
+        },
+        {
+          "pair": "fx-btcusd",
+          "status": "dePrio #2 iSP-cC",
+          "history": [
+            {
+              "zone": "Prezone",
+              "time": "21:32:00",
+              "pips": -11.3,
+              "aq_num": -11.3,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": [
+                "cMCE"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "02:14:00",
+              "pips": 17.6,
+              "aq_num": 17.6,
+              "aq_type": "vGVA",
+              "action": "Action Close",
+              "glossary": [
+                "ShadowVoid",
+                "vGVA.atSP-3.1"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "02:14:00",
+              "pips": 17.6,
+              "aq_num": 17.6,
+              "aq_type": "FrA-1",
+              "action": "Action Close",
+              "glossary": [
+                "cMCE"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "03:23:00",
+              "pips": -11.4,
+              "aq_num": -11.4,
+              "aq_type": "postAQ",
+              "action": "Action Close",
+              "glossary": [
+                "cMCE"
+              ]
+            }
+          ]
+        },
+        {
+          "pair": "fx-ethusd",
+          "status": "fail btSP turn iSO-eGVA anoChart",
+          "history": [
+            {
+              "zone": "Prezone",
+              "time": "19:03:00",
+              "pips": 1,
+              "aq_num": 1,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": []
+            },
+            {
+              "zone": "Prezone",
+              "time": "19:55:00",
+              "pips": 0,
+              "aq_num": null,
+              "aq_type": "preMCE",
+              "action": "",
+              "glossary": [
+                "cMCE"
+              ]
+            },
+            {
+              "zone": "Prezone",
+              "time": "19:55:00",
+              "pips": 1.8,
+              "aq_num": 1.8,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": [
+                "cMCE"
+              ]
+            },
+            {
+              "zone": "Prezone",
+              "time": "22:35:00",
+              "pips": 3.3,
+              "aq_num": 3.3,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": [
+                "cMCE"
+              ]
+            },
+            {
+              "zone": "Prezone",
+              "time": "22:35:00",
+              "pips": 0,
+              "aq_num": null,
+              "aq_type": "preMCE",
+              "action": "",
+              "glossary": [
+                "cMCE"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "01:39:00",
+              "pips": 3.8,
+              "aq_num": 3.8,
+              "aq_type": "vGVA",
+              "action": "Action Close",
+              "glossary": [
+                "vGVA.btSP-01",
+                "vGVA.btSP-4a"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "13:42:00",
+              "pips": 0,
+              "aq_num": 0,
+              "aq_type": "postAQ",
+              "action": "Action Close",
+              "glossary": [
+                "cMCE"
+              ]
+            }
+          ]
+        },
+        {
+          "pair": "poly-btcusd",
+          "status": "InV MaxCap +6.3p dePrio #1 iSP-currChart",
+          "history": [
+            {
+              "zone": "Prezone",
+              "time": "20:55:00",
+              "pips": 2.1,
+              "aq_num": 2.1,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": []
+            },
+            {
+              "zone": "Prezone",
+              "time": "21:26:00",
+              "pips": -4,
+              "aq_num": -4,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": [
+                "cMCE"
+              ]
+            },
+            {
+              "zone": "Prezone",
+              "time": "00:06:00",
+              "pips": 4.1,
+              "aq_num": 4.1,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": []
+            },
+            {
+              "zone": "Prezone",
+              "time": "00:23:00",
+              "pips": 4.4,
+              "aq_num": 4.4,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": []
+            },
+            {
+              "zone": "Prezone",
+              "time": "00:40:00",
+              "pips": 0.8,
+              "aq_num": 0.8,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": []
+            },
+            {
+              "zone": "Postzone",
+              "time": "01:31:00",
+              "pips": 0,
+              "aq_num": 0,
+              "aq_type": "normal",
+              "action": "Action Close",
+              "glossary": [
+                "0sp",
+                "blue-nomal",
+                "cMCE"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "02:24:00",
+              "pips": 0,
+              "aq_num": null,
+              "aq_type": "AQH",
+              "action": "",
+              "glossary": [
+                "InV.nonP-1SP.AQH"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "02:24:00",
+              "pips": 0.8,
+              "aq_num": 0.8,
+              "aq_type": "AQH",
+              "action": "Action Close",
+              "glossary": [
+                "fail RTQ",
+                "InV.nonP-1SP.AQH",
+                "invalidRT"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "03:25:00",
+              "pips": 0,
+              "aq_num": 0,
+              "aq_type": "FSP",
+              "action": "Action Open",
+              "glossary": []
+            },
+            {
+              "zone": "Postzone",
+              "time": "03:27:00",
+              "pips": -1.2,
+              "aq_num": -1.2,
+              "aq_type": "FrA-1",
+              "action": "Action Close",
+              "glossary": [
+                "FrA"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "03:27:00",
+              "pips": 0,
+              "aq_num": 0,
+              "aq_type": "FSP",
+              "action": "Action Open",
+              "glossary": [
+                "FSP"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "03:30:00",
+              "pips": -6.3,
+              "aq_num": -6.3,
+              "aq_type": "FrA-2",
+              "action": "Action Close",
+              "glossary": [
+                "FHR.InV-1"
+              ]
+            },
+            {
+              "zone": "Postzone",
+              "time": "05:20:00",
+              "pips": 9.1,
+              "aq_num": 9.1,
+              "aq_type": "cMCE",
+              "action": "Action Close",
+              "glossary": [
+                "cMCE"
+              ]
+            }
+          ]
+        },
+        {
+          "pair": "poly-ethusd",
+          "status": "None",
+          "history": [
+            {
+              "zone": "Prezone",
+              "time": "21:42:00",
+              "pips": -4.3,
+              "aq_num": -4.3,
+              "aq_type": "preAQ",
+              "action": "Action Close",
+              "glossary": [
+                "cMCE"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

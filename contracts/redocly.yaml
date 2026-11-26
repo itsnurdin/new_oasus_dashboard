@@ -1,0 +1,10 @@
+# Redocly CLI config for contracts/openapi.yaml (CI: .github/workflows/contract.yml, local: make contract-lint).
+# The v1 paths mirror the current FastAPI exactly, so two recommended rules are relaxed with a reason:
+# - no-path-trailing-slash: GET /api/v1/sst/ has a trailing slash today; v1 parity keeps it.
+# - operation-4xx-response: several v1 routes return HTTP 200 success:false instead of a 4xx (B6); v2 fixes it.
+# security: [] at the root of openapi.yaml documents that v1 has no auth (decision D6 pending).
+extends:
+  - recommended
+rules:
+  no-path-trailing-slash: off
+  operation-4xx-response: warn
