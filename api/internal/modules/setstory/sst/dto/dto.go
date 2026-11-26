@@ -1,0 +1,96 @@
+// Package dto holds the Set Story v1 wire shapes and their mappers. Field order is the FastAPI dict order, so the
+// bodies stay byte-compatible: success first, then the count, then data.
+package dto
+
+import (
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/transport/response"
+)
+
+// ListQuery is the query of GET /api/v1/sst/.
+type ListQuery struct {
+	Zone       string `query:"zone" binding:"max=200" description:"Zone filter such as \"Zone 1\". As in v1, a row whose zone is empty matches every zone."`
+	DateFilter string `query:"date_filter" binding:"max=10" description:"Trading day D (YYYY-MM-DD): rows with timestamp in [D-1 17:00Z, D 17:00Z), named \"D-1 to D\"."`
+	Pair       string `query:"pair" binding:"max=200" description:"sst pair name such as fx-ethusd (amarkets charts are amarket-*)."`
+}
+
+// GroupQuery is the query of the grouped and winners views.
+type GroupQuery struct {
+	Zone       string `query:"zone" binding:"max=200" description:"Zone filter such as \"Zone 1\". As in v1, a row whose zone is empty matches every zone."`
+	DateFilter string `query:"date_filter" binding:"max=10" description:"Trading day D (YYYY-MM-DD): rows with timestamp in [D-1 17:00Z, D 17:00Z)."`
+}
+
+// RecordResponse is one sst row of the list view, every column of the table.
+type RecordResponse struct {
+	ID            int64           `json:"id"`
+	Timestamp     *string         `json:"timestamp"`
+	Date          *string         `json:"date"`
+	Pair          string          `json:"pair"`
+	StoryAction   *string         `json:"story_action"`
+	Type          *string         `json:"type"`
+	Zone          *string         `json:"zone"`
+	DetectionZone *string         `json:"detection_zone"`
+	Status        *string         `json:"status"`
+	Pips          *response.Float `json:"pips"`
+	AqNum         *response.Float `json:"aq_num"`
+	AqType        *string         `json:"aq_type"`
+	Action        *string         `json:"action"`
+	Glossary      []*string       `json:"glossary"`
+	CreatedAt     *string         `json:"created_at"`
+}
+
+// ListResponse is the body of GET /api/v1/sst/.
+type ListResponse struct {
+	Success bool             `json:"success"`
+	Count   int              `json:"count"`
+	Data    []RecordResponse `json:"data"`
+}
+
+// GroupedRecordResponse is one row inside a chart of the grouped view (no pair, zone or created_at).
+type GroupedRecordResponse struct {
+	ID            int64           `json:"id"`
+	Timestamp     *string         `json:"timestamp"`
+	Date          *string         `json:"date"`
+	StoryAction   *string         `json:"story_action"`
+	Type          *string         `json:"type"`
+	DetectionZone *string         `json:"detection_zone"`
+	Status        *string         `json:"status"`
+	Pips          *response.Float `json:"pips"`
+	AqNum         *response.Float `json:"aq_num"`
+	AqType        *string         `json:"aq_type"`
+	Action        *string         `json:"action"`
+	Glossary      []*string       `json:"glossary"`
+}
+
+// PairGroupResponse is one chart of the grouped view; status is its newest status that is not "None".
+type PairGroupResponse struct {
+	Pair    string                  `json:"pair"`
+	Zone    *string                 `json:"zone"`
+	Records []GroupedRecordResponse `json:"records"`
+	Status  string                  `json:"status"`
+	Count   int                     `json:"count"`
+}
+
+// GroupedResponse is the body of GET /api/v1/sst/grouped: always the six charts in gsheet order.
+type GroupedResponse struct {
+	Success    bool                `json:"success"`
+	PairsCount int                 `json:"pairs_count"`
+	Data       []PairGroupResponse `json:"data"`
+}
+
+// ZoneResponse is one zone and its row count.
+type ZoneResponse struct {
+	Zone  string `json:"zone"`
+	Count int64  `json:"count"`
+}
+
+// ZonesResponse is the body of GET /api/v1/sst/zones.
+type ZonesResponse struct {
+	Success bool           `json:"success"`
+	Zones   []ZoneResponse `json:"zones"`
+}
+
+// DatesResponse is the body of GET /api/v1/sst/dates: calendar dates (not trading days), newest first.
+type DatesResponse struct {
+	Success bool     `json:"success"`
+	Dates   []string `json:"dates"`
+}
