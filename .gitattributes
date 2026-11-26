@@ -1,0 +1,42 @@
+# Every text file is LF in the working tree, whatever core.autocrlf says on the machine.
+#
+# Why (reference repo, measured there): with core.autocrlf=true Windows checkouts get CRLF on disk while the blobs are
+# LF. gofmt then flags untouched Go files, a CRLF shebang makes a Linux container report "no such file or directory",
+# a CRLF .dockerignore silently stops matching, and sha256 manifests of fixtures stop matching. eol=lf removes the class.
+* text=auto eol=lf
+
+# Explicit for the files where CRLF breaks a tool.
+*.go           text eol=lf
+*.sh           text eol=lf
+*.mjs          text eol=lf
+*.ts           text eol=lf
+*.tsx          text eol=lf
+*.json         text eol=lf
+*.yaml         text eol=lf
+*.yml          text eol=lf
+*.md           text eol=lf
+*.sql          text eol=lf
+*.sha256       text eol=lf
+Dockerfile     text eol=lf
+Makefile       text eol=lf
+.dockerignore  text eol=lf
+contracts/fixtures/** text eol=lf
+
+# Binary.
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.webp  binary
+*.gif   binary
+*.ico   binary
+*.pdf   binary
+*.woff  binary
+*.woff2 binary
+*.ttf   binary
+*.otf   binary
+
+# Lockfiles and generated code: no textual diff noise in reviews.
+web/bun.lock                     linguist-generated=true
+api/go.sum                       linguist-generated=true
+web/src/types/generated/**       linguist-generated=true
+contracts/fixtures/**            linguist-generated=true -diff

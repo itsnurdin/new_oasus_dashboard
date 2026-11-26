@@ -1,0 +1,53 @@
+# pre-commit hooks (https://pre-commit.com). Install once per clone: `pre-commit install`.
+# Generic hooks are pinned by tag; web and api hooks are local and call the same commands as CI and the Makefile.
+default_install_hook_types: [pre-commit]
+exclude: ^(contracts/fixtures/|web/src/types/generated/|web/bun\.lock$|api/go\.sum$)
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: end-of-file-fixer
+      - id: fix-byte-order-marker
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: check-yaml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+      - id: detect-private-key
+  - repo: local
+    hooks:
+      - id: no-env-files
+        name: forbid committing .env files (R4)
+        entry: .env files must not be committed; commit .env.example or env.example only
+        language: fail
+        files: (^|/)\.env(\..+)?$
+        exclude: (^|/)\.env\.example$
+      - id: biome-web
+        name: biome check (web)
+        entry: bash -c 'cd web && bunx biome check --no-errors-on-unmatched ./src ./tests'
+        language: system
+        files: ^web/(src|tests)/
+        pass_filenames: false
+      - id: gofmt-api
+        name: gofmt (api)
+        entry: bash -c 'cd api && out="$(gofmt -l ./cmd/ ./internal/)"; test -z "$out" || { echo "$out"; exit 1; }'
+        language: system
+        files: ^api/.*\.go$
+        pass_filenames: false
+      - id: golangci-lint-api
+        name: golangci-lint (api, v2.15.0 as in Makefile)
+        entry: bash -c 'cd api && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...'
+        language: system
+        files: ^api/.*\.go$
+        pass_filenames: false
+        stages: [pre-push]
+      - id: verify-fixtures
+        name: verify contract fixtures
+        entry: node scripts/verify-fixtures.mjs
+        language: system
+        files: ^contracts/
+        pass_filenames: false

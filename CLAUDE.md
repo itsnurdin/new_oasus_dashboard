@@ -1,12 +1,90 @@
-# new_oasus_dashboard â€” CLAUDE.md
+# CLAUDE.md
 
-New OASUS dashboard (replaces `new_main_dashboard`). Workspace onboarding lives in the hub:
-`../new_main_crypto/docs/workspace/START-HERE.md` (read it first).
+New OASUS dashboard (`itsnurdin/new_oasus_dashboard`, branch `main`). It replaces `new_main_dashboard`.
 
-Rules for this repo:
-- Shared workspace rules apply: R16 (VM read-only), R4 (no secrets), R1 (no Claude attribution; push only with approval), R17
-  (no machine-specific absolute paths).
-- The reference repos (mars-frontend, mars-backend) are used ONLY for architecture, components, files, scripts, tech and
-  tooling. Do not copy their domain code, brand or secrets.
-- The UI follows a ciora.ai-inspired token set. Do not copy ciora.ai logos, copy or trademarks.
-- Until cutover, the live dashboard and the `sst` SQL migrations stay in `new_main_dashboard`.
+This file holds principles only. Write in short sentences, active voice, one instruction per sentence. Do not add a fact
+that the code, an ADR or a doc below already holds.
+
+## Workspace (read first, any PC)
+
+This repo is a sibling of the five OASUS repos in the workspace root (the parent folder; its path differs per PC). The
+workspace onboarding lives in the hub. Until this repo is registered in `../new_main_crypto/tools/workspace/repos.json`
+and receives the `docs/workspace/` mirror, import it from the sibling hub:
+
+@../new_main_crypto/docs/workspace/START-HERE.md
+
+| Topic | Single source |
+|---|---|
+| System overview, layering, request flow | [ARCHITECTURE.md](ARCHITECTURE.md) (holds no rule) |
+| Domain terms | [CONTEXT.md](CONTEXT.md). Use its exact terms |
+| Pages, users, journeys | [PRODUCT.md](PRODUCT.md) |
+| Tokens and component rules | [DESIGN.md](DESIGN.md), `.claude/rules/design-tokens.md` |
+| Definition of done | [CHECKLIST.md](CHECKLIST.md) |
+| Decisions | [docs/DECISIONS.md](docs/DECISIONS.md) (D1-D16), [docs/adr/](docs/adr/) (one decision per ADR) |
+| Phase status | [docs/PROGRESS.md](docs/PROGRESS.md) |
+| API contract | [contracts/openapi.yaml](contracts/openapi.yaml) (SSOT), golden fixtures `contracts/fixtures/v1/` |
+| Web rules / API rules | `.claude/rules/dashboard-web.md`, `.claude/rules/dashboard-api.md` |
+| How to add a page, service, endpoint, module | `.claude/skills/new-oasus-dashboard-patterns/SKILL.md` |
+
+## 1. Work rules
+
+1. **Think before you code.** Write your assumptions. If a request has two meanings, show both and ask.
+2. **Keep it simple.** Write the minimum code that solves the problem. No feature, option or abstraction nobody asked for.
+3. **Change only what you must.** Do not reformat adjacent code. Report dead code; remove only what your change made dead.
+4. **Prove it.** Turn each task into a check that passes or fails. For a bug, first write a test that fails (TDD).
+5. **Be objective.** Report a weakness as it is. Mark every claim you did not check as UNVERIFIED.
+
+## 2. OASUS hard rules (override everything else in this repo)
+
+- **R16 VM read-only.** Only HTTP GET, `docker ps/logs/inspect` and Postgres `SELECT` on the VM. Any write (compose up,
+  restart, file copy, SQL) needs the user's fresh, explicit "go" for that write. `deploy/scripts/*.sh` are run by the user
+  on the VM, never by Claude.
+- **R4 no secrets.** Never open `.env`, `.env.*` (except `*.env.example` / `env.example`), keys or credential files. Never
+  print a password. Code and docs name env variables only. Every secret has no default value.
+- **R1 no attribution.** No Claude co-author, trailer or `--author`. Commit inside this repo only. Push only after the
+  user's approval in the session.
+- **R7 no destructive operations.** No `docker compose down -v`, `DROP`, `TRUNCATE`, prune or `rm -rf` of data without
+  approval. The reference repo's "delete the database, do not migrate" culture does not apply here.
+- **R17 generic paths.** No drive letter, user name or machine folder in any file. Use paths relative to this repo
+  (`../new_main_crypto/...`) or env variables.
+- **Nothing hide.** Every `sst` record is rendered as its own row or sub-row. Never merge, collapse or drop records; an
+  empty chart still shows "No data". A record the UI cannot parse is shown raw with a marker.
+- **Context on every row.** Every row, label and diff names the chart (`peth`..`abtc`), the trading day ("7-8 Sep") and the
+  date + time in UTC.
+- **Tokens verbatim.** `story_action`, `status` and `glossary` text render exactly as stored. No CSS `uppercase`, no
+  `capitalize`, no rewriting of `#Set=N`, `#tSP-N`, `xPip`, `#dePrio`, `{tag}`.
+- **The API owns no table.** No migrations and no writes in `api/`. `forex.sst` changes only through the guarded SQL flow
+  in `new_main_dashboard/backend/migrations/`.
+
+## 3. Reference stack
+
+`mars-frontend` and `mars-backend` are the reference for architecture, folders, scripts, tooling and CI only. Never copy
+their domain code (buildings, assets, IAM, work orders, assistant, 3D, topology), brand values, registry hosts or secrets.
+A deviation from the reference is recorded in an ADR with the reason.
+
+## 4. Layout and ownership
+
+| Path | Owner rules |
+|---|---|
+| `web/` | Next.js app. `.claude/rules/dashboard-web.md`, `web/CLAUDE.md` when present |
+| `api/` | Go API. `.claude/rules/dashboard-api.md`, `api/CLAUDE.md` when present |
+| `contracts/` | Hand-written OpenAPI 3.1 + golden fixtures. A contract change lands before the code that implements it |
+| `deploy/` | Compose project `oasus-v2` and user-run scripts. Never executed by Claude against the VM |
+| `docs/` | ADRs, runbooks, PROGRESS, DECISIONS. Workspace-wide facts stay in the hub |
+
+## 5. Commands
+
+```bash
+make check            # web: biome + tsc; api: gofmt + vet + golangci-lint
+make test             # web: vitest; api: go test -race -cover
+make contract         # openapi lint + type generation, no diff allowed
+make fixtures-verify  # fixtures vs openapi.yaml (Sept 2026 sst total must be 891)
+```
+
+`make` may be missing on Windows. Read the Makefile recipe and run the command by hand. Go tests on Windows run in the
+`golang` container (`make test-api-docker`) because Smart App Control can block self-built test binaries.
+
+## 6. A good change
+
+A change is done only when every item of [CHECKLIST.md](CHECKLIST.md) that applies is true. If one item is false, do not
+write "done"; write what is missing.
