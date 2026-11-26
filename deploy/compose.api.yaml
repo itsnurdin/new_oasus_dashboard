@@ -1,0 +1,59 @@
+# api overlay for compose project `oasus-v2` (phase P5). USER-RUN ONLY on the VM (R16).
+# Use with COMPOSE_FILE=compose.yaml:compose.api.yaml in deploy/.env. The api publishes NO host port: only `web`
+# reaches it on the internal network (ADR 0003). It owns no table and runs SELECTs only (ADR 0004).
+services:
+  api:
+    build:
+      context: ../api
+      dockerfile: docker/Dockerfile
+      target: production
+    image: oasus-api:${OASUS_RELEASE_TAG:?set OASUS_RELEASE_TAG}
+    restart: unless-stopped
+    environment:
+      OASUS_ENVIRONMENT: production
+      OASUS_HTTP__PORT: "8080"
+      OASUS_HTTP__TRUSTED_PROXIES: ${OASUS_HTTP__TRUSTED_PROXIES:-}
+      OASUS_LOG__LEVEL: ${OASUS_LOG__LEVEL:-info}
+      OASUS_POSTGRES__HOST: ${OASUS_POSTGRES__HOST:?set OASUS_POSTGRES__HOST (container name on the DB network, not the public IP)}
+      OASUS_POSTGRES__PORT: ${OASUS_POSTGRES__PORT:-5432}
+      OASUS_POSTGRES__NAME: ${OASUS_POSTGRES__NAME:?set OASUS_POSTGRES__NAME}
+      OASUS_POSTGRES__USER: ${OASUS_POSTGRES__USER:?set OASUS_POSTGRES__USER (SELECT-only role, D13)}
+      OASUS_POSTGRES__PASSWORD: ${OASUS_POSTGRES__PASSWORD:?set OASUS_POSTGRES__PASSWORD in deploy/.env on the VM only}
+      OASUS_POSTGRES__SCHEMA: ${OASUS_POSTGRES__SCHEMA:-forex}
+      OASUS_POSTGRES__SSLMODE: ${OASUS_POSTGRES__SSLMODE:-prefer}
+      OASUS_PIPELINE__ROWS_DIR: /data/rows
+      OASUS_PIPELINE__ALL_COLUMNS: ${OASUS_PIPELINE__ALL_COLUMNS:-false}
+      OASUS_RATELIMIT__GLOBAL_PER_MIN: ${OASUS_RATELIMIT__GLOBAL_PER_MIN:-600}
+    volumes:
+      - type: bind
+        source: ${OASUS_ROWS_DIR:?set OASUS_ROWS_DIR (host folder with the six *_V5_maincrypto.csv files)}
+        target: /data/rows
+        read_only: true
+    # Healthcheck comes from the image (static healthcheck binary dialing 127.0.0.1).
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - internal
+      - db
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  web:
+    depends_on:
+      api:
+        condition: service_healthy
+
+networks:
+  # The network of postgres_container (name UNVERIFIED: read-only `docker network ls` /
+  # `docker inspect postgres_container` first). Replaces today's DB access over the public IP.
+  db:
+    external: true
+    name: ${OASUS_DB_NETWORK:?set OASUS_DB_NETWORK}
