@@ -1,0 +1,632 @@
+{
+  "success": true,
+  "pairs_count": 6,
+  "data": [
+    {
+      "pair": "poly-ethusd",
+      "zone": "Zone 1",
+      "records": [
+        {
+          "id": 33,
+          "timestamp": "2025-05-02T21:42:00+00:00",
+          "date": "2025-05-02",
+          "story_action": "general-preMCE",
+          "type": "preAQ",
+          "detection_zone": "Prezone",
+          "status": "None",
+          "pips": -4.3,
+          "aq_num": -4.3,
+          "aq_type": "preAQ",
+          "action": "Action Close",
+          "glossary": [
+            "cMCE"
+          ]
+        }
+      ],
+      "status": "None",
+      "count": 1
+    },
+    {
+      "pair": "poly-btcusd",
+      "zone": "Zone 1",
+      "records": [
+        {
+          "id": 46,
+          "timestamp": "2025-05-03T05:20:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "1.SP cMCE",
+          "type": "cMCE",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": 9.1,
+          "aq_num": 9.1,
+          "aq_type": "cMCE",
+          "action": "Action Close",
+          "glossary": [
+            "cMCE"
+          ]
+        },
+        {
+          "id": 45,
+          "timestamp": "2025-05-03T03:30:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "InV FrA2-nMR AC",
+          "type": "FrA-2",
+          "detection_zone": "Postzone",
+          "status": "InV MaxCap +6.3p dePrio #1 iSP-currChart",
+          "pips": -6.3,
+          "aq_num": -6.3,
+          "aq_type": "FrA-2",
+          "action": "Action Close",
+          "glossary": [
+            "FHR.InV-1"
+          ]
+        },
+        {
+          "id": 44,
+          "timestamp": "2025-05-03T03:27:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "InV FrA2-nMR AO",
+          "type": "FSP",
+          "detection_zone": "Postzone",
+          "status": "iWinner-1",
+          "pips": 0,
+          "aq_num": 0,
+          "aq_type": "FSP",
+          "action": "Action Open",
+          "glossary": [
+            "FSP"
+          ]
+        },
+        {
+          "id": 43,
+          "timestamp": "2025-05-03T03:27:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "InV FrA1-nMR AC",
+          "type": "FrA-1",
+          "detection_zone": "Postzone",
+          "status": "InV MaxCap +1.2p",
+          "pips": -1.2,
+          "aq_num": -1.2,
+          "aq_type": "FrA-1",
+          "action": "Action Close",
+          "glossary": [
+            "FrA"
+          ]
+        },
+        {
+          "id": 42,
+          "timestamp": "2025-05-03T03:25:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "InV FrA1-nMR AO",
+          "type": "FSP",
+          "detection_zone": "Postzone",
+          "status": "iWinner-1",
+          "pips": 0,
+          "aq_num": 0,
+          "aq_type": "FSP",
+          "action": "Action Open",
+          "glossary": []
+        },
+        {
+          "id": 41,
+          "timestamp": "2025-05-03T02:24:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "Inversion nonP-1.SP",
+          "type": "AQH",
+          "detection_zone": "Postzone",
+          "status": "pass Inversion Qualifers",
+          "pips": null,
+          "aq_num": null,
+          "aq_type": "AQH",
+          "action": "",
+          "glossary": [
+            "InV.nonP-1SP.AQH"
+          ]
+        },
+        {
+          "id": 40,
+          "timestamp": "2025-05-03T02:24:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "nonPersonal-1.SP AQH xPip",
+          "type": "AQH",
+          "detection_zone": "Postzone",
+          "status": "turn #1 iSP-currChart",
+          "pips": 0.8,
+          "aq_num": 0.8,
+          "aq_type": "AQH",
+          "action": "Action Close",
+          "glossary": [
+            "fail RTQ",
+            "InV.nonP-1SP.AQH",
+            "invalidRT"
+          ]
+        },
+        {
+          "id": 39,
+          "timestamp": "2025-05-03T01:31:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "0.SP Blue MCE",
+          "type": "normal",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": 0,
+          "aq_num": 0,
+          "aq_type": "normal",
+          "action": "Action Close",
+          "glossary": [
+            "0sp",
+            "blue-nomal",
+            "cMCE"
+          ]
+        },
+        {
+          "id": 38,
+          "timestamp": "2025-05-03T00:40:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "preAQ",
+          "type": "preAQ",
+          "detection_zone": "Prezone",
+          "status": "None",
+          "pips": 0.8,
+          "aq_num": 0.8,
+          "aq_type": "preAQ",
+          "action": "Action Close",
+          "glossary": []
+        },
+        {
+          "id": 37,
+          "timestamp": "2025-05-03T00:23:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "preAQ",
+          "type": "preAQ",
+          "detection_zone": "Prezone",
+          "status": "None",
+          "pips": 4.4,
+          "aq_num": 4.4,
+          "aq_type": "preAQ",
+          "action": "Action Close",
+          "glossary": []
+        },
+        {
+          "id": 36,
+          "timestamp": "2025-05-03T00:06:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "preAQ",
+          "type": "preAQ",
+          "detection_zone": "Prezone",
+          "status": "None",
+          "pips": 4.1,
+          "aq_num": 4.1,
+          "aq_type": "preAQ",
+          "action": "Action Close",
+          "glossary": []
+        },
+        {
+          "id": 35,
+          "timestamp": "2025-05-02T21:26:00+00:00",
+          "date": "2025-05-02",
+          "story_action": "general-preMCE",
+          "type": "preAQ",
+          "detection_zone": "Prezone",
+          "status": "None",
+          "pips": -4,
+          "aq_num": -4,
+          "aq_type": "preAQ",
+          "action": "Action Close",
+          "glossary": [
+            "cMCE"
+          ]
+        },
+        {
+          "id": 34,
+          "timestamp": "2025-05-02T20:55:00+00:00",
+          "date": "2025-05-02",
+          "story_action": "preAQ",
+          "type": "preAQ",
+          "detection_zone": "Prezone",
+          "status": "None",
+          "pips": 2.1,
+          "aq_num": 2.1,
+          "aq_type": "preAQ",
+          "action": "Action Close",
+          "glossary": []
+        }
+      ],
+      "status": "InV MaxCap +6.3p dePrio #1 iSP-currChart",
+      "count": 13
+    },
+    {
+      "pair": "fx-ethusd",
+      "zone": "Zone 1",
+      "records": [
+        {
+          "id": 53,
+          "timestamp": "2025-05-03T13:42:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "1.SP cMCE",
+          "type": "postAQ",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": 0,
+          "aq_num": 0,
+          "aq_type": "postAQ",
+          "action": "Action Close",
+          "glossary": [
+            "cMCE"
+          ]
+        },
+        {
+          "id": 52,
+          "timestamp": "2025-05-03T01:39:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "Blue vGVA xPip",
+          "type": "Blue",
+          "detection_zone": "Postzone",
+          "status": "fail btSP turn iSO-eGVA anoChart",
+          "pips": 3.8,
+          "aq_num": 3.8,
+          "aq_type": "vGVA",
+          "action": "Action Close",
+          "glossary": [
+            "vGVA.btSP-01",
+            "vGVA.btSP-4a"
+          ]
+        },
+        {
+          "id": 51,
+          "timestamp": "2025-05-02T22:35:00+00:00",
+          "date": "2025-05-02",
+          "story_action": "general-preMCE",
+          "type": "preMCE",
+          "detection_zone": "Prezone",
+          "status": "None",
+          "pips": null,
+          "aq_num": null,
+          "aq_type": "preMCE",
+          "action": "",
+          "glossary": [
+            "cMCE"
+          ]
+        },
+        {
+          "id": 50,
+          "timestamp": "2025-05-02T22:35:00+00:00",
+          "date": "2025-05-02",
+          "story_action": "preAQ",
+          "type": "preAQ",
+          "detection_zone": "Prezone",
+          "status": "None",
+          "pips": 3.3,
+          "aq_num": 3.3,
+          "aq_type": "preAQ",
+          "action": "Action Close",
+          "glossary": [
+            "cMCE"
+          ]
+        },
+        {
+          "id": 49,
+          "timestamp": "2025-05-02T19:55:00+00:00",
+          "date": "2025-05-02",
+          "story_action": "general-preMCE",
+          "type": "preMCE",
+          "detection_zone": "Prezone",
+          "status": "None",
+          "pips": null,
+          "aq_num": null,
+          "aq_type": "preMCE",
+          "action": "",
+          "glossary": [
+            "cMCE"
+          ]
+        },
+        {
+          "id": 48,
+          "timestamp": "2025-05-02T19:55:00+00:00",
+          "date": "2025-05-02",
+          "story_action": "preAQ",
+          "type": "preAQ",
+          "detection_zone": "Prezone",
+          "status": "None",
+          "pips": 1.8,
+          "aq_num": 1.8,
+          "aq_type": "preAQ",
+          "action": "Action Close",
+          "glossary": [
+            "cMCE"
+          ]
+        },
+        {
+          "id": 47,
+          "timestamp": "2025-05-02T19:03:00+00:00",
+          "date": "2025-05-02",
+          "story_action": "preAQ",
+          "type": "preAQ",
+          "detection_zone": "Prezone",
+          "status": "None",
+          "pips": 1,
+          "aq_num": 1,
+          "aq_type": "preAQ",
+          "action": "Action Close",
+          "glossary": []
+        }
+      ],
+      "status": "fail btSP turn iSO-eGVA anoChart",
+      "count": 7
+    },
+    {
+      "pair": "fx-btcusd",
+      "zone": "Zone 1",
+      "records": [
+        {
+          "id": 57,
+          "timestamp": "2025-05-03T03:23:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "1.SP cMCE",
+          "type": "postAQ",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": -11.4,
+          "aq_num": -11.4,
+          "aq_type": "postAQ",
+          "action": "Action Close",
+          "glossary": [
+            "cMCE"
+          ]
+        },
+        {
+          "id": 56,
+          "timestamp": "2025-05-03T02:14:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "no FrA1 cMCE",
+          "type": "FrA-1",
+          "detection_zone": "Postzone",
+          "status": "dePrio #2 iSP-cC",
+          "pips": 17.6,
+          "aq_num": 17.6,
+          "aq_type": "FrA-1",
+          "action": "Action Close",
+          "glossary": [
+            "cMCE"
+          ]
+        },
+        {
+          "id": 55,
+          "timestamp": "2025-05-03T02:14:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "pink vGVA xPip ~ AO @00:40",
+          "type": "pink",
+          "detection_zone": "Postzone",
+          "status": "pass btSP turn ShadowVoid #2 iSP-currChart",
+          "pips": 17.6,
+          "aq_num": 17.6,
+          "aq_type": "vGVA",
+          "action": "Action Close",
+          "glossary": [
+            "ShadowVoid",
+            "vGVA.atSP-3.1"
+          ]
+        },
+        {
+          "id": 54,
+          "timestamp": "2025-05-02T21:32:00+00:00",
+          "date": "2025-05-02",
+          "story_action": "general-preMCE",
+          "type": "preMCE",
+          "detection_zone": "Prezone",
+          "status": "None",
+          "pips": -11.3,
+          "aq_num": -11.3,
+          "aq_type": "preAQ",
+          "action": "Action Close",
+          "glossary": [
+            "cMCE"
+          ]
+        }
+      ],
+      "status": "dePrio #2 iSP-cC",
+      "count": 4
+    },
+    {
+      "pair": "amarket-ethusd",
+      "zone": "Zone 1",
+      "records": [
+        {
+          "id": 69,
+          "timestamp": "2025-05-03T07:34:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "InV FrA1-nMR AC",
+          "type": "FrA-1",
+          "detection_zone": "Postzone",
+          "status": "InV MaxCap +8.1 dePrio #1 iSP-cC",
+          "pips": -8.1,
+          "aq_num": -8.1,
+          "aq_type": "FrA-1",
+          "action": "Action Close",
+          "glossary": [
+            "FHR.InV-1"
+          ]
+        },
+        {
+          "id": 68,
+          "timestamp": "2025-05-03T06:53:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "InV FrA1-nMR AO",
+          "type": "FSP",
+          "detection_zone": "Postzone",
+          "status": "iWinner-2",
+          "pips": null,
+          "aq_num": null,
+          "aq_type": "FSP",
+          "action": "Action Open",
+          "glossary": []
+        },
+        {
+          "id": 67,
+          "timestamp": "2025-05-03T06:18:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "Inversion PoffPost AQH",
+          "type": "AQH",
+          "detection_zone": "Postzone",
+          "status": "pass Inversion Qual turn #2 iSP-cC",
+          "pips": null,
+          "aq_num": null,
+          "aq_type": "PoffPostAQH",
+          "action": "",
+          "glossary": [
+            "InV.p-offPost.AQH"
+          ]
+        },
+        {
+          "id": 66,
+          "timestamp": "2025-05-03T06:18:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "PoffPost AQH xPip",
+          "type": "AQH",
+          "detection_zone": "Postzone",
+          "status": "fail RTQ",
+          "pips": 6.4,
+          "aq_num": 6.4,
+          "aq_type": "PoffPostAQH",
+          "action": "Action Close",
+          "glossary": [
+            "p-offPost.RTQ-2",
+            "InV.p-offPost.AQH",
+            "invalidRT"
+          ]
+        },
+        {
+          "id": 65,
+          "timestamp": "2025-05-03T03:23:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "#1-postMCE",
+          "type": "postMCE",
+          "detection_zone": "Postzone",
+          "status": "eGVA",
+          "pips": -11.4,
+          "aq_num": -11.4,
+          "aq_type": "postMCE",
+          "action": "Action Close",
+          "glossary": []
+        },
+        {
+          "id": 64,
+          "timestamp": "2025-05-02T22:19:00+00:00",
+          "date": "2025-05-02",
+          "story_action": "#1-preMCE",
+          "type": "preMCE",
+          "detection_zone": "Prezone",
+          "status": "eGVA",
+          "pips": null,
+          "aq_num": null,
+          "aq_type": "preMCE",
+          "action": "",
+          "glossary": [
+            "eGVA",
+            "cMCE"
+          ]
+        },
+        {
+          "id": 63,
+          "timestamp": "2025-05-02T22:19:00+00:00",
+          "date": "2025-05-02",
+          "story_action": "preAQ",
+          "type": "preAQ",
+          "detection_zone": "Prezone",
+          "status": "turn eGVA #1 tSP-cC",
+          "pips": 15.5,
+          "aq_num": 15.5,
+          "aq_type": "preAQ",
+          "action": "Action Close",
+          "glossary": [
+            "eGVA",
+            "cMCE"
+          ]
+        },
+        {
+          "id": 62,
+          "timestamp": "2025-05-02T21:45:00+00:00",
+          "date": "2025-05-02",
+          "story_action": "preAQ",
+          "type": "preAQ",
+          "detection_zone": "Prezone",
+          "status": "None",
+          "pips": 1.9,
+          "aq_num": 1.9,
+          "aq_type": "preAQ",
+          "action": "",
+          "glossary": []
+        }
+      ],
+      "status": "InV MaxCap +8.1 dePrio #1 iSP-cC",
+      "count": 8
+    },
+    {
+      "pair": "amarket-btcusd",
+      "zone": "Zone 1",
+      "records": [
+        {
+          "id": 61,
+          "timestamp": "2025-05-03T05:49:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "0.SP Blue MCE",
+          "type": "Blue",
+          "detection_zone": "Prezone",
+          "status": "None",
+          "pips": 4.5,
+          "aq_num": 4.5,
+          "aq_type": "normal",
+          "action": "Action Close",
+          "glossary": [
+            "cMCE"
+          ]
+        },
+        {
+          "id": 60,
+          "timestamp": "2025-05-03T01:39:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "RT ShadowBlue VA1",
+          "type": "ShadowBlue",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": 3.5,
+          "aq_num": 3.5,
+          "aq_type": "normal",
+          "action": "Action Close",
+          "glossary": []
+        },
+        {
+          "id": 59,
+          "timestamp": "2025-05-03T00:54:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "preAQ",
+          "type": "preAQ",
+          "detection_zone": "Prezone",
+          "status": "None",
+          "pips": 1.5,
+          "aq_num": 1.5,
+          "aq_type": "preAQ",
+          "action": "Action Close",
+          "glossary": []
+        },
+        {
+          "id": 58,
+          "timestamp": "2025-05-03T00:10:00+00:00",
+          "date": "2025-05-03",
+          "story_action": "preAQ",
+          "type": "preAQ",
+          "detection_zone": "Prezone",
+          "status": "None",
+          "pips": 1.4,
+          "aq_num": 1.4,
+          "aq_type": "preAQ",
+          "action": "Action Close",
+          "glossary": []
+        }
+      ],
+      "status": "None",
+      "count": 4
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "success": true,
+  "pairs_count": 6,
+  "data": [
+    {
+      "pair": "poly-ethusd",
+      "zone": "Zone 1",
+      "records": [],
+      "status": "None",
+      "count": 0
+    },
+    {
+      "pair": "poly-btcusd",
+      "zone": "Zone 1",
+      "records": [],
+      "status": "None",
+      "count": 0
+    },
+    {
+      "pair": "fx-ethusd",
+      "zone": "Zone 1",
+      "records": [],
+      "status": "None",
+      "count": 0
+    },
+    {
+      "pair": "fx-btcusd",
+      "zone": "Zone 1",
+      "records": [],
+      "status": "None",
+      "count": 0
+    },
+    {
+      "pair": "amarket-ethusd",
+      "zone": "Zone 1",
+      "records": [],
+      "status": "None",
+      "count": 0
+    },
+    {
+      "pair": "amarket-btcusd",
+      "zone": "Zone 1",
+      "records": [],
+      "status": "None",
+      "count": 0
+    }
+  ]
+}

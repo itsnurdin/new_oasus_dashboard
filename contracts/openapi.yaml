@@ -1,0 +1,1155 @@
+openapi: "3.1.0"
+info:
+  title: "OASUS Dashboard API"
+  version: "1.0.0"
+  summary: "Read-only API behind the OASUS dashboard."
+  description: "Hand-written SSOT contract. The v1 paths describe the current FastAPI exactly (shapes captured read-only in contracts/fixtures/v1, 2026-11-26). The Go API must reproduce every v1 200 body (semantic JSON equality). Paths marked x-status planned are v2 additions implemented only by the Go API. Written in a YAML subset (block maps and lists, flow lists, quoted strings) so scripts/verify-fixtures.mjs can parse it without dependencies."
+  license:
+    name: "Proprietary"
+    identifier: "LicenseRef-Proprietary"
+security: []
+servers:
+  - url: "/"
+    description: "Same origin. The browser calls the web BFF under /api; the BFF forwards to FRONTEND_OASUS_API_URL."
+tags:
+  - name: "system"
+    description: "Root info and health."
+  - name: "sst"
+    description: "Set Story table forex.sst (Crypto Set Story page)."
+  - name: "market"
+    description: "Live *_result tables (crypto, forex, crypto-test, pair history)."
+  - name: "pipeline"
+    description: "System B pipeline CSVs (Pipeline Data page). No database."
+  - name: "sst-v2"
+    description: "Planned v2 Set Story endpoints (Go API only)."
+paths:
+  "/":
+    get:
+      operationId: "getRoot"
+      tags: ["system"]
+      summary: "Static API info."
+      responses:
+        "200":
+          description: "API info."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RootInfo"
+  "/health":
+    get:
+      operationId: "getHealth"
+      tags: ["system"]
+      summary: "Liveness plus database and cache probe (FastAPI). Go adds /ready."
+      description: "Deliberate difference: the Go API answers liveness only, data.status = ok (schema ProbeStatus), and never probes a store here; readiness moved to /ready. The schema below is the FastAPI body captured in the fixtures."
+      responses:
+        "200":
+          description: "Healthy or degraded."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        "503":
+          description: "Probe raised an exception."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthUnhealthy"
+  "/ready":
+    get:
+      operationId: "getReady"
+      tags: ["system"]
+      x-status: "planned"
+      summary: "Readiness (Go API only): every backing store answers a ping within 3 s."
+      description: "The failing store is named in the server log, never in the body."
+      responses:
+        "200":
+          description: "Ready."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProbeStatus"
+        "503":
+          $ref: "#/components/responses/Problem"
+  "/api/v1/sst/":
+    get:
+      operationId: "listSst"
+      tags: ["sst"]
+      summary: "SST rows, ORDER BY timestamp DESC, id DESC."
+      description: "date_filter=D selects the trading day [D-1 17:00Z, D 17:00Z). zone also matches rows with zone '' (id 55 leak, kept for v1 parity). Note the trailing slash. A malformed date answers HTTP 200 with success false."
+      parameters:
+        - $ref: "#/components/parameters/Zone"
+        - $ref: "#/components/parameters/DateFilter"
+        - name: "pair"
+          in: "query"
+          required: false
+          description: "Exact sst pair name, e.g. fx-ethusd."
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "Rows, or a success false envelope."
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/SstListOk"
+                  - $ref: "#/components/schemas/SstDataFailure"
+  "/api/v1/sst/grouped":
+    get:
+      operationId: "listSstGrouped"
+      tags: ["sst"]
+      summary: "SST rows grouped by chart; always 6 entries in gsheet order."
+      description: "Order peth, pbtc, fxeth, fxbtc, aeth, abtc (sst names poly-ethusd .. amarket-btcusd). An empty chart is {records [], count 0, status None}. Pair status = status of the latest record whose status is not None. Records are timestamp DESC, id DESC."
+      parameters:
+        - $ref: "#/components/parameters/Zone"
+        - $ref: "#/components/parameters/DateFilter"
+      responses:
+        "200":
+          description: "Grouped rows, or a success false envelope."
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/SstGroupedOk"
+                  - $ref: "#/components/schemas/SstDataFailure"
+  "/api/v1/sst/winners":
+    get:
+      operationId: "listSstWinners"
+      tags: ["sst"]
+      summary: "Legacy Type 1 winners view (status LIKE Winner or in eGVA, isoeGVA)."
+      description: "Matches no Sept 2026 row (current status tokens differ); only two May 2025 rows match without a filter. Decision D8 decides its future."
+      parameters:
+        - $ref: "#/components/parameters/Zone"
+        - $ref: "#/components/parameters/DateFilter"
+      responses:
+        "200":
+          description: "Winners, or a success false envelope."
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/SstWinnersOk"
+                  - $ref: "#/components/schemas/SstDataFailure"
+  "/api/v1/sst/zones":
+    get:
+      operationId: "listSstZones"
+      tags: ["sst"]
+      summary: "Zones with row counts (zone '' excluded), ORDER BY zone."
+      responses:
+        "200":
+          description: "Zones, or a success false envelope."
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/SstZonesOk"
+                  - $ref: "#/components/schemas/SstZonesFailure"
+  "/api/v1/sst/dates":
+    get:
+      operationId: "listSstDates"
+      tags: ["sst"]
+      summary: "Distinct calendar dates of sst.date, DESC (not trading days)."
+      responses:
+        "200":
+          description: "Dates, or a success false envelope."
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/SstDatesOk"
+                  - $ref: "#/components/schemas/SstDatesFailure"
+  "/api/v1/pairs/list":
+    get:
+      operationId: "listPairs"
+      tags: ["market"]
+      summary: "Static list of history pair names."
+      responses:
+        "200":
+          description: "Pair names."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PairList"
+  "/api/v1/pairs/{pair_name}/history":
+    get:
+      operationId: "getPairHistory"
+      tags: ["market"]
+      summary: "Latest rows of one *_result table, ORDER BY time DESC."
+      parameters:
+        - name: "pair_name"
+          in: "path"
+          required: true
+          description: "History pair name (amarkets-*, not amarket-*). Case-insensitive."
+          schema:
+            $ref: "#/components/schemas/HistoryPair"
+        - name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 1000
+            default: 100
+      responses:
+        "200":
+          description: "History rows."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PairHistory"
+        "400":
+          description: "Unknown pair or database error (detail carries the raw text)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FastApiError"
+        "422":
+          $ref: "#/components/responses/FastApiValidation"
+  "/api/v1/crypto/{timezone}":
+    get:
+      operationId: "getCryptoSnapshot"
+      tags: ["market"]
+      summary: "Last 100 rows of each crypto *_result table. No frontend consumer (D9)."
+      parameters:
+        - $ref: "#/components/parameters/Timezone"
+      responses:
+        "200":
+          description: "Snapshot."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CryptoSnapshot"
+        "400":
+          $ref: "#/components/responses/FastApiBadRequest"
+        "500":
+          $ref: "#/components/responses/FastApiServerError"
+  "/api/v1/forex/{timezone}":
+    get:
+      operationId: "getForexSnapshot"
+      tags: ["market"]
+      summary: "Last 100 rows of each forex *_result table. No frontend consumer (D9)."
+      parameters:
+        - $ref: "#/components/parameters/Timezone"
+      responses:
+        "200":
+          description: "Snapshot."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForexSnapshot"
+        "400":
+          $ref: "#/components/responses/FastApiBadRequest"
+        "500":
+          $ref: "#/components/responses/FastApiServerError"
+  "/api/v1/crypto-test/{timezone}":
+    get:
+      operationId: "getCryptoTestSnapshot"
+      tags: ["market"]
+      summary: "Forex tables exposed under crypto keys (Crypto Test page)."
+      description: "mexico and rio currently return empty arrays (data side)."
+      parameters:
+        - $ref: "#/components/parameters/Timezone"
+      responses:
+        "200":
+          description: "Snapshot."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CryptoSnapshot"
+        "400":
+          $ref: "#/components/responses/FastApiBadRequest"
+        "500":
+          $ref: "#/components/responses/FastApiServerError"
+  "/api/v1/pipeline/all":
+    get:
+      operationId: "listPipelineAll"
+      tags: ["pipeline"]
+      summary: "Pipeline CSV rows of all 6 charts."
+      description: "date_from/date_to compare as strings against time[:10]. Each chart is sorted by time ASC, then capped at limit."
+      parameters:
+        - $ref: "#/components/parameters/DateFrom"
+        - $ref: "#/components/parameters/DateTo"
+        - $ref: "#/components/parameters/PipelineLimit"
+      responses:
+        "200":
+          description: "Rows per chart."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PipelineAll"
+        "422":
+          $ref: "#/components/responses/FastApiValidation"
+  "/api/v1/pipeline/{pair}":
+    get:
+      operationId: "listPipelinePair"
+      tags: ["pipeline"]
+      summary: "Pipeline CSV rows of one chart."
+      parameters:
+        - name: "pair"
+          in: "path"
+          required: true
+          schema:
+            $ref: "#/components/schemas/ChartId"
+        - $ref: "#/components/parameters/DateFrom"
+        - $ref: "#/components/parameters/DateTo"
+        - $ref: "#/components/parameters/PipelineLimit"
+      responses:
+        "200":
+          description: "Rows of one chart."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PipelinePair"
+        "404":
+          description: "Unknown chart."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FastApiError"
+        "422":
+          $ref: "#/components/responses/FastApiValidation"
+  "/api/v2/sst/trading-days":
+    get:
+      operationId: "listSstTradingDays"
+      tags: ["sst-v2"]
+      x-status: "planned"
+      summary: "Trading days that hold sst rows, derived from timestamps (not sst.date)."
+      responses:
+        "200":
+          description: "Trading days, newest first."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradingDayList"
+        "503":
+          $ref: "#/components/responses/Problem"
+  "/api/v2/sst/day/{day}":
+    get:
+      operationId: "getSstDay"
+      tags: ["sst-v2"]
+      x-status: "planned"
+      summary: "One trading day grouped by chart, with tradingDay and zoneOfDay per row."
+      description: "Excludes zone '' (D10). Records are timestamp ASC, id ASC. Every record is returned; nothing is merged."
+      parameters:
+        - name: "day"
+          in: "path"
+          required: true
+          description: "D of the trading day [D-1 17:00Z, D 17:00Z)."
+          schema:
+            type: "string"
+            format: "date"
+        - $ref: "#/components/parameters/Zone"
+      responses:
+        "200":
+          description: "Grouped day."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SstDayV2"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+  "/api/v2/sst/zones":
+    get:
+      operationId: "listSstZonesV2"
+      tags: ["sst-v2"]
+      x-status: "planned"
+      summary: "Zones with counts, optionally for one trading day."
+      parameters:
+        - name: "day"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date"
+      responses:
+        "200":
+          description: "Zones."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZoneListV2"
+        "422":
+          $ref: "#/components/responses/Problem"
+components:
+  parameters:
+    Zone:
+      name: "zone"
+      in: "query"
+      required: false
+      description: "Zone name, e.g. Zone 1."
+      schema:
+        type: "string"
+    DateFilter:
+      name: "date_filter"
+      in: "query"
+      required: false
+      description: "YYYY-MM-DD = D of the trading day [D-1 17:00Z, D 17:00Z). Not validated by FastAPI."
+      schema:
+        type: "string"
+        examples: ["2026-09-08"]
+    Timezone:
+      name: "timezone"
+      in: "path"
+      required: true
+      description: "Display timezone; selects the table suffix (rio _utcmin3, mexico _utcmin6). Case-insensitive."
+      schema:
+        type: "string"
+        enum: ["newyork", "mexico", "rio"]
+    DateFrom:
+      name: "date_from"
+      in: "query"
+      required: false
+      schema:
+        type: "string"
+        examples: ["2026-09-01"]
+    DateTo:
+      name: "date_to"
+      in: "query"
+      required: false
+      schema:
+        type: "string"
+        examples: ["2026-09-30"]
+    PipelineLimit:
+      name: "limit"
+      in: "query"
+      required: false
+      schema:
+        type: "integer"
+        minimum: 1
+        maximum: 5000
+        default: 500
+  responses:
+    FastApiBadRequest:
+      description: "Invalid timezone."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/FastApiError"
+    FastApiServerError:
+      description: "Database error; detail carries the raw exception text (B6)."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/FastApiError"
+    FastApiValidation:
+      description: "FastAPI query validation error."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/FastApiValidationError"
+    Problem:
+      description: "RFC 9457 problem (v2 only)."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    RootInfo:
+      type: "object"
+      required: ["message", "version", "docs", "health"]
+      properties:
+        message:
+          type: "string"
+        version:
+          type: "string"
+        docs:
+          type: "string"
+        health:
+          type: "string"
+    Health:
+      type: "object"
+      required: ["status", "database", "redis", "websocket_connections"]
+      properties:
+        status:
+          type: "string"
+          enum: ["healthy", "degraded"]
+        database:
+          type: "string"
+          enum: ["connected", "disconnected"]
+        redis:
+          type: "string"
+          enum: ["connected", "disconnected"]
+        websocket_connections:
+          type: "integer"
+          minimum: 0
+    ProbeStatus:
+      type: "object"
+      description: "Go probe body: {data:{status}} with status ok (/health) or ready (/ready)."
+      required: ["data"]
+      properties:
+        data:
+          type: "object"
+          required: ["status"]
+          properties:
+            status:
+              type: "string"
+              enum: ["ok", "ready"]
+    HealthUnhealthy:
+      type: "object"
+      required: ["status", "error"]
+      properties:
+        status:
+          const: "unhealthy"
+        error:
+          type: "string"
+    FastApiError:
+      type: "object"
+      required: ["detail"]
+      properties:
+        detail:
+          type: "string"
+    FastApiValidationError:
+      type: "object"
+      required: ["detail"]
+      properties:
+        detail:
+          type: "array"
+          items:
+            type: "object"
+            required: ["type", "loc", "msg"]
+            properties:
+              type:
+                type: "string"
+              loc:
+                type: "array"
+                items:
+                  type: ["string", "integer"]
+              msg:
+                type: "string"
+    ChartId:
+      type: "string"
+      description: "Chart id, fixed display order peth, pbtc, fxeth, fxbtc, aeth, abtc. Pipeline keys use this order aeth, abtc, peth, pbtc, fxeth, fxbtc."
+      enum: ["peth", "pbtc", "fxeth", "fxbtc", "aeth", "abtc"]
+    SstPair:
+      type: "string"
+      description: "sst pair name (amarket-*, no s), in gsheet order."
+      enum: ["poly-ethusd", "poly-btcusd", "fx-ethusd", "fx-btcusd", "amarket-ethusd", "amarket-btcusd"]
+    HistoryPair:
+      type: "string"
+      description: "History pair name (amarkets-*, with s)."
+      enum: ["amarkets-btcusd", "amarkets-ethusd", "poly-btcusd", "poly-ethusd", "fx-btcusd", "fx-ethusd", "amarkets-eurusd", "amarkets-usdcad", "metaq-eurusd", "metaq-usdcad", "poly-eurusd", "poly-usdcad"]
+    Glossary:
+      type: "array"
+      description: "Outcome tokens, grammar '<pass|fail> <ACTION> - {tag}' (plus legacy forms). Never null. Rendered verbatim."
+      items:
+        type: "string"
+    SstRow:
+      type: "object"
+      description: "One sst record (13 business columns plus id and created_at). Tokens are verbatim."
+      required: ["id", "timestamp", "date", "pair", "story_action", "type", "zone", "detection_zone", "status", "pips", "aq_num", "aq_type", "action", "glossary", "created_at"]
+      additionalProperties: false
+      properties:
+        id:
+          type: "integer"
+        timestamp:
+          type: "string"
+          format: "date-time"
+          description: "ISO 8601 with +00:00."
+        date:
+          type: "string"
+          format: "date"
+        pair:
+          $ref: "#/components/schemas/SstPair"
+        story_action:
+          type: ["string", "null"]
+        type:
+          type: "string"
+        zone:
+          type: "string"
+          description: "Zone 1, or '' for the legacy id 55."
+        detection_zone:
+          type: ["string", "null"]
+          description: "Prezone or Postzone as stored."
+        status:
+          type: "string"
+          description: "#tSP-N, eGVA #tSP-N, #iSP, #dePrio, #dePrio #iSP, #isoeGVA, #isoeGVA #dePrio, None, or a legacy value."
+        pips:
+          type: ["number", "null"]
+        aq_num:
+          type: ["number", "null"]
+        aq_type:
+          type: ["string", "null"]
+        action:
+          type: ["string", "null"]
+        glossary:
+          $ref: "#/components/schemas/Glossary"
+        created_at:
+          type: ["string", "null"]
+          format: "date-time"
+    SstGroupedRecord:
+      type: "object"
+      description: "SstRow without pair, zone and created_at."
+      required: ["id", "timestamp", "date", "story_action", "type", "detection_zone", "status", "pips", "aq_num", "aq_type", "action", "glossary"]
+      additionalProperties: false
+      properties:
+        id:
+          type: "integer"
+        timestamp:
+          type: "string"
+          format: "date-time"
+        date:
+          type: "string"
+          format: "date"
+        story_action:
+          type: ["string", "null"]
+        type:
+          type: "string"
+        detection_zone:
+          type: ["string", "null"]
+        status:
+          type: "string"
+        pips:
+          type: ["number", "null"]
+        aq_num:
+          type: ["number", "null"]
+        aq_type:
+          type: ["string", "null"]
+        action:
+          type: ["string", "null"]
+        glossary:
+          $ref: "#/components/schemas/Glossary"
+    SstPairGroup:
+      type: "object"
+      required: ["pair", "zone", "records", "status", "count"]
+      additionalProperties: false
+      properties:
+        pair:
+          $ref: "#/components/schemas/SstPair"
+        zone:
+          type: "string"
+        records:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/SstGroupedRecord"
+        status:
+          type: "string"
+        count:
+          type: "integer"
+          minimum: 0
+    SstListOk:
+      type: "object"
+      required: ["success", "count", "data"]
+      additionalProperties: false
+      properties:
+        success:
+          const: true
+        count:
+          type: "integer"
+          minimum: 0
+        data:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/SstRow"
+    SstGroupedOk:
+      type: "object"
+      required: ["success", "pairs_count", "data"]
+      additionalProperties: false
+      properties:
+        success:
+          const: true
+        pairs_count:
+          type: "integer"
+          minimum: 6
+        data:
+          type: "array"
+          minItems: 6
+          items:
+            $ref: "#/components/schemas/SstPairGroup"
+    SstWinnerHistory:
+      type: "object"
+      required: ["zone", "time", "pips", "aq_num", "aq_type", "action", "glossary"]
+      additionalProperties: false
+      properties:
+        zone:
+          type: "string"
+          description: "detection_zone, else zone."
+        time:
+          type: ["string", "null"]
+          description: "HH:MM:SS (UTC)."
+        pips:
+          type: "number"
+          description: "null pips are sent as 0."
+        aq_num:
+          type: ["number", "null"]
+        aq_type:
+          type: ["string", "null"]
+        action:
+          type: ["string", "null"]
+        glossary:
+          $ref: "#/components/schemas/Glossary"
+    SstWinnerChild:
+      type: "object"
+      required: ["pair", "status", "history"]
+      additionalProperties: false
+      properties:
+        pair:
+          $ref: "#/components/schemas/SstPair"
+        status:
+          type: "string"
+        history:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/SstWinnerHistory"
+    SstWinner:
+      type: "object"
+      required: ["id", "date", "timestamp", "pair", "story_action", "domain", "zone", "status", "pips", "glossary", "children"]
+      additionalProperties: false
+      properties:
+        id:
+          type: "string"
+          pattern: "^winner-[0-9]+$"
+        date:
+          type: ["string", "null"]
+          format: "date"
+        timestamp:
+          type: ["string", "null"]
+          description: "HH:MM:SS (UTC)."
+        pair:
+          $ref: "#/components/schemas/SstPair"
+        story_action:
+          type: ["string", "null"]
+        domain:
+          type: "string"
+          description: "sst.type."
+        zone:
+          type: "string"
+        status:
+          type: "string"
+        pips:
+          type: "number"
+        glossary:
+          $ref: "#/components/schemas/Glossary"
+        children:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/SstWinnerChild"
+    SstWinnersOk:
+      type: "object"
+      required: ["success", "winners_count", "data"]
+      additionalProperties: false
+      properties:
+        success:
+          const: true
+        winners_count:
+          type: "integer"
+          minimum: 0
+        data:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/SstWinner"
+    SstDataFailure:
+      type: "object"
+      description: "HTTP 200 failure envelope; error is the raw exception text (B6)."
+      required: ["success", "error", "data"]
+      additionalProperties: false
+      properties:
+        success:
+          const: false
+        error:
+          type: "string"
+        data:
+          type: "array"
+          maxItems: 0
+    ZoneCount:
+      type: "object"
+      required: ["zone", "count"]
+      additionalProperties: false
+      properties:
+        zone:
+          type: "string"
+        count:
+          type: "integer"
+          minimum: 0
+    SstZonesOk:
+      type: "object"
+      required: ["success", "zones"]
+      additionalProperties: false
+      properties:
+        success:
+          const: true
+        zones:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/ZoneCount"
+    SstZonesFailure:
+      type: "object"
+      required: ["success", "error", "zones"]
+      additionalProperties: false
+      properties:
+        success:
+          const: false
+        error:
+          type: "string"
+        zones:
+          type: "array"
+          maxItems: 0
+    SstDatesOk:
+      type: "object"
+      required: ["success", "dates"]
+      additionalProperties: false
+      properties:
+        success:
+          const: true
+        dates:
+          type: "array"
+          items:
+            type: "string"
+            format: "date"
+    SstDatesFailure:
+      type: "object"
+      required: ["success", "error", "dates"]
+      additionalProperties: false
+      properties:
+        success:
+          const: false
+        error:
+          type: "string"
+        dates:
+          type: "array"
+          maxItems: 0
+    PairList:
+      type: "object"
+      required: ["crypto", "forex"]
+      additionalProperties: false
+      properties:
+        crypto:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/HistoryPair"
+        forex:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/HistoryPair"
+    ResultRow:
+      type: "object"
+      description: "One *_result row. Keys are lowercased by Postgres. time and tppdltime are text 'YYYY-MM-DD HH:MM:SS'."
+      required: ["time", "crossnum", "mr", "mc_id", "entrytype", "exittype", "aqnum", "aqgtatype", "action", "route", "tppdlnum", "tppdltime"]
+      additionalProperties: false
+      properties:
+        time:
+          type: ["string", "null"]
+        crossnum:
+          type: ["string", "null"]
+        mr:
+          type: ["string", "null"]
+        mc_id:
+          type: ["string", "null"]
+        entrytype:
+          type: ["string", "null"]
+        exittype:
+          type: ["string", "null"]
+        aqnum:
+          type: ["number", "null"]
+        aqgtatype:
+          type: ["string", "null"]
+        action:
+          type: ["string", "null"]
+        route:
+          type: ["string", "null"]
+        tppdlnum:
+          type: ["string", "null"]
+        tppdltime:
+          type: ["string", "null"]
+    ResultRows:
+      type: "array"
+      items:
+        $ref: "#/components/schemas/ResultRow"
+    CryptoSnapshot:
+      type: "object"
+      required: ["data", "timezone", "timestamp", "count"]
+      additionalProperties: false
+      properties:
+        data:
+          type: "object"
+          required: ["poly_ethusd", "poly_btcusd", "fx_ethusd", "fx_btcusd", "amarkets_ethusd", "amarkets_btcusd"]
+          additionalProperties: false
+          properties:
+            poly_ethusd:
+              $ref: "#/components/schemas/ResultRows"
+            poly_btcusd:
+              $ref: "#/components/schemas/ResultRows"
+            fx_ethusd:
+              $ref: "#/components/schemas/ResultRows"
+            fx_btcusd:
+              $ref: "#/components/schemas/ResultRows"
+            amarkets_ethusd:
+              $ref: "#/components/schemas/ResultRows"
+            amarkets_btcusd:
+              $ref: "#/components/schemas/ResultRows"
+        timezone:
+          type: "string"
+          enum: ["newyork", "mexico", "rio"]
+        timestamp:
+          type: "string"
+          description: "Server local time without offset (cache fill time)."
+        count:
+          type: "integer"
+          minimum: 0
+    ForexSnapshot:
+      type: "object"
+      required: ["data", "timezone", "timestamp", "count"]
+      additionalProperties: false
+      properties:
+        data:
+          type: "object"
+          required: ["poly_eurusd", "poly_usdcad", "metaq_eurusd", "metaq_usdcad", "amarkets_eurusd", "amarkets_usdcad"]
+          additionalProperties: false
+          properties:
+            poly_eurusd:
+              $ref: "#/components/schemas/ResultRows"
+            poly_usdcad:
+              $ref: "#/components/schemas/ResultRows"
+            metaq_eurusd:
+              $ref: "#/components/schemas/ResultRows"
+            metaq_usdcad:
+              $ref: "#/components/schemas/ResultRows"
+            amarkets_eurusd:
+              $ref: "#/components/schemas/ResultRows"
+            amarkets_usdcad:
+              $ref: "#/components/schemas/ResultRows"
+        timezone:
+          type: "string"
+          enum: ["newyork", "mexico", "rio"]
+        timestamp:
+          type: "string"
+        count:
+          type: "integer"
+          minimum: 0
+    PairHistory:
+      type: "object"
+      required: ["pair", "data", "timestamp", "count"]
+      additionalProperties: false
+      properties:
+        pair:
+          type: "string"
+        data:
+          $ref: "#/components/schemas/ResultRows"
+        timestamp:
+          type: "string"
+        count:
+          type: "integer"
+          minimum: 0
+    PipelineRow:
+      type: "object"
+      description: "One CSV row; keys = columns (12 on the VM today, 13 with DomainName in the repo, up to 100 with PIPELINE_ALL_COLUMNS=1). Values are strings; empty cell = ''."
+      required: ["time"]
+      additionalProperties:
+        type: "string"
+      properties:
+        time:
+          type: "string"
+    PipelineRows:
+      type: "array"
+      items:
+        $ref: "#/components/schemas/PipelineRow"
+    PipelineAll:
+      type: "object"
+      required: ["data", "pairs", "columns", "date_from", "date_to", "total"]
+      additionalProperties: false
+      properties:
+        data:
+          type: "object"
+          required: ["aeth", "abtc", "peth", "pbtc", "fxeth", "fxbtc"]
+          additionalProperties: false
+          properties:
+            aeth:
+              $ref: "#/components/schemas/PipelineRows"
+            abtc:
+              $ref: "#/components/schemas/PipelineRows"
+            peth:
+              $ref: "#/components/schemas/PipelineRows"
+            pbtc:
+              $ref: "#/components/schemas/PipelineRows"
+            fxeth:
+              $ref: "#/components/schemas/PipelineRows"
+            fxbtc:
+              $ref: "#/components/schemas/PipelineRows"
+        pairs:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/ChartId"
+        columns:
+          type: "array"
+          minItems: 1
+          items:
+            type: "string"
+        date_from:
+          type: ["string", "null"]
+        date_to:
+          type: ["string", "null"]
+        total:
+          type: "integer"
+          minimum: 0
+    PipelinePair:
+      type: "object"
+      required: ["pair", "data", "columns", "date_from", "date_to", "count"]
+      additionalProperties: false
+      properties:
+        pair:
+          $ref: "#/components/schemas/ChartId"
+        data:
+          $ref: "#/components/schemas/PipelineRows"
+        columns:
+          type: "array"
+          minItems: 1
+          items:
+            type: "string"
+        date_from:
+          type: ["string", "null"]
+        date_to:
+          type: ["string", "null"]
+        count:
+          type: "integer"
+          minimum: 0
+    Problem:
+      type: "object"
+      description: "RFC 9457 problem details (application/problem+json). The cause is logged, never sent."
+      required: ["type", "title", "status"]
+      properties:
+        type:
+          type: "string"
+          format: "uri-reference"
+        title:
+          type: "string"
+        status:
+          type: "integer"
+          minimum: 400
+          maximum: 599
+        detail:
+          type: "string"
+        instance:
+          type: "string"
+        errors:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/ProblemViolation"
+    ProblemViolation:
+      type: "object"
+      required: ["detail"]
+      properties:
+        detail:
+          type: "string"
+        pointer:
+          type: "string"
+          description: "JSON pointer into the request body."
+        parameter:
+          type: "string"
+          description: "Name of the offending query or path parameter."
+    ListMeta:
+      type: "object"
+      required: ["total"]
+      properties:
+        total:
+          type: "integer"
+          minimum: 0
+    TradingDay:
+      type: "object"
+      required: ["day", "label", "rows"]
+      properties:
+        day:
+          type: "string"
+          format: "date"
+          description: "D of [D-1 17:00Z, D 17:00Z)."
+        label:
+          type: "string"
+          description: "D-1 to D, e.g. 7-8 Sep."
+          examples: ["7-8 Sep"]
+        rows:
+          type: "integer"
+          minimum: 0
+    TradingDayList:
+      type: "object"
+      required: ["data", "meta"]
+      properties:
+        data:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/TradingDay"
+        meta:
+          $ref: "#/components/schemas/ListMeta"
+    SstDayRecordV2:
+      type: "object"
+      required: ["id", "timestamp", "storyAction", "type", "detectionZone", "status", "pips", "aqNum", "aqType", "action", "glossary", "tradingDay", "zoneOfDay"]
+      properties:
+        id:
+          type: "integer"
+        timestamp:
+          type: "string"
+          format: "date-time"
+        storyAction:
+          type: ["string", "null"]
+        type:
+          type: "string"
+        detectionZone:
+          type: ["string", "null"]
+        status:
+          type: "string"
+        pips:
+          type: ["number", "null"]
+        aqNum:
+          type: ["number", "null"]
+        aqType:
+          type: ["string", "null"]
+        action:
+          type: ["string", "null"]
+        glossary:
+          $ref: "#/components/schemas/Glossary"
+        tradingDay:
+          type: "string"
+          format: "date"
+        zoneOfDay:
+          type: "string"
+          enum: ["PreZone", "PostZone"]
+    SstChartDayV2:
+      type: "object"
+      required: ["chart", "pair", "status", "count", "records"]
+      properties:
+        chart:
+          $ref: "#/components/schemas/ChartId"
+        pair:
+          $ref: "#/components/schemas/SstPair"
+        status:
+          type: "string"
+        count:
+          type: "integer"
+          minimum: 0
+        records:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/SstDayRecordV2"
+    SstDayV2:
+      type: "object"
+      required: ["data", "meta"]
+      properties:
+        data:
+          type: "array"
+          minItems: 6
+          maxItems: 6
+          items:
+            $ref: "#/components/schemas/SstChartDayV2"
+        meta:
+          type: "object"
+          required: ["day", "label", "zone", "total"]
+          properties:
+            day:
+              type: "string"
+              format: "date"
+            label:
+              type: "string"
+            zone:
+              type: ["string", "null"]
+            total:
+              type: "integer"
+              minimum: 0
+    ZoneListV2:
+      type: "object"
+      required: ["data", "meta"]
+      properties:
+        data:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/ZoneCount"
+        meta:
+          $ref: "#/components/schemas/ListMeta"
