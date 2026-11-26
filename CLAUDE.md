@@ -1,4 +1,4 @@
-﻿# new_oasus_dashboard â€” CLAUDE.md
+# new_oasus_dashboard â€” CLAUDE.md
 
 New OASUS dashboard (replaces `new_main_dashboard`). Workspace onboarding lives in the hub:
 `../new_main_crypto/docs/workspace/START-HERE.md` (read it first).
