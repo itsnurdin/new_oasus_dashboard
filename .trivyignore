@@ -1,0 +1,18 @@
+# Trivy vulnerability / secret suppressions for the oasus-web and oasus-api images.
+#
+# THIS FILE IS THE SINGLE SOURCE OF TRUTH. CI (.github/workflows/web.yml, api.yml) and `make docker-scan` call Trivy
+# with `--ignorefile .trivyignore`. Never redeclare a suppression inline in a workflow or script.
+#
+# The scan does NOT pass --ignore-unfixed: a blanket flag would pass every unfixed HIGH/CRITICAL finding with no
+# record of what was accepted or why. It passes --scanners vuln,secret explicitly.
+#
+# Every entry carries these five fields as a comment block DIRECTLY above its ID line (no blank line in between):
+#   1. ID + package@version + vulnerability class + severity
+#   2. Fixed-in version, or "no fix published yet"
+#   3. Why suppressed instead of fixed: a HARD blocker (upstream constraint, base image not yet released), never
+#      "not done yet"
+#   4. Why safe to ship: which code path would have to run for it to be exploitable, and the check that shows it
+#      does not (grep, dependency tree, config)
+#   5. Review-by date (at most 90 days ahead) and the owner
+#
+# No entries yet.

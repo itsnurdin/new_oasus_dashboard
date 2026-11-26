@@ -1,0 +1,29 @@
+# Root build context guard. The images build from web/ and api/ (each has its own .dockerignore); this file keeps a
+# root-context build (docker build -f web/docker/Dockerfile .) from shipping secrets, history or tooling.
+.git
+.github
+.claude
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+
+# Docs, contracts and fixtures are not runtime inputs.
+docs
+contracts
+*.md
+scripts
+deploy
+
+# Build output and caches.
+**/node_modules
+**/.next
+**/coverage
+**/playwright-report
+**/test-results
+**/*.tsbuildinfo
+api/bin

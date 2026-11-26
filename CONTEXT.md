@@ -1,0 +1,79 @@
+# Context: domain glossary
+
+Use these exact terms in code, UI copy, tests and docs. The _Avoid_ column lists terms that cause confusion.
+Authoritative rules for Set Story rows: hub `.claude/rules/sst-set-story.md` (mirrored in every OASUS repo).
+
+## Charts and pairs
+
+| Term | Meaning | Avoid |
+|---|---|---|
+| **chart** | One of six price feeds, always shown in this order: `peth`, `pbtc`, `fxeth`, `fxbtc`, `aeth`, `abtc` | "pair" in UI copy, "symbol" |
+| **chart id** | The short id above. Pipeline keys use it directly | |
+| **sst pair** | Pair name stored in `forex.sst.pair` | |
+| **history pair** | Pair name of `/api/v1/pairs/{pair}/history` | |
+| **venue** | Polygon (`p`), fx MT5 (`fx`), amarkets MT5 (`a`) | "broker" |
+
+Naming map (single source in code: `web/src/config/charts.ts`, `api` module constants):
+
+| chart id | sst pair | history pair | *_result table | crypto snapshot key |
+|---|---|---|---|---|
+| `peth` | `poly-ethusd` | `poly-ethusd` | `poly_eth_result` | `poly_ethusd` |
+| `pbtc` | `poly-btcusd` | `poly-btcusd` | `poly_btc_result` | `poly_btcusd` |
+| `fxeth` | `fx-ethusd` | `fx-ethusd` | `fx_ethusd_result` | `fx_ethusd` |
+| `fxbtc` | `fx-btcusd` | `fx-btcusd` | `fx_btcusd_result` | `fx_btcusd` |
+| `aeth` | `amarket-ethusd` | `amarkets-ethusd` | `amarkets_ethusd_result` | `amarkets_ethusd` |
+| `abtc` | `amarket-btcusd` | `amarkets-btcusd` | `amarkets_btcusd_result` | `amarkets_btcusd` |
+
+Forex history pairs (no chart id): `amarkets-eurusd`, `amarkets-usdcad`, `metaq-eurusd`, `metaq-usdcad`,
+`poly-eurusd`, `poly-usdcad`. Crypto Test shows forex tables under crypto keys (`poly_ethusd` <- `poly_eurusd_result`,
+`poly_btcusd` <- `poly_usdcad_result`, `fx_ethusd` <- `metaq_eurusd_result`, `fx_btcusd` <- `metaq_usdcad_result`,
+`amarkets_ethusd` <- `amarkets_eurusd_result`, `amarkets_btcusd` <- `amarkets_usdcad_result`).
+
+## Time
+
+| Term | Meaning | Avoid |
+|---|---|---|
+| **trading day D** | The UTC window `[D-1 17:00Z, D 17:00Z)`, half-open | "date" for the window |
+| **trading-day label** | "D-1 to D" written `7-8 Sep` (for D = 2026-09-08); across a month end `31 Aug-1 Sep` | "8 Sep" alone |
+| **PreZone** | 17:00-00:59 UTC of a trading day | the old 13:00-17:00 New York rule |
+| **PostZone** | 01:00-16:59 UTC of a trading day | |
+| **calendar date** | `sst.date`; listed by `/api/v1/sst/dates`. Not a trading day | |
+| **display timezone** | `newyork` (UTC-5), `mexico` (UTC-6), `rio` (UTC-3); selects `_utcmin6` / `_utcmin3` table variants. Set Story and Pipeline always show UTC | |
+
+Every row the UI shows names the chart, the trading-day label and the date + time in UTC, e.g.
+`fxeth · 7-8 Sep · 2026-09-08 02:55 UTC`.
+
+## Set Story (`forex.sst`)
+
+| Term | Meaning |
+|---|---|
+| **sst record** | One row of `forex.sst`: `timestamp, date, pair, story_action, type, zone, detection_zone, status, pips, aq_num, aq_type, action, glossary` (+ `id`, `created_at`). Never merged, never dropped ("nothing hide") |
+| **minute group** | All records of one chart with the same UTC minute. The UI shows one row per minute with one sub-row per record |
+| **story_action** | The label, e.g. `1SP cMCE #Set=3`, `RT pink normal xPip #Set=2`, `regSVA`, `InV FrA1-nMR AO`. Rendered verbatim |
+| **`#Set=N`** | Nth occurrence of a Set action in the trading day across all six charts |
+| **zone** | `Zone 1` (1160 rows). One legacy row (id 55, May 2025) has `zone = ''` |
+| **detection_zone** | `Prezone` / `Postzone` as stored |
+| **status** | Short token: `#tSP-N`, `eGVA #tSP-N`, `#iSP`, `#dePrio`, `#dePrio #iSP`, `#isoeGVA`, `#isoeGVA #dePrio`, `None`. Older rows hold legacy values (`iWinner-1`, `#iso-egva`, free text): shown with a "legacy" marker, never rewritten |
+| **pair status** | Status of the latest record of a chart whose status is not `None` |
+| **glossary** | Array of outcome tokens, grammar `<pass\|fail> <ACTION> - {tag}`; plain `{MaxCap +V}` / `{InV MaxCap +Vp}`; void step `valid void - {..}` / `invalid void - {..}`. Always an array |
+| **ACTION** (glossary) | `RTQ`, `btSP`, `atSP`, `RT`, `IQ`, `InV`, `interrupt`, `eGVA`, `FrA`, `Gate`, `void` |
+| **pips / aq_num** | Decimals or null. Null is shown as `—`, never `0` |
+| **winners** | Legacy Type 1 view (`/api/v1/sst/winners`); matches no Sept 2026 row (decision D8) |
+
+## Pipeline
+
+| Term | Meaning |
+|---|---|
+| **pipeline row** | One row of `{chart}_V5_maincrypto.csv` (System B output). All values are strings |
+| **display columns** | 12 on the VM today (`time .. AQGTAtype`), 13 in the repo (`+ DomainName`), up to 100 with `PIPELINE_ALL_COLUMNS=1` |
+| **date range** | `date_from` / `date_to` compare as strings on `time[:10]`; each chart sorted ASC, then capped by `limit` (max 5000) |
+
+## Systems and repos
+
+| Term | Meaning |
+|---|---|
+| **System A / B / C** | `new_main_crypto` (cycles, tracker rows), `new_main_aqsingle` (Single Story CSVs), `new_main_aqset_story` (Set Story rows) |
+| **old stack** | Compose project `dashboard2` on the VM (React SPA :3000, FastAPI :8000, Redis) |
+| **v2 stack** | Compose project `oasus-v2` (this repo: `web`, `api`) |
+| **BFF** | The Next.js route handler under `/api` that proxies to the backend |
+| **load / migration** | A guarded SQL file that changes `forex.sst` (user-run, `new_main_dashboard`). This repo never loads data |

@@ -1,0 +1,29 @@
+# Decisions
+
+Open and closed decisions of the migration. Status: DECIDED (user said so), PROPOSED (the default applies until the
+user decides), DEFERRED (decided to do later). A decided item with architectural weight has an ADR in `adr/`.
+
+| ID | Topic | Status | Decision / default | ADR |
+|---|---|---|---|---|
+| D1 | Design reference | DECIDED 2026-11-26 | ciora.id measured tokens (neutral grey, orange primary, Geom + JetBrains Mono, radius 14 px, pills, OS-following theme); tokens only, no brand assets | 0005 |
+| D2 | Backend sequencing | DECIDED 2026-11-26 | Strangler: new FE on FastAPI first, Go API second behind the frozen contract; switch = `FRONTEND_OASUS_API_URL` | 0002 |
+| D3 | Repo layout | DECIDED 2026-11-26 | One repo `new_oasus_dashboard` (`web/`, `api/`, `contracts/`, `deploy/`, `docs/`, `.github/`); migrations stay in `new_main_dashboard` | 0001 |
+| D4 | Package manager | PROPOSED | bun, version pinned once in `web/package.json` `packageManager` | 0006 |
+| D5 | TypeScript major | PROPOSED | Follow the reference pin; keep the type-generator side-toolchain if TS 7 breaks openapi-typescript; fallback TS 5.9 | 0006 |
+| D6 | Auth | PROPOSED | Single-operator password gate in the Next BFF (hash in env, httpOnly cookie); API not host-published. Alternatives: VPN/tunnel only, proxy basic auth | - |
+| D7 | Realtime | PROPOSED | No push in v1; 30 s refetch on live pages only; WebSockets dropped; SSE poll publisher later if wanted | - |
+| D8 | Winners view | PROPOSED | Hidden behind a flag until the user defines "winner" on current tokens (e.g. status contains `#tSP-` or `#isoeGVA`); else retire | - |
+| D9 | `/crypto/{tz}`, `/forex/{tz}` | PROPOSED | Not ported to Go unless a consumer outside the FE exists (check nginx/backend logs read-only first) | - |
+| D10 | Data quirks | PROPOSED | v1 keeps `OR zone=''` for parity; v2 and the UI exclude `zone=''`; trading days derived from timestamps; legacy statuses get a "legacy" badge; no row deletion | - |
+| D11 | Delivery | PROPOSED | VM builds from a git tag checkout via `deploy/scripts/deploy.sh <tag>`, run by the user; alternative GHCR images | - |
+| D12 | Migrations folder home | PROPOSED | Stays in `new_main_dashboard/backend/migrations` | 0001 |
+| D13 | Security remediation (DB password rotation, SELECT-only role, close :6544/:5050/:8000) | DEFERRED 2026-11-26 | User: "yes, fixed later in the last session". All steps are user-run VM writes (R16) | - |
+| D14 | Redis | PROPOSED | Not used by v2 (in-process cache + rate limit); retire `dashboard2-redis` at P7 | - |
+| D15 | Pipeline columns | PROPOSED | Repo state: 13 display columns incl. `DomainName`, `PIPELINE_ALL_COLUMNS=1` = all columns; the VM serves 12 today | - |
+| D16 | Display timezone | PROPOSED | Set Story and Pipeline in UTC with the trading-day label; Crypto Test / Single Story show the selected tz explicitly; header clock UTC | - |
+
+## How to record a decision
+
+1. Change the row: status, date, the user's words in short.
+2. Architectural decision: add `adr/NNNN-<slug>.md` (context, decision, consequences) and link it here.
+3. Update `PROGRESS.md` when the decision moves a phase.

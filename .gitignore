@@ -1,9 +1,13 @@
-# secrets
+# secrets (R4): only *.env.example / env.example are tracked
 .env
 .env.*
 !.env.example
+!**/.env.example
+*.pem
+*.key
+.claude/settings.local.json
 
-# node / next
+# node / next (web/)
 node_modules/
 .next/
 out/
@@ -11,14 +15,27 @@ out/
 coverage/
 playwright-report/
 test-results/
+blob-report/
+bun-error.pid
+next-env.d.ts
 
-# go
-/backend/bin/
+# go (api/)
+/api/bin/
 *.test
 *.out
+coverage.txt
+
+# local tool caches
+.gocache/
+.gomod/
+.cache/
 
 # os / editors
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
+
+# deploy state written on the VM by deploy/scripts/deploy.sh
+deploy/.release-previous
+deploy/.release-current
