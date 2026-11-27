@@ -1,5 +1,9 @@
 import { type StatusClass, statusClassesOf } from '@/lib/status-class';
+import { formatEtTime } from '@/lib/trading-day';
+import type { SstRecord } from '@/schemas/sst';
 import type { SetStoryChart } from '@/types/sst';
+import { hasStatus, zoneKindOf } from './filters';
+import { contextRefOf } from './view-model';
 
 /** Figures of the StatStrip for one day + zone (computed from every record, not the filtered view). */
 export interface SetStoryStats {
@@ -44,5 +48,57 @@ export function computeStats(charts: readonly SetStoryChart[]): SetStoryStats {
 		chartsTotal: KNOWN_CHART_COUNT,
 		byClass,
 		unknownPairRows,
+	};
+}
+
+/** The four KPI tiles of the Set Story page (D22). `shown` is the filtered record count. */
+export interface SetStoryKpis {
+	readonly total: number;
+	readonly shown: number;
+	/** Records whose status is not None. */
+	readonly active: number;
+	readonly pre: number;
+	readonly post: number;
+	/** Latest record by clock: "HH:MM" ET and chart id (or raw pair); null without records. */
+	readonly last: { readonly time: string; readonly chart: string; readonly ref: string } | null;
+}
+
+export function computeKpis(
+	charts: readonly SetStoryChart[],
+	shown: number,
+	day: string,
+): SetStoryKpis {
+	let total = 0;
+	let active = 0;
+	let pre = 0;
+	let post = 0;
+	let last: { ms: number; chart: string; id: number; record: SstRecord } | null = null;
+	for (const entry of charts) {
+		const chartLabel = entry.chart?.id ?? entry.pair;
+		for (const record of entry.records) {
+			total += 1;
+			if (hasStatus(record.status)) active += 1;
+			const kind = zoneKindOf(record);
+			if (kind === 'pre') pre += 1;
+			else if (kind === 'post') post += 1;
+			const ms = Date.parse(record.timestamp);
+			if (!Number.isNaN(ms) && (last === null || ms >= last.ms)) {
+				last = { ms, chart: chartLabel, id: record.id, record };
+			}
+		}
+	}
+	return {
+		total,
+		shown,
+		active,
+		pre,
+		post,
+		last: last
+			? {
+					time: formatEtTime(last.ms),
+					chart: last.chart,
+					ref: contextRefOf(last.chart, day, last.record).text,
+				}
+			: null,
 	};
 }

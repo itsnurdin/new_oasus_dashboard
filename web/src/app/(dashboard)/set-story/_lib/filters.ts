@@ -1,5 +1,6 @@
 import { type ChartId, isChartId } from '@/config/charts';
 import { type StatusClass, statusClassesOf } from '@/lib/status-class';
+import { zoneOf } from '@/lib/trading-day';
 import type { SstRecord } from '@/schemas/sst';
 import type { SetStoryChart } from '@/types/sst';
 
@@ -11,7 +12,13 @@ export interface SetStoryFilters {
 	readonly q: string;
 	readonly statuses: readonly StatusClass[];
 	readonly chart: ChartId | 'all';
+	/** Detection-zone pill: `pre` / `post`; absent or null = all zones. */
+	readonly zone?: ZoneFilter | null;
+	/** "With status" pill: only records whose status is not None. */
+	readonly withStatus?: boolean;
 }
+
+export type ZoneFilter = 'pre' | 'post';
 
 export const STATUS_CLASSES: readonly StatusClass[] = [
 	'tsp',
@@ -39,7 +46,24 @@ function haystackOf(record: SstRecord): string {
 		.toLocaleLowerCase('en');
 }
 
+/** Detection zone of a record: its stored text, else the clock zone (ET, as-is); null if unknown. */
+export function zoneKindOf(record: SstRecord): ZoneFilter | null {
+	const stored = (record.detection_zone ?? '').trim().toLocaleLowerCase('en');
+	if (stored.startsWith('pre')) return 'pre';
+	if (stored.startsWith('post')) return 'post';
+	const time = Date.parse(record.timestamp);
+	if (Number.isNaN(time)) return null;
+	return zoneOf(time) === 'PreZone' ? 'pre' : 'post';
+}
+
+export function hasStatus(status: string | null | undefined): boolean {
+	const text = (status ?? '').trim().toLocaleLowerCase('en');
+	return text !== '' && text !== 'none';
+}
+
 export function recordMatches(record: SstRecord, filters: SetStoryFilters): boolean {
+	if (filters.zone && zoneKindOf(record) !== filters.zone) return false;
+	if (filters.withStatus && !hasStatus(record.status)) return false;
 	const needle = filters.q.trim().toLocaleLowerCase('en');
 	if (needle !== '' && !haystackOf(record).includes(needle)) return false;
 	if (filters.statuses.length === 0) return true;
@@ -48,7 +72,7 @@ export function recordMatches(record: SstRecord, filters: SetStoryFilters): bool
 	);
 }
 
-function chartSelected(entry: SetStoryChart, chart: SetStoryFilters['chart']): boolean {
+export function chartSelected(entry: SetStoryChart, chart: SetStoryFilters['chart']): boolean {
 	if (chart === 'all') return true;
 	return entry.chart?.id === chart;
 }
@@ -73,7 +97,12 @@ export function applyFilters(
 }
 
 export function hasActiveRecordFilter(filters: SetStoryFilters): boolean {
-	return filters.q.trim() !== '' || filters.statuses.length > 0;
+	return (
+		filters.q.trim() !== '' ||
+		filters.statuses.length > 0 ||
+		Boolean(filters.zone) ||
+		Boolean(filters.withStatus)
+	);
 }
 
 export function toChartFilter(value: string | null | undefined): ChartId | 'all' {
