@@ -393,7 +393,7 @@ components:
       name: "timezone"
       in: "path"
       required: true
-      description: "Display timezone; selects the table suffix (rio _utcmin3, mexico _utcmin6). Case-insensitive."
+      description: "Timezone variant; selects the table suffix (rio _utcmin3, mexico _utcmin6, newyork none). It is also the zone of the time column of every returned row (local wall clock). Case-insensitive."
       schema:
         type: "string"
         enum: ["newyork", "mexico", "rio"]
@@ -824,7 +824,7 @@ components:
             $ref: "#/components/schemas/HistoryPair"
     ResultRow:
       type: "object"
-      description: "One *_result row. Keys are lowercased by Postgres. time and tppdltime are text 'YYYY-MM-DD HH:MM:SS'."
+      description: "One *_result row. Keys are lowercased by Postgres. time and tppdltime are text 'YYYY-MM-DD HH:MM:SS' with no offset: the LOCAL wall-clock time of the table's timezone variant (base tables = New York, America/New_York, DST-aware; _utcmin6 = mexico, fixed UTC-6; _utcmin3 = rio, fixed UTC-3). They are not UTC."
       required: ["time", "crossnum", "mr", "mc_id", "entrytype", "exittype", "aqnum", "aqgtatype", "action", "route", "tppdlnum", "tppdltime"]
       additionalProperties: false
       properties:

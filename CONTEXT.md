@@ -38,7 +38,7 @@ Forex history pairs (no chart id): `amarkets-eurusd`, `amarkets-usdcad`, `metaq-
 | **PreZone** | 17:00-00:59 UTC of a trading day | the old 13:00-17:00 New York rule |
 | **PostZone** | 01:00-16:59 UTC of a trading day | |
 | **calendar date** | `sst.date`; listed by `/api/v1/sst/dates`. Not a trading day | |
-| **display timezone** | `newyork` (UTC-5), `mexico` (UTC-6), `rio` (UTC-3); selects `_utcmin6` / `_utcmin3` table variants. Set Story and Pipeline always show UTC | |
+| **display timezone** | `newyork` (`America/New_York`, EST UTC-5 / EDT UTC-4), `mexico` (fixed UTC-6, table suffix `_utcmin6`), `rio` (fixed UTC-3, `_utcmin3`); selects the table variant. Market-data `time` is that zone's local wall clock (not UTC); the UI shows it verbatim with the zone label plus the derived UTC. Set Story and Pipeline always show UTC | |
 
 Every row the UI shows names the chart, the trading-day label and the date + time in UTC, e.g.
 `fxeth · 7-8 Sep · 2026-09-08 02:55 UTC`.

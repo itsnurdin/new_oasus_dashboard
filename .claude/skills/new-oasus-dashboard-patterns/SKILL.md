@@ -29,10 +29,15 @@ Rules behind these patterns: `.claude/rules/dashboard-web.md`, `.claude/rules/da
 2. `web/src/routes/api.ts`: add the backend path builder.
 3. `web/src/schemas/<domain>/`: zod schema of the wire payload (v1 snake_case as delivered).
 4. `web/src/types/<domain>/`: domain type (camelCase, chart id, trading day, zone of day).
-5. `web/src/services/<domain>/`:
+5. `web/src/services/<domain>/` (no type or schema declarations here: they live in `src/types/<domain>` and
+   `src/schemas/<domain>`):
    - `query-keys.ts`: factory `{ all, list(params), detail(id) }`.
-   - `get-<noun>.ts`: fetcher (`axiosClient.get(routes.api...)`, zod parse, map, `throw toProblemError(e)`),
-     `<noun>QueryOptions(params)` with `placeholderData: keepPreviousData`, `useGet<Noun>(params, config?)`.
+   - `requests.ts`: transport-agnostic `request<Noun>(http, params)` (`routes.api...`, zod parse, map); the browser
+     hook and the server prefetch share it, so both fill the same query key.
+   - `get-<noun>.ts`: `get<Noun>` calling `request<Noun>(axiosClient, ...)`, `<noun>QueryOptions(params)` with
+     `placeholderData: keepPreviousData`, `useGet<Noun>(params, config?)`.
+   - `prefetch.server.ts` (`import 'server-only'`): `prefetch<Noun>(queryClient, params)` calling
+     `request<Noun>(axiosServer, ...)`; the route `page.tsx` awaits it inside a `HydrationBoundary`.
    - `mappers.ts`: wire -> domain; v1 `success:false` -> `ProblemError`; derive `tradingDay`/`zoneOfDay` with
      `lib/trading-day.ts`; never drop a record.
 6. Tests: `web/tests/unit/services/<domain>/` feeding the fixture JSON through schema + mapper (counts equal the

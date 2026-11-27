@@ -9,19 +9,20 @@ user decides), DEFERRED (decided to do later). A decided item with architectural
 | D2 | Backend sequencing | DECIDED 2026-11-26 | Strangler: new FE on FastAPI first, Go API second behind the frozen contract; switch = `FRONTEND_OASUS_API_URL` | 0002 |
 | D3 | Repo layout | DECIDED 2026-11-26 | One repo `new_oasus_dashboard` (`web/`, `api/`, `contracts/`, `deploy/`, `docs/`, `.github/`); migrations stay in `new_main_dashboard` | 0001 |
 | D4 | Package manager | PROPOSED | bun, version pinned once in `web/package.json` `packageManager` | 0006 |
-| D5 | TypeScript major | PROPOSED | Follow the reference pin; keep the type-generator side-toolchain if TS 7 breaks openapi-typescript; fallback TS 5.9 | 0006 |
+| D5 | TypeScript major | DECIDED 2026-11-27 | TS 7.0.2 as in the reference (typecheck, build and tests green); the type generator keeps its pinned TS 5.9 side-toolchain | 0006 |
 | D6 | Auth | DECIDED 2026-11-27 | Single-operator password gate in the Next BFF (scrypt hash in env, signed httpOnly cookie); API not host-published | - |
 | D7 | Realtime | PROPOSED | No push in v1; 30 s refetch on live pages only; WebSockets dropped; SSE poll publisher later if wanted | - |
 | D8 | Winners view | DECIDED 2026-11-27 | Hidden behind the `winners` flag in `web/src/config/behaviour.ts` (off) until the user defines "winner" on current tokens; code and v1 endpoint kept | - |
 | D9 | `/crypto/{tz}`, `/forex/{tz}` | PROPOSED | Not ported to Go unless a consumer outside the FE exists (check nginx/backend logs read-only first) | - |
-| D10 | Data quirks | PROPOSED | v1 keeps `OR zone=''` for parity; v2 and the UI exclude `zone=''`; trading days derived from timestamps; legacy statuses get a "legacy" badge; no row deletion | - |
+| D10 | Data quirks | DECIDED 2026-11-27 | Nothing hide: legacy rows (zone `''` such as id 55, May 2025 statuses such as `iWinner-1`) are SHOWN with a "legacy" badge + tooltip; `''` is not its own zone tab; v1 keeps `OR zone=''` for parity; trading days derived from timestamps; no row deletion | - |
 | D11 | Delivery | DECIDED 2026-11-27 | VM builds from a git tag checkout via `deploy/scripts/deploy.sh <tag>`, run by the user (no registry credential on the VM; the VM folder becomes a git checkout, which ends drift) | - |
 | D12 | Migrations folder home | PROPOSED | Stays in `new_main_dashboard/backend/migrations` | 0001 |
 | D13 | Security remediation (DB password rotation, SELECT-only role, close :6544/:5050/:8000/:6379) | DEFERRED 2026-11-26 | User: "yes, fixed later in the last session". All steps are user-run VM writes (R16). 2026-11-27: Redis `:6379` is also published on all interfaces; `myuser` is the only role and is a superuser (`docs/reports/2026-11-27-p0-vm-facts.md`) | - |
 | D17 | Workspace registry | DECIDED 2026-11-27 | `new_oasus_dashboard` is the sixth REQUIRED repo in the hub `tools/workspace/repos.json` (every PC clones it); it receives the `docs/workspace/` mirror and the shared rules | - |
 | D14 | Redis | PROPOSED | Not used by v2 (in-process cache + rate limit); retire `dashboard2-redis` at P7 | - |
 | D15 | Pipeline columns | PROPOSED | Repo state: 13 display columns incl. `DomainName`, `PIPELINE_ALL_COLUMNS=1` = all columns; the VM serves 12 today | - |
-| D16 | Display timezone | PROPOSED | Set Story and Pipeline in UTC with the trading-day label; Crypto Test / Single Story show the selected tz explicitly; header clock UTC | - |
+| D16 | Display timezone | DECIDED 2026-11-27 | Set Story and Pipeline in UTC with the trading-day label; Crypto Test / Single Story show the selected tz (newyork / mexico / rio) with an explicit label and the UTC time as secondary text; header clock UTC. Corrected 2026-11-27: market-data `time` is the local wall clock of the variant (newyork = `America/New_York`, mexico fixed UTC-6, rio fixed UTC-3), shown verbatim with its zone label and the derived UTC; trading day and zone use the derived UTC instant (`web/src/lib/timezone.ts`, VM facts report) | - |
+| D18 | Preview / screenshot data | DECIDED 2026-11-27 | Local fixture mock server (`scripts/mock-api.mjs` over `contracts/fixtures/v1`), no VM connection; also the daily dev mode | - |
 
 ## How to record a decision
 
