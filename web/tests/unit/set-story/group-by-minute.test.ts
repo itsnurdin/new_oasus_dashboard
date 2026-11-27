@@ -116,13 +116,14 @@ describe.skipIf(!hasFixtures)('groupByMinute on the golden fixtures', () => {
 		expect(total).toBe(list.count);
 	});
 
-	it('the Sept 2026 total over the 30 trading days is 891 records', () => {
+	it('the Sept 2026 total over the 30 trading days equals the INDEX.json snapshot', () => {
+		const index = readFixture('INDEX.json') as { snapshot: { sstSeptTotal: number } };
 		const total = groupedDayFixtures()
 			.filter(([day]) => day >= '2026-09-01' && day <= '2026-09-30')
 			.reduce((sum, [, file]) => {
 				const grouped = sstGroupedSchema.parse(readFixture(file));
 				return sum + grouped.data.reduce((acc, group) => acc + group.records.length, 0);
 			}, 0);
-		expect(total).toBe(891);
+		expect(total).toBe(index.snapshot.sstSeptTotal);
 	});
 });

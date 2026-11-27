@@ -30,7 +30,20 @@ node scripts/verify-fixtures.mjs                                                
   request and HTTP status, and flags `volatile` bodies (live `*_result` data, health) that change every minute and are
   checked by schema only, never by value.
 - `FAILURES.md` appears only when a capture call failed.
-- Baseline of the 2026-11-26 capture: 165 files, Sept 2026 `sst` = 891 rows over 30 trading days, whole table 1161
-  rows, Zone 1 = 1160, pipeline Sept 2026 = 11,266 rows (pbtc 1923; the repo docs of `new_main_dashboard` say 11,265 /
-  pbtc 1922, cause UNVERIFIED), VM pipeline columns = 12 (no `DomainName`).
-- Re-capturing replaces the whole folder. Commit a re-capture only with a note of what changed (e.g. a new `sst` load).
+- `INDEX.json` holds a `snapshot` block: `capturedAt`, `sstTotal`, `sstSeptTotal`, `sstSeptPerDay`, `sstZone1Total`,
+  `pipelineSeptTotal`, `pipelineSeptPerChart`. These totals describe one dated capture of the VM. They are not invariants:
+  every approved VM load changes them. Docs and tests point to the snapshot instead of repeating a number.
+- `verify-fixtures.mjs` recomputes the counts from the fixture files and fails when they differ from the snapshot (this also
+  catches hand-edited fixtures). Optional `OASUS_EXPECTED_SEPT_TOTAL=<n>` also asserts `sstSeptTotal` equals `n`.
+- `node scripts/verify-fixtures.mjs --write-snapshot` computes the snapshot from the existing files and writes it only when
+  `INDEX.json` has none (one-off migration of an old capture; no network). `MANIFEST.sha256` does not cover `INDEX.json`.
+- Shared count code: `scripts/lib/fixture-counts.mjs` (test: `node --test scripts/lib/fixture-counts.test.mjs`).
+- Historical, 2026-11-26 capture: 165 files, Sept 2026 `sst` = 891 rows, whole table 1161; VM pipeline columns = 12 (no `DomainName`).
+- Re-capturing replaces the whole folder.
+
+### Refreshing fixtures after a VM load
+
+1. Read-only capture: `OASUS_FIXTURE_BASE_URL=http://<fastapi-host>:<port> node scripts/capture-fixtures.mjs` (GET only; writes a new `snapshot`).
+2. `node scripts/verify-fixtures.mjs` must print `RESULT PASS`; add `OASUS_EXPECTED_SEPT_TOTAL=<rows the load promised>` to check the load itself.
+3. Run `cd web && bun run test` (tests read the snapshot, not a literal).
+4. Commit with a message that names the migration numbers, e.g. `chore(fixtures): recapture after sst migrations 076/077 (Sept <n> rows)`.

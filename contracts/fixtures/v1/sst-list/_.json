@@ -1,6 +1,6 @@
 {
   "success": true,
-  "count": 1161,
+  "count": 1159,
   "data": [
     {
       "id": 32061,
@@ -658,7 +658,8 @@
       "action": "Action Close",
       "glossary": [
         "pass RT - {RT Scan}",
-        "valid void - {VoidRTQattempt.PoffPost-3b}"
+        "valid void - {VoidRTQattempt.PoffPost-3b}",
+        "pass Gate - {p-offPost.RTQ-3}"
       ],
       "created_at": "2026-11-21T01:48:02.238288+00:00"
     },
@@ -4783,7 +4784,7 @@
       "created_at": "2026-11-21T01:48:02.238288+00:00"
     },
     {
-      "id": 31350,
+      "id": 32145,
       "timestamp": "2026-09-22T12:24:00+00:00",
       "date": "2026-09-22",
       "pair": "amarket-ethusd",
@@ -4797,10 +4798,10 @@
       "aq_type": "cMCE",
       "action": "Action Close",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31349,
+      "id": 32144,
       "timestamp": "2026-09-22T12:24:00+00:00",
       "date": "2026-09-22",
       "pair": "fx-ethusd",
@@ -4814,33 +4815,14 @@
       "aq_type": "cMCE",
       "action": "Action Close",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31348,
+      "id": 32143,
       "timestamp": "2026-09-22T08:58:00+00:00",
       "date": "2026-09-22",
       "pair": "amarket-ethusd",
-      "story_action": "Inversion-P-offPre",
-      "type": "AQH",
-      "zone": "Zone 1",
-      "detection_zone": "Postzone",
-      "status": "None",
-      "pips": null,
-      "aq_num": null,
-      "aq_type": "AQH",
-      "action": "Action Close",
-      "glossary": [
-        "fail IQ - {IQ.8}"
-      ],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
-    },
-    {
-      "id": 31347,
-      "timestamp": "2026-09-22T08:58:00+00:00",
-      "date": "2026-09-22",
-      "pair": "amarket-ethusd",
-      "story_action": "P-offPre AQH xPip",
+      "story_action": "P-offPost AQH xPip",
       "type": "AQH",
       "zone": "Zone 1",
       "detection_zone": "Postzone",
@@ -4851,36 +4833,17 @@
       "action": "Action Close",
       "glossary": [
         "pass RT - {RT Scan}",
-        "pass Gate - {p-offPre.RTQ-1}",
-        "fail RTQ - {p-offPre.RTQ-1}"
+        "valid void - {VoidRTQattempt.PoffPost-2}",
+        "pass Gate - {p-offPost.RTQ-2}"
       ],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31346,
+      "id": 32142,
       "timestamp": "2026-09-22T08:58:00+00:00",
       "date": "2026-09-22",
       "pair": "fx-ethusd",
-      "story_action": "Inversion-P-offPre",
-      "type": "AQH",
-      "zone": "Zone 1",
-      "detection_zone": "Postzone",
-      "status": "None",
-      "pips": null,
-      "aq_num": null,
-      "aq_type": "AQH",
-      "action": "Action Close",
-      "glossary": [
-        "fail IQ - {IQ.8}"
-      ],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
-    },
-    {
-      "id": 31345,
-      "timestamp": "2026-09-22T08:58:00+00:00",
-      "date": "2026-09-22",
-      "pair": "fx-ethusd",
-      "story_action": "P-offPre AQH xPip",
+      "story_action": "P-offPost AQH xPip",
       "type": "AQH",
       "zone": "Zone 1",
       "detection_zone": "Postzone",
@@ -4890,13 +4853,13 @@
       "aq_type": "AQH",
       "action": "Action Close",
       "glossary": [
-        "pass Gate - {p-offPre.RTQ-1}",
-        "fail RTQ - {p-offPre.RTQ-1}"
+        "valid void - {VoidRTQattempt.PoffPost-2}",
+        "pass Gate - {p-offPost.RTQ-2}"
       ],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31344,
+      "id": 32141,
       "timestamp": "2026-09-22T07:37:00+00:00",
       "date": "2026-09-22",
       "pair": "poly-ethusd",
@@ -4910,10 +4873,10 @@
       "aq_type": "cMCE",
       "action": "Action Close",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31343,
+      "id": 32140,
       "timestamp": "2026-09-22T07:17:00+00:00",
       "date": "2026-09-22",
       "pair": "amarket-ethusd",
@@ -4927,10 +4890,10 @@
       "aq_type": "cMCE",
       "action": "Action Close",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31342,
+      "id": 32139,
       "timestamp": "2026-09-22T07:17:00+00:00",
       "date": "2026-09-22",
       "pair": "fx-ethusd",
@@ -4944,10 +4907,10 @@
       "aq_type": "cMCE",
       "action": "Action Close",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31341,
+      "id": 32138,
       "timestamp": "2026-09-22T03:54:00+00:00",
       "date": "2026-09-22",
       "pair": "amarket-ethusd",
@@ -4961,10 +4924,10 @@
       "aq_type": "SVA",
       "action": "Action Close",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31340,
+      "id": 32137,
       "timestamp": "2026-09-22T03:54:00+00:00",
       "date": "2026-09-22",
       "pair": "amarket-ethusd",
@@ -4978,10 +4941,10 @@
       "aq_type": "SVA",
       "action": "Action Close",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31339,
+      "id": 32136,
       "timestamp": "2026-09-22T03:54:00+00:00",
       "date": "2026-09-22",
       "pair": "amarket-ethusd",
@@ -4997,10 +4960,10 @@
       "glossary": [
         "{MaxCap +1.1}"
       ],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31338,
+      "id": 32135,
       "timestamp": "2026-09-22T03:34:00+00:00",
       "date": "2026-09-22",
       "pair": "amarket-ethusd",
@@ -5014,10 +4977,10 @@
       "aq_type": "FSP",
       "action": "Action Open",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31337,
+      "id": 32134,
       "timestamp": "2026-09-22T03:34:00+00:00",
       "date": "2026-09-22",
       "pair": "amarket-ethusd",
@@ -5033,10 +4996,10 @@
       "glossary": [
         "{MaxCap +0}"
       ],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31336,
+      "id": 32133,
       "timestamp": "2026-09-22T03:32:00+00:00",
       "date": "2026-09-22",
       "pair": "amarket-ethusd",
@@ -5050,10 +5013,10 @@
       "aq_type": "FSP",
       "action": "Action Open",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31335,
+      "id": 32132,
       "timestamp": "2026-09-22T03:19:00+00:00",
       "date": "2026-09-22",
       "pair": "amarket-ethusd",
@@ -5069,10 +5032,10 @@
       "glossary": [
         "{MaxCap +0}"
       ],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31334,
+      "id": 32131,
       "timestamp": "2026-09-22T03:19:00+00:00",
       "date": "2026-09-22",
       "pair": "fx-ethusd",
@@ -5088,10 +5051,10 @@
       "glossary": [
         "{InV MaxCap +8.9p}"
       ],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31333,
+      "id": 32130,
       "timestamp": "2026-09-22T03:09:00+00:00",
       "date": "2026-09-22",
       "pair": "amarket-ethusd",
@@ -5105,10 +5068,10 @@
       "aq_type": "FSP",
       "action": "Action Open",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31332,
+      "id": 32129,
       "timestamp": "2026-09-22T03:09:00+00:00",
       "date": "2026-09-22",
       "pair": "amarket-ethusd",
@@ -5124,10 +5087,10 @@
       "glossary": [
         "{MaxCap +3.4}"
       ],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31331,
+      "id": 32128,
       "timestamp": "2026-09-22T03:09:00+00:00",
       "date": "2026-09-22",
       "pair": "fx-ethusd",
@@ -5141,10 +5104,10 @@
       "aq_type": "FSP",
       "action": "Action Open",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31330,
+      "id": 32127,
       "timestamp": "2026-09-22T03:09:00+00:00",
       "date": "2026-09-22",
       "pair": "fx-ethusd",
@@ -5160,10 +5123,10 @@
       "glossary": [
         "{InV MaxCap +0}"
       ],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31329,
+      "id": 32126,
       "timestamp": "2026-09-22T02:46:00+00:00",
       "date": "2026-09-22",
       "pair": "amarket-ethusd",
@@ -5177,10 +5140,10 @@
       "aq_type": "FSP",
       "action": "Action Open",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31328,
+      "id": 32125,
       "timestamp": "2026-09-22T02:46:00+00:00",
       "date": "2026-09-22",
       "pair": "fx-ethusd",
@@ -5194,10 +5157,10 @@
       "aq_type": "FSP",
       "action": "Action Open",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31327,
+      "id": 32124,
       "timestamp": "2026-09-22T02:28:00+00:00",
       "date": "2026-09-22",
       "pair": "amarket-ethusd",
@@ -5211,10 +5174,10 @@
       "aq_type": "FSP",
       "action": "Action Open",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31326,
+      "id": 32123,
       "timestamp": "2026-09-22T02:27:00+00:00",
       "date": "2026-09-22",
       "pair": "amarket-ethusd",
@@ -5232,10 +5195,10 @@
         "pass RTQ - {p-offPre.RTQ-3or4}",
         "pass btSP - {neutral}"
       ],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31325,
+      "id": 32122,
       "timestamp": "2026-09-22T02:27:00+00:00",
       "date": "2026-09-22",
       "pair": "fx-ethusd",
@@ -5249,10 +5212,10 @@
       "aq_type": "FSP",
       "action": "Action Open",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31324,
+      "id": 32121,
       "timestamp": "2026-09-22T02:26:00+00:00",
       "date": "2026-09-22",
       "pair": "fx-ethusd",
@@ -5268,10 +5231,10 @@
       "glossary": [
         "pass InV - {InV.p-offPre.AQH}"
       ],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31323,
+      "id": 32120,
       "timestamp": "2026-09-22T02:26:00+00:00",
       "date": "2026-09-22",
       "pair": "fx-ethusd",
@@ -5288,10 +5251,10 @@
         "pass Gate - {p-offPre.RTQ-1}",
         "fail RTQ - {p-offPre.RTQ-1}"
       ],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31322,
+      "id": 32119,
       "timestamp": "2026-09-22T02:26:00+00:00",
       "date": "2026-09-22",
       "pair": "poly-ethusd",
@@ -5305,10 +5268,10 @@
       "aq_type": "cMCE",
       "action": "Action Close",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31321,
+      "id": 32118,
       "timestamp": "2026-09-21T22:34:00+00:00",
       "date": "2026-09-21",
       "pair": "poly-ethusd",
@@ -5322,10 +5285,10 @@
       "aq_type": "cMCE",
       "action": "Action Close",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31320,
+      "id": 32117,
       "timestamp": "2026-09-21T22:08:00+00:00",
       "date": "2026-09-21",
       "pair": "amarket-ethusd",
@@ -5339,10 +5302,10 @@
       "aq_type": "cMCE",
       "action": "Action Close",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31319,
+      "id": 32116,
       "timestamp": "2026-09-21T22:08:00+00:00",
       "date": "2026-09-21",
       "pair": "fx-ethusd",
@@ -5356,10 +5319,10 @@
       "aq_type": "cMCE",
       "action": "Action Close",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31318,
+      "id": 32115,
       "timestamp": "2026-09-21T21:55:00+00:00",
       "date": "2026-09-21",
       "pair": "amarket-ethusd",
@@ -5373,10 +5336,10 @@
       "aq_type": "preAQ",
       "action": "Action Close",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31317,
+      "id": 32114,
       "timestamp": "2026-09-21T21:55:00+00:00",
       "date": "2026-09-21",
       "pair": "fx-ethusd",
@@ -5390,10 +5353,10 @@
       "aq_type": "preAQ",
       "action": "Action Close",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31316,
+      "id": 32113,
       "timestamp": "2026-09-21T21:55:00+00:00",
       "date": "2026-09-21",
       "pair": "poly-ethusd",
@@ -5407,10 +5370,10 @@
       "aq_type": "preAQ",
       "action": "Action Close",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31315,
+      "id": 32112,
       "timestamp": "2026-09-21T20:14:00+00:00",
       "date": "2026-09-21",
       "pair": "amarket-ethusd",
@@ -5424,10 +5387,10 @@
       "aq_type": "preAQ",
       "action": "Action Close",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31314,
+      "id": 32111,
       "timestamp": "2026-09-21T20:14:00+00:00",
       "date": "2026-09-21",
       "pair": "fx-ethusd",
@@ -5441,10 +5404,10 @@
       "aq_type": "preAQ",
       "action": "Action Close",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31313,
+      "id": 32110,
       "timestamp": "2026-09-21T20:14:00+00:00",
       "date": "2026-09-21",
       "pair": "poly-ethusd",
@@ -5458,10 +5421,10 @@
       "aq_type": "preAQ",
       "action": "Action Close",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31312,
+      "id": 32109,
       "timestamp": "2026-09-21T19:15:00+00:00",
       "date": "2026-09-21",
       "pair": "amarket-ethusd",
@@ -5475,10 +5438,10 @@
       "aq_type": "preAQ",
       "action": "Action Close",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31311,
+      "id": 32108,
       "timestamp": "2026-09-21T19:15:00+00:00",
       "date": "2026-09-21",
       "pair": "fx-ethusd",
@@ -5492,10 +5455,10 @@
       "aq_type": "preAQ",
       "action": "Action Close",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31310,
+      "id": 32107,
       "timestamp": "2026-09-21T19:15:00+00:00",
       "date": "2026-09-21",
       "pair": "poly-ethusd",
@@ -5509,10 +5472,10 @@
       "aq_type": "preAQ",
       "action": "Action Close",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31309,
+      "id": 32106,
       "timestamp": "2026-09-21T18:55:00+00:00",
       "date": "2026-09-21",
       "pair": "amarket-ethusd",
@@ -5526,10 +5489,10 @@
       "aq_type": "preAQ",
       "action": "Action Close",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31308,
+      "id": 32105,
       "timestamp": "2026-09-21T18:55:00+00:00",
       "date": "2026-09-21",
       "pair": "fx-ethusd",
@@ -5543,10 +5506,10 @@
       "aq_type": "preAQ",
       "action": "Action Close",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
-      "id": 31307,
+      "id": 32104,
       "timestamp": "2026-09-21T18:55:00+00:00",
       "date": "2026-09-21",
       "pair": "poly-ethusd",
@@ -5560,7 +5523,7 @@
       "aq_type": "preAQ",
       "action": "Action Close",
       "glossary": [],
-      "created_at": "2026-11-21T01:48:02.238288+00:00"
+      "created_at": "2026-11-26T15:40:56.784452+00:00"
     },
     {
       "id": 31306,
