@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { type ChartId, chartById } from '@/config/charts';
 import { PIPELINE_MAX_LIMIT } from '@/config/paging';
 import { useActiveRange } from '@/hooks/use-active-range';
+import { useIsHydrated } from '@/hooks/use-is-hydrated';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
 import { calendarSpanOf, daysInRange, rangeLabel } from '@/lib/trading-range';
 import { useGetPipelineAll } from '@/services/pipeline/get-pipeline-all';
@@ -58,7 +59,9 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 	const search = useSearchParams().toString();
 	const { range, isError: datesError, isPending: datesPending } = useActiveRange();
 	const zones = useSstZones();
-	const zone = zones.data ? defaultZoneOf(zones.data) : undefined;
+	// Cache-dependent branches wait for hydration: the cache can hold data the server HTML lacks.
+	const hydrated = useIsHydrated();
+	const zone = hydrated && zones.data ? defaultZoneOf(zones.data) : undefined;
 	const settings = useViewSettings();
 	const layout: ViewLayout = url.layout ?? settings.defaultLayout;
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);

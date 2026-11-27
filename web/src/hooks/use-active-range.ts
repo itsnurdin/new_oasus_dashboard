@@ -2,6 +2,7 @@
 
 import { useQueryStates } from 'nuqs';
 import { useCallback, useMemo } from 'react';
+import { useIsHydrated } from '@/hooks/use-is-hydrated';
 import { explicitRangeOf, rangeSearchParams, rangeUrlOptions } from '@/lib/nuqs/range-params';
 import type { TradingBounds, TradingRange } from '@/lib/trading-range';
 import { useSstDates } from '@/services/sst/get-sst-dates';
@@ -20,12 +21,17 @@ export interface ActiveRange {
 /** Shared by the page head and the TelemetryDesk: one URL range, bounds from the sst dates. */
 export function useActiveRange(): ActiveRange {
 	const [url, setUrl] = useQueryStates(rangeSearchParams, rangeUrlOptions);
-	const dates = useSstDates();
+	const query = useSstDates();
+	// The lookup can already sit in the client cache while the server HTML was built without it
+	// (HydrationBoundary skips queries a layout component created first). Ignore it until hydration
+	// is done so the server render and the first client render agree.
+	const hydrated = useIsHydrated();
+	const data = hydrated ? query.data : undefined;
 	const bounds = useMemo<TradingBounds | undefined>(() => {
-		const days = (dates.data ?? []).map((option) => option.day).sort();
+		const days = (data ?? []).map((option) => option.day).sort();
 		return days.length > 0 ? { min: days[0], max: days[days.length - 1] } : undefined;
-	}, [dates.data]);
-	const latest = dates.data ? latestDayOf(dates.data) : undefined;
+	}, [data]);
+	const latest = data ? latestDayOf(data) : undefined;
 	const range = useMemo(
 		() => explicitRangeOf(url) ?? (latest ? { start: latest, end: latest } : undefined),
 		[url, latest],
@@ -34,5 +40,11 @@ export function useActiveRange(): ActiveRange {
 		(next: TradingRange) => void setUrl({ start: next.start, end: next.end, day: null }),
 		[setUrl],
 	);
-	return { range, bounds, setRange, isError: dates.isError, isPending: dates.isPending };
+	return {
+		range,
+		bounds,
+		setRange,
+		isError: hydrated && query.isError,
+		isPending: !hydrated || query.isPending,
+	};
 }
