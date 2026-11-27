@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 const VERDICT_CLASS = {
 	success: 'text-success',
 	destructive: 'text-destructive',
+	neutral: 'text-foreground',
 } as const;
 
 function Entry({ entry }: { entry: GlossaryEntry }) {
@@ -18,6 +19,15 @@ function Entry({ entry }: { entry: GlossaryEntry }) {
 				<span className="font-mono text-foreground">{entry.raw}</span>
 				<span className="rounded-full border border-border px-1.5 text-[10px] leading-4 text-muted-foreground">
 					raw
+				</span>
+			</span>
+		);
+	}
+	if (entry.kind === 'plain') {
+		return (
+			<span data-kind="plain" className="font-mono whitespace-pre-wrap">
+				<span className="rounded-control border border-border px-1 text-muted-foreground">
+					{entry.raw}
 				</span>
 			</span>
 		);
