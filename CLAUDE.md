@@ -20,8 +20,10 @@ are mirrored from the hub into `docs/workspace/` and `.claude/rules/`; never edi
 | Pages, users, journeys | [PRODUCT.md](PRODUCT.md) |
 | Tokens and component rules | [DESIGN.md](DESIGN.md), `.claude/rules/design-tokens.md` |
 | Definition of done | [CHECKLIST.md](CHECKLIST.md) |
-| Decisions | [docs/DECISIONS.md](docs/DECISIONS.md) (D1-D16), [docs/adr/](docs/adr/) (one decision per ADR) |
+| Decisions | [docs/DECISIONS.md](docs/DECISIONS.md) (D1-D18), [docs/adr/](docs/adr/) (one decision per ADR) |
 | Phase status | [docs/PROGRESS.md](docs/PROGRESS.md) |
+| Migration plan, parity matrix, cutover | [docs/MIGRATION-BLUEPRINT.md](docs/MIGRATION-BLUEPRINT.md) |
+| Bug register, risk register, `DASH-INC-001` | [docs/RISKS-AND-BUGS.md](docs/RISKS-AND-BUGS.md) |
 | API contract | [contracts/openapi.yaml](contracts/openapi.yaml) (SSOT), golden fixtures `contracts/fixtures/v1/` |
 | Web rules / API rules | `.claude/rules/dashboard-web.md`, `.claude/rules/dashboard-api.md` |
 | How to add a page, service, endpoint, module | `.claude/skills/new-oasus-dashboard-patterns/SKILL.md` |

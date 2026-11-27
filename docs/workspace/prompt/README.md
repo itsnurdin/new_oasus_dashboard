@@ -13,6 +13,7 @@ workspace SSOT `docs/workspace/`: canonical in the hub repo `new_main_crypto`, m
 | Item | Type | What it is for |
 |------|------|----------------|
 | `NEXT-SESSION-MASTER-PROMPT.md` | file | CURRENT: launcher + full instructions to start or continue the OASUS deployment on any PC |
+| `PROMPT-NEW-DASHBOARD-DEPLOY-PC.md` | file | CURRENT (new dashboard, 2026-11-27): launcher + session blocks S0-S6 for `new_oasus_dashboard` P1 close-out to P7 on the deployment PC (VM writes user-run) |
 | `PROMPT-GOLD-PROD-FIX-SESSION.md` | file | CURRENT (fix track 2026-11-20): launcher + session blocks S1-S15 to bring A / B / C to the gold production standard |
 | `MASTER-PROMPT-GOLD-PROD-FIX-ANY-PC.md` | file | CURRENT (fix track, any PC): full master prompt with context, repo paths, pull + sync first, baseline, per-package fix loop, gates, stop conditions, cross-PC hand-off |
 | `MASTER-ULTIMATE-100PCT-PARITY-AND-OOP.md` | file | Historical: main_crypto 100% parity (6 pairs) + OOP refactor |

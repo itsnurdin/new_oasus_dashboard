@@ -18,6 +18,23 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-11-27: P1 work done, reference/design/planning session closed, handoff to the deployment PC
+
+- P1 work:
+  - Web cleanup: rule 3 homes; server loaders + `HydrationBoundary` on every data route; D10 legacy marker.
+  - D16 time basis on F-080: market `time` is the local wall clock (New York / UTC-6 / UTC-3); sst and pipeline are UTC.
+  - Fixture mock API, `dev:mock` and the screenshot harness (D18).
+  - Gates: biome, tsc, 346 vitest, build, playwright 21/21, fixtures PASS.
+- Open P1 items (the deployment PC does them): the first GitHub CI run and the user's screenshot approval.
+- Handoff audit (5 auditors plus a council, CONDITIONAL GO) closed these items:
+  - deploy scripts made executable;
+  - `MIGRATION-BLUEPRINT.md` and `RISKS-AND-BUGS.md` (incl. `DASH-INC-001`) persisted;
+  - `DESIGN.md` / ADR 0005 equal `tokens.css`, and the fonts are stated correctly (Geom through `next/font/google`, so
+    the VM build needs outbound HTTPS);
+  - ARCHITECTURE has a "not adopted from the reference" table;
+  - hub `NEW-PC-SETUP` lists bun and Playwright.
+- Next session: hub `docs/workspace/prompt/PROMPT-NEW-DASHBOARD-DEPLOY-PC.md` (S0 baseline, then S1 P1 close-out).
+
 ### 2026-11-27: P0 closed (registry, VM facts, snapshot fixtures, decisions)
 
 - The hub `tools/workspace/repos.json` now lists this repo as the sixth required repo (D17, user). Hub docs and shared rules

@@ -19,43 +19,99 @@ utility classes + `next-themes`. Changing the look later means changing `tokens.
 
 ## 2. Tokens (`web/src/app/_css/tokens.css`)
 
-Colours are oklch. `/* inferred */` values are not measured on the source site and are tunable.
+`tokens.css` is the single source of values; this section mirrors it exactly. Colours are `oklch(l c h)` triples (the
+contrast test parses only plain triples). Marks: **measured** = taken from the ciora.id CSS; **inferred** = not on the
+source site, tunable; **adapted** = deliberately different from the measurement (reason in the last column). The file is
+NOT a verbatim copy of the measured CSS: do not "restore" an adapted value without running the contrast test.
 
-| Token | Light | Dark | Use |
+### 2.1 Colour tokens
+
+| Token | Light | Dark | Mark / reason |
 |---|---|---|---|
-| `--background` | `oklch(0.968 0.003 247)` | `oklch(0.1776 0 0)` | page |
-| `--foreground` | `oklch(0.12 0 0)` | `oklch(0.9846 0.0017 247.839)` | ink |
-| `--card` / `--popover` | `oklch(1 0 0)` | `oklch(0.2264 0 0)` | surfaces |
-| `--primary` / `--ring` | `oklch(0.7163 0.1706 53.4464)` | `oklch(0.7128 0.1739 53.575)` | orange accent, focus ring |
-| `--primary-foreground` | `oklch(1 0 0)` | `oklch(1 0 0)` | text on primary |
-| `--secondary` | `oklch(0.94 0.005 261)` | `oklch(0.3052 0 0)` | secondary buttons |
-| `--muted` | `oklch(0.95 0 0)` | `oklch(0.2686 0 0)` | inputs, tab lists |
-| `--muted-foreground` | `oklch(0.48 0 0)` | `oklch(0.7118 0.0129 286.067)` | second ink tier |
-| `--accent` | `oklch(0.95 0 0)` | `oklch(0.2686 0 0)` | hover rows (adapted: neutral, not orange) |
-| `--border` / `--input` | `oklch(0.91 0 0)` | `oklch(0.23 0 0)` / `oklch(0.25 0 0)` | hairlines |
-| `--destructive` | `oklch(0.5653 0.2133 27.5428)` | `oklch(0.6368 0.2078 25.3313)` | fail, errors, negative AQ |
-| `--success` | `oklch(0.596 0.145 163.225)` inferred | `oklch(0.765 0.177 163.223)` inferred | pass, positive AQ, `#tSP-N` |
-| `--warning` | `oklch(0.666 0.179 58.318)` inferred | `oklch(0.828 0.189 84.429)` inferred | `#dePrio` |
-| `--info` | `oklch(0.546 0.245 262.881)` inferred | `oklch(0.707 0.165 254.624)` inferred | `#iSP`, `xPip` |
-| `--violet` | `oklch(0.541 0.281 293.009)` inferred | `oklch(0.702 0.183 293.541)` inferred | `#isoeGVA` |
-| `--chart-1..5` | measured | measured | chart series (chart-1 = primary) |
-| `--sidebar*` | white / transparent border | card / transparent border | sidebar |
-| `--shadow-2xs..lg` | measured | measured | elevation |
-| `--glow-primary` | `0 0 24px rgb(249 115 22 / 0.35)` | `0 0 28px rgb(249 115 22 / 0.40)` | featured hover only |
-| `--radius` | `0.875rem` | | sm 10, md 12, lg 14, xl 18 px |
+| `--background` | `oklch(0.968 0.003 247)` | `oklch(0.1776 0 0)` | measured |
+| `--foreground` | `oklch(0.12 0 0)` | `oklch(0.9846 0.0017 247.839)` | measured |
+| `--card`, `--popover` | `oklch(1 0 0)` | `oklch(0.2264 0 0)` | measured |
+| `--card-foreground`, `--popover-foreground` | `oklch(0.12 0 0)` | `oklch(0.9846 0.0017 247.839)` | measured |
+| `--primary` | `oklch(0.7163 0.1706 53.4464)` | `oklch(0.7128 0.1739 53.575)` | measured (orange) |
+| `--primary-foreground` | `oklch(0.145 0 0)` | `oklch(0.145 0 0)` | **adapted**: measured white on orange is about 2.8:1 and fails WCAG AA (4.5:1) and the 3:1 large-text rule; near-black clears it |
+| `--secondary` | `oklch(0.94 0.005 261)` | `oklch(0.3052 0 0)` | measured |
+| `--secondary-foreground` | `oklch(0.15 0 0)` | `oklch(1 0 0)` | measured |
+| `--muted` | `oklch(0.95 0 0)` | `oklch(0.2686 0 0)` | measured |
+| `--muted-foreground` | `oklch(0.48 0 0)` | `oklch(0.7118 0.0129 286.067)` | measured |
+| `--accent` | `oklch(0.95 0 0)` | `oklch(0.2686 0 0)` | **adapted**: the site sets accent = primary; a neutral accent keeps shadcn hover states readable and keeps orange for selection and focus only |
+| `--accent-foreground` | `oklch(0.12 0 0)` | `oklch(0.9846 0.0017 247.839)` | follows the neutral accent |
+| `--destructive` | `oklch(0.49 0.2 27.518)` | `oklch(0.72 0.17 22.216)` | **adapted**: measured 0.5653 (light) and 0.6368 (dark) fall below AA on their /15 pill tint |
+| `--destructive-foreground` | `oklch(1 0 0)` | `oklch(1 0 0)` | added |
+| `--border`, `--input` | `oklch(0.91 0 0)` | `oklch(0.3 0 0)` | dark **adapted**: measured 0.23 is invisible on the 0.2264 card, lifted to a visible hairline |
+| `--ring` | `oklch(0.7163 0.1706 53.4464)` | `oklch(0.7128 0.1739 53.575)` | measured (= primary) |
+| `--raised` | `oklch(0.975 0 0)` | `oklch(0.2686 0 0)` | **new**: raised surface for hover and table header bars (between muted and card) |
+| `--frame` | `oklch(0.91 0 0)` | `oklch(0.3 0 0)` | **new**: frame / outline hairline for layered panels |
+| `--success` | `oklch(0.46 0.105 165.612)` | `oklch(0.765 0.177 163.223)` | inferred; light uses the -700 step so tinted pills clear AA |
+| `--success-foreground` | `oklch(1 0 0)` | `oklch(0.129 0.042 264.695)` | **new** |
+| `--warning` | `oklch(0.505 0.14 48.998)` | `oklch(0.828 0.189 84.429)` | inferred; light -700 step |
+| `--warning-foreground` | `oklch(1 0 0)` | `oklch(0.129 0.042 264.695)` | **new** |
+| `--info` | `oklch(0.488 0.217 264.376)` | `oklch(0.707 0.165 254.624)` | inferred; light -700 step |
+| `--info-foreground` | `oklch(1 0 0)` | `oklch(0.129 0.042 264.695)` | **new** |
+| `--violet` | `oklch(0.491 0.24 292.581)` | `oklch(0.702 0.183 293.541)` | inferred; light -700 step |
+| `--violet-foreground` | `oklch(1 0 0)` | `oklch(0.129 0.042 264.695)` | **new** |
+| `--chart-1` | `oklch(0.7163 0.1706 53.4464)` | `oklch(0.7128 0.1739 53.575)` | measured (= primary) |
+| `--chart-2` | `oklch(0.4702 0.1909 259.911)` | `oklch(0.6474 0.1842 258.648)` | measured |
+| `--chart-3` | `oklch(0.6474 0.1842 258.648)` | `oklch(0.4882 0.2172 264.376)` | measured |
+| `--chart-4` | `oklch(0.4084 0.1165 38.1715)` | `oklch(0.7576 0.159 55.9344)` | measured |
+| `--chart-5` | `oklch(0.6658 0.1574 58.3183)` | `oklch(0.879 0.1534 91.6054)` | measured |
+| `--sidebar` | `oklch(1 0 0)` | `oklch(0.2264 0 0)` | measured |
+| `--sidebar-foreground` | `oklch(0.2101 0.0318 264.665)` | `oklch(0.9846 0.0017 247.839)` | measured |
+| `--sidebar-primary`, `--sidebar-ring` | `oklch(0.7163 0.1706 53.4464)` | `oklch(0.7128 0.1739 53.575)` | measured |
+| `--sidebar-primary-foreground` | `oklch(0.145 0 0)` | `oklch(0.145 0 0)` | **adapted**, same reason as `--primary-foreground` |
+| `--sidebar-accent` | `oklch(0.92 0.003 264)` | `oklch(0.2686 0 0)` | neutral (active nav item) |
+| `--sidebar-accent-foreground` | `oklch(0.12 0 0)` | `oklch(0.9846 0.0017 247.839)` | **adapted**: neutral ink, not orange; the sidebar accent is a neutral grey (same reason as `--accent`), so its foreground is the neutral foreground. Orange text on that grey is not guaranteed to clear AA |
+| `--sidebar-border` | `transparent` | `transparent` | measured (no right border) |
+| `--skeleton-shine` | `oklch(1 0 0 / 0.65)` | `oklch(1 0 0 / 0.06)` | **new**: skeleton shimmer highlight |
 
-The full measured file is the source for `tokens.css`; the web scaffold copies it verbatim. A unit test
-(`web/tests/unit/app/_css/tokens.test.ts`, pattern from the reference) asserts WCAG AA 4.5:1 for every
-foreground / background pair used for text, in both themes.
+### 2.2 Non-colour tokens
+
+| Token | Light | Dark |
+|---|---|---|
+| `--radius` | `0.875rem` (14 px) | same (set once in `:root`) |
+| `--shadow-2xs` | `0px 1px 2px 0px #0000000a` | `0px 4px 10px 0px #00000026` |
+| `--shadow-xs` | `0px 1px 2px 0px #0000000d` | `0px 4px 10px 0px #00000026` |
+| `--shadow-sm` | `0px 1px 3px 0px #00000012, 0px 1px 2px -1px #0000000d` | `0px 4px 10px 0px #0000004d, 0px 1px 2px -1px #0000004d` |
+| `--shadow-md` | `0px 4px 8px -2px #00000017, 0px 2px 4px -2px #0000000d` | `0px 4px 10px 0px #0000004d, 0px 2px 4px -1px #0000004d` |
+| `--shadow-lg` | `0px 8px 16px -6px #0000001c, 0px 3px 6px -3px #0000000f` | `0px 4px 10px 0px #0000004d, 0px 4px 6px -1px #0000004d` |
+| `--glow-primary` | `0 0 24px rgb(249 115 22 / 0.35)` | `0 0 28px rgb(249 115 22 / 0.4)` |
+
+`globals.css` maps the radius scale from `--radius`: sm 10, md 12, lg 14, xl 18 px, plus the layered names
+`radius-control` (10), `radius-panel` (14), `radius-frame` (18). It also adds the `hatch` and `glow-primary` utilities,
+a `text-title` size (1.5rem, weight 800), a 150 ms default transition and a reduced-motion override.
+
+### 2.3 Adaptation record and the contrast test
+
+Every adaptation above exists because of `web/tests/unit/app/_css/tokens.test.ts`. It asserts WCAG AA 4.5:1 for:
+
+- the text pairs `foreground/background`, `card-foreground/card`, `popover-foreground/popover`, `muted-foreground` on
+  `background`, `card` and `muted`, `secondary-foreground/secondary`, `primary-foreground/primary`,
+  `sidebar-foreground/sidebar` and `sidebar-primary-foreground/sidebar-primary`, in both themes;
+- each status tone (`success`, `warning`, `info`, `violet`, `destructive`) as text on its own `/15` tint over `card` and
+  over `background`, in both themes;
+- the same set of token names in `:root` and `.dark`.
+
+A new or changed token must pass this test in the same change (`.claude/rules/design-tokens.md` rule 3). The test does
+not cover `--sidebar-accent-foreground` on `--sidebar-accent`; that pair is adapted by design (neutral ink on neutral
+grey) and is reviewed by eye.
 
 ## 3. Type
 
-- Sans and display: **Geom** (variable 300-900, OFL), display weight 800, body letter-spacing `.02em`.
-- Mono: **JetBrains Mono** (OFL) for numbers, timestamps, tokens and ids.
-- Fonts are vendored woff2 loaded with `next/font/local` (no runtime Google egress; reference pattern).
+- Sans and display: **Geom** (variable 300-900, OFL), display weight 800, body letter-spacing `.02em`. It loads through
+  `next/font/google` (`web/src/fonts/index.ts`): Next downloads the font **at build time** and self-hosts it, so the
+  browser never calls Google at runtime (CSP `font-src 'self'` holds). **Consequence:** the build, including a build on
+  the VM (D11), needs outbound HTTPS to Google Fonts. If that is not allowed, vendor Geom as a local woff2 later
+  (`next/font/local`, like JetBrains Mono). Geom has no size-adjust metrics in Next's font database, so
+  `adjustFontFallback` is off and a system stack is the fallback (a fallback-metrics decision is still open in
+  [docs/PROGRESS.md](docs/PROGRESS.md)).
+- Mono: **JetBrains Mono** (OFL) for numbers, timestamps, tokens and ids. It is vendored: `next/font/local` loads
+  `web/src/fonts/JetBrainsMono-Variable.woff2` (weights 100-800); the licence file sits beside it.
 - Scale: 10 px (table head, section labels, uppercase allowed only for these chrome labels), 12 px body, 13 px nav,
   14 px controls, 20 px h3, display 800 weight for page titles.
-
 ## 4. Layout
 
 - Sidebar 248 px, `bg-sidebar`, no right border. Section labels 10 px uppercase `tracking-wider`

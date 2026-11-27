@@ -85,8 +85,8 @@ Layers bottom-up, adapted from the reference L0-L5 model:
 
 | Layer | Packages | May import |
 |---|---|---|
-| L0 foundation | `internal/apperror`, `internal/authz`, `internal/config`, `internal/clock`, `internal/requestid` | stdlib only (config: env lib) |
-| L1 storage | `internal/storage/postgres` | L0 |
+| L0 foundation | `internal/apperror`, `internal/config`, `internal/clock`, `internal/requestid` | stdlib only (config: env lib) |
+| L1 storage | `internal/storage/{postgres,memcache}` | L0 |
 | L2 transport | `internal/transport/{middleware,response,route,validation}` (everything that imports gin) | L0 |
 | L3 modules | `internal/modules/{setstory/sst, market/pairs, market/quotes, pipeline/rows}` | L0, L2, L1 via declared interfaces |
 | L4 api | `internal/api` (middleware order, `/health`, `/ready`, OpenAPI) | L0, L2 |
@@ -129,3 +129,89 @@ swap (frontend), documented in `deploy/ROLLBACK.md`.
 Redis (in-process cache and rate limit instead), WebSockets (dead in v1; SSE poll publisher later if wanted, D7),
 auth beyond a planned single-operator gate (D6), goose migrations, modulegen, k8s manifests, the reference's IAM,
 assistant, 3D, topology and catalogue generators.
+
+## 9. Not adopted from the reference (and why)
+
+`mars-frontend` and `mars-backend` are the reference for architecture, folders, tooling and CI only (`CLAUDE.md`
+section 3). The dashboard is read-only with one operator, so these parts are left out. D-numbers are in
+[docs/DECISIONS.md](docs/DECISIONS.md), ADRs in [docs/adr/](docs/adr/).
+
+### 9.1 Frontend libraries
+
+| Not adopted | Why |
+|---|---|
+| `three`, `@react-three/*` | 3D viewer is a domain feature of the reference; no 3D here |
+| `@xyflow/react`, `dagre` | Topology editor; no graph UI |
+| `codemirror` packages | Code editor; no editing UI |
+| `@dnd-kit/*`, `react-grid-layout` | Drag-and-drop dashboards; layout is fixed |
+| `@tanstack/react-form` | No forms beyond the single login field; plain controlled input |
+| `arctic` | Google OAuth; D6 is a single-operator password gate |
+| `@shadcn/react` | Not needed; shadcn base-nova primitives are vendored per component |
+| `react-markdown` (and remark plugins) | The assistant chat renders markdown; none here |
+| `qrcode` (qrcode.react) | MFA / share QR codes; no such flow |
+| `react-doctor` | Reference-specific lint tool; Biome plus the standards tests cover it |
+| `react-resizable-panels`, `@lezer/highlight`, `@react-three/test-renderer`, `dotenv`, `eventsource-parser`, `geist` | Tied to the dropped features above; env goes through `config/env.ts`; D7 defers SSE |
+| Recharts, motion | Optional only; add with an ADR if a chart or animation is required |
+
+### 9.2 Frontend scripts
+
+| Not adopted | Why |
+|---|---|
+| `doctor` | Wraps `react-doctor` |
+| `verify:compiler` | Checks the React compiler output of the reference build; the check is not needed here |
+| `copy-3d-decoders` (predev / prebuild) | 3D assets only |
+| `gen:permissions`, `gen:problems`, `gen:audit-events` | The reference generates them from its backend catalogues; this API has no permission, problem or audit catalogue (D6, ADR 0004) |
+| `gen:assistant-contract`, `gen:api-docs` | No assistant; the API docs are `contracts/openapi.yaml` itself |
+| Kept: `gen:api-types` | Generates `types/generated` from `contracts/openapi.yaml` (ADR 0006, D5 side-toolchain) |
+
+### 9.3 Frontend routes and kits
+
+| Not adopted | Why |
+|---|---|
+| `(public)/problems`, `api-docs`, `design` | Reference documentation and gallery pages; the contract file and `DESIGN.md` are the docs |
+| `auth/google` | See `arctic` (D6) |
+| `models` (3D / asset models) | Domain feature |
+| `reui` component kit | Unneeded; shadcn base-nova plus `components/` is enough (ADR 0005) |
+
+### 9.4 Backend packages
+
+| Not adopted | Why |
+|---|---|
+| `iam`, `authz` | Auth lives in the web BFF (D6); the API is read-only and behind the compose network. A route-guard seam can be added later with an ADR |
+| `audit` | No writes, so nothing to audit |
+| `assistant` / MCP | Out of scope |
+| `clickhouse` | The data is in Postgres |
+| `objectstore` | No files stored |
+| `scheduling`, `seed` (`cmd/seed`, gofakeit) | No jobs; fixtures come from the live API (`contracts/fixtures/v1`) |
+| `modulegen` | Four modules; copy a module by hand |
+| goose and `migrations` | The API owns no table (ADR 0004); `sst` changes only through `new_main_dashboard/backend/migrations/` (D12) |
+| `redis_rate` and Redis | In-memory limiter and cache (D14) |
+| Per-module `depguard` of about 5,000 lines | Layer globs only (an architecture test enforces layers) |
+
+### 9.5 Repo and ops
+
+| Not adopted | Why |
+|---|---|
+| k8s manifests, Helm, Harbor registry | Deploy is compose on one VM (D11); the reference's "delete, do not patch / `down -v`" culture conflicts with R7 and R16 |
+| GitLab CI | Ported to GitHub Actions (`web.yml`, `api.yml`, `contract.yml`); tool versions pinned once |
+| `PROMPT.md` (backend) | A per-area upgrade prompt; the role is covered by `.claude/skills/new-oasus-dashboard-patterns/` and the hub master prompt |
+| `skills-lock.json` | Not used; skills are committed under `.claude/skills/` |
+| `.impeccable` | Reference-specific design-lint config; replaced by `.claude/rules/design-tokens.md` and the standards tests |
+| WebSocket stack (old FastAPI WS, `useWebSocket.js`) | Dead code in the old stack (D7) |
+
+## 10. Endpoint keep / fix / drop and do-not-port files
+
+The per-endpoint table (14 v1 GET routes, the 4 dead WebSocket routes, the v2 additions, FastAPI upstream versus Go)
+lives in [docs/MIGRATION-BLUEPRINT.md](docs/MIGRATION-BLUEPRINT.md) section 3.2, with the page parity matrix in section
+3.1. This file does not repeat it.
+
+**Do not port these old files** (they exist in `new_main_dashboard/frontend/src/` and are dead, backups or templates):
+
+| File | Why |
+|---|---|
+| `App.jsx.backup` | Stale backup of the 992-line `App.jsx` |
+| `App.jsx.pre_forexmove_20261023` | Dated pre-change snapshot |
+| `App_Template.jsx` | Unused template |
+| `useWebSocket.js` | WebSocket hook; no consumer, the bundle has no `/ws/` string (D7) |
+
+Also never run or port the legacy migration runners `run_migrations.*` (KP-010), and never apply migration 036.

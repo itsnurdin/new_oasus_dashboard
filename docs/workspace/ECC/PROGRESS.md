@@ -23,6 +23,18 @@
 - Read-only VM facts: PG 18.0, `public.sst`, networks `dashboard2-network` / `postgresdb_postgres`. Redis `:6379` is also
   public, so D13 (credentials and ports) is deferred to the last session. Report: `new_oasus_dashboard/docs/reports/2026-11-27-p0-vm-facts.md`.
 - Fixtures became a dated snapshot (VM Sept 889 after 076/077; the fixtures of 2026-11-26 held 891), refreshed.
+- P1 (2026-11-27):
+  - Web restructured: types and schemas homes, server loaders on every data route, D10 legacy marker.
+  - Fixture mock API and screenshot harness added (D18).
+  - D16 rebuilt on F-080: market `time` is the variant's local wall clock, not UTC.
+  - Gates: 346 vitest, playwright 21/21, build green.
+- Handoff audit (5 Sonnet auditors plus a council) gave CONDITIONAL GO. Fixed before handoff:
+  - deploy scripts made executable;
+  - `docs/MIGRATION-BLUEPRINT.md` and `docs/RISKS-AND-BUGS.md` persisted in the repo;
+  - `DESIGN.md` and the fonts aligned with `tokens.css`;
+  - "not adopted from mars" table added;
+  - `NEW-PC-SETUP` lists bun and Playwright.
+- Deployment PC starts with `prompt/PROMPT-NEW-DASHBOARD-DEPLOY-PC.md`.
 
 **OPS-INC003-20261124 (2026-11-23..24) - Live aeth/abtc halt fixed (INC-003), mode 4 HEALTH + approved server writes**
 - Root cause: AMarkets forced MT5 build 6230 and rejected the oasusserver3 terminal (build 5574) on 2026-11-19 19:38 UTC; crypto_live got
