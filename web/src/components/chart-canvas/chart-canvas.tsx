@@ -101,6 +101,10 @@ export function ChartCanvas(props: ChartCanvasProps) {
 	const rafRef = useRef(0);
 	const fitSig = useRef('');
 	const [tip, setTip] = useState<Tip | null>(null);
+	// The scene reads the hover cluster from a ref, so paint/schedule keep a stable identity and the
+	// size effect (which clears the bitmap) does not re-run on every tooltip change.
+	const tipRef = useRef<Tip | null>(null);
+	tipRef.current = tip;
 	const pinnedRef = useRef(false);
 	const [ohlc, setOhlc] = useState<Candle | null>(null);
 
@@ -159,6 +163,7 @@ export function ChartCanvas(props: ChartCanvasProps) {
 			}
 		}
 		placedRef.current = placed;
+		const tip = tipRef.current;
 		const hover =
 			tip &&
 			placed.find(
@@ -184,7 +189,7 @@ export function ChartCanvas(props: ChartCanvasProps) {
 			hover: hover ?? null,
 			lastBar,
 		};
-	}, [tip]);
+	}, []);
 
 	const paint = useCallback(() => {
 		rafRef.current = 0;
@@ -253,6 +258,7 @@ export function ChartCanvas(props: ChartCanvasProps) {
 			mutation.disconnect();
 			media.removeEventListener('change', refreshTheme);
 			if (rafRef.current) cancelAnimationFrame(rafRef.current);
+			rafRef.current = 0;
 		};
 	}, [fitView, schedule]);
 
