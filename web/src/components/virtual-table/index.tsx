@@ -273,6 +273,12 @@ function BoxTable<TRow>(props: VirtualTableProps<TRow>) {
 		initialOffset: initialScrollOffset,
 	});
 
+	// TanStack caches measurements per index: a new row height (density toggle) must re-measure.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: rowHeight is the re-measure trigger
+	useEffect(() => {
+		virtualizer.measure();
+	}, [rowHeight, virtualizer]);
+
 	// Restore the remembered offset once on mount (the virtualizer only knows it as its estimate).
 	// biome-ignore lint/correctness/useExhaustiveDependencies: mount-only restore by design.
 	useEffect(() => {
@@ -333,6 +339,11 @@ function PageTable<TRow>(props: VirtualTableProps<TRow>) {
 		overscan,
 		scrollMargin,
 	});
+	// TanStack caches measurements per index: a new row height (density toggle) must re-measure.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: rowHeight is the re-measure trigger
+	useEffect(() => {
+		virtualizer.measure();
+	}, [rowHeight, virtualizer]);
 	return (
 		<div
 			ref={wrapperRef}

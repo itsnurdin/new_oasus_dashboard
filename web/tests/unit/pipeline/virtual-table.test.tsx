@@ -17,7 +17,7 @@ const VIEWPORT = 400;
 const ROW_HEIGHT = 40;
 
 /** happy-dom has no layout: give every element a fixed box so the virtualizer sees a viewport. */
-const box = { width: 800, height: VIEWPORT };
+const box = { width: 800, height: VIEWPORT, top: 0 };
 const originals = {
 	rect: HTMLElement.prototype.getBoundingClientRect,
 	offsetHeight: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight'),
@@ -26,7 +26,14 @@ const originals = {
 
 beforeAll(() => {
 	HTMLElement.prototype.getBoundingClientRect = () =>
-		({ ...box, top: 0, left: 0, right: box.width, bottom: box.height, x: 0, y: 0 }) as DOMRect;
+		({
+			...box,
+			left: 0,
+			right: box.width,
+			bottom: box.top + box.height,
+			x: 0,
+			y: box.top,
+		}) as DOMRect;
 	Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
 		configurable: true,
 		get: () => box.height,
@@ -142,5 +149,67 @@ describe('VirtualTable page scroller', () => {
 		expect(first.getAttribute('title')).toBe('ref r0');
 		expect(first.dataset.ref).toBe('ref r0');
 		expect(screen.queryByText('r1')).toBeNull();
+	});
+});
+
+/** Heights of every body row of the table: spacers + rendered rows. */
+function totalHeight(table: HTMLElement): number {
+	return Array.from(table.querySelectorAll<HTMLElement>('tbody tr')).reduce(
+		(sum, tr) => sum + Number.parseFloat(tr.style.height || '0'),
+		0,
+	);
+}
+const indexesOf = (table: HTMLElement) =>
+	Array.from(table.querySelectorAll<HTMLElement>('tbody tr[data-index]')).map((tr) =>
+		Number(tr.dataset.index),
+	);
+
+describe('VirtualTable row height change (density toggle)', () => {
+	it.each(['box', 'page'] as const)(
+		're-measures in %s mode: spacers follow the new height',
+		async (scroll) => {
+			const view = renderTable({ scroll, height: scroll === 'box' ? VIEWPORT : undefined });
+			await screen.findByText('r0');
+			view.rerender(
+				<VirtualTable<Row>
+					label="Pipeline rows of peth"
+					columns={COLUMNS}
+					rows={ROWS}
+					getRowKey={(row) => row.id}
+					rowHeight={20}
+					overscan={2}
+					scroll={scroll}
+					height={scroll === 'box' ? VIEWPORT : undefined}
+				/>,
+			);
+			const table = screen.getByRole('table', { name: 'Pipeline rows of peth' });
+			await vi.waitFor(() => expect(totalHeight(table)).toBe(ROWS.length * 20));
+		},
+	);
+});
+
+const setScrollY = (value: number) =>
+	Object.defineProperty(window, 'scrollY', { configurable: true, get: () => value });
+
+describe('VirtualTable page scroller with a scroll margin', () => {
+	afterEach(() => {
+		box.top = 0;
+		setScrollY(0);
+	});
+	it('follows window scroll: window moves, spacers add up to rows * rowHeight', async () => {
+		box.top = 300;
+		renderTable({ scroll: 'page', height: undefined });
+		const table = screen.getByRole('table', { name: 'Pipeline rows of peth' });
+		await screen.findByText('r0');
+		expect(totalHeight(table)).toBe(ROWS.length * ROW_HEIGHT);
+		setScrollY(8300);
+		fireEvent.scroll(window);
+		await vi.waitFor(() => expect(indexesOf(table)[0]).toBeGreaterThan(150));
+		const indexes = indexesOf(table);
+		// (8300 - margin 300) / 40 = row 200 at the top of the viewport.
+		expect(indexes[0]).toBeLessThanOrEqual(200);
+		expect(indexes[indexes.length - 1]).toBeGreaterThanOrEqual(200);
+		expect(screen.queryByText('r0')).toBeNull();
+		expect(totalHeight(table)).toBe(ROWS.length * ROW_HEIGHT);
 	});
 });
