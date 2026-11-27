@@ -7,16 +7,29 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 | Phase | Deliverables | Exit gate | Status |
 |---|---|---|---|
-| **P0 Baseline and safety** | Repo created and pushed; golden fixtures captured read-only; VM drift documented; read-only facts (`\d sst`, `SELECT version()`, `docker network ls`); decisions D1-D16; hub registration | Fixtures committed with SHA256 manifest; drift documented; decisions recorded | DONE 2026-11-27: fixtures re-captured as a dated snapshot (Sept 889, `INDEX.json.snapshot`); VM facts and drift in `reports/2026-11-27-p0-vm-facts.md` (repo is a superset of the VM build; the old stack is not reconciled, it retires at P6); D1-D3, D6, D8, D11, D17 decided, D13 deferred, rest PROPOSED; repo registered as the sixth required workspace repo, mirror in sync |
+| **P0 Baseline and safety** | Repo created and pushed; golden fixtures captured read-only; VM drift documented; read-only facts (`\d sst`, `SELECT version()`, `docker network ls`); decisions D1-D16; hub registration | Fixtures committed with SHA256 manifest; drift documented; decisions recorded | DONE 2026-11-27: fixtures re-captured as a dated snapshot (Sept 889, `INDEX.json.snapshot`); VM facts and drift in `reports/2026-11-27-p0-vm-facts.md` (repo is a superset of the VM build; the old stack is not reconciled, it retires at P6); decisions: D1-D6, D8, D10, D11, D14, D16-D18 decided, D13 deferred, D7, D9, D12, D15 PROPOSED; repo registered as the sixth required workspace repo, mirror in sync |
 | **P1 Contract + design system** | `contracts/openapi.yaml` (v1 exact + v2 planned); `web/` scaffold; tokens; shell; token components + tests; CI | CI green; contrast test passes; fixtures validate; user approves screenshots (light and dark) | IN PROGRESS: contract valid (Redocly); `web/` and `api/` scaffolded and green locally; open: first GitHub CI run, web cleanups (types/schemas folders, `nuqs/server` loaders, `vitest.config.mts`, Geom fallback metrics), user screenshot approval |
-| **P2 Set Story on the new FE** | BFF to FastAPI; sst services; `/set-story` with sub-rows, day context, zone tabs, toolbar; error mapping; e2e over all Sept days | Rendered sub-rows per day/chart = fixture counts (sum = INDEX.json `snapshot.sstSeptTotal`); fxeth 7-8 Sep 02:55 shows 3 statuses; axe clean | NOT STARTED |
-| **P3 Remaining pages** | `/single-story/[chart]`, `/crypto-test`, `/pipeline`, winners per D8, auth per D6 | Parity checklist ticked; pipeline Sept total = live total (`snapshot.pipelineSeptTotal`) | NOT STARTED |
+| **P2 Set Story on the new FE** | BFF to FastAPI; sst services; `/set-story` with sub-rows, day context, zone tabs, toolbar; error mapping; e2e over all Sept days | Rendered sub-rows per day/chart = fixture counts (sum = INDEX.json `snapshot.sstSeptTotal`); fxeth 7-8 Sep 02:55 shows 3 statuses; axe clean | CODE IN REPO (`/set-story`, BFF, sst services; Playwright over fixtures green); exit gate UNVERIFIED: no run over all Sept days, no user validation |
+| **P3 Remaining pages** | `/single-story/[chart]`, `/crypto-test`, `/pipeline`, winners per D8, auth per D6 | Parity checklist ticked; pipeline Sept total = live total (`snapshot.pipelineSeptTotal`) | CODE IN REPO (`/single-story/[chart]`, `/crypto-test`, `/pipeline`, auth per D6 fail-closed; winners hidden per D8); exit gate UNVERIFIED: parity checklist not ticked, no live total check |
 | **P4 Parallel run on the VM** | compose project `oasus-v2`, `web` on :3001 joined to the old stack network; user-run deploy | User validates Sept day by day; 1 week without issues | NOT STARTED (deploy files prepared) |
 | **P5 Go API** | modules sst, pairs, quotes, pipeline; problem+json; /health /ready; parity harness; flip env | Parity diff 0; latency baseline met; scans clean; 1 week on Go | NOT STARTED (scaffold in progress) |
 | **P6 Cutover** | `web` takes :3000; stop old frontend/backend (images kept 30 days); hub SSOT update | :3000 serves v2; smoke green; SSOT synced | NOT STARTED |
 | **P7 Hardening (user-run)** | DB password rotation, SELECT-only role, firewall :6544/:5050/:8000, optional SSE, retire Redis | Security checklist done; DASH-INC-001 closed | DEFERRED to the last session (D13) |
 
 ## Log
+
+### 2026-11-27: local Docker deploy, P0 security fixes (fail-closed gate), D16 test
+
+- Local Docker stack (`deploy/compose.local.yaml`, project `oasus-v2-local`) deployed on the dev Mac. It is not the VM; P4 stays NOT STARTED.
+- Disk incident: free space fell to about 9 GB during Docker builds. Check `df -h /` before each build.
+- Screenshots (light and dark) are generated from the fixture mock. They await the user's approval. The P1 screenshot approval is NOT given.
+- P0 fixes, each test-first:
+  - The proxy matcher no longer skips requests that carry `next-router-prefetch` or `purpose: prefetch` (a client can send them). `requireSession()` repeats the check in the `(dashboard)` layout, and `axiosServer` sends no upstream call without a session.
+  - D6 is fail-closed: cross-field env rules, a runtime check in `src/instrumentation.ts`, `:?` guards in `deploy/compose.yaml`, a `deploy.sh` pre-check. The opt-out is `FRONTEND_AUTH_DISABLED=true` in development only.
+  - P4 exposure: `web` publishes on `${OASUS_WEB_BIND:-127.0.0.1}`; the target is a TLS reverse proxy.
+  - New tests: `hasValidSession`, `proxyRequest` (401, 405, 502, 504, encoded traversal), env rules, instrumentation, a Playwright `gate-on` project with a generated dummy password, `forbidOnly` in CI, and the D16 UTC-label test.
+- Docs: D4, D6, D14, D16 recorded in [DECISIONS.md](DECISIONS.md); P0, P2, P3 wording fixed above; parity baseline now 889 with 22 Sep = 42.
+- Open: `deploy/scripts/smoke.sh` sends no session cookie, so its BFF checks get 401 behind the gate. GitHub CI has not run on these changes.
 
 ### 2026-11-27: P1 work done, reference/design/planning session closed, handoff to the deployment PC
 

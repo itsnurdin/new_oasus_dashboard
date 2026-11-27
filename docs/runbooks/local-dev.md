@@ -21,6 +21,16 @@ cp api/.env.example api/.env         # then set OASUS_POSTGRES__* for a LOCAL te
 pre-commit install                   # optional
 ```
 
+## Password gate (decision D6, fail-closed)
+
+- The app needs `FRONTEND_OASUS_ACCESS_HASH` and `FRONTEND_SESSION_SECRET` (32 characters or more) in every environment.
+  Without them it refuses to start.
+- For local work, set `FRONTEND_AUTH_DISABLED=true` in `web/.env.local`. The app accepts it only with
+  `FRONTEND_ENVIRONMENT=development` and with no hash or secret set.
+- `bun run dev:mock`, `deploy/compose.local.yaml` and the Playwright default project set the opt-out themselves.
+- The Playwright `gate-on` project starts a second dev server on port 3001 with a dummy password, hash and secret
+  generated at test time. Nothing is committed.
+
 ## Web against an upstream
 
 The BFF forwards `/api/*` to `FRONTEND_OASUS_API_URL`. Choose one upstream:
@@ -46,7 +56,7 @@ One terminal (works in Windows PowerShell and bash):
 
 ```bash
 cd web
-bun run dev:mock        # starts the mock on :8799 and next dev on :3000; the password gate is off for this process
+bun run dev:mock        # starts the mock on :8799 and next dev on :3000; the gate is off for this process (FRONTEND_AUTH_DISABLED=true)
 ```
 
 Or two terminals:
@@ -56,7 +66,7 @@ Or two terminals:
 cd web && bun run mock:api                     # MOCK_API_PORT overrides 8799
 # terminal 2 (PowerShell)
 cd web
-$env:FRONTEND_ENVIRONMENT = 'development'; $env:FRONTEND_OASUS_API_URL = 'http://127.0.0.1:8799/api/v1'; $env:FRONTEND_OASUS_ACCESS_HASH = ''
+$env:FRONTEND_ENVIRONMENT = 'development'; $env:FRONTEND_OASUS_API_URL = 'http://127.0.0.1:8799/api/v1'; $env:FRONTEND_AUTH_DISABLED = 'true'
 bun run dev
 ```
 
@@ -78,6 +88,35 @@ bun run screenshots -- --out ../scratch/screens # another folder
 ```
 
 Playwright browsers must be installed once (`bunx playwright install chromium`).
+
+## Local Docker stack
+
+Menjalankan web (image produksi, `deploy/compose.local.yaml`, project `oasus-v2-local`) di Docker Desktop terhadap mock
+fixture. Tidak menyentuh VM, tidak ada network eksternal, port hanya di loopback.
+
+```bash
+# 1. mock fixture, dengar di semua interface agar container bisa menjangkaunya (default tetap 127.0.0.1)
+MOCK_API_HOST=0.0.0.0 node scripts/mock-api.mjs            # MOCK_API_PORT mengganti 8799
+
+# 2. web
+OASUS_RELEASE_TAG=local docker compose -f deploy/compose.local.yaml up -d --build --wait
+curl http://127.0.0.1:3100/api/health
+
+# upstream di port lain: FRONTEND_OASUS_API_URL=http://host.docker.internal:<port>/api/v1 docker compose ... up
+# berhenti (tanpa -v):
+docker compose -f deploy/compose.local.yaml down
+```
+
+Catatan:
+
+- Gate mati lewat `FRONTEND_AUTH_DISABLED=true` (hanya diterima bersama `FRONTEND_ENVIRONMENT=development`).
+- `FRONTEND_ENVIRONMENT=development` disengaja. `production` memaksa cookie Secure, HSTS dan `upgrade-insecure-requests`
+  (`web/src/config/behaviour.ts`, `web/src/proxy.ts`), yang rusak lewat http. Stack ini cek fungsional, bukan latihan produksi.
+- Build gagal dengan `exec format error` bila builder buildx aktif bukan bawaan Docker Desktop: jalankan dengan
+  `BUILDX_BUILDER=desktop-linux DOCKER_DEFAULT_PLATFORM=linux/arm64` (Apple Silicon).
+- `next/font/google` butuh HTTPS keluar saat build image.
+- Mock dengan `MOCK_API_HOST=0.0.0.0` terbuka bagi jaringan lokal Anda; hentikan setelah selesai.
+- Screenshot: `cd web && SCREENSHOT_BASE_URL=http://127.0.0.1:3100 bun run screenshots`.
 
 ## API
 
