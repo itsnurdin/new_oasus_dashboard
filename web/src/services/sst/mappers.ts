@@ -1,7 +1,7 @@
 import { CHARTS, chartBySstPair, chartOrderOfSstPair } from '@/config/charts';
 import { isTradingDay, labelOf } from '@/lib/trading-day';
 import type { SstDates, SstGrouped, SstPairGroup, SstRecord, SstZones } from '@/schemas/sst';
-import type { SetStoryChart, TradingDayOption, ZoneOption } from './types';
+import type { SetStoryChart, TradingDayOption, ZoneOption } from '@/types/sst';
 
 /**
  * Wire -> domain mappers of the sst service. Pure functions (unit-tested against the golden

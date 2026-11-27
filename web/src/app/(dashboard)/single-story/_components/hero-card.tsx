@@ -2,11 +2,14 @@ import { ArrowDownIcon, ArrowUpRightIcon, GitMergeIcon, HashIcon, RadioIcon } fr
 import type React from 'react';
 import { BaseCard } from '@/components/card/base-card';
 import { EmptyState } from '@/components/empty-state';
+import { AqValue, SignalBadge, TextCell, ZoneBadge } from '@/components/market-cells';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { ChartDef } from '@/config/charts';
+import { timezoneLabel, toZonedView } from '@/lib/timezone';
 import { describeTradingDay } from '@/lib/trading-day';
-import type { MarketRow } from '@/services/pairs/types';
-import { AqValue, SignalBadge, TextCell, ZoneBadge } from './market-cells';
+import type { QuoteTimezone } from '@/routes';
+import { PAIR_HISTORY_TIMEZONE } from '@/services/pairs/mappers';
+import type { MarketRow } from '@/types/pairs';
 
 /**
  * Latest-row hero of the Single Story page (current page `App.jsx:394-464`): Entry / Exit,
@@ -19,6 +22,8 @@ interface HeroCardProps {
 	latest: MarketRow | undefined;
 	loading: boolean;
 	fetchedAt: string | null;
+	/** Display timezone of the signal time (D16); the UTC time stays beneath it. */
+	tz: QuoteTimezone;
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -44,7 +49,22 @@ function Pair({ left, right }: { left: string | null; right: string | null }) {
 	);
 }
 
-function HeroBody({ latest }: { latest: MarketRow }) {
+function SignalTime({ latest, tz }: { latest: MarketRow; tz: QuoteTimezone }) {
+	const view = toZonedView(latest.time, PAIR_HISTORY_TIMEZONE, tz);
+	if (!view) return <TextCell value={latest.time} mono />;
+	return (
+		<span className="flex flex-col" title={view.utc}>
+			<span className="font-mono tabular-nums">
+				{view.local} <span className="text-xs text-muted-foreground">{view.offset}</span>
+			</span>
+			<span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">
+				{view.utc}
+			</span>
+		</span>
+	);
+}
+
+function HeroBody({ latest, tz }: { latest: MarketRow; tz: QuoteTimezone }) {
 	return (
 		<div className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4">
 			<Field label="Entry / Exit">
@@ -80,9 +100,9 @@ function HeroBody({ latest }: { latest: MarketRow }) {
 			<Field label="Type & Action">
 				<Pair left={latest.aqGtaType} right={latest.action} />
 			</Field>
-			<Field label="Signal time (UTC)">
+			<Field label={`Signal time · ${timezoneLabel(tz)}`}>
 				<span className="flex flex-wrap items-center gap-2">
-					<TextCell value={latest.time} mono />
+					<SignalTime latest={latest} tz={tz} />
 					<ZoneBadge zone={latest.zone} />
 				</span>
 			</Field>
@@ -97,7 +117,7 @@ function HeroBody({ latest }: { latest: MarketRow }) {
 	);
 }
 
-export function HeroCard({ chart, latest, loading, fetchedAt }: HeroCardProps) {
+export function HeroCard({ chart, latest, loading, fetchedAt, tz }: HeroCardProps) {
 	return (
 		<BaseCard
 			icon={RadioIcon}
@@ -119,7 +139,7 @@ export function HeroCard({ chart, latest, loading, fetchedAt }: HeroCardProps) {
 					<Skeleton className="h-10" />
 				</div>
 			) : latest ? (
-				<HeroBody latest={latest} />
+				<HeroBody latest={latest} tz={tz} />
 			) : (
 				<EmptyState
 					kind="no-data"

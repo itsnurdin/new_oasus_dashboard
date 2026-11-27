@@ -136,3 +136,26 @@ describe('lookups', () => {
 		expect(defaultZoneOf([])).toBe('Zone 1');
 	});
 });
+
+describe('legacy zone "" records (D10, nothing hide)', () => {
+	it('keeps a zone "" record inside its chart next to the Zone 1 records, both with their ids', () => {
+		const legacy = { ...rec(55, '2025-05-02T00:40:00Z'), zone: '', status: 'iWinner-1' };
+		const grouped: SstGrouped = {
+			success: true,
+			pairs_count: 1,
+			data: [
+				{
+					pair: 'fx-btcusd',
+					zone: 'Zone 1',
+					status: 'None',
+					count: 2,
+					records: [rec(56, '2025-05-02T01:00:00Z'), legacy],
+				},
+			],
+		};
+		const card = toSetStoryCharts(grouped).find((entry) => entry.key === 'fxbtc');
+		expect(card?.records.map((entry) => entry.id)).toEqual([55, 56]);
+		expect(card?.records[0].zone).toBe('');
+		expect(card?.records[0].status).toBe('iWinner-1');
+	});
+});

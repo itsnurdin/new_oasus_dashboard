@@ -3,8 +3,9 @@ import type { DayZone, TradingDay } from '@/lib/trading-day';
 
 /**
  * Domain shape of one result-table row (`*_result` tables: pair history and crypto-test). Every
- * text value is kept verbatim from the wire; `null` means the column was empty. Time maths
- * (trading day, zone) treat the naive `time` text as UTC, the only clock OASUS uses.
+ * text value is kept verbatim from the wire; `null` means the column was empty. `time` is the
+ * local wall clock of the table variant (New York for base tables; lib/timezone.ts). Trading day and
+ * zone derive from its UTC instant.
  */
 export type SignalClass = 'winner' | 'eggva' | 'ghost';
 

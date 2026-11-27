@@ -1,4 +1,4 @@
-import type { PipelineRow } from '@/services/pipeline/types';
+import type { PipelineRow } from '@/types/pipeline';
 
 /**
  * RFC 4180 CSV of the rows the user sees (current chart, search and sort), columns in table order.

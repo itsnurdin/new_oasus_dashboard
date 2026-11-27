@@ -2,6 +2,7 @@ import { AqNum } from '@/components/aq-num';
 import { GlossaryLine } from '@/components/glossary-line';
 import { StatusBadge } from '@/components/status-badge';
 import { StoryAction } from '@/components/token-pill';
+import { Badge } from '@/components/ui/badge';
 import { TableCell } from '@/components/ui/table';
 import type { SstRecord } from '@/schemas/sst';
 
@@ -14,6 +15,20 @@ function TextCell({ value, mono = false }: { value: string | null; mono?: boolea
 	);
 }
 
+/** D10: a record stored with zone '' is shown, never dropped; this marks it as legacy. */
+function LegacyZoneMarker() {
+	return (
+		<Badge
+			data-slot="legacy-zone"
+			variant="outline"
+			title="Legacy record: its stored zone is empty (v1 id 55), so it belongs to no zone tab. Shown, not dropped."
+			className="ml-1 border-dashed font-mono"
+		>
+			zone —
+		</Badge>
+	);
+}
+
 /** The nine data cells of ONE sst record (one sub-row; the minute header cell is rendered by SstRow). */
 export function SstSubRowCells({ record }: { record: SstRecord }) {
 	return (
@@ -22,7 +37,14 @@ export function SstSubRowCells({ record }: { record: SstRecord }) {
 				<StoryAction value={record.story_action} />
 			</TableCell>
 			<TextCell value={record.type} mono />
-			<TextCell value={record.detection_zone} />
+			<TableCell>
+				{record.detection_zone === null ? (
+					<span className="text-muted-foreground">—</span>
+				) : (
+					record.detection_zone
+				)}
+				{record.zone === '' ? <LegacyZoneMarker /> : null}
+			</TableCell>
 			<TableCell className="whitespace-normal">
 				<StatusBadge status={record.status} />
 			</TableCell>

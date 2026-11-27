@@ -5,7 +5,7 @@ import {
 	searchPipelineRows,
 	sortPipelineRows,
 } from '@/app/(dashboard)/pipeline/_lib/typed-sort';
-import type { PipelineRow } from '@/services/pipeline/types';
+import type { PipelineRow } from '@/types/pipeline';
 
 const row = (id: string, cells: Record<string, string>): PipelineRow => ({ id, cells });
 

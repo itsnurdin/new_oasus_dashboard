@@ -1,4 +1,4 @@
-import type { PipelineRange } from './types';
+import type { PipelineRange } from '@/types/pipeline';
 
 /**
  * Query keys of the pipeline service (no 'use client'). The key holds every request parameter, so

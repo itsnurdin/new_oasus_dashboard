@@ -1,30 +1,13 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { LIVE_STALE_TIME } from '@/config/cache';
-import { parseWire } from '@/lib/api/parse';
 import { axiosClient } from '@/lib/axios/client';
-import { routes } from '@/routes';
-import { type SstZones, sstZonesSchema } from '@/schemas/sst';
+import type { UpstreamStatus } from '@/types/system';
 import { systemQueryKeys } from './query-keys';
+import { requestUpstreamStatus } from './requests';
 
-/**
- * Reference service pattern: fetcher -> queryOptions -> hook. Components never call axios.
- * Upstream readiness is probed with the cheapest real read (`/sst/zones`), through the BFF.
- */
-export interface UpstreamStatus {
-	reachable: true;
-	latencyMs: number;
-	zones: SstZones['zones'];
-}
-
-export async function getUpstreamStatus(): Promise<UpstreamStatus> {
-	const started = performance.now();
-	const response = await axiosClient.get<unknown>(routes.api.sst.zones);
-	const body = parseWire(sstZonesSchema, response.data, 'sst zones');
-	return {
-		reachable: true,
-		latencyMs: Math.round(performance.now() - started),
-		zones: body.zones,
-	};
+/** Upstream readiness through the BFF (fetcher -> queryOptions -> hook). */
+export function getUpstreamStatus(): Promise<UpstreamStatus> {
+	return requestUpstreamStatus(axiosClient);
 }
 
 const upstreamStatusQueryOptions = () =>

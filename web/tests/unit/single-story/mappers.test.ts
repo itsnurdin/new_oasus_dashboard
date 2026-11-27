@@ -3,7 +3,6 @@ import {
 	cellNumber,
 	cellText,
 	filterMarketRows,
-	parseWireTime,
 	signalOf,
 	toMarketRow,
 	toPairHistory,
@@ -36,19 +35,8 @@ describe('pairs mappers', () => {
 		expect(cellNumber('')).toBeNull();
 	});
 
-	it('parses naive wire times as UTC and honours an offset', () => {
-		expect(parseWireTime('2026-09-08 01:00:00')?.toISOString()).toBe(
-			'2026-09-08T01:00:00.000Z',
-		);
-		expect(parseWireTime('2026-09-08T01:00:00+02:00')?.toISOString()).toBe(
-			'2026-09-07T23:00:00.000Z',
-		);
-		expect(parseWireTime('not a time')).toBeNull();
-		expect(parseWireTime(null)).toBeNull();
-	});
-
-	it('maps one row with trading day, UTC zone and signal', () => {
-		const row = toMarketRow(WIRE_ROW, 0);
+	it('maps one row with trading day, zone and signal (09:55 New York = 14:55Z)', () => {
+		const row = toMarketRow(WIRE_ROW, 0, 'newyork');
 		expect(row).toMatchObject({
 			id: '2026-11-26 09:55:00#0',
 			date: '2026-11-26',
@@ -65,23 +53,36 @@ describe('pairs mappers', () => {
 		});
 	});
 
-	it('uses the UTC zone rule (not the old New York 13-17 rule) on the boundaries', () => {
-		const at = (time: string) => toMarketRow({ ...WIRE_ROW, time }, 0);
-		expect(at('2026-09-07 16:59:59')).toMatchObject({
+	it('derives trading day and zone from the UTC instant of the New York wall clock', () => {
+		// September is EDT (UTC-4): 12:59:59 NY = 16:59:59Z, 13:00:00 NY = 17:00:00Z.
+		const at = (time: string) => toMarketRow({ ...WIRE_ROW, time }, 0, 'newyork');
+		expect(at('2026-09-07 12:59:59')).toMatchObject({
 			zone: 'PostZone',
 			tradingDay: '2026-09-07',
 		});
-		expect(at('2026-09-07 17:00:00')).toMatchObject({
+		expect(at('2026-09-07 13:00:00')).toMatchObject({
 			zone: 'PreZone',
 			tradingDay: '2026-09-08',
 		});
-		expect(at('2026-09-08 00:59:00').zone).toBe('PreZone');
-		expect(at('2026-09-08 01:00:00').zone).toBe('PostZone');
-		expect(at('2026-09-08 14:00:00').zone).toBe('PostZone');
+		expect(at('2026-09-07 20:59:00').zone).toBe('PreZone');
+		expect(at('2026-09-07 21:00:00').zone).toBe('PostZone');
+		expect(at('2026-09-08 10:00:00').zone).toBe('PostZone');
 	});
 
+	it('uses the zone the variant is stored in (the same text is a different instant)', () => {
+		const row = { ...WIRE_ROW, time: '2026-09-07 11:30:00' };
+		// 11:30 New York (EDT) = 15:30Z PostZone; 11:30 Mexico (fixed UTC-6) = 17:30Z PreZone.
+		expect(toMarketRow(row, 0, 'newyork')).toMatchObject({
+			zone: 'PostZone',
+			tradingDay: '2026-09-07',
+		});
+		expect(toMarketRow(row, 0, 'mexico')).toMatchObject({
+			zone: 'PreZone',
+			tradingDay: '2026-09-08',
+		});
+	});
 	it('keeps a row whose time cannot be read', () => {
-		const row = toMarketRow({ ...WIRE_ROW, time: null }, 3);
+		const row = toMarketRow({ ...WIRE_ROW, time: null }, 3, 'newyork');
 		expect(row).toMatchObject({ id: 'no-time#3', tradingDay: null, zone: null });
 	});
 
@@ -109,9 +110,21 @@ describe('pairs mappers', () => {
 
 	it('filters by search and inclusive trading-day range without mutating', () => {
 		const rows = [
-			toMarketRow({ ...WIRE_ROW, time: '2026-09-07 16:00:00', action: 'MagBuy' }, 0),
-			toMarketRow({ ...WIRE_ROW, time: '2026-09-07 18:00:00', action: 'to F03' }, 1),
-			toMarketRow({ ...WIRE_ROW, time: '2026-09-09 02:00:00', action: 'magbuy x' }, 2),
+			toMarketRow(
+				{ ...WIRE_ROW, time: '2026-09-07 08:00:00', action: 'MagBuy' },
+				0,
+				'newyork',
+			),
+			toMarketRow(
+				{ ...WIRE_ROW, time: '2026-09-07 18:00:00', action: 'to F03' },
+				1,
+				'newyork',
+			),
+			toMarketRow(
+				{ ...WIRE_ROW, time: '2026-09-09 02:00:00', action: 'magbuy x' },
+				2,
+				'newyork',
+			),
 		];
 		const snapshot = [...rows];
 		expect(filterMarketRows(rows, { q: 'MAGBUY', from: null, to: null })).toHaveLength(2);

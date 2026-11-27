@@ -1,13 +1,16 @@
 // @vitest-environment happy-dom
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { SstSubRowCells } from '@/app/(dashboard)/set-story/_components/sst-subrow';
 import { AqNum, formatAqNum } from '@/components/aq-num';
 import { ChartBadge } from '@/components/chart-badge';
 import { GlossaryLine } from '@/components/glossary-line';
 import { STATUS_BADGE_VARIANT, StatusBadge } from '@/components/status-badge';
 import { StoryAction, TOKEN_ROLE_CLASS, TokenPill } from '@/components/token-pill';
+import { Table } from '@/components/ui/table';
 import { chartById } from '@/config/charts';
 import { STATUS_TONE } from '@/lib/status-class';
+import type { SstRecord } from '@/schemas/sst';
 
 afterEach(cleanup);
 
@@ -51,6 +54,22 @@ describe('StatusBadge', () => {
 		expect(badge?.textContent).toBe('iWinner-1');
 		expect(badge?.getAttribute('title')).toContain('iWinner-1');
 		expect(badge?.className).toContain('border-border');
+	});
+
+	it('marks the legacy token #iso-egva as legacy outline with a tooltip', () => {
+		const { container } = render(<StatusBadge status="#iso-egva" />);
+		const badge = container.querySelector('[data-status-class="legacy"]');
+		expect(badge?.textContent).toBe('#iso-egva');
+		expect(badge?.getAttribute('title')).toBe('Legacy status token: #iso-egva');
+		expect(badge?.className).toContain('border-dashed');
+	});
+
+	it('keeps a legacy token next to a known one, each as its own badge', () => {
+		const { container } = render(<StatusBadge status="iWinner-1 #dePrio" />);
+		const classes = Array.from(container.querySelectorAll('[data-status-class]')).map((badge) =>
+			badge.getAttribute('data-status-class'),
+		);
+		expect(classes).toEqual(['legacy', 'deprio']);
 	});
 
 	it('shows null as a visible None', () => {
@@ -159,5 +178,51 @@ describe('AqNum and ChartBadge', () => {
 		cleanup();
 		const unknown = render(<ChartBadge chart={undefined} pair="mystery-pair" />);
 		expect(unknown.container.textContent).toContain('mystery-pair');
+	});
+});
+
+describe('SstSubRowCells legacy zone marker (D10)', () => {
+	const record: SstRecord = {
+		id: 55,
+		timestamp: '2025-05-02T00:40:00+00:00',
+		date: '2025-05-02',
+		story_action: 'pink vGVA xPip ~ AO @00:40',
+		type: 'pink',
+		detection_zone: 'Postzone',
+		status: 'iWinner-1',
+		pips: 17.6,
+		aq_num: 17.6,
+		aq_type: 'vGVA',
+		action: 'Action Close',
+		glossary: [],
+	};
+
+	function renderCells(value: SstRecord) {
+		return render(
+			<Table>
+				<tbody>
+					<tr>
+						<SstSubRowCells record={value} />
+					</tr>
+				</tbody>
+			</Table>,
+		);
+	}
+
+	it('renders a record with zone "" and flags it with a legacy "zone -" marker', () => {
+		const { container } = renderCells({ ...record, zone: '' });
+		const marker = container.querySelector('[data-slot="legacy-zone"]');
+		expect(marker?.textContent).toBe('zone \u2014');
+		expect(marker?.getAttribute('title')).toContain('Legacy');
+		expect(container.textContent).toContain('pink vGVA xPip ~ AO @00:40');
+		expect(container.textContent).toContain('Postzone');
+	});
+
+	it.each([
+		['a real zone', 'Zone 1'],
+		['an absent zone (v1 grouped records carry none)', undefined],
+	])('shows no marker for %s', (_label, zone) => {
+		const { container } = renderCells({ ...record, zone });
+		expect(container.querySelector('[data-slot="legacy-zone"]')).toBeNull();
 	});
 });

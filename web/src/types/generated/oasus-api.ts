@@ -531,7 +531,7 @@ export interface components {
             crypto: components["schemas"]["HistoryPair"][];
             forex: components["schemas"]["HistoryPair"][];
         };
-        /** @description One *_result row. Keys are lowercased by Postgres. time and tppdltime are text 'YYYY-MM-DD HH:MM:SS'. */
+        /** @description One *_result row. Keys are lowercased by Postgres. time and tppdltime are text 'YYYY-MM-DD HH:MM:SS' with no offset: the LOCAL wall-clock time of the table's timezone variant (base tables = New York, America/New_York, DST-aware; _utcmin6 = mexico, fixed UTC-6; _utcmin3 = rio, fixed UTC-3). They are not UTC. */
         ResultRow: {
             time: string | null;
             crossnum: string | null;
@@ -732,7 +732,7 @@ export interface components {
         Zone: string;
         /** @description YYYY-MM-DD = D of the trading day [D-1 17:00Z, D 17:00Z). Not validated by FastAPI. */
         DateFilter: string;
-        /** @description Display timezone; selects the table suffix (rio _utcmin3, mexico _utcmin6). Case-insensitive. */
+        /** @description Timezone variant; selects the table suffix (rio _utcmin3, mexico _utcmin6, newyork none). It is also the zone of the time column of every returned row (local wall clock). Case-insensitive. */
         Timezone: "newyork" | "mexico" | "rio";
         DateFrom: string;
         DateTo: string;
@@ -1045,7 +1045,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Display timezone; selects the table suffix (rio _utcmin3, mexico _utcmin6). Case-insensitive. */
+                /** @description Timezone variant; selects the table suffix (rio _utcmin3, mexico _utcmin6, newyork none). It is also the zone of the time column of every returned row (local wall clock). Case-insensitive. */
                 timezone: components["parameters"]["Timezone"];
             };
             cookie?: never;
@@ -1070,7 +1070,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Display timezone; selects the table suffix (rio _utcmin3, mexico _utcmin6). Case-insensitive. */
+                /** @description Timezone variant; selects the table suffix (rio _utcmin3, mexico _utcmin6, newyork none). It is also the zone of the time column of every returned row (local wall clock). Case-insensitive. */
                 timezone: components["parameters"]["Timezone"];
             };
             cookie?: never;
@@ -1095,7 +1095,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Display timezone; selects the table suffix (rio _utcmin3, mexico _utcmin6). Case-insensitive. */
+                /** @description Timezone variant; selects the table suffix (rio _utcmin3, mexico _utcmin6, newyork none). It is also the zone of the time column of every returned row (local wall clock). Case-insensitive. */
                 timezone: components["parameters"]["Timezone"];
             };
             cookie?: never;

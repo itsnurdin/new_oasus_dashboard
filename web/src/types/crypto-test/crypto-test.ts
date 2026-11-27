@@ -1,6 +1,6 @@
 import type { ChartId } from '@/config/charts';
 import type { QuoteTimezone } from '@/routes';
-import type { MarketRow } from '@/services/pairs/types';
+import type { MarketRow } from '@/types/pairs';
 
 /** The three timezone variants the upstream serves (`TIMEZONE_UTC_MAP`), in page order. */
 export const QUOTE_TIMEZONES = [

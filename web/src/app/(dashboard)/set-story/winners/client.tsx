@@ -13,10 +13,10 @@ import { StoryAction } from '@/components/token-pill';
 import { TradingDayPicker } from '@/components/trading-day-picker';
 import { chartBySstPair } from '@/config/charts';
 import { labelOf } from '@/lib/trading-day';
+import type { SstWinner } from '@/schemas/sst';
 import { useSstDates } from '@/services/sst/get-sst-dates';
 import { useSstWinners } from '@/services/sst/get-sst-winners';
 import { DEFAULT_ZONE, latestDayOf } from '@/services/sst/mappers';
-import type { SstWinner } from '@/services/sst/winners-schema';
 import { ChartCardsSkeleton } from '../_components/states';
 import { setStorySearchParams, setStoryUrlOptions } from '../search-params';
 

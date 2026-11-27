@@ -1,5 +1,5 @@
 import { type StatusClass, statusClassesOf } from '@/lib/status-class';
-import type { SetStoryChart } from '@/services/sst/types';
+import type { SetStoryChart } from '@/types/sst';
 
 /** Figures of the StatStrip for one day + zone (computed from every record, not the filtered view). */
 export interface SetStoryStats {

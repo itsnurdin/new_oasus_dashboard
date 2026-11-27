@@ -13,6 +13,13 @@ export interface SstDayParams {
 	readonly zone: string;
 }
 
+/** Optional filters of the flat sst list (GET /sst/). */
+export interface SstListParams {
+	readonly day?: string;
+	readonly zone?: string;
+	readonly pair?: string;
+}
+
 /** One chart card of the page: one of the six fixed charts, or an unknown pair (shown raw, last). */
 export interface SetStoryChart {
 	/** Stable key: the chart id, or `pair:<raw pair>` for a pair outside the six. */
