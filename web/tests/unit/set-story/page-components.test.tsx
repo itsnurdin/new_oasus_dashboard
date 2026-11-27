@@ -5,7 +5,7 @@ import {
 	HiddenChartHeader,
 	SetStoryChartGroup,
 } from '@/app/(dashboard)/set-story/_components/chart-group';
-import { KpiStrip } from '@/app/(dashboard)/set-story/_components/kpi-strip';
+import { KpiStrip, Tile } from '@/app/(dashboard)/set-story/_components/kpi-strip';
 import { MergedTable } from '@/app/(dashboard)/set-story/_components/merged-table';
 import { RecordCards } from '@/app/(dashboard)/set-story/_components/record-cards';
 import { SstToolbar } from '@/app/(dashboard)/set-story/_components/toolbar';
@@ -188,6 +188,21 @@ describe('RecordCards', () => {
 });
 
 describe('KpiStrip and computeKpis', () => {
+	it('a Tile caps its lines at the tile width so a long sub-line cannot widen the page (390 px overflow)', () => {
+		const { container } = render(
+			<dl>
+				<Tile
+					label="L"
+					value="1"
+					sub="a very long sub line that must be truncated inside the tile"
+				/>
+			</dl>,
+		);
+		const lines = container.querySelectorAll('dd');
+		expect(lines).toHaveLength(2);
+		for (const line of lines) expect(line.className).toContain('max-w-full');
+	});
+
 	it('computes the four tiles and shows N of M when filtered', () => {
 		const kpis = computeKpis(charts, 2, '2026-09-08');
 		expect(kpis).toMatchObject({ total: 4, shown: 2, active: 1, pre: 1, post: 3 });

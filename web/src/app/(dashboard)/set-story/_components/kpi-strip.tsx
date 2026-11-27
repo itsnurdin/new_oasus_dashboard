@@ -22,10 +22,12 @@ export function Tile({
 			className="flex min-w-0 flex-col items-start gap-0.5 rounded-xl border border-border/80 bg-card px-3.5 py-2.5 text-left"
 		>
 			<dt className="text-xs text-muted-foreground">{label}</dt>
-			<dd className="m-0 font-mono text-xl font-semibold text-foreground tabular-nums">
+			<dd className="m-0 max-w-full font-mono text-xl font-semibold text-foreground tabular-nums">
 				{value}
 			</dd>
-			<dd className="m-0 truncate font-mono text-[11.5px] text-muted-foreground">{sub}</dd>
+			<dd className="m-0 max-w-full truncate font-mono text-[11.5px] text-muted-foreground">
+				{sub}
+			</dd>
 		</div>
 	);
 }
