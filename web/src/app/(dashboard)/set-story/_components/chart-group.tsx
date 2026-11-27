@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import type { SstRecord } from '@/schemas/sst';
-import type { SetStoryChart } from '@/services/sst/types';
+import type { SetStoryChart } from '@/types/sst';
 import { groupByMinute } from '../_lib/group-by-minute';
 import { SstRow } from './sst-row';
 

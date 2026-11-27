@@ -9,7 +9,7 @@ import type { VirtualSort } from '@/components/virtual-table';
 import { CHARTS, type ChartId, isChartId } from '@/config/charts';
 import { PIPELINE_MAX_LIMIT } from '@/config/paging';
 import { useGetPipelineAll } from '@/services/pipeline/get-pipeline-all';
-import type { PipelineAll } from '@/services/pipeline/types';
+import type { PipelineAll } from '@/types/pipeline';
 import { PipelineNotices } from './_components/pipeline-notices';
 import { PipelineTable } from './_components/pipeline-table';
 import { PipelineToolbar } from './_components/pipeline-toolbar';

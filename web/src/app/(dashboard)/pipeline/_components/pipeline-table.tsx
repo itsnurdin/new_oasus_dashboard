@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
 import { type VirtualColumn, type VirtualSort, VirtualTable } from '@/components/virtual-table';
 import type { ChartId } from '@/config/charts';
-import type { PipelineRow } from '@/services/pipeline/types';
 import { usePipelineScroll } from '@/stores/pipeline-scroll';
+import type { PipelineRow } from '@/types/pipeline';
 import type { ColumnKind } from '../_lib/typed-sort';
 
 /** Wide text columns keep a readable width (the current page widened `AQGTAtype`). */

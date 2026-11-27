@@ -11,7 +11,7 @@ import { useSstDates } from '@/services/sst/get-sst-dates';
 import { useSstGrouped } from '@/services/sst/get-sst-grouped';
 import { useSstZones } from '@/services/sst/get-sst-zones';
 import { defaultZoneOf, latestDayOf } from '@/services/sst/mappers';
-import type { SetStoryChart } from '@/services/sst/types';
+import type { SetStoryChart } from '@/types/sst';
 import { SetStoryChartGroup } from './_components/chart-group';
 import { SetStoryStats } from './_components/set-story-stats';
 import { ChartCardsSkeleton } from './_components/states';

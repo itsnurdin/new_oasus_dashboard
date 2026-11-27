@@ -1,9 +1,9 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { SST_LOOKUP_STALE_TIME } from '@/config/cache';
 import { axiosClient } from '@/lib/axios/client';
+import type { ZoneOption } from '@/types/sst';
 import { sstQueryKeys } from './query-keys';
 import { requestSstZones } from './requests';
-import type { ZoneOption } from './types';
 
 /** Selectable zones with their row counts (`GET /sst/zones`, empty zone removed). */
 export function getSstZones(): Promise<ZoneOption[]> {

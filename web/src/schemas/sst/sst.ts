@@ -36,6 +36,8 @@ export const sstRecordSchema = z.object({
 	story_action: text,
 	type: text,
 	detection_zone: text,
+	// Only list / v2 rows carry the stored zone; '' marks the legacy id 55 (D10). Absent on v1 grouped records.
+	zone: z.string().nullable().optional(),
 	status: text,
 	pips: number,
 	aq_num: number,

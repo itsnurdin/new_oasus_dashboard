@@ -1,7 +1,7 @@
 import { TriangleAlertIcon } from 'lucide-react';
 import type React from 'react';
 import { chartById } from '@/config/charts';
-import type { PipelineAll } from '@/services/pipeline/types';
+import type { PipelineAll } from '@/types/pipeline';
 
 function Notice({ children }: { children: React.ReactNode }) {
 	return (

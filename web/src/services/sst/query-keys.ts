@@ -1,12 +1,6 @@
-import type { SstDayParams } from './types';
+import type { SstDayParams, SstListParams } from '@/types/sst';
 
 /** Query keys of the sst service (no 'use client', so server code and tests can import them). */
-export interface SstListParams {
-	readonly day?: string;
-	readonly zone?: string;
-	readonly pair?: string;
-}
-
 export const sstQueryKeys = {
 	all: ['sst'] as const,
 	dates: () => [...sstQueryKeys.all, 'dates'] as const,

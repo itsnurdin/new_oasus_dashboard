@@ -1,7 +1,12 @@
 import { CHARTS, type ChartId } from '@/config/charts';
 import type { ResultRow } from '@/schemas/market';
-import type { PipelineAllWire } from './schema';
-import type { PipelineAll, PipelineRange, PipelineRow, UnmappedPipelineRows } from './types';
+import type { PipelineAllWire } from '@/schemas/pipeline';
+import type {
+	PipelineAll,
+	PipelineRange,
+	PipelineRow,
+	UnmappedPipelineRows,
+} from '@/types/pipeline';
 
 /** CSV cell -> text: null -> '', numbers/booleans stringified, strings untouched. */
 export function pipelineCellText(value: ResultRow[string] | undefined): string {

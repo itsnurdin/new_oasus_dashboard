@@ -1,7 +1,7 @@
 'use client';
 
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import type { ZoneOption } from '@/services/sst/types';
+import type { ZoneOption } from '@/types/sst';
 
 /** Zone tabs with row counts from `/sst/zones` (the empty zone is not a tab, D10). */
 interface ZoneTabsProps {

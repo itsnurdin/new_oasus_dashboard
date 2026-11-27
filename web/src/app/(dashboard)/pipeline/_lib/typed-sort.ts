@@ -1,5 +1,5 @@
 import type { VirtualSort } from '@/components/virtual-table';
-import type { PipelineRow } from '@/services/pipeline/types';
+import type { PipelineRow } from '@/types/pipeline';
 
 /**
  * Typed sort and search for Pipeline rows. Every CSV cell is text, so a column's kind is detected

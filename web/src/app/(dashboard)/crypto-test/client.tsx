@@ -2,20 +2,22 @@
 
 import { RefreshCwIcon } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
+import { useMemo } from 'react';
 import { BaseCard } from '@/components/card/base-card';
 import { DataTable } from '@/components/data-table';
 import { EmptyState } from '@/components/empty-state';
 import { ProblemErrorState } from '@/components/error-state/problem-error-state';
+import { AqValue, SignalBadge } from '@/components/market-cells';
+import { createMarketColumns } from '@/components/market-columns';
+import { TimezoneSwitch } from '@/components/timezone-switch';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CHARTS, chartById, isChartId } from '@/config/charts';
+import { timezoneLabel } from '@/lib/timezone';
 import { useGetCryptoTest } from '@/services/crypto-test/get-crypto-test';
 import { cryptoTestRowCount } from '@/services/crypto-test/mappers';
-import type { CryptoTest } from '@/services/crypto-test/types';
-import { marketColumns } from '../single-story/_components/columns';
-import { AqValue, SignalBadge } from '../single-story/_components/market-cells';
-import { TimezoneSwitch } from './_components/timezone-switch';
+import type { CryptoTest } from '@/types/crypto-test';
 import { cryptoTestSearchParams, cryptoTestUrlOptions } from './search-params';
 
 function UnmappedNotice({ data }: { data: CryptoTest }) {
@@ -39,6 +41,8 @@ function UnmappedNotice({ data }: { data: CryptoTest }) {
 export function CryptoTestClient() {
 	const [{ tz, chart }, setParams] = useQueryStates(cryptoTestSearchParams, cryptoTestUrlOptions);
 	const query = useGetCryptoTest(tz);
+	const columns = useMemo(() => createMarketColumns(tz), [tz]);
+	const zoneLabel = timezoneLabel(tz);
 	const def = chartById(chart);
 	const rows = query.data?.byChart[chart] ?? [];
 	const latest = rows[0];
@@ -95,7 +99,7 @@ export function CryptoTestClient() {
 					</Tabs>
 					<BaseCard
 						title={`${def.label} · ${tz}`}
-						description={`${rows.length} rows · ${def.historyPair} · times UTC`}
+						description={`${rows.length} rows · ${def.historyPair} · times ${zoneLabel}, UTC beneath`}
 						headerRight={
 							latest ? (
 								<span className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -108,7 +112,7 @@ export function CryptoTestClient() {
 					>
 						<DataTable
 							key={`${tz}:${chart}`}
-							columns={marketColumns}
+							columns={columns}
 							data={[...rows]}
 							emptyTitle={`No data for ${def.label} · ${tz}`}
 							getRowId={(row) => row.id}

@@ -10,6 +10,10 @@ export const geom = Geom({
 	subsets: ['latin'],
 	variable: '--font-geom',
 	display: 'swap',
+	// Geom ships no size-adjust metrics in Next's font database: skip the generated fallback
+	// (the build warning 'Failed to find font override values') and name a system stack instead.
+	adjustFontFallback: false,
+	fallback: ['ui-sans-serif', 'system-ui', 'sans-serif'],
 });
 
 export const jetbrainsMono = localFont({

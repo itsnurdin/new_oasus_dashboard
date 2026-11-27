@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CHART_IDS } from '@/config/charts';
+import { pipelineAllWireSchema } from '@/schemas/pipeline';
 import { pipelineColumns, toPipelineAll } from '@/services/pipeline/mappers';
 import { pipelineQueryKeys } from '@/services/pipeline/query-keys';
-import { pipelineAllWireSchema } from '@/services/pipeline/schema';
 
 const ROW = {
 	time: '2026-09-08 00:02:00',

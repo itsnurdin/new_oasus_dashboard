@@ -3,15 +3,21 @@ import { parseWire } from '@/lib/api/parse';
 import { routes } from '@/routes';
 import {
 	type SstList,
+	type SstWinners,
 	sstDatesSchema,
 	sstGroupedSchema,
 	sstListSchema,
+	sstWinnersSchema,
 	sstZonesSchema,
 } from '@/schemas/sst';
+import type {
+	SetStoryChart,
+	SstDayParams,
+	SstListParams,
+	TradingDayOption,
+	ZoneOption,
+} from '@/types/sst';
 import { toSetStoryCharts, toTradingDayOptions, toZoneOptions } from './mappers';
-import type { SstListParams } from './query-keys';
-import type { SetStoryChart, SstDayParams, TradingDayOption, ZoneOption } from './types';
-import { type SstWinners, sstWinnersSchema } from './winners-schema';
 
 /**
  * Transport-agnostic requests of the sst service. The browser hooks pass `axiosClient` (same-origin

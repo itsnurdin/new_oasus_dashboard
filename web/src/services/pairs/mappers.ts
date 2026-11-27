@@ -1,8 +1,10 @@
 import type { ChartId } from '@/config/charts';
+import { parseWallClock } from '@/lib/timezone';
 import { type TradingDay, tradingDayOf, zoneOf } from '@/lib/trading-day';
+import type { QuoteTimezone } from '@/routes';
 import type { ResultRow } from '@/schemas/market';
-import type { PairHistoryWire } from './schema';
-import type { MarketRow, MarketRowFilter, PairHistory, SignalClass } from './types';
+import type { PairHistoryWire } from '@/schemas/pairs';
+import type { MarketRow, MarketRowFilter, PairHistory, SignalClass } from '@/types/pairs';
 
 /**
  * Wire -> domain mappers for result-table rows (pair history, crypto-test). Values stay verbatim;
@@ -11,8 +13,8 @@ import type { MarketRow, MarketRowFilter, PairHistory, SignalClass } from './typ
  */
 type Cell = ResultRow[string];
 
-const WIRE_TIME =
-	/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z|[+-]\d{2}:?\d{2})?$/;
+/** /pairs/{pair}/history reads the base *_result tables: New York local time. */
+export const PAIR_HISTORY_TIMEZONE: QuoteTimezone = 'newyork';
 
 export function cellText(value: Cell | undefined): string | null {
 	if (value === null || value === undefined) return null;
@@ -27,15 +29,6 @@ export function cellNumber(value: Cell | undefined): number | null {
 	return Number.isFinite(parsed) ? parsed : null;
 }
 
-/** Naive "YYYY-MM-DD HH:MM[:SS]" wire time, read as UTC; an explicit offset is honoured. */
-export function parseWireTime(value: string | null): Date | null {
-	if (!value) return null;
-	const match = WIRE_TIME.exec(value.trim());
-	if (!match) return null;
-	const date = new Date(`${match[1]}T${match[2]}${match[3] ?? 'Z'}`);
-	return Number.isNaN(date.getTime()) ? null : date;
-}
-
 /** Winner (AQ > 0), Eggva (AQ < 0), Ghost (no AQ or 0), as on the current Crypto Test page. */
 export function signalOf(aq: number | null): SignalClass {
 	if (aq === null || aq === 0) return 'ghost';
@@ -48,10 +41,11 @@ function lookup(row: ResultRow): (key: string) => Cell | undefined {
 	return (key) => lowered.get(key);
 }
 
-export function toMarketRow(row: ResultRow, index: number): MarketRow {
+/** `tz` = the variant zone the row's wall-clock `time` is stored in (base tables: newyork). */
+export function toMarketRow(row: ResultRow, index: number, tz: QuoteTimezone): MarketRow {
 	const get = lookup(row);
 	const time = cellText(get('time'));
-	const instant = parseWireTime(time);
+	const instant = parseWallClock(time, tz);
 	const [date = null, clock = null] = time ? time.split(/[ T]/, 2) : [];
 	const aqNum = cellNumber(get('aqnum'));
 	return {
@@ -77,15 +71,15 @@ export function toMarketRow(row: ResultRow, index: number): MarketRow {
 	};
 }
 
-export function toMarketRows(rows: readonly ResultRow[]): MarketRow[] {
-	return rows.map((row, index) => toMarketRow(row, index));
+export function toMarketRows(rows: readonly ResultRow[], tz: QuoteTimezone): MarketRow[] {
+	return rows.map((row, index) => toMarketRow(row, index, tz));
 }
 
 export function toPairHistory(chart: ChartId, body: PairHistoryWire): PairHistory {
 	return {
 		chart,
 		pair: body.pair,
-		rows: toMarketRows(body.data),
+		rows: toMarketRows(body.data, PAIR_HISTORY_TIMEZONE),
 		count: body.count,
 		fetchedAt: body.timestamp ?? null,
 	};

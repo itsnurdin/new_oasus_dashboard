@@ -1,9 +1,9 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { SST_STALE_TIME } from '@/config/cache';
 import { axiosClient } from '@/lib/axios/client';
+import type { SetStoryChart, SstDayParams } from '@/types/sst';
 import { sstQueryKeys } from './query-keys';
 import { requestSstGrouped } from './requests';
-import type { SetStoryChart, SstDayParams } from './types';
 
 /** One trading day of one zone, as six chart cards (+ unknown pairs), records ASC (`GET /sst/grouped`). */
 export function getSstGrouped(params: SstDayParams): Promise<SetStoryChart[]> {

@@ -63,4 +63,64 @@ describe('architecture standards', () => {
 			`\n${problems.join('\n')}\nUse FRONTEND_OASUS_API_URL via the BFF.\n`,
 		).toEqual([]);
 	});
+
+	it('keeps types and schemas out of services, and barrels out of services', () => {
+		const problems = files
+			.filter(
+				(file) =>
+					file.path.startsWith('src/services/') &&
+					/\/(types|schema|[\w-]+-schema|index)\.ts$/.test(file.path),
+			)
+			.map((file) => file.path);
+		expect(problems, `\n${problems.join('\n')}\nMove to src/types or src/schemas.\n`).toEqual(
+			[],
+		);
+	});
+
+	it('declares no exported type or interface in services (they live in src/types)', () => {
+		const problems = findLines(
+			files.filter((file) => file.path.startsWith('src/services/')),
+			/^export\s+(interface|type)\s/,
+		);
+		expect(problems, `\n${problems.join('\n')}\nMove to src/types/<domain>.\n`).toEqual([]);
+	});
+
+	it('prefetches the status page on the server (no URL state, so no nuqs loader)', () => {
+		const file = files.find((entry) => entry.path === 'src/app/(dashboard)/status/page.tsx');
+		expect(file?.text).toMatch(/getQueryClient\(\)/);
+		expect(file?.text).toMatch(/prefetchUpstreamStatus\(/);
+		expect(file?.text).toMatch(/<HydrationBoundary state=\{dehydrate\(queryClient\)\}>/);
+	});
+
+	it('renders every data route from a server page with a loader, prefetch and HydrationBoundary', () => {
+		const pages = [
+			'set-story/page.tsx',
+			'set-story/winners/page.tsx',
+			'crypto-test/page.tsx',
+			'pipeline/page.tsx',
+			'single-story/[chart]/page.tsx',
+		];
+		const problems = pages.flatMap((page) => {
+			const file = files.find((entry) => entry.path === `src/app/(dashboard)/${page}`);
+			if (!file) return [`${page}: missing`];
+			return [
+				[/searchParams: Promise</, 'searchParams Promise'],
+				[/load\w+SearchParams\(/, 'nuqs server loader'],
+				[/getQueryClient\(\)/, 'shared query client'],
+				[/prefetch\w+\(/, 'server prefetch'],
+				[/<HydrationBoundary state=\{dehydrate\(queryClient\)\}>/, 'HydrationBoundary'],
+			].flatMap(([pattern, name]) =>
+				(pattern as RegExp).test(file.text) ? [] : [`${page}: no ${name as string}`],
+			);
+		});
+		expect(problems, `\n${problems.join('\n')}\nSee dashboard-web.md rule 12.\n`).toEqual([]);
+	});
+
+	it("never imports another route's _components", () => {
+		const problems = findLines(
+			files.filter((file) => file.path.startsWith('src/app/')),
+			/from ['"]\.\.\/(?!_components|_lib)[\w-]+\/_components\//,
+		);
+		expect(problems, `\n${problems.join('\n')}\nMove it to src/components.\n`).toEqual([]);
+	});
 });

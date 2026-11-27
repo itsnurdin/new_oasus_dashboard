@@ -1,8 +1,9 @@
 import { EggIcon, GhostIcon, TrophyIcon } from 'lucide-react';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
+import type { ZonedView } from '@/lib/timezone';
 import type { DayZone } from '@/lib/trading-day';
 import { cn } from '@/lib/utils';
-import type { SignalClass } from '@/services/pairs/types';
+import type { SignalClass } from '@/types/pairs';
 
 /**
  * Cells shared by the result-table pages (Single Story, Crypto Test). Text renders verbatim; an
@@ -60,15 +61,44 @@ export function AqValue({ aqNum, aqText }: { aqNum: number | null; aqText: strin
 	);
 }
 
-/** Time cell with day context: "YYYY-MM-DD HH:MM:SS" (wire text) plus the trading-day label. */
-export function TimeCell({ time, dayLabel }: { time: string | null; dayLabel: string | null }) {
+/**
+ * Time cell with day context. Without `view` it prints the wire text. With `view` (Crypto Test /
+ * Single Story, D16) it prints the wire wall clock with its zone label, and the derived UTC
+ * timestamp and trading-day label as secondary text (also the tooltip).
+ */
+export function TimeCell({
+	time,
+	dayLabel,
+	view = null,
+}: {
+	time: string | null;
+	dayLabel: string | null;
+	view?: ZonedView | null;
+}) {
 	if (time === null) return <EmptyValue />;
+	if (view === null) {
+		return (
+			<span className="flex flex-col">
+				<span className="font-mono tabular-nums">{time}</span>
+				{dayLabel ? (
+					<span className="text-[10px] text-muted-foreground">{dayLabel}</span>
+				) : null}
+			</span>
+		);
+	}
 	return (
-		<span className="flex flex-col">
-			<span className="font-mono tabular-nums">{time}</span>
-			{dayLabel ? (
-				<span className="text-[10px] text-muted-foreground">{dayLabel}</span>
-			) : null}
+		<span className="flex flex-col" title={view.utc}>
+			<span className="font-mono tabular-nums" data-slot="local-time">
+				{view.local}{' '}
+				<span className="text-[10px] text-muted-foreground">{view.offset}</span>
+			</span>
+			<span
+				className="font-mono text-[10px] text-muted-foreground tabular-nums"
+				data-slot="utc-time"
+			>
+				{view.utc}
+				{dayLabel ? ` · ${dayLabel}` : ''}
+			</span>
 		</span>
 	);
 }

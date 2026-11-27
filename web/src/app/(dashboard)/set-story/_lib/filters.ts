@@ -1,7 +1,7 @@
 import { type ChartId, isChartId } from '@/config/charts';
 import { type StatusClass, statusClassesOf } from '@/lib/status-class';
 import type { SstRecord } from '@/schemas/sst';
-import type { SetStoryChart } from '@/services/sst/types';
+import type { SetStoryChart } from '@/types/sst';
 
 /**
  * Toolbar filters of the Set Story page. Filtering is an explicit user view: the toolbar shows how

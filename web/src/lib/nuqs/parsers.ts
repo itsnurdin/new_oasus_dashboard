@@ -1,4 +1,4 @@
-import { createParser, parseAsInteger, parseAsString } from 'nuqs';
+import { createParser, parseAsInteger, parseAsString } from 'nuqs/server';
 import { type ChartId, isChartId } from '@/config/charts';
 import { isTradingDay, type TradingDay } from '@/lib/trading-day';
 

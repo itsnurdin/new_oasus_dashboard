@@ -66,3 +66,30 @@ test('an unknown chart renders the not-found page', async ({ page }) => {
 	await page.goto('/single-story/xbtc');
 	await expect(page.getByText('Page not found')).toBeVisible();
 });
+
+test('the tz switch keeps the New York wire time, labels the zone and shows the derived UTC', async ({
+	page,
+}) => {
+	await stubApi(page);
+	await page.goto('/single-story/peth?tz=newyork');
+	await expect(
+		page.getByRole('columnheader', { name: /New York \(E[SD]T, UTC-[45]\)/ }),
+	).toBeVisible();
+	await expect(page.locator('[data-slot="local-time"]').first()).toContainText(
+		'2026-09-08 09:55:00',
+	);
+	// 09:55 New York in September is EDT (UTC-4) = 13:55 UTC.
+	await expect(page.locator('[data-slot="utc-time"]').first()).toContainText(
+		'2026-09-08 13:55:00 UTC',
+	);
+
+	await page.getByRole('button', { name: 'rio' }).click();
+	await expect(page).toHaveURL(/tz=rio/);
+	await expect(page.getByRole('columnheader', { name: /Rio \(UTC-3\)/ })).toBeVisible();
+	await expect(page.locator('[data-slot="local-time"]').first()).toContainText(
+		'2026-09-08 10:55:00',
+	);
+	await expect(page.locator('[data-slot="utc-time"]').first()).toContainText(
+		'2026-09-08 13:55:00 UTC',
+	);
+});

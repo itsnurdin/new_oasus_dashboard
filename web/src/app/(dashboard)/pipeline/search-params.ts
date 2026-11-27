@@ -1,3 +1,4 @@
+import { createLoader } from 'nuqs/server';
 import { parseAsChartId, parseAsSearch, parseAsTradingDay } from '@/lib/nuqs/parsers';
 
 /**
@@ -16,3 +17,5 @@ export const pipelineSearchParams = {
 };
 
 export const pipelineUrlOptions = { history: 'replace', shallow: true } as const;
+
+export const loadPipelineSearchParams = createLoader(pipelineSearchParams);

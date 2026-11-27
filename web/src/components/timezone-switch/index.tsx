@@ -2,7 +2,7 @@
 
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import type { QuoteTimezone } from '@/routes';
-import { QUOTE_TIMEZONES } from '@/services/crypto-test/types';
+import { QUOTE_TIMEZONES } from '@/types/crypto-test';
 
 function isQuoteTimezone(value: unknown): value is QuoteTimezone {
 	return QUOTE_TIMEZONES.some((tz) => tz === value);
