@@ -6,6 +6,9 @@
 	"scripts": {
 		"dev": "next dev --turbopack",
 		"dev:webpack": "next dev --webpack",
+		"mock:api": "node ../scripts/mock-api.mjs",
+		"dev:mock": "node ../scripts/dev-mock.mjs",
+		"screenshots": "node ../scripts/screenshots.mjs",
 		"build": "next build",
 		"start": "next start",
 		"lint": "biome lint ./src ./tests",
