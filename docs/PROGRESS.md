@@ -18,6 +18,17 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-11-28 (malam): redeploy lokal + `verify-local-stack.mjs`
+
+- Image `oasus-web:local` dibangun ulang (`compose.local.yaml`, arm64) dan container `oasus-v2-local-web-1` dibuat ulang, healthy,
+  upstream `http://host.docker.internal:8798/api/v1` (mock fixture `scripts/mock-api.mjs`, PID 38677, port 8798).
+- Skrip baru `scripts/verify-local-stack.mjs` (Playwright, tanpa secret): 5 halaman x light/dark x range default/eksplisit
+  (`?start=&end=`), pada 1440 dan 390 px. Run pertama menemukan tiga masalah produk, semuanya diperbaiki (test dulu):
+  1. React #418 di `/tsp-log` dan `/chart` dengan range eksplisit (zona dari cache klien, HTML server tanpa zona): gate `useIsHydrated`.
+  2. Overflow horizontal 62 px di `/tsp-log` pada 390 px (sub-baris KPI `truncate` tanpa `max-w-full`): kelas ditambah di `Tile`.
+  3. Selector nav skrip terlalu lebar (ikut `nav[aria-label=Chart]`): dipersempit ke `nav[aria-label="Primary"]`.
+- Run akhir: 20 kombinasi, 0 kegagalan. Screenshot diperbarui (gitignored). Detail: `test-reports/2026-11-28-ui-port.md`.
+
 ### 2026-11-28: UI port (v13 layout, hybrid tokens), council fixes, local Docker redeploy
 
 - Ported the v13 mockup layout and interaction model: one top-bar nav (Set Story, Single Story, TSP Log, Chart, Setting), no

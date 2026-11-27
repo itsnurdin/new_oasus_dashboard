@@ -120,6 +120,17 @@ Catatan:
 - Rute yang dicek 200 (nav atas): `/set-story`, `/single-story/peth`, `/tsp-log`, `/chart`, `/setting`; juga `/api/health`
   dan BFF `/api/sst/zones`. `/crypto-test`, `/pipeline` (redirect ke `/tsp-log`), `/status` tetap ada, di menu More.
 - Mock di port lain (mis. 8798) dan container: `FRONTEND_OASUS_API_URL=http://host.docker.internal:8798/api/v1`.
+- Verifikasi browser stack lokal: `node scripts/verify-local-stack.mjs` (env `VERIFY_BASE_URL`, default `http://127.0.0.1:3100`).
+  Exit 0 = lulus. Periksa 5 halaman x light/dark x range default/eksplisit pada 1440 dan 390 px (lihat
+  `docs/test-reports/2026-11-28-ui-port.md`). Hitungan tetap (58, 3, 231, 36, 26) bergantung pada fixture snapshot.
+- Mock fallback: GET `/api/v1/pipeline/all` dengan rentang tanpa fixture hasil capture diturunkan dari fixture pair Sept
+  (`derivePipelineAll`), header respons `x-mock-degraded: pipeline-all-derived-from-pair-fixtures`. Itu bukan capture live.
+  Rute lain tanpa fixture menjawab 404 problem JSON.
+- Mock harus dimulai ulang bila `scripts/mock-api.mjs` lebih baru dari proses (`ps -o lstart -p <pid>` vs `stat`):
+  `MOCK_API_HOST=0.0.0.0 MOCK_API_PORT=8798 node scripts/mock-api.mjs`.
+- Masalah yang diketahui: build image perlu HTTPS keluar (font); ruang disk bisa turun ke sekitar 1.8 GB saat build
+  (cek `df -h /` dulu, berhenti bila di bawah 2.5 GB); `FRONTEND_ENVIRONMENT=development` berarti CSP dev (bukan latihan produksi);
+  Cmd-F hanya melihat blok yang termuat (windowing, D20); Playwright e2e tidak dijalankan oleh skrip ini.
 - Cek keamanan produksi: `docker run --rm -e FRONTEND_ENVIRONMENT=production oasus-web:local` tanpa hash/secret harus exit 1.
 
 ## API
