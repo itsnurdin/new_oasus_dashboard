@@ -117,6 +117,10 @@ Catatan:
 - `next/font/google` butuh HTTPS keluar saat build image.
 - Mock dengan `MOCK_API_HOST=0.0.0.0` terbuka bagi jaringan lokal Anda; hentikan setelah selesai.
 - Screenshot: `cd web && SCREENSHOT_BASE_URL=http://127.0.0.1:3100 bun run screenshots`.
+- Rute yang dicek 200 (nav atas): `/set-story`, `/single-story/peth`, `/tsp-log`, `/chart`, `/setting`; juga `/api/health`
+  dan BFF `/api/sst/zones`. `/crypto-test`, `/pipeline` (redirect ke `/tsp-log`), `/status` tetap ada, di menu More.
+- Mock di port lain (mis. 8798) dan container: `FRONTEND_OASUS_API_URL=http://host.docker.internal:8798/api/v1`.
+- Cek keamanan produksi: `docker run --rm -e FRONTEND_ENVIRONMENT=production oasus-web:local` tanpa hash/secret harus exit 1.
 
 ## API
 
