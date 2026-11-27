@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
-import { createMockServer, normaliseRequest } from './mock-api.mjs';
+import { createMockServer, normaliseRequest, resolveHost } from './mock-api.mjs';
 
 describe('normaliseRequest', () => {
 	it('sorts query parameters so order does not matter', () => {
@@ -11,6 +11,16 @@ describe('normaliseRequest', () => {
 	});
 	it('keeps a path without query as is', () => {
 		assert.equal(normaliseRequest('/api/v1/sst/zones'), '/api/v1/sst/zones');
+	});
+});
+
+describe('resolveHost', () => {
+	it('defaults to loopback when MOCK_API_HOST is unset or blank', () => {
+		assert.equal(resolveHost({}), '127.0.0.1');
+		assert.equal(resolveHost({ MOCK_API_HOST: '   ' }), '127.0.0.1');
+	});
+	it('uses MOCK_API_HOST when set', () => {
+		assert.equal(resolveHost({ MOCK_API_HOST: '0.0.0.0' }), '0.0.0.0');
 	});
 });
 

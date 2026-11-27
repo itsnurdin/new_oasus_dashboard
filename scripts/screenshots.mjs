@@ -38,7 +38,9 @@ async function main() {
 	const out = parseOut(process.argv.slice(2));
 	mkdirSync(out, { recursive: true });
 	const webRequire = createRequire(join(WEB, 'package.json'));
-	const { chromium } = await import(pathToFileURL(webRequire.resolve('@playwright/test')).href);
+	const playwright = await import(pathToFileURL(webRequire.resolve('@playwright/test')).href);
+	// The package is CommonJS: named exports are missing when the static analysis fails, so fall back to default.
+	const chromium = playwright.chromium ?? playwright.default.chromium;
 	const browser = await chromium.launch();
 	let failures = 0;
 	try {
