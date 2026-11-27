@@ -1,9 +1,13 @@
 /**
- * The only module that does trading-day maths. UTC only: no local clock is ever consulted.
+ * The only module that does trading-day maths. The clock values of sst and pipeline data are used
+ * AS-IS and labelled "ET" (New York time, D19); nothing is converted and no local clock is ever
+ * consulted. Internally the stored wall clock is carried in a `Date` and read with the UTC getters,
+ * which is only a calendar container: the "Z" is not a claim that the values are UTC (that claim
+ * of F-080/D16 is UNVERIFIED on the VM and conflicts with the data, see docs/DECISIONS.md D19).
  *
- * - Trading day D (ISO date "YYYY-MM-DD") covers the half-open window [D-1 17:00Z, D 17:00Z).
+ * - Trading day D (ISO date "YYYY-MM-DD") covers the half-open clock window [D-1 17:00, D 17:00).
  * - It is named "D-1 to D", e.g. D = 2026-09-08 is "7-8 Sep".
- * - PreZone = 17:00-00:59 UTC, PostZone = 01:00-16:59 UTC.
+ * - PreZone = 17:00-00:59 ET, PostZone = 01:00-16:59 ET.
  */
 export type TradingDay = string;
 export type DayZone = 'PreZone' | 'PostZone';
@@ -64,12 +68,12 @@ function parseTradingDay(day: TradingDay): Date {
 	return new Date(Date.UTC(year, month - 1, date));
 }
 
-/** Trading day D that contains the instant: ts in [D-1 17:00Z, D 17:00Z). */
+/** Trading day D that contains the clock value: ts in [D-1 17:00, D 17:00). */
 export function tradingDayOf(value: Instant): TradingDay {
 	return isoDateOf(new Date(toDate(value).getTime() + ROLL_OFFSET_MS));
 }
 
-/** Half-open UTC window [start, end) of trading day D. */
+/** Half-open clock window [start, end) of trading day D (the Date carries the ET clock, see header). */
 export function windowOf(day: TradingDay): TradingWindow {
 	const midnight = parseTradingDay(day).getTime();
 	const end = new Date(midnight + ROLL_HOUR_UTC * HOUR_MS);
@@ -86,7 +90,7 @@ export function labelOf(day: TradingDay): string {
 	return `${start.getUTCDate()} ${startMonth}-${end.getUTCDate()} ${endMonth}`;
 }
 
-/** PreZone 17:00-00:59 UTC, PostZone 01:00-16:59 UTC. */
+/** PreZone 17:00-00:59 ET, PostZone 01:00-16:59 ET. */
 export function zoneOf(value: Instant): DayZone {
 	const hour = toDate(value).getUTCHours();
 	return hour >= ROLL_HOUR_UTC || hour < POSTZONE_START_HOUR_UTC ? 'PreZone' : 'PostZone';
@@ -99,16 +103,16 @@ export function isInTradingDay(value: Instant, day: TradingDay): boolean {
 	return time >= start.getTime() && time < end.getTime();
 }
 
-/** "HH:MM" in UTC. */
-export function formatUtcTime(value: Instant): string {
+/** "HH:MM" of the stored clock (ET, as-is). */
+export function formatEtTime(value: Instant): string {
 	const date = toDate(value);
 	return `${pad2(date.getUTCHours())}:${pad2(date.getUTCMinutes())}`;
 }
 
-/** "YYYY-MM-DD HH:MM UTC". */
-export function formatUtcDateTime(value: Instant): string {
+/** "YYYY-MM-DD HH:MM ET" of the stored clock (as-is, no conversion). */
+export function formatEtDateTime(value: Instant): string {
 	const date = toDate(value);
-	return `${isoDateOf(date)} ${formatUtcTime(date)} UTC`;
+	return `${isoDateOf(date)} ${formatEtTime(date)} ET`;
 }
 
 /** "7-8 Sep (2026-09-08)": label plus the ISO trading day, for pickers and row context. */

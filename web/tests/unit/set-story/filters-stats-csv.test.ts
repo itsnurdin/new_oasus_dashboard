@@ -81,7 +81,7 @@ describe.skipIf(!hasFixtures)('stats and csv on the 7-8 Sep fixture', () => {
 		expect(lines).toHaveLength(1 + 14);
 		expect(
 			lines.some((line) =>
-				line.includes('fxeth,2026-09-08,7-8 Sep,2026-09-08 02:55 UTC,31978'),
+				line.includes('fxeth,2026-09-08,7-8 Sep,2026-09-08 02:55 ET,31978'),
 			),
 		).toBe(true);
 		expect(lines.some((line) => line.includes('#dePrio'))).toBe(true);

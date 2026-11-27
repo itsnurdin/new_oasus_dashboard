@@ -3,7 +3,7 @@
 import { StatStrip, type StatStripItem } from '@/components/card/stat-strip';
 import { useNow } from '@/hooks/use-now';
 import { STATUS_CLASS_LABEL, type StatusClass } from '@/lib/status-class';
-import { formatUtcTime, labelOf, tradingDayOf, zoneOf } from '@/lib/trading-day';
+import { formatEtTime, labelOf, tradingDayOf, zoneOf } from '@/lib/trading-day';
 import type { SetStoryStats as Stats } from '../_lib/stats';
 
 /** Rows, charts with data (x/6), records per status class and the UTC clock for the selected day. */
@@ -21,7 +21,7 @@ function UtcClock() {
 	if (now === null) return <span>--:--</span>;
 	return (
 		<span title={`Now in trading day ${labelOf(tradingDayOf(now))}, ${zoneOf(now)}`}>
-			{formatUtcTime(now)}
+			{formatEtTime(now)}
 		</span>
 	);
 }
