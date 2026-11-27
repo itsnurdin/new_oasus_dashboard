@@ -95,7 +95,7 @@ func parityEngine(t *testing.T) http.Handler {
 
 	settings := config.Postgres{
 		Host: os.Getenv("OASUS_POSTGRES__HOST"), Port: uint16(port), Name: name, User: os.Getenv("OASUS_POSTGRES__USER"),
-		Password: config.Secret(os.Getenv("OASUS_POSTGRES__PASSWORD")), Schema: "forex", SSLMode: "disable",
+		Password: config.Secret(os.Getenv("OASUS_POSTGRES__PASSWORD")), Schema: "public", SSLMode: "disable",
 	}
 
 	database, err := postgres.Open(postgres.Config{DSN: settings.DSN()})

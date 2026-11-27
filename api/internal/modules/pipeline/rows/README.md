@@ -20,5 +20,5 @@ no database, no table, never writes. Routes: `GET /api/v1/pipeline/all` and `GET
   every request: the month-wide `/all` took 5.7-9.3 s).
 
 **How to test.** `go test ./internal/modules/pipeline/rows/...` (real CSV files in a temp folder).
-Expected live numbers for `date_from=2026-09-01&date_to=2026-09-30&limit=5000`: 11,266 rows (aeth 1849, abtc 1699,
-peth 2262, pbtc 1923, fxeth 1819, fxbtc 1714), measured on the VM FastAPI on 2026-11-26.
+Expected live numbers for `date_from=2026-09-01&date_to=2026-09-30&limit=5000`: `pipelineSeptTotal` and `pipelineSeptPerChart` in
+`contracts/fixtures/v1/INDEX.json` (a dated snapshot, not an invariant; 11,266 rows on 2026-11-26).

@@ -29,12 +29,12 @@ type Postgres struct {
 	Name     string  `env:"NAME,required"`
 	User     string  `env:"USER,required"`
 	Password Secret  `env:"PASSWORD,required"`
-	Schema   string  `env:"SCHEMA" envDefault:"forex"`
+	Schema   string  `env:"SCHEMA" envDefault:"public"`
 	SSLMode  SSLMode `env:"SSLMODE" envDefault:"prefer"`
 }
 
 // DSN builds the libpq key/value connection string, revealing the password only here. The session runs in UTC and
-// searches Schema first, then public, so the unqualified table names of the v1 queries resolve either way.
+// searches Schema first, then public (the VM table is sst in database forex, schema public).
 func (p Postgres) DSN() string {
 	return strings.Join([]string{
 		"host=" + quote(p.Host),
@@ -43,10 +43,18 @@ func (p Postgres) DSN() string {
 		"user=" + quote(p.User),
 		"password=" + quote(p.Password.Reveal()),
 		"sslmode=" + string(p.SSLMode),
-		"search_path=" + quote(p.Schema+",public"),
+		"search_path=" + quote(p.searchPath()),
 		"timezone=UTC",
 		"application_name=oasus-api",
 	}, " ")
+}
+
+// searchPath is Schema, then public unless Schema already is public.
+func (p Postgres) searchPath() string {
+	if p.Schema == "public" {
+		return "public"
+	}
+	return p.Schema + ",public"
 }
 
 // quote wraps a libpq key/value value in single quotes, escaping backslash and quote.
