@@ -15,6 +15,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { computeSnapshot, indexWithSnapshot, makeReadJson } from './lib/fixture-counts.mjs';
 
 const CONCURRENCY = 2;
 const TIMEOUT_MS = 60_000;
@@ -178,6 +179,8 @@ async function capture(base, j) {
 	}
 }
 
+let snapshotFailed = false;
+
 function writeIndex(results, startedAt) {
 	const entries = results
 		.filter((r) => r.sha)
@@ -192,7 +195,15 @@ function writeIndex(results, startedAt) {
 		}))
 		.sort((a, b) => a.file.localeCompare(b.file));
 	const index = { capturedAt: startedAt, source: 'live FastAPI v1 (read-only GET)', count: entries.length, entries };
-	writeFileSync(join(outDir, 'INDEX.json'), `${JSON.stringify(index, null, 2)}\n`, 'utf8');
+	// The snapshot dates the totals: every approved VM load changes them (shared code: scripts/lib/fixture-counts.mjs).
+	let text = `${JSON.stringify(index, null, 2)}\n`;
+	try {
+		text = indexWithSnapshot(index, computeSnapshot(makeReadJson(outDir), startedAt));
+	} catch (err) {
+		console.error(`snapshot not written (a fixture is missing or malformed): ${err.message}`);
+		snapshotFailed = true;
+	}
+	writeFileSync(join(outDir, 'INDEX.json'), text, 'utf8');
 	const manifest = results
 		.filter((r) => r.sha)
 		.map((r) => `${r.sha}  ${r.file}`)
@@ -247,7 +258,7 @@ async function main() {
 	const failures = all.filter((r) => !r.ok);
 	writeFailures(failures, startedAt);
 	console.log(`done: ${all.length - failures.length} ok, ${failures.length} failed; output ${relative(repoRoot, outDir)}`);
-	process.exit(failures.length === 0 ? 0 : 1);
+	process.exit(failures.length === 0 && !snapshotFailed ? 0 : 1);
 }
 
 main().catch((err) => {

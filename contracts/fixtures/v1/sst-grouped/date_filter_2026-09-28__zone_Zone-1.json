@@ -548,7 +548,8 @@
           "action": "Action Close",
           "glossary": [
             "pass RT - {RT Scan}",
-            "valid void - {VoidRTQattempt.PoffPost-3b}"
+            "valid void - {VoidRTQattempt.PoffPost-3b}",
+            "pass Gate - {p-offPost.RTQ-3}"
           ]
         },
         {

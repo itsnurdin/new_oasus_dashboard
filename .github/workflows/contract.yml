@@ -1,7 +1,7 @@
 # Contract CI: the OpenAPI contract is the SSOT between web/ and api/ (ADR 0001-0004).
 #   lint:     Redocly CLI (pinned, equal to the root Makefile REDOCLY_VERSION) with contracts/redocly.yaml
 #   types:    web type generation from contracts/openapi.yaml must produce no diff
-#   fixtures: scripts/verify-fixtures.mjs (schema of every fixture, manifest sha256, Sept 2026 sst total 891)
+#   fixtures: scripts/verify-fixtures.mjs (schema of every fixture, manifest sha256, counts equal the INDEX.json snapshot)
 # The Go side (exportopenapi equals the contract, handler bodies equal the fixtures) runs in api.yml tests.
 name: contract
 

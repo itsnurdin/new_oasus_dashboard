@@ -6,19 +6,21 @@
 //   1. MANIFEST.sha256 matches every fixture byte for byte (integrity).
 //   2. Every fixture in INDEX.json validates against the response schema of its path + status in openapi.yaml.
 //   3. Every v1 path in openapi.yaml has at least one fixture (coverage).
-//   4. Domain counts: Sept 2026 sst total = 891 over the 30 trading days 2026-09-01..30 ("nothing hide" baseline);
-//      list count = data length; grouped per day = list per day; grouped always 6 charts in gsheet order.
+//   4. Domain counts: list count = data length; grouped per day = list per day; grouped always 6 charts in gsheet order;
+//      the counts recomputed from the files (scripts/lib/fixture-counts.mjs) equal INDEX.json "snapshot" (a dated
+//      snapshot of the VM, not an invariant; it changes with every approved VM load).
+//      Optional env OASUS_EXPECTED_SEPT_TOTAL=<n>: also assert snapshot.sstSeptTotal equals n.
+//   One-off mode: --write-snapshot computes the snapshot from the existing files and writes it into INDEX.json only
+//      when it is missing (no network).
 // Exit 0 = all hard checks pass. Informational counts (live totals that may change with new loads) never fail.
 
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PIPELINE_CHARTS, SST_ORDER, computeSnapshot, diffSnapshots, indexWithSnapshot, makeReadJson, septDays } from './lib/fixture-counts.mjs';
 import { resolveRef, validate } from './lib/schema-check.mjs';
 import { parseYamlSubset } from './lib/yaml-subset.mjs';
-
-const EXPECTED_SEPT_TOTAL = 891;
-const SST_ORDER = ['poly-ethusd', 'poly-btcusd', 'fx-ethusd', 'fx-btcusd', 'amarket-ethusd', 'amarket-btcusd'];
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const fixturesDir = join(repoRoot, 'contracts', 'fixtures', 'v1');
@@ -29,9 +31,7 @@ const notes = [];
 const fail = (msg) => failures.push(msg);
 const note = (msg) => notes.push(msg);
 
-function readJson(rel) {
-	return JSON.parse(readFileSync(join(fixturesDir, ...rel.split('/')), 'utf8'));
-}
+const readJson = makeReadJson(fixturesDir);
 
 function checkManifest() {
 	const manifestPath = join(fixturesDir, 'MANIFEST.sha256');
@@ -84,12 +84,7 @@ function checkCoverage(spec, index) {
 	}
 }
 
-function septDays() {
-	return Array.from({ length: 30 }, (_, i) => `2026-09-${String(i + 1).padStart(2, '0')}`);
-}
-
-function checkCounts() {
-	let septTotal = 0;
+function checkCounts(index) {
 	for (const day of septDays()) {
 		const list = readJson(`sst-list/date_filter_${day}.json`);
 		const grouped = readJson(`sst-grouped/date_filter_${day}__zone_Zone-1.json`);
@@ -101,36 +96,52 @@ function checkCounts() {
 			if (g.count !== g.records.length) fail(`sst-grouped ${day} ${g.pair}: count ${g.count} != records ${g.records.length}`);
 		}
 		if (groupedSum !== list.count) fail(`sst ${day}: grouped Zone 1 sum ${groupedSum} != list ${list.count}`);
-		septTotal += list.count;
 	}
-	if (septTotal !== EXPECTED_SEPT_TOTAL) fail(`Sept 2026 sst total ${septTotal} != ${EXPECTED_SEPT_TOTAL}`);
-	else note(`sst: Sept 2026 total = ${septTotal} rows over 30 trading days (expected ${EXPECTED_SEPT_TOTAL})`);
-	const all = readJson('sst-list/_.json');
-	note(`sst: whole table = ${all.count} rows (info)`);
-	const zones = readJson('sst-zones/_.json');
-	note(`sst: zones = ${zones.zones.map((z) => `${z.zone}:${z.count}`).join(', ')} (info)`);
-	let pipeline = 0;
-	const perChart = [];
-	for (const chart of ['peth', 'pbtc', 'fxeth', 'fxbtc', 'aeth', 'abtc']) {
+	for (const chart of PIPELINE_CHARTS) {
 		const p = readJson(`pipeline-pair/${chart}__sept-2026.json`);
 		if (p.count !== p.data.length) fail(`pipeline ${chart}: count ${p.count} != data length ${p.data.length}`);
-		pipeline += p.count;
-		perChart.push(`${chart} ${p.count}`);
 	}
-	note(`pipeline: Sept 2026 = ${pipeline} rows (${perChart.join(', ')}) (info)`);
+	checkSnapshot(index);
 }
 
+function checkSnapshot(index) {
+	if (!index.snapshot) return fail('INDEX.json has no "snapshot" block: run capture-fixtures.mjs or verify-fixtures.mjs --write-snapshot');
+	const computed = computeSnapshot(readJson, index.snapshot.capturedAt);
+	for (const line of diffSnapshots(index.snapshot, computed)) fail(line);
+	const expected = (process.env.OASUS_EXPECTED_SEPT_TOTAL ?? '').trim();
+	if (expected !== '' && computed.sstSeptTotal !== Number(expected)) {
+		fail(`sstSeptTotal ${computed.sstSeptTotal} != OASUS_EXPECTED_SEPT_TOTAL ${expected}`);
+	}
+	const s = computed;
+	note(`snapshot ${s.capturedAt}: sst whole table ${s.sstTotal}, Sept 2026 ${s.sstSeptTotal} over 30 trading days, Zone 1 ${s.sstZone1Total ?? 'n/a'}`);
+	note(`snapshot pipeline Sept 2026 = ${s.pipelineSeptTotal} (${PIPELINE_CHARTS.map((c) => `${c} ${s.pipelineSeptPerChart[c]}`).join(', ')})`);
+}
+
+function writeSnapshotIfMissing(index) {
+	if (index.snapshot) {
+		console.log('INDEX.json already has a snapshot block: nothing written');
+		return;
+	}
+	const snapshot = computeSnapshot(readJson, index.capturedAt);
+	writeFileSync(join(fixturesDir, 'INDEX.json'), indexWithSnapshot(index, snapshot), 'utf8');
+	console.log(`snapshot written to INDEX.json (sstSeptTotal ${snapshot.sstSeptTotal}, capturedAt ${snapshot.capturedAt})`);
+}
 function main() {
 	if (!existsSync(join(fixturesDir, 'INDEX.json'))) {
 		console.error('contracts/fixtures/v1/INDEX.json is missing: run scripts/capture-fixtures.mjs first');
 		process.exit(2);
+	}
+	const index0 = JSON.parse(readFileSync(join(fixturesDir, 'INDEX.json'), 'utf8'));
+	if (process.argv.includes('--write-snapshot')) {
+		writeSnapshotIfMissing(index0);
+		process.exit(0);
 	}
 	const spec = parseYamlSubset(readFileSync(specPath, 'utf8'));
 	const index = JSON.parse(readFileSync(join(fixturesDir, 'INDEX.json'), 'utf8'));
 	checkManifest();
 	checkSchemas(spec, index);
 	checkCoverage(spec, index);
-	checkCounts();
+	checkCounts(index);
 	for (const n of notes) console.log(`info  ${n}`);
 	for (const f of failures) console.log(`FAIL  ${f}`);
 	console.log(failures.length === 0 ? 'RESULT PASS' : `RESULT FAIL (${failures.length})`);
