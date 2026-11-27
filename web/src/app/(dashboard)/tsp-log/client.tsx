@@ -70,7 +70,7 @@ export function PipelineClient() {
 	}, [rangeKey, settings.autoExpand]);
 
 	const data = useMemo(() => {
-		if (!range || !pipeline.data || sst.isPending) return null;
+		if (!range || !pipeline.data || sst.isPending || sst.isError) return null;
 		const index = createPrezoneIndex(
 			sst.charts.flatMap((entry) => {
 				const chart = entry.chart?.id;
@@ -83,7 +83,7 @@ export function PipelineClient() {
 			}),
 		);
 		return buildTspData(pipeline.data.byChart, index, { from: range.start, to: range.end });
-	}, [range, pipeline.data, sst.charts, sst.isPending]);
+	}, [range, pipeline.data, sst.charts, sst.isPending, sst.isError]);
 
 	const filters = useMemo(
 		() => ({ kind: url.kind, q: url.q, hidden }),
@@ -118,7 +118,7 @@ export function PipelineClient() {
 	function exportCsv() {
 		if (!pipeline.data || !range) return;
 		downloadCsv(
-			csvFileName('all', span.from, span.to),
+			csvFileName('all', range.start, range.end),
 			toCsv(
 				pipeline.data.columns,
 				shown.map((row) => row.source),
@@ -127,7 +127,18 @@ export function PipelineClient() {
 	}
 
 	const loading = !zone || sst.isPending || pipeline.isPending;
-	const error = pipeline.isError ? pipeline.error : sst.isError ? zones.error : null;
+	const error = pipeline.isError
+		? pipeline.error
+		: sst.isError
+			? sst.error
+			: zones.isError
+				? zones.error
+				: null;
+	function retry() {
+		if (pipeline.isError) void pipeline.refetch();
+		if (sst.isError) sst.refetch();
+		if (zones.isError) void zones.refetch();
+	}
 	const allOpen = collapsed.size === 0;
 
 	return (
@@ -157,10 +168,8 @@ export function PipelineClient() {
 				}
 				onExport={exportCsv}
 			/>
-			{pipeline.isError ? (
-				<ProblemErrorState error={pipeline.error} onRetry={() => void pipeline.refetch()} />
-			) : error ? (
-				<ProblemErrorState error={error} onRetry={() => void zones.refetch()} />
+			{error ? (
+				<ProblemErrorState error={error} onRetry={retry} />
 			) : !range && !datesPending && !datesError ? (
 				<EmptyState
 					kind="no-data"

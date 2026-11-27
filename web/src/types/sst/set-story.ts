@@ -49,4 +49,8 @@ export interface SstRangeResult {
 	readonly charts: readonly SetStoryChart[];
 	readonly isPending: boolean;
 	readonly isError: boolean;
+	/** First failed day's error, null while none failed. */
+	readonly error: Error | null;
+	/** Retries the failed days only. */
+	readonly refetch: () => void;
 }

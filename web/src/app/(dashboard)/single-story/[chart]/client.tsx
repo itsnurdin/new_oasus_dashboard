@@ -78,7 +78,7 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 		[sst.charts, chartId],
 	);
 	const groups = useMemo(() => {
-		if (!range || !pipeline.data) return null;
+		if (!range || !pipeline.data || sst.isPending || sst.isError) return null;
 		const index = createPrezoneIndex(
 			mine.flatMap((entry) =>
 				entry.records.map((record) => ({
@@ -93,7 +93,7 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 			to: range.end,
 		});
 		return { view, groups: groupByMc(view) };
-	}, [range, pipeline.data, mine, chartId]);
+	}, [range, pipeline.data, mine, chartId, sst.isPending, sst.isError]);
 
 	const kpis = useMemo(
 		() =>
@@ -162,10 +162,13 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 							/>
 						))}
 					</section>
-					{pipeline.isError ? (
+					{pipeline.isError || sst.isError ? (
 						<ProblemErrorState
-							error={pipeline.error}
-							onRetry={() => void pipeline.refetch()}
+							error={pipeline.isError ? pipeline.error : sst.error}
+							onRetry={() => {
+								if (pipeline.isError) void pipeline.refetch();
+								if (sst.isError) sst.refetch();
+							}}
 						/>
 					) : pipeline.isPending || !groups ? (
 						<Skeleton className="h-64 w-full rounded-2xl" />

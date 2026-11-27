@@ -78,7 +78,7 @@ export function ChartClient() {
 	}, []);
 
 	const markers = useMemo(() => {
-		if (!range || !pipeline.data || sst.isPending) return null;
+		if (!range || !pipeline.data || sst.isPending || sst.isError) return null;
 		const index = createPrezoneIndex(
 			sst.charts.flatMap((entry) => {
 				const id = entry.chart?.id;
@@ -98,7 +98,7 @@ export function ChartClient() {
 			.filter((entry) => entry.chart?.id === chart)
 			.flatMap((entry) => entry.records);
 		return sortMarkers([...sstMarkersOf(chart, records), ...pipeMarkersOf(chart, data.rows)]);
-	}, [range, pipeline.data, sst.charts, sst.isPending, chart]);
+	}, [range, pipeline.data, sst.charts, sst.isPending, sst.isError, chart]);
 
 	const greyTint = useViewSettings((state) => state.greyNotInPrezone);
 	const canvasMarkers = useMemo(
@@ -122,7 +122,18 @@ export function ChartClient() {
 	}, [range]);
 
 	const loading = !zone || sst.isPending || pipeline.isPending;
-	const error = pipeline.isError ? pipeline.error : sst.isError ? zones.error : null;
+	const error = pipeline.isError
+		? pipeline.error
+		: sst.isError
+			? sst.error
+			: zones.isError
+				? zones.error
+				: null;
+	function retry() {
+		if (pipeline.isError) void pipeline.refetch();
+		if (sst.isError) sst.refetch();
+		if (zones.isError) void zones.refetch();
+	}
 	const hasPrice = NO_CANDLES.length > 0;
 	const counts = markers ? markerCounts(markers) : null;
 	const label =
@@ -149,7 +160,7 @@ export function ChartClient() {
 			/>
 			<ChartTabs value={chart} onChange={setChart} />
 			{error ? (
-				<ProblemErrorState error={error} onRetry={() => void pipeline.refetch()} />
+				<ProblemErrorState error={error} onRetry={retry} />
 			) : !range && !datesPending && !datesError ? (
 				<EmptyState
 					kind="no-data"
