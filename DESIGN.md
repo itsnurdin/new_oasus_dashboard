@@ -7,6 +7,11 @@ utility classes + `next-themes`. Changing the look later means changing `tokens.
 
 ## 1. Principles
 
+Hybrid design system (D21, [ADR 0007](docs/adr/0007-hybrid-design-system.md), amends ADR 0005): the layout and
+interaction model come from the user's v13 mockup (single top bar, no sidebar, no bottom dock; left-aligned KPI tiles
+without corner icon badges, D22); the colours stay the neutral grey + orange tokens below. Sections 4 and 5 still
+describe the ADR 0005 sidebar shell until the layout work lands; the layout of ADR 0007 wins where they differ.
+
 - Neutral grey shell (chroma 0) with one hot orange accent. The accent marks selection, focus and the primary series
   only. It never encodes profit, loss, pass or fail.
 - Flat surfaces with hairline borders (`border-border/80`, `/20`, `/15`). Shadows are soft and small.
@@ -54,6 +59,13 @@ NOT a verbatim copy of the measured CSS: do not "restore" an adapted value witho
 | `--info-foreground` | `oklch(1 0 0)` | `oklch(0.129 0.042 264.695)` | **new** |
 | `--violet` | `oklch(0.491 0.24 292.581)` | `oklch(0.702 0.183 293.541)` | inferred; light -700 step |
 | `--violet-foreground` | `oklch(1 0 0)` | `oklch(0.129 0.042 264.695)` | **new** |
+| `--pair-peth` | `oklch(0.46 0.125 218)` | `oklch(0.79 0.125 218)` | **new** (D21, ADR 0007): pair identity, cyan-blue; never pass / fail |
+| `--pair-pbtc` | `oklch(0.44 0.16 351)` | `oklch(0.8 0.16 351)` | **new**: pair identity, rose-magenta |
+| `--pair-fxeth` | `oklch(0.43 0.155 265)` | `oklch(0.82 0.155 265)` | **new**: pair identity, indigo |
+| `--pair-fxbtc` | `oklch(0.45 0.16 316)` | `oklch(0.8 0.16 316)` | **new**: pair identity, purple |
+| `--pair-aeth` | `oklch(0.45 0.15 120)` | `oklch(0.8 0.155 120)` | **new**: pair identity, lime-green |
+| `--pair-abtc` | `oklch(0.45 0.1 88)` | `oklch(0.8 0.1 88)` | **new**: pair identity, olive-gold |
+| `--not-in-prezone` | `oklch(0.55 0 0)` | `oklch(0.62 0 0)` | **new** (D21): neutral grey, used as a 10-15 % row tint for pipeline rows of a chart that is not in Prezone yet |
 | `--chart-1` | `oklch(0.7163 0.1706 53.4464)` | `oklch(0.7128 0.1739 53.575)` | measured (= primary) |
 | `--chart-2` | `oklch(0.4702 0.1909 259.911)` | `oklch(0.6474 0.1842 258.648)` | measured |
 | `--chart-3` | `oklch(0.6474 0.1842 258.648)` | `oklch(0.4882 0.2172 264.376)` | measured |
@@ -94,6 +106,14 @@ Every adaptation above exists because of `web/tests/unit/app/_css/tokens.test.ts
 - each status tone (`success`, `warning`, `info`, `violet`, `destructive`) as text on its own `/15` tint over `card` and
   over `background`, in both themes;
 - the same set of token names in `:root` and `.dark`.
+- the pair identity tokens (D21): `foreground` and `muted-foreground` on each `--pair-<pair>` row tint at 10 % and
+  15 % over `card` and `background`; each pair colour as text on its own `/15` tint; pairwise OKLab distance (x100)
+  of at least 8 between the six pair colours; at least 8 distance and 30 degrees of hue gap from `primary`, `success`
+  and `destructive`; all in both themes;
+- `--not-in-prezone`: chroma 0, and `foreground` / `muted-foreground` on its 10 % and 15 % tint over `card` and
+  `background`, in both themes;
+- every pair token and `--not-in-prezone` is mapped in the `@theme inline` block (`--color-pair-<pair>`,
+  `--color-not-in-prezone`);
 
 A new or changed token must pass this test in the same change (`.claude/rules/design-tokens.md` rule 3). The test does
 not cover `--sidebar-accent-foreground` on `--sidebar-accent`; that pair is adapted by design (neutral ink on neutral

@@ -42,6 +42,15 @@
   --info-foreground: oklch(1 0 0);
   --violet: oklch(0.491 0.24 292.581);
   --violet-foreground: oklch(1 0 0);
+  /* pair identity (D21): fixed hue per pair, identity only, never pass / fail; user-editable in Setting */
+  --pair-peth: oklch(0.46 0.125 218);
+  --pair-pbtc: oklch(0.44 0.16 351);
+  --pair-fxeth: oklch(0.43 0.155 265);
+  --pair-fxbtc: oklch(0.45 0.16 316);
+  --pair-aeth: oklch(0.45 0.15 120);
+  --pair-abtc: oklch(0.45 0.1 88);
+  /* neutral grey for pipeline rows of a chart that is not in Prezone yet; used as a 10-15 % row tint */
+  --not-in-prezone: oklch(0.55 0 0);
   --chart-1: oklch(0.7163 0.1706 53.4464);
   --chart-2: oklch(0.4702 0.1909 259.911);
   --chart-3: oklch(0.6474 0.1842 258.648);
@@ -96,6 +105,15 @@
   --info-foreground: oklch(0.129 0.042 264.695);
   --violet: oklch(0.702 0.183 293.541);
   --violet-foreground: oklch(0.129 0.042 264.695);
+  /* pair identity (D21): fixed hue per pair, identity only, never pass / fail; user-editable in Setting */
+  --pair-peth: oklch(0.79 0.125 218);
+  --pair-pbtc: oklch(0.8 0.16 351);
+  --pair-fxeth: oklch(0.82 0.155 265);
+  --pair-fxbtc: oklch(0.8 0.16 316);
+  --pair-aeth: oklch(0.8 0.155 120);
+  --pair-abtc: oklch(0.8 0.1 88);
+  /* neutral grey for pipeline rows of a chart that is not in Prezone yet; used as a 10-15 % row tint */
+  --not-in-prezone: oklch(0.62 0 0);
   --chart-1: oklch(0.7128 0.1739 53.575);
   --chart-2: oklch(0.6474 0.1842 258.648);
   --chart-3: oklch(0.4882 0.2172 264.376);

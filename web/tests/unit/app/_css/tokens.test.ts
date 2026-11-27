@@ -11,6 +11,13 @@ const TOKENS_PATH = path.join(process.cwd(), 'src/app/_css/tokens.css');
 const AA_FLOOR = 4.5;
 const PILL_TINT_ALPHA = 0.15;
 const TONES = ['success', 'warning', 'info', 'violet', 'destructive'] as const;
+const PAIRS = ['peth', 'pbtc', 'fxeth', 'fxbtc', 'aeth', 'abtc'] as const;
+/** Row tints: the 10 % and 15 % ends of the range used for pair-tinted and grey rows. */
+const ROW_TINT_ALPHAS = [0.1, 0.15] as const;
+/** Pair identity colours must stay apart: OKLab distance (x100) and hue gap (degrees). */
+const MIN_DELTA_E = 8;
+const MIN_HUE_GAP = 30;
+const SEMANTIC_REFS = ['primary', 'success', 'destructive'] as const;
 const TEXT_PAIRS = [
 	['foreground', 'background'],
 	['card-foreground', 'card'],
@@ -126,5 +133,124 @@ describe('token sheet', () => {
 				.filter((name) => name !== '--radius')
 				.sort();
 		expect(names('dark')).toEqual(names('light'));
+	});
+});
+
+const GLOBALS_PATH = path.join(process.cwd(), 'src/app/globals.css');
+
+function deltaE(a: Oklch, b: Oklch): number {
+	const lab = ({ l, c, h }: Oklch) => [
+		l,
+		c * Math.cos((h * Math.PI) / 180),
+		c * Math.sin((h * Math.PI) / 180),
+	];
+	const [x, y] = [lab(a), lab(b)];
+	return 100 * Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+}
+
+function hueGap(a: number, b: number): number {
+	const d = Math.abs(a - b) % 360;
+	return Math.min(d, 360 - d);
+}
+
+const oklchOf = (theme: Theme, name: string) => parseOklch(readToken(themeBlock(theme), name));
+
+describe.each(['light', 'dark'] as const)('pair identity tokens (%s)', (theme) => {
+	for (const alpha of ROW_TINT_ALPHAS) {
+		it.each(PAIRS)(`ink on --pair-%s /${alpha * 100} row tint clears AA`, (pair) => {
+			for (const surface of ['card', 'background'] as const) {
+				const tint = composite(
+					colour(theme, `pair-${pair}`),
+					alpha,
+					colour(theme, surface),
+				);
+				for (const ink of ['foreground', 'muted-foreground'] as const) {
+					const ratio = contrast(colour(theme, ink), tint);
+					expect(
+						ratio,
+						`--${ink} on pair-${pair}/${alpha * 100} over --${surface} (${theme}) is ${ratio.toFixed(2)}:1`,
+					).toBeGreaterThanOrEqual(AA_FLOOR);
+				}
+			}
+		});
+	}
+
+	it.each(PAIRS)('text-pair-%s on its /15 tint clears AA over card and background', (pair) => {
+		const pairRgb = colour(theme, `pair-${pair}`);
+		for (const surface of ['card', 'background'] as const) {
+			const tint = composite(pairRgb, PILL_TINT_ALPHA, colour(theme, surface));
+			const ratio = contrast(pairRgb, tint);
+			expect(
+				ratio,
+				`pair-${pair} text on its /15 tint over --${surface} (${theme}) is ${ratio.toFixed(2)}:1`,
+			).toBeGreaterThanOrEqual(AA_FLOOR);
+		}
+	});
+
+	it('keeps the six pair colours apart from each other (delta-E)', () => {
+		for (let i = 0; i < PAIRS.length; i += 1) {
+			for (let j = i + 1; j < PAIRS.length; j += 1) {
+				const dE = deltaE(
+					oklchOf(theme, `pair-${PAIRS[i]}`),
+					oklchOf(theme, `pair-${PAIRS[j]}`),
+				);
+				expect(
+					dE,
+					`${PAIRS[i]} vs ${PAIRS[j]} (${theme}) delta-E ${dE.toFixed(1)}`,
+				).toBeGreaterThanOrEqual(MIN_DELTA_E);
+			}
+		}
+	});
+
+	it.each(SEMANTIC_REFS)(
+		'keeps every pair colour apart from --%s (delta-E and hue gap)',
+		(ref) => {
+			const refColour = oklchOf(theme, ref);
+			for (const pair of PAIRS) {
+				const pairColour = oklchOf(theme, `pair-${pair}`);
+				expect(
+					deltaE(pairColour, refColour),
+					`pair-${pair} vs ${ref} (${theme}) delta-E`,
+				).toBeGreaterThanOrEqual(MIN_DELTA_E);
+				expect(
+					hueGap(pairColour.h, refColour.h),
+					`pair-${pair} vs ${ref} (${theme}) hue gap`,
+				).toBeGreaterThanOrEqual(MIN_HUE_GAP);
+			}
+		},
+	);
+});
+
+describe.each(['light', 'dark'] as const)('not-in-prezone grey (%s)', (theme) => {
+	it('is neutral (chroma 0)', () => {
+		expect(oklchOf(theme, 'not-in-prezone').c).toBe(0);
+	});
+
+	for (const alpha of ROW_TINT_ALPHAS) {
+		it(`ink on the /${alpha * 100} grey row clears AA over card and background`, () => {
+			for (const surface of ['card', 'background'] as const) {
+				const tint = composite(
+					colour(theme, 'not-in-prezone'),
+					alpha,
+					colour(theme, surface),
+				);
+				for (const ink of ['foreground', 'muted-foreground'] as const) {
+					const ratio = contrast(colour(theme, ink), tint);
+					expect(
+						ratio,
+						`--${ink} on grey/${alpha * 100} over --${surface} (${theme}) is ${ratio.toFixed(2)}:1`,
+					).toBeGreaterThanOrEqual(AA_FLOOR);
+				}
+			}
+		});
+	}
+});
+
+describe('Tailwind @theme map', () => {
+	it('maps every pair token and the grey token to a color utility', () => {
+		const globals = readFileSync(GLOBALS_PATH, 'utf8');
+		for (const name of [...PAIRS.map((pair) => `pair-${pair}`), 'not-in-prezone']) {
+			expect(globals).toContain(`--color-${name}: var(--${name});`);
+		}
 	});
 });

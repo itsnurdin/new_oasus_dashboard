@@ -53,6 +53,13 @@
   --color-info-foreground: var(--info-foreground);
   --color-violet: var(--violet);
   --color-violet-foreground: var(--violet-foreground);
+  --color-pair-peth: var(--pair-peth);
+  --color-pair-pbtc: var(--pair-pbtc);
+  --color-pair-fxeth: var(--pair-fxeth);
+  --color-pair-fxbtc: var(--pair-fxbtc);
+  --color-pair-aeth: var(--pair-aeth);
+  --color-pair-abtc: var(--pair-abtc);
+  --color-not-in-prezone: var(--not-in-prezone);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
