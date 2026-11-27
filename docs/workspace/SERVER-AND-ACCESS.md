@@ -14,7 +14,8 @@
 | Containers | `postgres_container` (DB), `dashboard2-backend` (FastAPI), `dashboard2-frontend` (nginx), `dashboard2-redis` (not used by sst) |
 | Dashboard compose / source on the VM | `/home/admin/dashboard2/docker-compose.yml`, `/home/admin/dashboard2/backend` (VM source != repo; reconcile read-only before trusting either) |
 | Postgres access (read) | `ssh oasusserver 'docker exec -i postgres_container psql -U myuser -d forex'` with SQL on stdin |
-| Table | `forex.sst`: `id, timestamp (timestamptz), date, pair, story_action, type, zone, detection_zone, status, pips, aq_num, aq_type, action, glossary text[], created_at` (`new_main_dashboard/backend/migrations/003_*.sql`, 005, 007) |
+| Table | `forex.sst`: `id, timestamp (timestamptz), date, pair, story_action, type, zone, detection_zone, status, pips, aq_num, aq_type, action, glossary text[], created_at` (`new_main_dashboard/backend/migrations/003_*.sql`, 005, 007). "forex" = the database; the schema is `public` (`\d sst`, 2026-11-27) |
+| Market tables | `<platform>_<pair>_result` (+ `_utcmin6`, `_utcmin3`): `time` is text in LOCAL wall-clock time. The base table is New York (EST/EDT), `_utcmin6` is UTC-6 and `_utcmin3` is UTC-3. It is not UTC (F-080, 2026-11-27) |
 | Pairs in `sst` | `poly-ethusd, poly-btcusd, fx-ethusd, fx-btcusd, amarket-ethusd, amarket-btcusd` (= peth, pbtc, fxeth, fxbtc, aeth, abtc) |
 | Local backups of `sst` (read-only COPY before every write; tracked) | `<ROOT>/new_main_crypto/data_source/sst_server_backups/sst_before_0NN_YYYYMMDD.csv` (024-044 + earlier) |
 | VM-side backups (made by user-run deploy scripts) | `/home/admin/sst_backups/sst_before_0NN_*.csv` |

@@ -3,7 +3,7 @@
 > Part of the `docs/Progress/` progress-tracking set (see `00-INDEX.md`). Living document — append a new
 > row here immediately when a new `docs/ECC/findings/F-NNN-*.md` file is created (see
 > `.claude/rules/progress-docs.md`). One line per finding; full text always lives in the source file.
-> Last updated: 2026-07-25 · **78 findings indexed** (F-001–F-079; F-038 was never assigned/does not exist).
+> Last updated: 2026-07-25 · **79 findings indexed** (F-001–F-080; F-038 was never assigned/does not exist).
 
 Grouped by the system/track each finding is about. Within a group, ordered by F-number (roughly
 chronological). Status/date is copied from the finding's own header — treat FIXED/RESOLVED/CONFIRMED as
@@ -72,6 +72,7 @@ for the latest numbers).
 | F-077 | 2026-07-05 (S125-cont10) | Fix #2 (guard sort ascending) applied & VERIFIED: May poly now forward, gate intact, bonus crash eliminated | DONE — **fix is on-disk but UNCOMMITTED** (`new_main_crypto` is manual-commit-only per D-005/G1) |
 | F-078 | 2026-07-05 (S125-cont11) | DEFINITIVE: `reference_static_data_aqsingle` golden was produced by ref1 (`reference_main_crypto`), NOT ref2 | GROUND-TRUTHED — resolves the F-072 "closer to ref2" framing |
 | F-079 | 2026-07-05 (S125-cont12) | DEEP ANALYSIS: ref2-vs-golden gap is the inherent ref1↔ref2 engine difference, NOT a bug/missing logic | GROUND-TRUTHED — closes the golden-provenance investigation arc (F-072→F-079) |
+| F-080 | 2026-11-27 (DASHV2-P1) | VM market `*_result` tables store New York local `time` (text, EST/EDT); `_utcmin6` / `_utcmin3` fixed UTC-6 / UTC-3; only `sst` (timestamptz) and pipeline CSVs are UTC | CONFIRMED read-only; drives `new_oasus_dashboard` D16 (`web/src/lib/timezone.ts`) |
 
 ## System B — `main_aqsingle` (proven port, vs `reference_main_crypto`'s `aqsingle.py`) — 19 findings
 

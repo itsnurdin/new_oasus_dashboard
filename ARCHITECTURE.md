@@ -47,7 +47,9 @@ Each tier builds, tests and ships alone. They share only the contract (ADR 0001)
 1. The browser loads a page from `web`. A Server Component reads URL state (nuqs loader), prefetches with the same
    query key the client uses and streams HTML with a `HydrationBoundary`.
 2. Client components call service hooks (`services/<resource>/get-*.ts`). Hooks use `axiosClient` with
-   `baseURL: '/api'`: the browser only ever calls its own origin (ADR 0003).
+   `baseURL: '/api'`: the browser only ever calls its own origin (ADR 0003). A hook and its server prefetch
+   (`prefetch.server.ts`) share one transport-agnostic `requests.ts`, so both fill the same query key. Types live in
+   `src/types/<domain>`, zod schemas in `src/schemas/<domain>`, never in `services/`.
 3. `app/api/[...path]/route.ts` passes every `/api/*` call to `proxyRequest()` (`lib/api/proxy.ts`): header stripping,
    body cap, upstream timeout, path-traversal guard, cross-site check. The upstream is `FRONTEND_OASUS_API_URL`,
    read only in `config/env.ts`. The value includes the version prefix (`http://dashboard2-backend:8000/api/v1`, later
