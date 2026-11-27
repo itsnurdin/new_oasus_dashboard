@@ -8,6 +8,7 @@ import { PageHead } from '@/components/layout/page-head';
 import { PageShell } from '@/components/page-header';
 import { LegendChips } from '@/components/pair-filter/legend-chips';
 import { useActiveRange } from '@/hooks/use-active-range';
+import { useIsHydrated } from '@/hooks/use-is-hydrated';
 import { daysInRange, rangeLabel } from '@/lib/trading-range';
 import { useSstZones } from '@/services/sst/get-sst-zones';
 import { defaultZoneOf } from '@/services/sst/mappers';
@@ -28,9 +29,13 @@ export function SetStoryClient() {
 	const [url, setUrl] = useQueryStates(setStorySearchParams, setStoryUrlOptions);
 	const { range, isError: datesError, isPending: datesPending } = useActiveRange();
 	const zones = useSstZones();
-	const zone = url.zone || (zones.data ? defaultZoneOf(zones.data) : undefined);
+	// Cache-dependent branches wait for hydration: the cache can hold data the server HTML lacks.
+	const hydrated = useIsHydrated();
+	const zone = hydrated
+		? url.zone || (zones.data ? defaultZoneOf(zones.data) : undefined)
+		: undefined;
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
-	const lookupError = !range && (datesError || zones.isError);
+	const lookupError = hydrated && !range && (datesError || zones.isError);
 	const settings = useViewSettings();
 	const mode = url.mode ?? settings.defaultMode;
 	const layout = url.layout ?? settings.defaultLayout;
@@ -64,7 +69,7 @@ export function SetStoryClient() {
 				}
 			/>
 			<ZoneTabs
-				zones={zones.data ?? []}
+				zones={hydrated ? (zones.data ?? []) : []}
 				value={zone}
 				onChange={(next) => setUrl({ zone: next })}
 			/>
