@@ -80,11 +80,17 @@ describe('trading range', () => {
 });
 
 describe('calendarSpanOf', () => {
-	it('covers the clock days a trading-day range touches (D-1 17:00 to D 17:00)', async () => {
+	it('fetches an MC-complete window: one calendar day before and after the clock days', async () => {
 		const { calendarSpanOf } = await import('@/lib/trading-range');
 		expect(calendarSpanOf({ start: '2026-09-08', end: '2026-09-09' })).toEqual({
-			from: '2026-09-07',
-			to: '2026-09-09',
+			from: '2026-09-06',
+			to: '2026-09-10',
 		});
+	});
+	it('reaches the MCEND row after midnight of an MC started on the last day', async () => {
+		const { calendarSpanOf } = await import('@/lib/trading-range');
+		// aeth MC 2c7bcbf9: starts 2026-09-22 14:37, MCEND 2026-09-23 01:15 (owner day 2026-09-22).
+		const span = calendarSpanOf({ start: '2026-09-22', end: '2026-09-22' });
+		expect('2026-09-23' <= span.to).toBe(true);
 	});
 });

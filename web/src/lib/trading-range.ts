@@ -87,7 +87,12 @@ function addMonth(month: string): string {
 	return value === 12 ? `${year + 1}-01` : `${year}-${String(value + 1).padStart(2, '0')}`;
 }
 
-/** Calendar dates (inclusive) whose clock rows a trading-day range touches: [start-1 17:00, end 17:00). */
+/**
+ * Calendar dates (inclusive) to fetch for a trading-day range. The clock rows of the range lie in
+ * [start-1 17:00, end 17:00); one extra calendar day on each side makes every touching MC complete
+ * (its first row and its MCEND row after midnight), so ownership and the "running" state are right.
+ * `rowsInRange` trims the surplus.
+ */
 export function calendarSpanOf(range: TradingRange): { from: TradingDay; to: TradingDay } {
-	return { from: addTradingDays(range.start, -1), to: range.end };
+	return { from: addTradingDays(range.start, -2), to: addTradingDays(range.end, 1) };
 }
