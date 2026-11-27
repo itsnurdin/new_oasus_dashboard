@@ -1,7 +1,7 @@
 import { type TradingDay, tradingDayOf } from '@/lib/trading-day';
 
 /**
- * MC (market cycle) ownership of the pipeline rows of ONE chart. Clock values are ET, as-is (D19).
+ * Magnetic Cycle (MC) ownership of the pipeline rows of ONE chart. Clock values are ET, as-is (D19).
  *
  * - windowDay: the nominal 17:00 cut of the row's own time.
  * - ownerDay: while an MC has not reached its first MCEND row, all its rows belong to the day the

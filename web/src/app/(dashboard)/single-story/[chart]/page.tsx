@@ -3,13 +3,15 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { SearchParams } from 'nuqs/server';
 import { Suspense } from 'react';
-import { PageHeader, PageShell } from '@/components/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
-import { chartById, isChartId } from '@/config/charts';
-import { PAIR_HISTORY_WINDOW } from '@/config/paging';
+import { isChartId } from '@/config/charts';
+import { PIPELINE_MAX_LIMIT } from '@/config/paging';
 import { requireSession } from '@/lib/auth/require-session';
+import { explicitRangeOf } from '@/lib/nuqs/range-params';
 import { getQueryClient } from '@/lib/query/get-client';
-import { prefetchPairHistory } from '@/services/pairs/prefetch.server';
+import { calendarSpanOf } from '@/lib/trading-range';
+import { prefetchPipeline } from '@/services/pipeline/prefetch.server';
+import { prefetchSetStory } from '@/services/sst/prefetch.server';
 import { loadSingleStorySearchParams } from '../search-params';
 import { SingleStoryClient } from './client';
 
@@ -25,29 +27,36 @@ export async function generateMetadata({
 	return { title: isChartId(chart) ? `Single Story · ${chart}` : 'Single Story' };
 }
 
-/** Server entry: validates the chart, parses the URL state, prefetches the history window. */
+/**
+ * Server entry: validates the chart, parses the URL state and prefetches the range given in the
+ * URL (the sst lookups plus the day of a one-day range, and the pipeline rows). Without an explicit
+ * range the default day resolves on the client.
+ */
 export default async function SingleStoryPage({ params, searchParams }: SingleStoryPageProps) {
 	await requireSession();
 	const { chart } = await params;
 	if (!isChartId(chart)) notFound();
-	// The URL state (q, range, limit, tz) only filters and formats the window on the client; parsing
-	// it here keeps a bad value from reaching the client and fixes the server contract of rule 12.
-	await loadSingleStorySearchParams(searchParams);
-	const def = chartById(chart);
+	const urlState = await loadSingleStorySearchParams(searchParams);
 	const queryClient = getQueryClient();
-	await prefetchPairHistory(queryClient, chart, PAIR_HISTORY_WINDOW);
+	const explicit = explicitRangeOf(urlState);
+	await Promise.all([
+		prefetchSetStory(queryClient, {
+			day: explicit && explicit.start === explicit.end ? explicit.start : null,
+			zone: null,
+		}),
+		explicit
+			? prefetchPipeline(queryClient, {
+					...calendarSpanOf(explicit),
+					limit: PIPELINE_MAX_LIMIT,
+				})
+			: Promise.resolve(),
+	]);
 
 	return (
-		<PageShell>
-			<PageHeader
-				title={`Single Story · ${def.label}`}
-				description={`Latest result rows of ${def.historyPair} (live, refreshed every 30 s). Times show the selected timezone, UTC beneath.`}
-			/>
-			<HydrationBoundary state={dehydrate(queryClient)}>
-				<Suspense fallback={<Skeleton className="h-96 w-full rounded-2xl" />}>
-					<SingleStoryClient chartId={chart} />
-				</Suspense>
-			</HydrationBoundary>
-		</PageShell>
+		<HydrationBoundary state={dehydrate(queryClient)}>
+			<Suspense fallback={<Skeleton className="h-96 w-full rounded-2xl" />}>
+				<SingleStoryClient chartId={chart} />
+			</Suspense>
+		</HydrationBoundary>
 	);
 }

@@ -4,7 +4,10 @@ import { CHARTS, type ChartId } from '@/config/charts';
 import { cn } from '@/lib/utils';
 import { routes } from '@/routes';
 
-/** The six charts in fixed order as links (keyboard reachable; replaces the hover-only dropdown). */
+/**
+ * The six charts in fixed order as plain links in a labelled nav (no tablist role: the pages are
+ * routes, council 21). `search` carries the URL state (range, layout) to the other chart.
+ */
 export function ChartSwitcher({ active, search }: { active: ChartId; search: string }) {
 	return (
 		<nav aria-label="Chart" className="flex flex-wrap gap-1.5">

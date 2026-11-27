@@ -1,0 +1,151 @@
+import { describe, expect, it } from 'vitest';
+import {
+	buildPipelineView,
+	groupByMc,
+	mcGroupTitle,
+	type PipelineInput,
+	verdictOf,
+} from '@/app/(dashboard)/single-story/_lib/pipeline-view';
+import { CHART_IDS, type ChartId } from '@/config/charts';
+import { createPrezoneIndex } from '@/lib/prezone-grey';
+import { chartOfSstPair, hasFixtures, pipelineRows, septSstRows } from '../lib/oracle-fixtures';
+
+const read = (row: PipelineInput) => row;
+const row = (time: string, mcId: string, mr = '', extra: Partial<PipelineInput> = {}) => ({
+	time,
+	mcId,
+	mr,
+	action: '',
+	entryType: '',
+	exitType: '',
+	...extra,
+});
+const NO_INDEX = createPrezoneIndex([]);
+
+describe('groupByMc', () => {
+	it('lists every MC once, ordered by first row, with a fallback group for rows without an MC id', () => {
+		const view = buildPipelineView(
+			'peth',
+			[
+				row('2026-09-08 03:00:00', 'bbbb'),
+				row('2026-09-08 02:00:00', 'aaaa'),
+				row('2026-09-08 02:30:00', ''),
+				row('2026-09-08 04:00:00', 'aaaa', 'MCEND'),
+			],
+			read,
+			NO_INDEX,
+			{ from: '2026-09-08', to: '2026-09-08' },
+		);
+		const groups = groupByMc(view);
+		expect(groups.map((group) => group.mcId)).toEqual(['aaaa', '', 'bbbb']);
+		expect(groups.map((group) => group.rows.length)).toEqual([2, 1, 1]);
+		expect(groups.reduce((sum, group) => sum + group.rows.length, 0)).toBe(view.length);
+		expect(mcGroupTitle(groups[1])).toBe('No MC id (1 rows)');
+		expect(mcGroupTitle(groups[0])).toBe('MC aaaa');
+		expect(JSON.stringify(groups)).not.toMatch(/Mother/i);
+	});
+
+	it('keeps an unparseable time as a raw row instead of dropping it', () => {
+		const view = buildPipelineView(
+			'peth',
+			[row('not a time', 'aaaa'), row('2026-09-08 02:00:00', 'aaaa')],
+			read,
+			NO_INDEX,
+			{ from: '2026-09-08', to: '2026-09-08' },
+		);
+		expect(view).toHaveLength(2);
+		expect(view.some((entry) => entry.ref.includes('unparsed time'))).toBe(true);
+	});
+});
+
+describe('verdictOf', () => {
+	it('says the day cuts cleanly when no MC crosses 17:00 ET', () => {
+		const view = buildPipelineView(
+			'peth',
+			[row('2026-09-08 02:00:00', 'a', 'MCEND')],
+			read,
+			NO_INDEX,
+			{ from: '2026-09-08', to: '2026-09-08' },
+		);
+		expect(verdictOf('peth', groupByMc(view))).toEqual({
+			crossing: 0,
+			text: 'peth cuts cleanly at 17:00 ET in this range',
+		});
+	});
+
+	it('counts the MCs that cross 17:00 ET (carry and tail rows)', () => {
+		const rows = [
+			row('2026-09-01 15:27:00', 'm1'),
+			row('2026-09-01 18:00:00', 'm1'),
+			row('2026-09-02 03:00:00', 'm1', 'MCEND'),
+		];
+		const view = buildPipelineView('peth', rows, read, NO_INDEX, {
+			from: '2026-09-01',
+			to: '2026-09-02',
+		});
+		const verdict = verdictOf('peth', groupByMc(view));
+		expect(verdict.crossing).toBe(1);
+		expect(verdict.text).toBe('1 MC cross 17:00 ET in this range');
+	});
+});
+
+describe.skipIf(!hasFixtures)('oracle: Sept 2026 fixtures', () => {
+	const index = createPrezoneIndex(
+		septSstRows().map((record) => ({
+			chart: chartOfSstPair(record.pair),
+			timestamp: record.timestamp,
+			detectionZone: record.detection_zone,
+		})),
+	);
+	const toInput = (chart: ChartId) =>
+		pipelineRows(chart).map(
+			(raw): PipelineInput => ({
+				time: raw.time,
+				mcId: raw.MC_id,
+				mr: raw.MR,
+				action: raw.action,
+				entryType: raw.EntryType,
+				exitType: raw.ExitType,
+			}),
+		);
+	const view = (chart: ChartId, day: string) =>
+		buildPipelineView(chart, toInput(chart), read, index, { from: day, to: day });
+
+	it.each([
+		['2026-09-01', 55, 26],
+		['2026-09-02', 71, 26],
+		['2026-09-08', 47, 3],
+	])('peth %s: %i rows, %i grey', (day, rows, grey) => {
+		const result = view('peth', day);
+		expect(result).toHaveLength(rows);
+		expect(result.filter((entry) => entry.grey)).toHaveLength(grey);
+	});
+
+	it('peth 09-01 lists the tail of MC d95ad096 and 09-02 its carry', () => {
+		const tail = view('peth', '2026-09-01').filter((entry) => entry.kind === 'tail');
+		const carry = view('peth', '2026-09-02').filter((entry) => entry.kind === 'carry');
+		expect(tail.length).toBeGreaterThan(0);
+		expect(carry.length).toBeGreaterThan(0);
+		expect(new Set(carry.map((entry) => entry.mcId))).toContain('d95ad096');
+		const crossing = verdictOf('peth', groupByMc(view('peth', '2026-09-02')));
+		expect(crossing.crossing).toBeGreaterThanOrEqual(1);
+	});
+
+	it.each([
+		['2026-09-01', 181, 36],
+		['2026-09-02', 231, 36],
+		['2026-09-08', 455, 19],
+	])('transaction rows of all charts %s: %i rows, %i grey', (day, rows, grey) => {
+		const tx = CHART_IDS.flatMap((chart) => view(chart, day)).filter(
+			(entry) => entry.input.action || entry.input.entryType || entry.input.exitType,
+		);
+		expect(tx).toHaveLength(rows);
+		expect(tx.filter((entry) => entry.grey)).toHaveLength(grey);
+	});
+
+	it('every row of a range sits in exactly one MC group (no cap, nothing dropped)', () => {
+		const rows = view('peth', '2026-09-08');
+		const groups = groupByMc(rows);
+		expect(groups.reduce((sum, group) => sum + group.rows.length, 0)).toBe(rows.length);
+	});
+});

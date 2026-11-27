@@ -1,36 +1,79 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 
-/** Single Story: every `/api/**` call is stubbed (same-origin BFF); no backend, never the VM. */
-const ROW = {
-	crossnum: '2xn1stC',
-	mr: 'MCEND',
-	mc_id: '300ce0b6',
-	entrytype: null,
-	exittype: 'SA(c)-MCEND',
-	aqgtatype: 'GTA MR1-SVA4',
-	action: 'Void_F01',
-	route: '2ndC:- route:left',
-	tppdlnum: 'C5',
-	tppdltime: '2026-09-08 09:32:00',
-};
-const HISTORY = {
-	pair: 'poly-ethusd',
-	data: [
-		{ ...ROW, time: '2026-09-08 09:55:00', aqnum: 2.97 },
-		{ ...ROW, time: '2026-09-07 18:10:00', aqnum: null, action: 'MagBuy' },
-	],
-	timestamp: '2026-09-08T10:00:00',
-	count: 2,
-};
+/**
+ * Single Story e2e. Every `/api/**` call is stubbed from `contracts/fixtures/v1` (captured
+ * read-only); no backend and never the VM. Oracles (Sept 2026 fixtures): peth 2026-09-01 lists
+ * 55 pipeline rows (26 grey, tail of MC d95ad096), 2026-09-02 lists 71 (26 grey, carry of the same
+ * MC); 2026-09-08 lists 47 (3 grey); Set Story 2026-09-08: peth 9 records.
+ */
+const FIXTURES = join(process.cwd(), '..', 'contracts', 'fixtures', 'v1');
+const CHART_IDS = ['peth', 'pbtc', 'fxeth', 'fxbtc', 'aeth', 'abtc'] as const;
+const COLUMNS = [
+	'time',
+	'crossnum',
+	'MR',
+	'TpPdLnum',
+	'TpPdLtime',
+	'MC_id',
+	'action',
+	'route',
+	'EntryType',
+	'ExitType',
+	'AQnum',
+	'AQGTAtype',
+];
+
+function fixture(path: string): unknown {
+	return JSON.parse(readFileSync(join(FIXTURES, path), 'utf8'));
+}
+
+function pipelineBody(from: string, to: string) {
+	const data = Object.fromEntries(
+		CHART_IDS.map((chart) => {
+			const body = fixture(`pipeline-pair/${chart}__sept-2026.json`) as {
+				data: { time: string }[];
+			};
+			return [
+				chart,
+				body.data.filter(
+					(row) => row.time.slice(0, 10) >= from && row.time.slice(0, 10) <= to,
+				),
+			];
+		}),
+	);
+	const total = Object.values(data).reduce((sum, rows) => sum + rows.length, 0);
+	return { data, pairs: CHART_IDS, columns: COLUMNS, date_from: from, date_to: to, total };
+}
 
 async function stubApi(page: Page) {
 	await page.route('**/api/**', async (route) => {
 		const url = new URL(route.request().url());
-		if (url.pathname === '/api/health' || url.pathname === '/api/session')
+		if (url.pathname === '/api/health' || url.pathname === '/api/session') {
 			return route.continue();
-		if (url.pathname === '/api/pairs/poly-ethusd/history') {
-			return route.fulfill({ status: 200, json: HISTORY });
+		}
+		const json = (body: unknown) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify(body),
+			});
+		if (url.pathname === '/api/sst/dates') return json(fixture('sst-dates/_.json'));
+		if (url.pathname === '/api/sst/zones') return json(fixture('sst-zones/_.json'));
+		if (url.pathname === '/api/sst/grouped') {
+			const day = url.searchParams.get('date_filter') ?? '';
+			const file = `sst-grouped/date_filter_${day}__zone_Zone-1.json`;
+			if (existsSync(join(FIXTURES, file))) return json(fixture(file));
+		}
+		if (url.pathname === '/api/pipeline/all') {
+			return json(
+				pipelineBody(
+					url.searchParams.get('date_from') ?? '',
+					url.searchParams.get('date_to') ?? '',
+				),
+			);
 		}
 		return route.fulfill({
 			status: 404,
@@ -40,73 +83,76 @@ async function stubApi(page: Page) {
 	});
 }
 
-test('single story shows the latest-row hero and the history with day context', async ({
+test.skip(!existsSync(FIXTURES), 'contracts/fixtures/v1 is not present');
+
+test('shows the KPI strip, the story set and the pipeline by MC of one day with context refs', async ({
 	page,
 }) => {
 	await stubApi(page);
-	await page.goto('/single-story/peth');
+	await page.goto('/single-story/peth?start=2026-09-08&end=2026-09-08');
 	await expect(page.getByRole('heading', { name: 'Single Story · peth' })).toBeVisible();
-	await expect(page.getByText('peth · latest row')).toBeVisible();
-	await expect(page.getByText('7-8 Sep (2026-09-08)')).toBeVisible();
-	await expect(page.getByRole('cell', { name: /2026-09-07 18:10:00/ })).toBeVisible();
+	await expect(page.locator('[data-slot="kpi-tile"]')).toHaveCount(4);
+	await expect(page.locator('[data-slot="sst-subrow"]')).toHaveCount(9);
+	await expect(page.locator('[data-slot="sst-subrow"]').first()).toHaveAttribute(
+		'data-ref',
+		/^peth · 7-8 Sep · 2026-09-0[78] \d\d:\d\d ET$/,
+	);
+	await expect(page.locator('[data-slot="pipeline-row"]')).toHaveCount(47);
+	await expect(page.locator('[data-slot="pipeline-row"][data-grey="true"]')).toHaveCount(3);
+	await expect(page.getByText(/Mother/i)).toHaveCount(0);
 
 	const results = await new AxeBuilder({ page }).analyze();
 	expect(results.violations.map((violation) => violation.id)).toEqual([]);
 });
 
-test('single story search filters the history through the URL', async ({ page }) => {
+test('the trading day logic card opens on a one-line verdict and lists the MC that crosses 17:00', async ({
+	page,
+}) => {
 	await stubApi(page);
-	await page.goto('/single-story/peth?q=MagBuy&limit=10');
-	await expect(page.getByText('1 of 2 rows', { exact: false })).toBeVisible();
+	await page.goto('/single-story/peth?start=2026-09-02&end=2026-09-02');
+	const verdict = page.locator('[data-slot="logic-verdict"]');
+	await expect(verdict).toContainText('MC cross 17:00 ET in this range');
+	await expect(page.locator('[data-slot="trading-day-logic"]')).not.toHaveAttribute('open', '');
+	await expect(page.locator('[data-slot="pipeline-row"]')).toHaveCount(71);
+	await expect(page.locator('[data-slot="pipeline-row"][data-grey="true"]')).toHaveCount(26);
+	await expect(
+		page.locator('[data-slot="pipeline-row"][data-kind="carry"]').first(),
+	).toBeVisible();
+	await page.locator('[data-slot="trading-day-logic"] summary').click();
+	await expect(page.getByText('MC d95ad096').first()).toBeVisible();
+});
+
+test('the day that owns the tail of the MC lists its tail rows', async ({ page }) => {
+	await stubApi(page);
+	await page.goto('/single-story/peth?start=2026-09-01&end=2026-09-01');
+	await expect(page.locator('[data-slot="pipeline-row"]')).toHaveCount(55);
+	await expect(page.locator('[data-slot="pipeline-row"][data-grey="true"]')).toHaveCount(26);
+	await expect(
+		page.locator('[data-slot="pipeline-row"][data-kind="tail"]').first(),
+	).toBeVisible();
+});
+
+test('chart links keep the range and mark the active chart', async ({ page }) => {
+	await stubApi(page);
+	await page.goto('/single-story/peth?start=2026-09-08&end=2026-09-08');
+	const nav = page.getByRole('navigation', { name: 'Chart' });
+	await expect(nav.getByRole('link', { name: 'peth' })).toHaveAttribute('aria-current', 'page');
+	await nav.getByRole('link', { name: 'fxeth' }).click();
+	await expect(page).toHaveURL(/\/single-story\/fxeth\?.*start=2026-09-08/);
+	await expect(page.getByRole('heading', { name: 'Single Story · fxeth' })).toBeVisible();
+	await expect(page.locator('[data-slot="sst-subrow"]')).toHaveCount(14);
+});
+
+test('the layout switch shows cards through the URL', async ({ page }) => {
+	await stubApi(page);
+	await page.goto('/single-story/peth?start=2026-09-08&end=2026-09-08');
+	await page.getByRole('button', { name: 'Cards' }).click();
+	await expect(page).toHaveURL(/layout=cards/);
+	await expect(page.locator('[data-slot="sst-card"]')).toHaveCount(9);
 });
 
 test('an unknown chart renders the not-found page', async ({ page }) => {
 	await stubApi(page);
-	// The (dashboard) loading boundary streams, so Next answers 200 and renders not-found.tsx.
 	await page.goto('/single-story/xbtc');
 	await expect(page.getByText('Page not found')).toBeVisible();
-});
-
-test('the tz switch keeps the New York wire time, labels the zone and shows the derived UTC', async ({
-	page,
-}) => {
-	await stubApi(page);
-	await page.goto('/single-story/peth?tz=newyork');
-	await expect(
-		page.getByRole('columnheader', { name: /New York \(E[SD]T, UTC-[45]\)/ }),
-	).toBeVisible();
-	await expect(page.locator('[data-slot="local-time"]').first()).toContainText(
-		'2026-09-08 09:55:00',
-	);
-	// 09:55 New York in September is EDT (UTC-4) = 13:55 UTC.
-	await expect(page.locator('[data-slot="utc-time"]').first()).toContainText(
-		'2026-09-08 13:55:00 UTC',
-	);
-
-	await page.getByRole('button', { name: 'rio' }).click();
-	await expect(page).toHaveURL(/tz=rio/);
-	await expect(page.getByRole('columnheader', { name: /Rio \(UTC-3\)/ })).toBeVisible();
-	await expect(page.locator('[data-slot="local-time"]').first()).toContainText(
-		'2026-09-08 10:55:00',
-	);
-	await expect(page.locator('[data-slot="utc-time"]').first()).toContainText(
-		'2026-09-08 13:55:00 UTC',
-	);
-});
-
-test('the UTC label stays on every row while the tz switch changes (D16)', async ({ page }) => {
-	await stubApi(page);
-	await page.goto('/single-story/peth');
-	const utcCells = page.locator('[data-slot="utc-time"]');
-	const expectUtcLabels = async () => {
-		await expect(utcCells).toHaveCount(2);
-		await expect(utcCells.first()).toContainText('2026-09-08 13:55:00 UTC');
-		await expect(utcCells.nth(1)).toContainText('2026-09-07 22:10:00 UTC');
-	};
-	await expectUtcLabels();
-	for (const tz of ['rio', 'mexico', 'newyork']) {
-		await page.getByRole('button', { name: tz }).click();
-		await expect(page).toHaveURL(tz === 'newyork' ? /^(?!.*tz=)/ : new RegExp(`tz=${tz}`));
-		await expectUtcLabels();
-	}
 });
