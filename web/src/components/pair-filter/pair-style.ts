@@ -12,12 +12,12 @@ export const PAIR_DOT_CLASS: Readonly<Record<ChartId, string>> = {
 
 /** Row tint of a pair (identity only, never pass/fail). Static strings so Tailwind sees them. */
 export const PAIR_TINT_CLASS: Readonly<Record<ChartId, string>> = {
-	peth: 'bg-pair-peth/10',
-	pbtc: 'bg-pair-pbtc/10',
-	fxeth: 'bg-pair-fxeth/10',
-	fxbtc: 'bg-pair-fxbtc/10',
-	aeth: 'bg-pair-aeth/10',
-	abtc: 'bg-pair-abtc/10',
+	peth: 'bg-pair-peth/6',
+	pbtc: 'bg-pair-pbtc/6',
+	fxeth: 'bg-pair-fxeth/6',
+	fxbtc: 'bg-pair-fxbtc/6',
+	aeth: 'bg-pair-aeth/6',
+	abtc: 'bg-pair-abtc/6',
 };
 
 /** Left stripe colour of a tinted row. */

@@ -30,7 +30,8 @@ export function PairCard({
 			data-chart={id}
 			className={cn(
 				'flex items-stretch gap-1 rounded-xl border border-border bg-card',
-				!visible && 'opacity-60',
+				// Hidden state: dashed border and a faded dot; the text stays at full contrast (AA).
+				!visible && 'border-dashed',
 			)}
 		>
 			<button
@@ -44,7 +45,11 @@ export function PairCard({
 					<span className="flex items-center gap-2 font-mono text-sm font-semibold">
 						<span
 							aria-hidden
-							className={cn('size-2.5 rounded-full', PAIR_DOT_CLASS[id])}
+							className={cn(
+								'size-2.5 rounded-full',
+								PAIR_DOT_CLASS[id],
+								!visible && 'opacity-40',
+							)}
 						/>
 						{id}
 					</span>
@@ -70,7 +75,7 @@ export function PairCard({
 						'flex items-center self-center rounded-full px-2.5 py-1 text-xs outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring',
 						selection.selected
 							? 'bg-primary/15 font-semibold text-foreground'
-							: 'text-primary',
+							: 'text-foreground underline underline-offset-2',
 					)}
 				>
 					{selection.selected ? 'Selected' : 'Select'}
@@ -80,7 +85,7 @@ export function PairCard({
 					href={routes.web.singleStory.chart(id)}
 					aria-label={`Chart ${id}`}
 					title={`Open ${id} in Single Story`}
-					className="flex items-center self-center rounded-full px-2.5 py-1 text-xs text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+					className="flex items-center self-center rounded-full px-2.5 py-1 text-xs text-foreground underline underline-offset-2 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring"
 				>
 					Chart
 				</Link>

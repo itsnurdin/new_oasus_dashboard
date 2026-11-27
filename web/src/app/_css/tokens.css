@@ -25,7 +25,7 @@
   --accent: oklch(0.95 0 0);
   --accent-foreground: oklch(0.12 0 0);
   /* adapted: measured 0.5653 falls below AA on its /15 pill tint */
-  --destructive: oklch(0.49 0.2 27.518);
+  --destructive: oklch(0.47 0.2 27.518);
   --destructive-foreground: oklch(1 0 0);
   --border: oklch(0.91 0 0);
   --input: oklch(0.91 0 0);
@@ -34,13 +34,13 @@
   --raised: oklch(0.975 0 0);
   --frame: oklch(0.91 0 0);
   /* inferred tones; light values use the -700 step so tinted status pills clear AA */
-  --success: oklch(0.46 0.105 165.612);
+  --success: oklch(0.435 0.105 165.612);
   --success-foreground: oklch(1 0 0);
-  --warning: oklch(0.505 0.14 48.998);
+  --warning: oklch(0.465 0.14 48.998);
   --warning-foreground: oklch(1 0 0);
-  --info: oklch(0.488 0.217 264.376);
+  --info: oklch(0.465 0.217 264.376);
   --info-foreground: oklch(1 0 0);
-  --violet: oklch(0.491 0.24 292.581);
+  --violet: oklch(0.47 0.24 292.581);
   --violet-foreground: oklch(1 0 0);
   /* pair identity (D21): fixed hue per pair, identity only, never pass / fail; user-editable in Setting */
   --pair-peth: oklch(0.46 0.125 218);
@@ -89,7 +89,7 @@
   --accent: oklch(0.2686 0 0);
   --accent-foreground: oklch(0.9846 0.0017 247.839);
   /* adapted: measured 0.6368 falls below AA on its /15 pill tint over the dark card */
-  --destructive: oklch(0.72 0.17 22.216);
+  --destructive: oklch(0.75 0.17 22.216);
   --destructive-foreground: oklch(1 0 0);
   /* adapted: measured border 0.23 is invisible on the 0.2264 card; lifted to a visible hairline */
   --border: oklch(0.3 0 0);
@@ -101,9 +101,9 @@
   --success-foreground: oklch(0.129 0.042 264.695);
   --warning: oklch(0.828 0.189 84.429);
   --warning-foreground: oklch(0.129 0.042 264.695);
-  --info: oklch(0.707 0.165 254.624);
+  --info: oklch(0.735 0.165 254.624);
   --info-foreground: oklch(0.129 0.042 264.695);
-  --violet: oklch(0.702 0.183 293.541);
+  --violet: oklch(0.735 0.183 293.541);
   --violet-foreground: oklch(0.129 0.042 264.695);
   /* pair identity (D21): fixed hue per pair, identity only, never pass / fail; user-editable in Setting */
   --pair-peth: oklch(0.79 0.125 218);

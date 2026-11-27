@@ -44,7 +44,7 @@ function rowClass(row: TspRow, greyTint: boolean): string {
 	return cn(
 		'border-l-[3px]',
 		stripe,
-		row.grey && greyTint ? 'bg-not-in-prezone/10' : PAIR_TINT_CLASS[row.chart],
+		row.grey && greyTint ? 'bg-not-in-prezone/6' : PAIR_TINT_CLASS[row.chart],
 	);
 }
 

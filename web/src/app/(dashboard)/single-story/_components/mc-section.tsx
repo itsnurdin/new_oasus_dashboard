@@ -57,7 +57,7 @@ function McTable({
 							aria-label={entry.ref}
 							className={cn(
 								'border-t border-border/40 align-top',
-								entry.grey && greyTint && 'bg-not-in-prezone/10',
+								entry.grey && greyTint && 'bg-not-in-prezone/6',
 							)}
 						>
 							<td className="px-3 py-1.5 pl-4 font-mono whitespace-nowrap">
