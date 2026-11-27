@@ -7,7 +7,8 @@ import { safeReturnTo } from '@/lib/auth/return-to';
 /**
  * Next 16 proxy (formerly middleware), adapted from the reference: a per-request CSP nonce,
  * security headers, and the single-operator auth redirect. `/api/*` is excluded by the matcher:
- * the BFF route handlers verify the session themselves (lib/api/proxy.ts).
+ * the BFF route handlers verify the session themselves (lib/api/proxy.ts). There is no header-based
+ * exemption (prefetch headers are client-controlled): every other request is gated.
  */
 function buildCsp(nonce: string): string {
 	const isDevCsp = behaviour.devCsp;
@@ -72,10 +73,6 @@ export const config = {
 	matcher: [
 		{
 			source: '/((?!api(?:/|$)|_next/static|_next/image|.*\\.(?:svg|png|ico|webp|jpg|jpeg|avif|txt|xml|webmanifest)$).*)',
-			missing: [
-				{ type: 'header', key: 'next-router-prefetch' },
-				{ type: 'header', key: 'purpose', value: 'prefetch' },
-			],
 		},
 	],
 };

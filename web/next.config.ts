@@ -14,6 +14,11 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
 	output: 'standalone',
+	// Deliberate exception to dashboard-web rule 4: next.config.ts cannot import the t3 env module.
+	// Only the gate-ON Playwright webServer (playwright.config.ts) sets NEXT_DIST_DIR, so it gets its
+	// own build folder beside the default one. Never set it in the Dockerfile or a deploy env: the
+	// standalone output would leave the `.next` path the Dockerfile copies.
+	distDir: process.env.NEXT_DIST_DIR || '.next',
 	reactCompiler: true,
 	// Drop the `X-Powered-By: Next.js` header (less information leak, fewer bytes).
 	poweredByHeader: false,

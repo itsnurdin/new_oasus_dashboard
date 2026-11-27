@@ -1,23 +1,29 @@
 import { SESSION_COOKIE } from '@/config/auth';
+import { authConfigIssues } from '@/config/auth-config';
 import { env } from '@/config/env';
 import { verifySessionToken } from './session-token';
 
 /**
- * The gate is ON when FRONTEND_OASUS_ACCESS_HASH is set. With the hash set, a missing
- * FRONTEND_SESSION_SECRET is a configuration error (fail closed). With no hash, the gate is off:
- * local development only (the deployed stack must set both; see docs/runbook).
+ * Fail-closed gate (decision D6, supersedes "empty hash = disabled"). The gate is ON whenever the
+ * hash and secret are set. It is OFF only with FRONTEND_AUTH_DISABLED=true in development. Any other
+ * state throws, so a misconfigured server never serves data.
  */
 export type GateConfig = { enabled: false } | { enabled: true; hash: string; secret: string };
 
 export function gateConfig(): GateConfig {
 	const hash = env.FRONTEND_OASUS_ACCESS_HASH;
-	if (!hash) return { enabled: false };
 	const secret = env.FRONTEND_SESSION_SECRET;
-	if (!secret) {
-		throw new Error(
-			'FRONTEND_SESSION_SECRET is required when FRONTEND_OASUS_ACCESS_HASH is set (at least 32 characters).',
-		);
-	}
+	const authDisabled = env.FRONTEND_AUTH_DISABLED;
+	const issues = authConfigIssues({
+		environment: env.FRONTEND_ENVIRONMENT,
+		hash,
+		secret,
+		authDisabled,
+	});
+	if (issues.length > 0) throw new Error(issues.map((issue) => issue.message).join(' '));
+	if (authDisabled === 'true') return { enabled: false };
+	// authConfigIssues guarantees both values here; the check narrows the types without casts.
+	if (!hash || !secret) throw new Error('Auth gate is misconfigured.');
 	return { enabled: true, hash, secret };
 }
 

@@ -1,6 +1,7 @@
 # web/ local ignores (the repo root .gitignore also applies)
 node_modules/
 .next/
+.next-e2e-gate/
 out/
 next-env.d.ts
 *.tsbuildinfo

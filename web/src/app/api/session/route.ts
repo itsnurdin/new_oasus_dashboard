@@ -16,7 +16,8 @@ import { signSessionToken } from '@/lib/auth/session-token';
 /**
  * Single-operator password gate (decision D6).
  * POST { password } -> sets an httpOnly, SameSite=Lax session cookie (Secure when deployed).
- * DELETE -> clears it. When FRONTEND_OASUS_ACCESS_HASH is unset the gate is off and POST answers 204.
+ * DELETE -> clears it. The gate is fail-closed: it is off only with FRONTEND_AUTH_DISABLED=true in development
+ * (POST then answers 204); any other missing hash or secret stops the app at start.
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

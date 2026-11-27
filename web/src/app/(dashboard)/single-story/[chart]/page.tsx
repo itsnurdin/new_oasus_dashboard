@@ -7,6 +7,7 @@ import { PageHeader, PageShell } from '@/components/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { chartById, isChartId } from '@/config/charts';
 import { PAIR_HISTORY_WINDOW } from '@/config/paging';
+import { requireSession } from '@/lib/auth/require-session';
 import { getQueryClient } from '@/lib/query/get-client';
 import { prefetchPairHistory } from '@/services/pairs/prefetch.server';
 import { loadSingleStorySearchParams } from '../search-params';
@@ -26,6 +27,7 @@ export async function generateMetadata({
 
 /** Server entry: validates the chart, parses the URL state, prefetches the history window. */
 export default async function SingleStoryPage({ params, searchParams }: SingleStoryPageProps) {
+	await requireSession();
 	const { chart } = await params;
 	if (!isChartId(chart)) notFound();
 	// The URL state (q, range, limit, tz) only filters and formats the window on the client; parsing
