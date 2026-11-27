@@ -1,15 +1,18 @@
-import { createLoader } from 'nuqs/server';
-import { parseAsChartId, parseAsSearch } from '@/lib/nuqs/parsers';
+import { createLoader, parseAsStringLiteral } from 'nuqs/server';
+import { parseAsSearch } from '@/lib/nuqs/parsers';
 import { rangeSearchParams } from '@/lib/nuqs/range-params';
 
 /**
- * URL state of /tsp-log: `?chart=peth&start=2026-09-07&end=2026-09-08&q=`. The trading-day range
- * is the shared page-head range; the upstream is asked for the calendar dates it touches
- * (start - 1 day .. end). Default range = the latest trading day (resolved on the client).
+ * URL state of /tsp-log: `?start=2026-09-07&end=2026-09-08&mode=flat&kind=all&order=asc&q=`. The
+ * trading-day range is the shared page-head range; the upstream is asked for the calendar dates
+ * it touches (start - 1 day .. end). Default range = the latest trading day (resolved on the
+ * client). Hidden charts live in the shared pair filter, not in the URL.
  */
 export const pipelineSearchParams = {
-	chart: parseAsChartId.withDefault('peth'),
 	...rangeSearchParams,
+	mode: parseAsStringLiteral(['flat', 'mc'] as const).withDefault('flat'),
+	kind: parseAsStringLiteral(['all', 'entry', 'exit', 'action'] as const).withDefault('all'),
+	order: parseAsStringLiteral(['asc', 'desc'] as const).withDefault('asc'),
 	q: parseAsSearch,
 };
 

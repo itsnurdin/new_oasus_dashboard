@@ -116,3 +116,31 @@ describe('VirtualTable', () => {
 		expect(screen.getByText('No data for peth')).toBeTruthy();
 	});
 });
+
+describe('VirtualTable page scroller', () => {
+	it('windows 5000 rows with the page as scroller (no inner scroll box)', async () => {
+		const { container } = renderTable({ scroll: 'page', height: undefined });
+		const table = screen.getByRole('table', { name: 'Pipeline rows of peth' });
+		expect(table.getAttribute('aria-rowcount')).toBe('5001');
+		expect(await screen.findByText('r0')).toBeTruthy();
+		const wrapper = container.querySelector('[data-slot="virtual-table"]') as HTMLElement;
+		expect(wrapper.dataset.scroll).toBe('page');
+		expect(wrapper.style.height).toBe('');
+		expect(table.querySelectorAll('tbody tr[data-index]').length).toBeLessThan(80);
+		expect(screen.queryByText('r4999')).toBeNull();
+	});
+
+	it('applies per-row attributes and renders a full-width row for separators', async () => {
+		renderTable({
+			scroll: 'page',
+			rows: ROWS.slice(0, 5),
+			rowProps: (row) => ({ title: `ref ${row.id}`, 'data-ref': `ref ${row.id}` }),
+			fullRow: (row) => (row.n === 1 ? <b>separator one</b> : null),
+		});
+		expect(await screen.findByText('separator one')).toBeTruthy();
+		const first = (await screen.findByText('r0')).closest('tr') as HTMLElement;
+		expect(first.getAttribute('title')).toBe('ref r0');
+		expect(first.dataset.ref).toBe('ref r0');
+		expect(screen.queryByText('r1')).toBeNull();
+	});
+});

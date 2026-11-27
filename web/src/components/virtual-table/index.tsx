@@ -1,9 +1,9 @@
 'use client';
 
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { useVirtualizer, useWindowVirtualizer, type VirtualItem } from '@tanstack/react-virtual';
 import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from 'lucide-react';
 import type React from 'react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 
 /**
@@ -45,7 +45,21 @@ export interface VirtualTableProps<TRow> {
 	readonly onScrollOffsetChange?: (offset: number) => void;
 	readonly empty?: React.ReactNode;
 	readonly className?: string;
+	/**
+	 * 'box' (default): the table scrolls inside a box of `height` px. 'page': the document scrolls;
+	 * only the rows near the viewport are in the DOM and the header is not sticky (the wrapper
+	 * scrolls sideways on narrow screens).
+	 */
+	readonly scroll?: 'box' | 'page';
+	/** Extra attributes of a row (className, title, aria-label, data-*). */
+	readonly rowProps?: (row: TRow) => RowAttributes;
+	/** A node here makes the row one full-width cell (separators, group headers); null = normal row. */
+	readonly fullRow?: (row: TRow) => React.ReactNode | null;
 }
+
+export type RowAttributes = React.HTMLAttributes<HTMLTableRowElement> & {
+	readonly [key: `data-${string}`]: string | undefined;
+};
 
 const DEFAULT_ROW_HEIGHT = 36;
 const DEFAULT_OVERSCAN = 12;
@@ -115,22 +129,141 @@ function HeaderCell<TRow>({
 	);
 }
 
-export function VirtualTable<TRow>({
+interface RowWindow {
+	readonly items: readonly VirtualItem[];
+	readonly paddingTop: number;
+	readonly paddingBottom: number;
+}
+
+function windowOf(items: readonly VirtualItem[], totalSize: number): RowWindow {
+	return {
+		items,
+		paddingTop: items.length > 0 ? items[0].start : 0,
+		paddingBottom: items.length > 0 ? totalSize - items[items.length - 1].end : 0,
+	};
+}
+
+function TableView<TRow>({
 	columns,
 	rows,
 	getRowKey,
 	label,
-	rowHeight = DEFAULT_ROW_HEIGHT,
-	overscan = DEFAULT_OVERSCAN,
-	height = DEFAULT_HEIGHT,
+	rowHeight,
+	window: rowWindow,
 	sort,
 	onSortChange,
-	initialScrollOffset = 0,
-	onScrollOffsetChange,
 	empty,
-	className,
-}: VirtualTableProps<TRow>) {
+	sticky,
+	rowProps,
+	fullRow,
+	scrollMargin,
+}: Pick<
+	VirtualTableProps<TRow>,
+	| 'columns'
+	| 'rows'
+	| 'getRowKey'
+	| 'label'
+	| 'sort'
+	| 'onSortChange'
+	| 'empty'
+	| 'rowProps'
+	| 'fullRow'
+> & { rowHeight: number; window: RowWindow; sticky: boolean; scrollMargin: number }) {
+	const { items, paddingTop, paddingBottom } = rowWindow;
+	return (
+		<table
+			aria-label={label}
+			aria-rowcount={rows.length + 1}
+			className="w-full border-collapse text-xs"
+		>
+			<thead
+				className={cn(
+					'[&_tr]:border-b [&_tr]:border-border/60',
+					sticky && 'sticky top-0 z-10',
+				)}
+			>
+				<tr aria-rowindex={1}>
+					{columns.map((column) => (
+						<HeaderCell
+							key={column.id}
+							column={column}
+							sort={sort}
+							onSortChange={onSortChange}
+						/>
+					))}
+				</tr>
+			</thead>
+			<tbody>
+				{rows.length === 0 && empty ? (
+					<tr>
+						<td colSpan={columns.length} className="p-0">
+							{empty}
+						</td>
+					</tr>
+				) : null}
+				{paddingTop - scrollMargin > 0 ? (
+					<tr aria-hidden style={{ height: paddingTop - scrollMargin }}>
+						<td colSpan={columns.length} />
+					</tr>
+				) : null}
+				{items.map((item) => {
+					const row = rows[item.index];
+					const full = fullRow?.(row) ?? null;
+					const attributes = rowProps?.(row) ?? {};
+					return (
+						<tr
+							key={getRowKey(row, item.index)}
+							aria-rowindex={item.index + 2}
+							data-index={item.index}
+							{...attributes}
+							style={{ height: rowHeight }}
+							className={cn(
+								'border-b border-border/40 transition-colors hover:bg-raised/60',
+								attributes.className,
+							)}
+						>
+							{full !== null ? (
+								<td colSpan={columns.length} className="p-0">
+									{full}
+								</td>
+							) : (
+								columns.map((column) => (
+									<td
+										key={column.id}
+										className={cn(
+											'px-3 align-middle whitespace-nowrap text-foreground first:pl-4 last:pr-4',
+											column.align === 'end' &&
+												'text-right font-mono tabular-nums',
+										)}
+									>
+										{column.cell(row)}
+									</td>
+								))
+							)}
+						</tr>
+					);
+				})}
+				{paddingBottom > 0 ? (
+					<tr aria-hidden style={{ height: paddingBottom }}>
+						<td colSpan={columns.length} />
+					</tr>
+				) : null}
+			</tbody>
+		</table>
+	);
+}
+
+function BoxTable<TRow>(props: VirtualTableProps<TRow>) {
 	'use no memo';
+	const {
+		rows,
+		rowHeight = DEFAULT_ROW_HEIGHT,
+		overscan = DEFAULT_OVERSCAN,
+		height = DEFAULT_HEIGHT,
+		initialScrollOffset = 0,
+		onScrollOffsetChange,
+		className,
+	} = props;
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const virtualizer = useVirtualizer({
 		count: rows.length,
@@ -147,81 +280,80 @@ export function VirtualTable<TRow>({
 		if (element && initialScrollOffset > 0) element.scrollTop = initialScrollOffset;
 	}, []);
 
-	const items = virtualizer.getVirtualItems();
-	const totalSize = virtualizer.getTotalSize();
-	const paddingTop = items.length > 0 ? items[0].start : 0;
-	const paddingBottom = items.length > 0 ? totalSize - items[items.length - 1].end : 0;
-
 	return (
 		<div
 			ref={scrollRef}
 			data-slot="virtual-table"
+			data-scroll="box"
 			onScroll={(event) => onScrollOffsetChange?.(event.currentTarget.scrollTop)}
 			style={{ height }}
 			className={cn('relative w-full overflow-auto overscroll-contain', className)}
 		>
-			<table
-				aria-label={label}
-				aria-rowcount={rows.length + 1}
-				className="w-full border-collapse text-xs"
-			>
-				<thead className="sticky top-0 z-10 [&_tr]:border-b [&_tr]:border-border/60">
-					<tr aria-rowindex={1}>
-						{columns.map((column) => (
-							<HeaderCell
-								key={column.id}
-								column={column}
-								sort={sort}
-								onSortChange={onSortChange}
-							/>
-						))}
-					</tr>
-				</thead>
-				<tbody>
-					{rows.length === 0 && empty ? (
-						<tr>
-							<td colSpan={columns.length} className="p-0">
-								{empty}
-							</td>
-						</tr>
-					) : null}
-					{paddingTop > 0 ? (
-						<tr aria-hidden style={{ height: paddingTop }}>
-							<td colSpan={columns.length} />
-						</tr>
-					) : null}
-					{items.map((item) => {
-						const row = rows[item.index];
-						return (
-							<tr
-								key={getRowKey(row, item.index)}
-								aria-rowindex={item.index + 2}
-								data-index={item.index}
-								style={{ height: rowHeight }}
-								className="border-b border-border/40 transition-colors hover:bg-raised/60"
-							>
-								{columns.map((column) => (
-									<td
-										key={column.id}
-										className={cn(
-											'px-3 align-middle whitespace-nowrap text-foreground first:pl-4 last:pr-4',
-											column.align === 'end' &&
-												'text-right font-mono tabular-nums',
-										)}
-									>
-										{column.cell(row)}
-									</td>
-								))}
-							</tr>
-						);
-					})}
-					{paddingBottom > 0 ? (
-						<tr aria-hidden style={{ height: paddingBottom }}>
-							<td colSpan={columns.length} />
-						</tr>
-					) : null}
-				</tbody>
-			</table>
+			<TableView
+				{...props}
+				rowHeight={rowHeight}
+				window={windowOf(virtualizer.getVirtualItems(), virtualizer.getTotalSize())}
+				sticky
+				scrollMargin={0}
+			/>
 		</div>
 	);
+}
+
+/** Top of the element in the document; re-measured when the layout above it changes. */
+function useDocumentTop(ref: React.RefObject<HTMLElement | null>): number {
+	const [top, setTop] = useState(0);
+	useLayoutEffect(() => {
+		const measure = () => {
+			const element = ref.current;
+			if (!element) return;
+			const next = Math.round(element.getBoundingClientRect().top + window.scrollY);
+			setTop((current) => (current === next ? current : next));
+		};
+		measure();
+		window.addEventListener('resize', measure);
+		const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+		observer?.observe(document.body);
+		return () => {
+			window.removeEventListener('resize', measure);
+			observer?.disconnect();
+		};
+	}, [ref]);
+	return top;
+}
+
+function PageTable<TRow>(props: VirtualTableProps<TRow>) {
+	'use no memo';
+	const { rows, rowHeight = DEFAULT_ROW_HEIGHT, overscan = DEFAULT_OVERSCAN, className } = props;
+	const wrapperRef = useRef<HTMLDivElement>(null);
+	const scrollMargin = useDocumentTop(wrapperRef);
+	const virtualizer = useWindowVirtualizer({
+		count: rows.length,
+		estimateSize: () => rowHeight,
+		overscan,
+		scrollMargin,
+	});
+	return (
+		<div
+			ref={wrapperRef}
+			data-slot="virtual-table"
+			data-scroll="page"
+			className={cn('relative w-full overflow-x-auto', className)}
+		>
+			<TableView
+				{...props}
+				rowHeight={rowHeight}
+				window={windowOf(
+					virtualizer.getVirtualItems(),
+					virtualizer.getTotalSize() + scrollMargin,
+				)}
+				sticky={false}
+				scrollMargin={scrollMargin}
+			/>
+		</div>
+	);
+}
+
+export function VirtualTable<TRow>(props: VirtualTableProps<TRow>) {
+	return props.scroll === 'page' ? <PageTable {...props} /> : <BoxTable {...props} />;
 }

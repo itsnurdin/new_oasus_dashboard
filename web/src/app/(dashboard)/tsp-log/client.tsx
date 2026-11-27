@@ -1,129 +1,224 @@
 'use client';
 
 import { useQueryStates } from 'nuqs';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { EmptyState } from '@/components/empty-state';
 import { ProblemErrorState } from '@/components/error-state/problem-error-state';
+import { PageHead } from '@/components/layout/page-head';
+import { PageShell } from '@/components/page-header';
+import { LegendChips } from '@/components/pair-filter/legend-chips';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import type { VirtualSort } from '@/components/virtual-table';
-import { CHARTS, type ChartId, isChartId } from '@/config/charts';
 import { PIPELINE_MAX_LIMIT } from '@/config/paging';
 import { useActiveRange } from '@/hooks/use-active-range';
-import { calendarSpanOf, rangeLabel } from '@/lib/trading-range';
+import { createPrezoneIndex } from '@/lib/prezone-grey';
+import { calendarSpanOf, daysInRange, rangeLabel } from '@/lib/trading-range';
 import { useGetPipelineAll } from '@/services/pipeline/get-pipeline-all';
-import type { PipelineAll } from '@/types/pipeline';
+import { useSstRange } from '@/services/sst/get-sst-range';
+import { useSstZones } from '@/services/sst/get-sst-zones';
+import { defaultZoneOf } from '@/services/sst/mappers';
+import { usePairFilter } from '@/stores/pair-filter';
+import { useViewSettings } from '@/stores/view-settings';
 import { PipelineNotices } from './_components/pipeline-notices';
-import { PipelineTable } from './_components/pipeline-table';
-import { PipelineToolbar } from './_components/pipeline-toolbar';
+import { TspKpiStrip } from './_components/tsp-kpis';
+import { TspTable } from './_components/tsp-table';
+import { TspToolbar } from './_components/tsp-toolbar';
 import { csvFileName, downloadCsv, toCsv } from './_lib/csv';
-import { detectColumnKinds, searchPipelineRows, sortPipelineRows } from './_lib/typed-sort';
+import {
+	buildTspData,
+	filterTspRows,
+	flatItems,
+	groupedItems,
+	groupTspRows,
+	isFiltered,
+	sortTspRows,
+	tspKpis,
+} from './_lib/tsp-view';
 import { pipelineSearchParams, pipelineUrlOptions } from './search-params';
 
-type SortByChart = Partial<Record<ChartId, VirtualSort | null>>;
+const ROW_HEIGHT = { comfortable: 36, compact: 28 } as const;
+const fmt = (value: number) => value.toLocaleString('en-US');
 
-function visibleRows(data: PipelineAll, chart: ChartId, q: string, sort: VirtualSort | null) {
-	const rows = data.byChart[chart];
-	const kinds = detectColumnKinds(rows, data.columns);
-	const searched = searchPipelineRows(rows, data.columns, q);
-	const sorted = sortPipelineRows(
-		searched,
-		sort,
-		sort ? (kinds[sort.columnId] ?? 'text') : 'text',
-	);
-	return { kinds, rows: sorted };
-}
-
+/**
+ * TSP Log: the transaction rows (entry, exit, action) of the six charts over the shared
+ * trading-day range. Flat Chronological or Grouped by Magnetic Cycle; every row and every MC group
+ * is in one virtualized table that the page scrolls. Clock values are ET, as stored (D19).
+ */
 export function PipelineClient() {
-	const [{ chart, q }, setParams] = useQueryStates(pipelineSearchParams, pipelineUrlOptions);
-	const [sortByChart, setSortByChart] = useState<SortByChart>({});
-	const { range: activeRange } = useActiveRange();
-	const { from, to } = activeRange ? calendarSpanOf(activeRange) : { from: '', to: '' };
-	const rangeValid = activeRange !== undefined;
-	const range = { from, to, limit: PIPELINE_MAX_LIMIT };
-	const query = useGetPipelineAll(range, rangeValid);
-	const scope = `${from}..${to}`;
-	const sort = sortByChart[chart] ?? null;
-	const view = query.data ? visibleRows(query.data, chart, q, sort) : null;
-	const chartLabel = CHARTS.find((entry) => entry.id === chart)?.label ?? chart;
+	const [url, setUrl] = useQueryStates(pipelineSearchParams, pipelineUrlOptions);
+	const { range, isError: datesError, isPending: datesPending } = useActiveRange();
+	const zones = useSstZones();
+	const zone = zones.data ? defaultZoneOf(zones.data) : undefined;
+	const settings = useViewSettings();
+	const hidden = usePairFilter((state) => state.hidden);
+	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
+	const sst = useSstRange(days, zone);
+	const span = range ? calendarSpanOf(range) : { from: '', to: '' };
+	const pipeline = useGetPipelineAll(
+		{ from: span.from, to: span.to, limit: PIPELINE_MAX_LIMIT },
+		range !== undefined,
+	);
+	const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+	const rangeKey = range ? `${range.start}:${range.end}` : '';
 
+	useEffect(() => {
+		void useViewSettings.persist.rehydrate();
+	}, []);
+	// Auto-expand: every MC group opens again on a new range and when the setting turns on.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: rangeKey is the trigger
+	useEffect(() => {
+		if (settings.autoExpand) setCollapsed(new Set());
+	}, [rangeKey, settings.autoExpand]);
+
+	const data = useMemo(() => {
+		if (!range || !pipeline.data || sst.isPending) return null;
+		const index = createPrezoneIndex(
+			sst.charts.flatMap((entry) => {
+				const chart = entry.chart?.id;
+				if (chart === undefined) return [];
+				return entry.records.map((record) => ({
+					chart,
+					timestamp: record.timestamp,
+					detectionZone: record.detection_zone,
+				}));
+			}),
+		);
+		return buildTspData(pipeline.data.byChart, index, { from: range.start, to: range.end });
+	}, [range, pipeline.data, sst.charts, sst.isPending]);
+
+	const filters = useMemo(
+		() => ({ kind: url.kind, q: url.q, hidden }),
+		[url.kind, url.q, hidden],
+	);
+	const filtered = isFiltered(filters);
+	const shown = useMemo(
+		() => (data ? sortTspRows(filterTspRows(data.rows, filters), url.order) : []),
+		[data, filters, url.order],
+	);
+	const groups = useMemo(() => (url.mode === 'mc' ? groupTspRows(shown) : []), [url.mode, shown]);
+	const items = useMemo(
+		() => (url.mode === 'mc' ? groupedItems(groups, collapsed) : flatItems(shown)),
+		[url.mode, groups, collapsed, shown],
+	);
+	const kpis = useMemo(
+		() => (data ? tspKpis(data, shown, filtered) : null),
+		[data, shown, filtered],
+	);
+
+	function clearFilters() {
+		void setUrl({ q: null, kind: null });
+		usePairFilter.getState().showAll();
+	}
+	function toggleGroup(key: string) {
+		setCollapsed((current) => {
+			const next = new Set(current);
+			if (!next.delete(key)) next.add(key);
+			return next;
+		});
+	}
 	function exportCsv() {
-		if (!query.data || !view) return;
-		downloadCsv(csvFileName(chart, from, to), toCsv(query.data.columns, view.rows));
+		if (!pipeline.data || !range) return;
+		downloadCsv(
+			csvFileName('all', span.from, span.to),
+			toCsv(
+				pipeline.data.columns,
+				shown.map((row) => row.source),
+			),
+		);
 	}
 
+	const loading = !zone || sst.isPending || pipeline.isPending;
+	const error = pipeline.isError ? pipeline.error : sst.isError ? zones.error : null;
+	const allOpen = collapsed.size === 0;
+
 	return (
-		<div className="flex flex-col gap-4">
-			<PipelineToolbar
-				q={q}
-				onSearchChange={(value) => void setParams({ q: value })}
-				onExport={exportCsv}
-				exportDisabled={!view || view.rows.length === 0}
+		<PageShell>
+			<PageHead
+				title="TSP Log"
+				info={
+					range
+						? `${rangeLabel(range)} · trading day starts 17:00 ET · times are ET`
+						: 'Trading day starts 17:00 ET'
+				}
 			/>
-			{query.isError ? (
-				<ProblemErrorState error={query.error} onRetry={() => query.refetch()} />
-			) : null}
-			{rangeValid && query.isPending ? (
+			<LegendChips />
+			<TspToolbar
+				q={url.q}
+				kind={url.kind}
+				mode={url.mode}
+				dir={url.order}
+				allOpen={allOpen}
+				exportDisabled={shown.length === 0}
+				onSearch={(q) => void setUrl({ q: q || null })}
+				onKind={(kind) => void setUrl({ kind: kind === 'all' ? null : kind })}
+				onMode={(mode) => void setUrl({ mode: mode === 'flat' ? null : mode })}
+				onDir={(order) => void setUrl({ order: order === 'asc' ? null : order })}
+				onToggleAll={() =>
+					setCollapsed(allOpen ? new Set(groups.map((group) => group.key)) : new Set())
+				}
+				onExport={exportCsv}
+			/>
+			{pipeline.isError ? (
+				<ProblemErrorState error={pipeline.error} onRetry={() => void pipeline.refetch()} />
+			) : error ? (
+				<ProblemErrorState error={error} onRetry={() => void zones.refetch()} />
+			) : !range && !datesPending && !datesError ? (
+				<EmptyState
+					kind="no-data"
+					framed
+					title="No trading days"
+					description="The sst table holds no rows yet."
+				/>
+			) : loading || !data || !kpis || !range ? (
 				<Skeleton className="h-96 w-full rounded-2xl" />
-			) : null}
-			{query.data && view ? (
-				<>
-					<PipelineNotices data={query.data} />
-					<Tabs
-						value={chart}
-						onValueChange={(value) => {
-							if (isChartId(value)) void setParams({ chart: value });
-						}}
+			) : (
+				<div className="flex flex-col gap-3">
+					{pipeline.data ? <PipelineNotices data={pipeline.data} /> : null}
+					<TspKpiStrip kpis={kpis} />
+					<p
+						data-slot="tsp-count"
+						role="status"
+						className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
 					>
-						<div className="flex flex-wrap items-center justify-between gap-2">
-							<TabsList aria-label="Chart">
-								{CHARTS.map((entry) => (
-									<TabsTrigger
-										key={entry.id}
-										value={entry.id}
-										count={query.data.byChart[entry.id].length}
-									>
-										{entry.label}
-									</TabsTrigger>
-								))}
-							</TabsList>
-							<p className="text-xs text-muted-foreground">
-								<span className="font-mono tabular-nums">
-									{view.rows.length.toLocaleString('en-US')}
-								</span>{' '}
-								of{' '}
-								<span className="font-mono tabular-nums">
-									{query.data.byChart[chart].length.toLocaleString('en-US')}
-								</span>{' '}
-								rows · {chartLabel} · {activeRange ? rangeLabel(activeRange) : ''} ·{' '}
-								<span className="font-mono tabular-nums">
-									{query.data.total.toLocaleString('en-US')}
-								</span>{' '}
-								rows in all charts
-							</p>
-						</div>
-						<TabsContent value={chart}>
-							<PipelineTable
-								key={`${scope}:${chart}`}
-								chart={chart}
-								scope={scope}
-								columns={query.data.columns}
-								kinds={view.kinds}
-								rows={view.rows}
-								sort={sort}
-								onSortChange={(next) =>
-									setSortByChart((prev) => ({ ...prev, [chart]: next }))
+						<span className="font-mono text-foreground tabular-nums">
+							{fmt(shown.length)} rows
+						</span>
+						{filtered ? (
+							<>
+								<span>
+									Showing {fmt(shown.length)} of {fmt(data.rows.length)}{' '}
+									transactions
+								</span>
+								<button
+									type="button"
+									onClick={clearFilters}
+									className="rounded-md border border-border bg-card px-2 py-0.5 text-foreground outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring"
+								>
+									Clear filters
+								</button>
+							</>
+						) : null}
+					</p>
+					<TspTable
+						items={items}
+						columns={pipeline.data?.columns ?? []}
+						rowHeight={ROW_HEIGHT[settings.density]}
+						label={`Transactions of all charts, ${rangeLabel(range)}, times in ET`}
+						onToggleGroup={toggleGroup}
+						empty={
+							<EmptyState
+								kind={data.rows.length > 0 ? 'search' : 'no-data'}
+								size="compact"
+								title={
+									data.rows.length > 0
+										? `${fmt(data.rows.length)} transactions in this range, 0 match the current filter`
+										: 'No data for this range'
 								}
-								emptyTitle={
-									q.trim() !== '' && query.data.byChart[chart].length > 0
-										? 'No rows match the search'
-										: `No data for ${chartLabel}`
-								}
-								emptyDescription={activeRange ? rangeLabel(activeRange) : ''}
+								description={rangeLabel(range)}
 							/>
-						</TabsContent>
-					</Tabs>
-				</>
-			) : null}
-		</div>
+						}
+					/>
+				</div>
+			)}
+		</PageShell>
 	);
 }

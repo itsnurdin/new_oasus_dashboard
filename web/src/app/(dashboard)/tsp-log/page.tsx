@@ -2,7 +2,6 @@ import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import type { Metadata } from 'next';
 import type { SearchParams } from 'nuqs/server';
 import { Suspense } from 'react';
-import { PageHead } from '@/components/layout/page-head';
 import { PageShell } from '@/components/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PIPELINE_MAX_LIMIT } from '@/config/paging';
@@ -36,10 +35,6 @@ export default async function TspLogPage({
 
 	return (
 		<PageShell>
-			<PageHead
-				title="TSP Log"
-				info="System B Single Story CSV rows per chart (read-only). Clock values are ET, as stored."
-			/>
 			<HydrationBoundary state={dehydrate(queryClient)}>
 				<Suspense fallback={<Skeleton className="h-96 w-full rounded-2xl" />}>
 					<PipelineClient />
