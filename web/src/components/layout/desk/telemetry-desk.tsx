@@ -6,7 +6,7 @@ import { PAIR_DOT_CLASS } from '@/components/pair-filter/pair-style';
 import { StatusBadge } from '@/components/status-badge';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { CHARTS } from '@/config/charts';
+import { CHARTS, type ChartId } from '@/config/charts';
 import type { ActivityRow, PairSummary } from '@/lib/desk-summary';
 import { cn } from '@/lib/utils';
 import { useDeskStore } from '@/stores/desk';
@@ -17,13 +17,15 @@ interface TelemetryDeskProps {
 	summaries: readonly PairSummary[];
 	activity: readonly ActivityRow[];
 	loading: boolean;
+	/** On the Chart page: the selected chart; a card then selects it instead of linking to Single Story. */
+	selection?: { chart: ChartId; onSelect: (id: ChartId) => void };
 }
 
 /**
  * Right panel: six pair cards (count, last status, visibility toggle, Chart link), a text filter
  * and the latest activity as one row per pair. The pair visibility is the shared pair-filter store.
  */
-export function TelemetryDesk({ summaries, activity, loading }: TelemetryDeskProps) {
+export function TelemetryDesk({ summaries, activity, loading, selection }: TelemetryDeskProps) {
 	const [query, setQuery] = useState('');
 	const hidden = usePairFilter((state) => state.hidden);
 	const toggle = usePairFilter((state) => state.toggle);
@@ -71,6 +73,14 @@ export function TelemetryDesk({ summaries, activity, loading }: TelemetryDeskPro
 							summary={summary}
 							visible={isChartVisible(hidden, summary.id)}
 							onToggle={() => toggle(summary.id)}
+							selection={
+								selection
+									? {
+											selected: selection.chart === summary.id,
+											onSelect: () => selection.onSelect(summary.id),
+										}
+									: undefined
+							}
 						/>
 					))}
 					{cards.length === 0 ? (

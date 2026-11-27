@@ -1,23 +1,39 @@
+import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import type { Metadata } from 'next';
-import { EmptyState } from '@/components/empty-state';
-import { PageHead } from '@/components/layout/page-head';
+import type { SearchParams } from 'nuqs/server';
+import { Suspense } from 'react';
 import { PageShell } from '@/components/page-header';
+import { Skeleton } from '@/components/ui/skeleton';
+import { PIPELINE_MAX_LIMIT } from '@/config/paging';
 import { requireSession } from '@/lib/auth/require-session';
+import { explicitRangeOf } from '@/lib/nuqs/range-params';
+import { getQueryClient } from '@/lib/query/get-client';
+import { calendarSpanOf } from '@/lib/trading-range';
+import { prefetchPipeline } from '@/services/pipeline/prefetch.server';
+import { ChartClient } from './client';
+import { loadChartSearchParams } from './search-params';
 
 export const metadata: Metadata = { title: 'Chart' };
 
-/** Placeholder until the Chart phase: the page head and an empty state, nothing faked. */
-export default async function ChartPage() {
+/** Server entry: reads the URL state and prefetches the pipeline rows of an explicit range. */
+export default async function ChartPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
 	await requireSession();
+	const urlState = await loadChartSearchParams(searchParams);
+	const queryClient = getQueryClient();
+	const explicit = explicitRangeOf(urlState);
+	if (explicit) {
+		await prefetchPipeline(queryClient, {
+			...calendarSpanOf(explicit),
+			limit: PIPELINE_MAX_LIMIT,
+		});
+	}
 	return (
 		<PageShell>
-			<PageHead title="Chart" info="Price chart with the story markers. Times are ET." />
-			<EmptyState
-				kind="empty"
-				framed
-				title="Chart is not built yet"
-				description="This page arrives in a later phase. Set Story, Single Story and TSP Log are available."
-			/>
+			<HydrationBoundary state={dehydrate(queryClient)}>
+				<Suspense fallback={<Skeleton className="h-96 w-full rounded-2xl" />}>
+					<ChartClient />
+				</Suspense>
+			</HydrationBoundary>
 		</PageShell>
 	);
 }
