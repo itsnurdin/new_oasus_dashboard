@@ -1,4 +1,4 @@
-import { formatUtcDateTime, labelOf, type TradingDay } from '@/lib/trading-day';
+import { formatEtDateTime, labelOf, type TradingDay } from '@/lib/trading-day';
 import type { SstRecord } from '@/schemas/sst';
 import type { VisibleChart } from './filters';
 
@@ -43,7 +43,7 @@ export function csvCell(value: string | number | null | undefined): string {
 function lineOf(chart: string, day: TradingDay, record: SstRecord, pair: string): string {
 	let utc = record.timestamp;
 	try {
-		utc = formatUtcDateTime(record.timestamp);
+		utc = formatEtDateTime(record.timestamp);
 	} catch {
 		// Unparseable timestamp: the raw text is exported as is (nothing hidden).
 	}

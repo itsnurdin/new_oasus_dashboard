@@ -1,4 +1,4 @@
-import { type DayZone, formatUtcTime, zoneOf } from '@/lib/trading-day';
+import { type DayZone, formatEtTime, zoneOf } from '@/lib/trading-day';
 import type { SstRecord } from '@/schemas/sst';
 
 /**
@@ -37,7 +37,7 @@ function minutePartsOf(timestamp: string): MinuteParts {
 	const iso = minute.toISOString();
 	return {
 		key: iso.slice(0, 16),
-		time: formatUtcTime(minute),
+		time: formatEtTime(minute),
 		date: iso.slice(0, 10),
 		zone: zoneOf(minute),
 		instant: iso,

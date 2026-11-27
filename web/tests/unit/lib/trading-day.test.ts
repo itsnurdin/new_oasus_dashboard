@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
 	describeTradingDay,
-	formatUtcDateTime,
-	formatUtcTime,
+	formatEtDateTime,
+	formatEtTime,
 	isInTradingDay,
 	isTradingDay,
 	labelOf,
@@ -60,7 +60,7 @@ describe('labelOf: "D-1 to D"', () => {
 	});
 });
 
-describe('zoneOf: PreZone 17:00-00:59, PostZone 01:00-16:59 (UTC)', () => {
+describe('zoneOf: PreZone 17:00-00:59, PostZone 01:00-16:59 (ET clock)', () => {
 	it.each([
 		['2026-09-07T16:59:59Z', 'PostZone'],
 		['2026-09-07T17:00:00Z', 'PreZone'],
@@ -92,7 +92,7 @@ describe('windowOf', () => {
 	});
 });
 
-describe('isTradingDay and UTC formatting', () => {
+describe('isTradingDay and ET formatting', () => {
 	it.each([
 		['2026-09-08', true],
 		['2026-9-8', false],
@@ -103,8 +103,8 @@ describe('isTradingDay and UTC formatting', () => {
 		expect(isTradingDay(value)).toBe(expected);
 	});
 
-	it('formats in UTC', () => {
-		expect(formatUtcTime('2026-09-08T02:55:00+00:00')).toBe('02:55');
-		expect(formatUtcDateTime('2026-09-08T02:55:00+00:00')).toBe('2026-09-08 02:55 UTC');
+	it('formats the stored clock as-is and labels it ET (D19), never UTC', () => {
+		expect(formatEtTime('2026-09-08T02:55:00+00:00')).toBe('02:55');
+		expect(formatEtDateTime('2026-09-08T02:55:00+00:00')).toBe('2026-09-08 02:55 ET');
 	});
 });
