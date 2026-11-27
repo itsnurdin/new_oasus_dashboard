@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
+import { countAcrossWindows } from './windowed';
 
 /**
  * Crypto Set Story e2e. Every `/api/**` call is stubbed with the golden fixtures from
@@ -197,9 +198,11 @@ test('Full Month renders every September record, none capped', async ({ page }) 
 	await stubSst(page);
 	const expected = sstDays().reduce((sum, day) => sum + groupedCount(day), 0);
 	await page.goto('/set-story?start=2026-09-01&end=2026-09-30&mode=merge');
-	await expect(page.locator('[data-slot="sst-subrow"]')).toHaveCount(expected, {
-		timeout: 30_000,
-	});
+	await expect(page.locator('[data-slot="windowed-list"]').first()).toBeVisible();
+	// Full Month is windowed (D20): scroll through it and count each record once.
+	await expect
+		.poll(() => countAcrossWindows(page, '[data-slot="sst-subrow"]'), { timeout: 120_000 })
+		.toBe(expected);
 });
 
 test('a success:false body shows the error state with retry', async ({ page }) => {

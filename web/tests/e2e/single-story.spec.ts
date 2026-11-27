@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
+import { countAcrossWindows } from './windowed';
 
 /**
  * Single Story e2e. Every `/api/**` call is stubbed from `contracts/fixtures/v1` (captured
@@ -97,8 +98,9 @@ test('shows the KPI strip, the story set and the pipeline by MC of one day with 
 		'data-ref',
 		/^peth · 7-8 Sep · 2026-09-0[78] \d\d:\d\d ET$/,
 	);
-	await expect(page.locator('[data-slot="pipeline-row"]')).toHaveCount(47);
-	await expect(page.locator('[data-slot="pipeline-row"][data-grey="true"]')).toHaveCount(3);
+	// MC cards are windowed (D20): scroll through the page and count each row once.
+	expect(await countAcrossWindows(page, '[data-slot="pipeline-row"]')).toBe(47);
+	expect(await countAcrossWindows(page, '[data-slot="pipeline-row"][data-grey="true"]')).toBe(3);
 	await expect(page.getByText(/Mother/i)).toHaveCount(0);
 
 	const results = await new AxeBuilder({ page }).analyze();
