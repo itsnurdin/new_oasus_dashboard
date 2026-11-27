@@ -9,8 +9,8 @@ utility classes + `next-themes`. Changing the look later means changing `tokens.
 
 Hybrid design system (D21, [ADR 0007](docs/adr/0007-hybrid-design-system.md), amends ADR 0005): the layout and
 interaction model come from the user's v13 mockup (single top bar, no sidebar, no bottom dock; left-aligned KPI tiles
-without corner icon badges, D22); the colours stay the neutral grey + orange tokens below. Sections 4 and 5 still
-describe the ADR 0005 sidebar shell until the layout work lands; the layout of ADR 0007 wins where they differ.
+without corner icon badges, D22); the colours stay the neutral grey + orange tokens below. Section 4 describes the
+top-bar layout; the `--sidebar-*` tokens remain only as token names (ADR 0005) and no left sidebar is rendered.
 
 - Neutral grey shell (chroma 0) with one hot orange accent. The accent marks selection, focus and the primary series
   only. It never encodes profit, loss, pass or fail.

@@ -18,6 +18,26 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-11-28: UI port (v13 layout, hybrid tokens), council fixes, local Docker redeploy
+
+- Ported the v13 mockup layout and interaction model: one top-bar nav (Set Story, Single Story, TSP Log, Chart, Setting), no
+  sidebar, no bottom dock; TelemetryDesk right panel (hideable, persisted, pair filter mirrors the legend chips); Set Story
+  with auto-expanded chart groups, "merge all charts" mode sorted by time with pair-tinted rows, HH:MM time column plus a
+  context ref (chart, trading day, full date + time) on every row; grey only for pipeline rows in the Prezone window before
+  the chart entered Prezone or inside a running MC; carry and tail rows tagged; Setting page (theme, density, auto-expand,
+  grey toggle, default mode and layout, pair colours, reset filters).
+- Council review: 81 raw findings, 72 upheld after adversarial verification; fixes applied in the commits of this day.
+- Decisions D19-D22 recorded in [DECISIONS.md](DECISIONS.md); ADR [0007](adr/0007-hybrid-design-system.md) amends ADR 0005.
+  D19: clock values are used as-is and labelled ET. D20: no row or MC caps. D21: hybrid design system. D22: KPI strip.
+- Local Docker stack rebuilt and redeployed (`deploy/compose.local.yaml`, mock on :8798); evidence in
+  [test-reports/2026-11-28-ui-port.md](test-reports/2026-11-28-ui-port.md). `scripts/screenshots.mjs` now covers `/tsp-log`,
+  `/chart`, `/setting`.
+- Open:
+  - D19 conflicts with F-080 / D16 ("sst is UTC"). UNVERIFIED on the VM: the user is asked to check read-only which clock the
+    `sst` and pipeline timestamps use. All Prezone records fall in clock hours 18-00 and Postzone in 01-16, which supports ET.
+  - Screenshots (light and dark) await the user's approval; the P1 approval is NOT given.
+  - GitHub CI has not run on these changes.
+
 ### 2026-11-27: local Docker deploy, P0 security fixes (fail-closed gate), D16 test
 
 - Local Docker stack (`deploy/compose.local.yaml`, project `oasus-v2-local`) deployed on the dev Mac. It is not the VM; P4 stays NOT STARTED.
