@@ -1,0 +1,50 @@
+# LOCAL-ONLY compose project `oasus-v2-local` (Docker Desktop, no VM, R16). Standalone: not combined with compose.yaml.
+# Needs a fixture mock reachable from the container on the host. Start it with MOCK_API_HOST=0.0.0.0 (default stays
+# 127.0.0.1, which a container cannot reach through host.docker.internal):
+#
+#   MOCK_API_HOST=0.0.0.0 node scripts/mock-api.mjs        # MOCK_API_PORT overrides 8799
+#   OASUS_RELEASE_TAG=local docker compose -f deploy/compose.local.yaml up -d --build --wait
+#   open http://127.0.0.1:3100
+#
+# Why FRONTEND_ENVIRONMENT=development and not production: web/src/config/behaviour.ts maps production to
+# secureCookies=true and hsts=true, and web/src/proxy.ts then adds `upgrade-insecure-requests` to the CSP plus a
+# Strict-Transport-Security header. Over plain http://127.0.0.1 that upgrades subresources to https and the page breaks.
+# Only `development` gives plain-http cookies and no HSTS. It also enables the dev-only CSP (unsafe-eval) and devtools,
+# so this stack is a functional check, not a production rehearsal. The password gate is off through the dev-only opt-out FRONTEND_AUTH_DISABLED=true (decision D6: the app
+# accepts it only with FRONTEND_ENVIRONMENT=development and refuses to start otherwise).
+name: oasus-v2-local
+
+services:
+  web:
+    build:
+      context: ../web
+      dockerfile: docker/Dockerfile
+    image: oasus-web:${OASUS_RELEASE_TAG:-local}
+    restart: "no"
+    ports:
+      - "127.0.0.1:${OASUS_LOCAL_WEB_PORT:-3100}:3000"
+    environment:
+      FRONTEND_ENVIRONMENT: development
+      FRONTEND_OASUS_API_URL: ${FRONTEND_OASUS_API_URL:-http://host.docker.internal:8799/api/v1}
+      FRONTEND_AUTH_DISABLED: "true"
+      FRONTEND_UPSTREAM_TIMEOUT_MS: ${FRONTEND_UPSTREAM_TIMEOUT_MS:-30000}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - internal
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  internal:
+    name: oasus-v2-local-internal
