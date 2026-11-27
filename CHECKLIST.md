@@ -37,7 +37,7 @@ Tick every item that applies to the change. An unticked item means the change is
 
 - [ ] `openapi.yaml` changed before or with the code; Redocly lint passes.
 - [ ] `bun run gen:api-types` produces no diff.
-- [ ] `node scripts/verify-fixtures.mjs` prints `RESULT PASS` (Sept 2026 sst total 891).
+- [ ] `node scripts/verify-fixtures.mjs` prints `RESULT PASS` (counts equal the snapshot in `contracts/fixtures/v1/INDEX.json`).
 
 ## Deploy (`deploy/`)
 

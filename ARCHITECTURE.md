@@ -7,7 +7,7 @@ ADRs in `docs/adr/`. Terms are defined in [CONTEXT.md](CONTEXT.md).
 
 ```
 HLOC candles -> A new_main_crypto -> B new_main_aqsingle (6 pipeline CSVs) -> C new_main_aqset_story (sst rows, local CSV)
-             -> new_main_dashboard/backend/migrations (guarded SQL, user-run) -> VM Postgres forex.sst
+             -> new_main_dashboard/backend/migrations (guarded SQL, user-run) -> VM Postgres table sst (database forex, schema public)
 VM container crypto_live (System A live) -> VM Postgres forex *_result tables (every minute)
 
                   +---------------------------- VM oasusserver ---------------------------------------+
@@ -15,7 +15,7 @@ Browser --HTTP--> | web (Next.js, :3001 parallel run, :3000 after cutover)      
                   |   /api/* BFF --> FRONTEND_OASUS_API_URL                                            |
                   |                    P2-P4: dashboard2-backend:8000 (FastAPI, old stack network)     |
                   |                    P5+:   api:8080 (Go, compose network only, not host-published)  |
-                  |                             |-> postgres_container:5432 forex.sst + *_result (SELECT)|
+                  |                             |-> postgres_container:5432 sst + *_result (SELECT)|
                   |                             '-> /data/rows:ro  {chart}_V5_maincrypto.csv x 6        |
                   +-----------------------------------------------------------------------------------+
 ```
@@ -24,7 +24,7 @@ The dashboard computes no trading logic. It reads three sources:
 
 | Source | Owner | Read by |
 |---|---|---|
-| `forex.sst` (Set Story, 1161 rows on 2026-11-26) | SQL migrations in `new_main_dashboard/backend/migrations/` | sst endpoints |
+| table `sst` in database `forex`, schema `public` (Set Story, 1161 rows on 2026-11-26) | SQL migrations in `new_main_dashboard/backend/migrations/` | sst endpoints |
 | `forex.*_result` (12 base tables x 3 timezone variants) | VM container `crypto_live` | market endpoints |
 | `{chart}_V5_maincrypto.csv` x 6 (System B output) | repo A data, mounted read-only | pipeline endpoints |
 

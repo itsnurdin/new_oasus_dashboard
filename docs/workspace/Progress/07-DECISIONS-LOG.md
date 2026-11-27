@@ -1,0 +1,68 @@
+# 07 — Consolidated Decisions Log (D-NNN, both namespaces)
+
+> Part of the `docs/Progress/` progress-tracking set (see `00-INDEX.md`). Living document — append new
+> decisions here immediately when made (see `.claude/rules/progress-docs.md`).
+> Last updated: 2026-07-25
+
+## ⚠️ Namespace note — TWO separate D-NNN numbering sequences
+
+This workspace has **two independent decision logs that reuse the same ID scheme** — `D-009` in one
+namespace has nothing to do with `D-009` in the other. Always state which namespace when citing an ID.
+
+| Namespace | Source file | Scope | IDs |
+|---|---|---|---|
+| **Workspace-level** | `docs/ECC/DECISIONS.md` | Cross-repo workspace conventions (git, secrets, monoliths, System-B parity target) | D-001–D-007 |
+| **new_main_crypto track** | `docs/main_crypto/new_main_crypto/DECISIONS.md` | Scope/architecture deviations specific to the `new_main_crypto/` refactor of `reference_main_crypto2` | D-001–D-015 |
+
+---
+
+## Table 1 — Workspace-level decisions (`docs/ECC/DECISIONS.md`)
+
+| ID | Date | Title | Summary | Consequences / status |
+|---|---|---|---|---|
+| D-001 | 2026-04-11 | Single Git Repo at Root | One git repo at `oasus_dev/` root; `main_crypto`/`refactor_crypto`/etc. are subdirectories of one history. | (+) unified history, atomic cross-repo changes. (−) `.gitignore` must exclude large data/secrets carefully. |
+| D-002 | 2026-04-11 | Single `.claude/` at Root, Per-Repo CLAUDE.md | One unified `.claude/` (hooks/agents/commands/settings) + per-repo `CLAUDE.md` files for targeted context. | (+) consistent hooks/permissions; (+) targeted context per subdirectory. |
+| D-003 | 2026-04-11 | ECC State Under `docs/ECC/` | All ECC project-state files (PROGRESS, DECISIONS, findings, etc.) live under `docs/ECC/`. | Clean separation of project state from reference docs. |
+| D-004 | 2026-04-11 | Claude Never Commits (Defense in Depth) | Block commits at 3 layers: `settings.json` deny list, `pre-bash-safety.sh` hook, CLAUDE.md rule. | (+) triple redundancy against accidental commits. (−) user must always commit manually. **Superseded/refined by later per-repo policy** — see `new_main_crypto` D-005 below, which is an explicit *override* of the workspace's separate global auto-push convention for that one repo. |
+| D-005 | 2026-04-11 | `main_crypto` Monoliths Read-Only | `modules/cycles/__init__.py` (4,238L) and `modules/cycles/misc/aqsingle.py` (2,105L) are READ-ONLY without explicit user approval. | (+) protects production-critical reference code; (+) forces refactor work into `refactor_crypto`/successor repos instead. Generalized later to R13 (covers `reference_main_crypto2` too). |
+| D-006 | 2026-04-11 | `.env` Files Never Read or Committed | `.env` gitignored + blocked in `settings.json` deny list + blocked in `pre-bash-safety.sh`; `.env.example` provided instead. | (+) credentials never exposed in git history or to Claude. (−) manual `.env` setup required. |
+| D-007 | 2026-06-23 | System-B Parity Target & Canonical Spec redefinition | Load-bearing decision from a 5-advisor decision council. Warm-CSV byte-exact 100% (`reference_static_data_aqsingle`) is **retired as a target** — it's structurally impossible (`mc_id=uuid4()` non-deterministic, F-010; warm EMA state, F-001; April-revision export of a process that no longer runs, F-044 §3). **Cold B-vs-monolith faithfulness on authentic TPAction is the real "100% System B" target** (structural core already 100%). The April-revision monolith is the canonical spec; do **NOT** adopt the June monolith's `checkActiveMRMC` truthiness gate (Session 65 proved it craters parity 100%→29%). System B keeps `is not None` (`zone_processor.py:181`). Report **three non-fungible numbers**, never one blended: (a) warm-CSV diagnostic (~46–68%), (b) cold B-vs-monolith faithfulness (the real gate), (c) live A→B pipeline (capped by System A's own parity). | (+) ends the impossible-target mirage; (+) gives a falsifiable regression gate (the cold oracle, commit `f1f316e`); (−) "System B parity" can no longer be quoted as one headline %. This decision underlies `docs/Progress/04-SYSTEM-B-new_main_aqsingle.md` and `03-SYSTEM-B-main_aqsingle.md`. |
+
+---
+
+## Table 2 — `new_main_crypto` track decisions (`docs/main_crypto/new_main_crypto/DECISIONS.md`, full text sourced)
+
+| ID | Title | Summary | Status / consequence |
+|---|---|---|---|
+| D-001 | Refactor the SERVER engine (`reference_main_crypto2`), not the old refactor | `main_crypto`'s refactor diverges from spec (orphan AQlogic rows, deferred AQ-pass too divergent to fix surgically). `reference_main_crypto2` (4667-line SERVER production engine) is the authoritative spec; port **it** into `new_main_crypto`. | Founding decision for the whole `new_main_crypto` track. |
+| D-002 | Parity defined as identical-modulo-`mc_id` | `mc_id=uuid4()` (F-010) excluded from parity scoring; all other SCORE_COLS must be byte-identical. | **Partly SUPERSEDED by D-009** — see below (the original timestamp-suffix assumption was wrong). |
+| D-003 | System-B single-story is OUT of scope (inline exclusion) | No `aqsingle.py` in this engine; single-story logic is inline at `__init__.py:3468–4106` (+ helpers). Excluded; AQlogic rows dropped before scoring. `MRCEnd` stays (dual-use, see G3/`new_main_crypto/CLAUDE.md`). | Later **partially reversed by D-012** for output-assembly purposes (the AQ pass IS ported into `new_main_crypto/aq/`, but the System-A *core* scope defined here is unchanged). |
+| D-004 | Clean architecture with ports; static run is FIRST-CLASS | Domain has zero I/O/globals; I/O behind injected ports (OHLC/Tick/SRConfig/RowSink). One `EngineState.fresh()` per (pair,platform) replaces ~40 module globals. | Architectural foundation for the whole rewrite. |
+| D-005 | Commit/push are MANUAL (user only) — **overrides workspace auto-push (G1)** | No agent/CI auto-commit or auto-push for this repo; documented in `CONTRIBUTING.md`+`CLAUDE.md`. Explicitly overrides the workspace's global git-workflow auto-push rule. | **Still in effect as of 2026-07-25** — `new_main_crypto/` remains entirely uncommitted in the workspace repo (by design, not an oversight). See `docs/Progress/10-NEXT-ACTIONS-AND-PENDING.md`. |
+| D-006 | Dead code is NOT ported | `old_core1/2.py`, `percent/`, `twin1/`, `twin2/`, top-level `cycles/variables.py`, `news.py` active logic, `secondary_indicators.py`, `GlobalManagerCross` confirmed dead/dormant — spec is `modules/cycles/__init__.py` ONLY. | P11 has a no-excluded-code test guarding against accidental inclusion. |
+| D-007 | Phase-gated, faithful-first | P0–P11 in order, each gated at 100% parity (modulo mc_id) on all 6 pairs; replicate monolith behavior verbatim, no "improvements"; any forced deviation gets a new D-entry. | Governs the whole P0–P12 phase progression (see `docs/Progress/02-SYSTEM-A-new_main_crypto.md`). |
+| D-008 | Golden reference generated ONCE and frozen | P0 produces `rows_june_v2/{pair}_V5_maincrypto.csv` as the immutable RHS of every later gate — never regenerated mid-refactor (would shuffle uuids, muddy diffs). | Standing convention. |
+| D-009 | `MC_id` checked STRUCTURALLY, not by timestamp suffix (ground-truth correction) | The original D-002/PLAN assumption (deterministic `:%Y%m-%d%H-%M%S:` suffix) was **wrong** — ground-truth of the frozen golden CSVs shows `MC_id` is always exactly 8 hex chars (uuid4 prefix), no suffix. `score_parity.py` now checks it **structurally**: `(ref-empty == cand-empty)` AND (if non-empty) `^[0-9a-f]{8}$`. | Faithful-first deviation, recorded per G6. `mc_id_structural` replaces the planned `MC_id_suffix` scorer column. |
+| D-010 | Rust skeleton relocated, not deleted (path collision) | `new_main_crypto/` was occupied by a month-old untracked Rust workspace skeleton (separate Rust/Go refactor track). Moved to `new_main_crypto_rust/` (non-destructive, `RELOCATED.md` pointer left) to free the path for this Python rewrite. | Nothing deleted; Rust track fully preserved, resumable from `new_main_crypto_rust/`. |
+| D-011 | System-A parity gate re-scoped to per-candle STATE equivalence | Ground truth (F-060): golden CSVs are bootstrapped/upsert-driven ENTIRELY by the excluded System-B `DataDetailTable("AQlogic")` emission — a System-A-only engine structurally cannot seed the row list (proven: reference itself with AQ pass disabled emits 0 rows). So `row_exact==100%` vs golden is **structurally unachievable** for a System-A-only refactor. Re-scoped the gate to per-candle in-memory STATE equivalence (P7 already proves 0 divergences, all 6 pairs); golden-row parity deferred to a future A+B integration. | **SUPERSEDED by D-012** (the day after) once the user asked for full golden-OUTPUT parity — the A+B assembler was built instead of stopping at state-equivalence. |
+| D-012 | A+B row-assembler: port the inline System-B AQ pass for golden-output parity (user, 2026-06-27) | Per F-060/D-011, golden-row parity requires the excluded AQ pass. Built an "A+B assembler": faithfully port `reference_main_crypto2`'s inline AQ block (`__init__.py:3468–4106` + helpers `143–265` + `DataDetailTable "AQlogic"` branch `1900–1926` + `C4Buy.py:423–461`), wire it into `cycle_engine.step` AFTER `DataDetailTable("tracker")` (reference order). New phase **P12 "A+B"**. Gate: `score_parity.py` vs golden = 100%/6. | **This is the decision that made new_main_crypto's current 100%/6 byte-exact June output possible.** Relaxes the P11 no-excluded-code guard for AQ symbols only, kept out of the System-A domain module. Toggle: `EngineRunner(aq=True)`. |
+| D-013 | Parity-safe None/empty guards to let the engine RUN on May data (user opt-2, 2026-06-28) | F-061: `reference_main_crypto2` has latent unguarded bugs (no None-guard on `magroute['route']`; `RMSCode=[...][0]` on empty list) that May-2025 data triggers but June never did. User chose to make May run (not crash-match). Guards use the reference's **own sibling-site patterns** (not invented behavior) — e.g. the reference's own deepest-sibling guard pattern at `__init__.py:1599`, and its own `rmstmp` len-guard at `__init__.py:1160-1164`. | **Proven parity-safe:** June never hits the guarded branches → June regenerated + scored 100%/6, identical row counts. **Honest May caveat:** `aeth`/`fxeth` May remain byte-identical to reference (guards never fire); `abtc`/`fxbtc`/`peth`/`pbtc` May post-guard rows are **UNVALIDATED vs reference** past the point where the reference itself crashes (best-effort continuation, not verified-faithful). |
+| D-014 | "Only one active mag-route" track-drop rule — **TRIED & REVERTED** (user, 2026-06-29) | User hypothesis: dropping a new mag-route track when another is already active would fix the abtc/May crash. Implemented + tested honestly. **Result: reverted** — (1) did NOT stop the crash (root is independent, see D-015), (2) **broke June parity 6/6→5/6** (aeth −15 rows) because the reference **deliberately allows concurrent mag-routes** — June legitimately depends on it. | **⚠️ DO NOT RE-APPLY.** Confirms engine-logic changes to mag-route creation break June parity; any future crash-fix must target the actual `C5_Double→3xn2ndC→magnetic_route None` path (D-015) and re-verify June. |
+| D-015 | `3xn2ndC` magroute=None → void_F01 close-then-delete (user-approved; June-safe) ✅ 2026-06-29 | Root: at the abtc/May crash, `magnetic_route()` returns `None` for 2nd-cross MagCrossTypes (no branch) so the reference's own `void_F01` close-then-delete sub-case (`__init__.py:1309-1319`) is never reached → unguarded deref → crash → orphan track. Fix: add `if magroute is None:` as the FIRST sub-case in the `3xn2ndC` branch, replicating `void_F01` (close via RMSCode → SA(c), MP=3, DeleteTrack=True). Other cases become `elif`. | **Verified:** abtc May no longer crashes (full month, 2339→2623 rows); June preserved 100%/6 (CORE-9 + full SCORE_COLS), suite 741 pass. **Honest caveat:** still a deviation (reference itself crashes here); abtc May output past the fix-point has no reference ground-truth, validated by user domain review only, not a golden diff. |
+
+---
+
+## How to add a new decision (R15 / progress-docs rule)
+
+1. Decide which namespace: workspace-wide convention → append to `docs/ECC/DECISIONS.md` (next `D-NNN` in that
+   sequence) AND add a row to **Table 1** above. `new_main_crypto`-specific architecture/scope deviation →
+   append to `docs/main_crypto/new_main_crypto/DECISIONS.md` AND add a row to **Table 2** above.
+2. Never renumber or delete a superseded decision — mark it `SUPERSEDED by D-NNN` (see D-002, D-003, D-011
+   above for the pattern) and keep both entries.
+3. This file (`docs/Progress/07-DECISIONS-LOG.md`) must be updated in the **same session** the source
+   DECISIONS.md is touched — see `.claude/rules/progress-docs.md`.
+
+## Cross-references
+`docs/ECC/DECISIONS.md` · `docs/main_crypto/new_main_crypto/DECISIONS.md` · `docs/Progress/08-FINDINGS-INDEX.md`
+(F-NNN findings referenced above) · `docs/Progress/02-SYSTEM-A-new_main_crypto.md` (D-009/D-011–D-015 in context)
+· `docs/Progress/03-SYSTEM-B-main_aqsingle.md` (D-007 in context).

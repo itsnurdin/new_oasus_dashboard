@@ -1,0 +1,576 @@
+# 13 — Server "Crypto Set Story" (sst table): Sept 2026 loads (gsheet era 021-026, B script 025-028, System C 029+)
+
+> Created 2026-10-23 (R15, R16). Chronological deployment log (newest at the end). Current procedure:
+> `13c-SST-LOAD-FROM-SYSTEM-C-RUNBOOK.md`; gsheet-era SOP: `13b-*.md`; live state + next step: `../DEPLOYMENT-PLAN.md`.
+> Path note (2026-11-12): `dashboard/backend/migrations/` below = `<ROOT>/new_main_dashboard/backend/migrations/`;
+> `data_archive/server_backups/` and the old machine-local backup folder = `<ROOT>/new_main_crypto/data_source/sst_server_backups/`.
+
+
+## 2026-11-25: migrations 073, 074, 075 - HC6 (7-8 Sep) + B D1-D4 from System C (APPLIED, user go "073 + 074 + 075")
+- Inputs: canonical B of A `43dc329` (B `d35ca7f`: P18 rule 2 superseded, P25 EZreg / regSVA display, P26 blue VA2 AQH; HC6 Single Story
+  + Set Story hardcodes), C `94c0d34` ({FHR-EZreg.3-2} SIM/before, RT Scan zones a holder landing in the minute by its pre-landing EZ phase).
+- 073 7-8 Sep: 49 -> 58 rows, sst 1150 -> 1159 (backup `sst_before_073_20261125.csv` md5 79cb5ee9f967a994db2ed16b8c7479db). pbtc 8 Sep 02:55
+  `Blue vGVA xPip #tSP-4` `pass RT / btSP {vGVA.btSP-7} / atSP {vGVA.atSP-2a} / pass interrupt - {FHR-EZreg.3-2}`; fxeth 01:50 `#tSP-3`
+  `pass RTQ - {p-offPre.RTQ-3or6}`; fxeth 02:55 `FrA1-cMR AC` + `cMRE-Landing` + `regSVA #dePrio` `fail interrupt - {FHR-EZreg.3-2}`;
+  pbtc 7 Sep 23:31 `general-preMCE #Set=2`; HC5 rows (peth 05:05 `2-postMCE`, aeth 03:05 / 03:22 / 08:02, pbtc FSP.2-1) gone.
+- 074 17-18 Sep: 15 -> 16 rows, sst 1159 -> 1160 (backup `sst_before_074_20261125.csv` md5 fd5ba151cd96a43690ebd8277a82c7b1). peth 18 Sep 02:17
+  `RT Blue VA2 normal xPip #Set=1` (no status) + `nP-0SP AQH xPip` `pass RT - {RT Scan}, fail RTQ - {nonP-0SP.RTQ}`; fxeth / aeth 05:24
+  `eGVA #tSP-3` -> `#tSP-2`, fxbtc / abtc 10:27 `eGVA #tSP-5` -> `#tSP-4`.
+- 075 29-30 Sep: 16 -> 17 rows, sst 1160 -> 1161 (backup `sst_before_075_20261125.csv` md5 4510b0ac6fb16b25e12fc5e28e861292). pbtc 30 Sep 04:59
+  `RT Blue VA2 normal xPip #Set=1` + `nP-0SP AQH xPip` `pass RT, fail RTQ - {nonP-0SP.RTQ}`.
+- Each: fresh backup, dry run (window / total rows, ROLLBACK), apply (`ON_ERROR_STOP`). Verify: `gen_sst_from_c.py compare` whole month C 891 =
+  VM 891, 0 differences; `audit_sst_standard.py` (4 Sep .. 30 Sep) 0 deviations; `/api/v1/sst/grouped?date_filter=2026-09-08` 200.
+  Pipeline Data reload #21 in the same session (`11-SEPT-2026-LOAD-AND-COMPARE.md`). Next migration: 076.
+
+## What the page reads
+`http://54.183.150.92:3000` → Crypto Set Story → backend `app/api/sst.py` → Postgres `forex.sst` (columns: timestamp, date, pair, story_action, type, zone, detection_zone, status, pips, aq_num, aq_type, action, glossary[]). Trading day filter = 17:00 UTC (D-1) → 17:00 UTC (D). Convention: one SQL migration per day (`dashboard/backend/migrations/0NN_*.sql`, DELETE day-range then INSERT).
+
+## Day 4–5 Sep 2026 (done 2026-10-23)
+- Source: gsheet "packages mvp" (`1jM9y2Qci_10NhSzMv9NMOxQhjvCiXC3nEEkoEEKxcyI`) tab `sept 2026`, block 1, **right-hand "Story-Actions" table** (the curated Set-Story, with `x.SET=N` counters, Legend, Status).
+- Generator: `dashboard/backend/migrations/gen_sst_from_gsheet.py <block> <out.sql>` → `021_add_sst_sept4_sept5_data.sql` (28 rows: peth 7, pbtc 2, fxbtc 11, aeth 1, abtc 7, fxeth 0).
+- Mapping: pair peth/pbtc/fxeth/fxbtc/aeth/abtc → poly-ethusd/poly-btcusd/fx-ethusd/fx-btcusd/amarket-ethusd/amarket-btcusd; `x.SET=N`→`#Set=N`; type from label (preAQ→preAQ, general-preMCE→preMCE, *MCE/cmce→cMCE, blue-vgva→Blue, SB/ShadowBlue VA1→shadowblue, Blue VA2→VA2, pink normal→pink/normal, AQH→AQH, FrA AO→FSP, FrA AC→FrA-n); detection_zone Prezone 17:00–00:59 / Postzone else; zone `Zone 1`; status = sheet Status or `None`; glossary = Legend text as one element; action `Action Close` iff AQ present. Sheet AQ typed as dates by Sheets was already decoded (the right table stores real text).
+- Safety: backup `data_archive/server_backups/sst_before_sept_20261023.csv` (270 rows, sha256 `9412412a…`); dry-run inside `BEGIN … ROLLBACK` (DELETE 0 / INSERT 28); then `BEGIN … COMMIT`. Only Sept rows touched; May rows unchanged. Result: table 270 → 298 rows; API `GET /api/v1/sst/?date_filter=2026-09-05&zone=Zone 1` returns 28, `/sst/dates` lists 2026-09-04 / 2026-09-05.
+- Rollback: `DELETE FROM sst WHERE timestamp >= '2026-09-04 17:00' AND timestamp < '2026-09-05 17:00';`
+- Not touched: dashboard code/containers, any server script, CSV rows for Pipeline Data.
+
+## Open
+- Days 5–6 … 9–10 (blocks 2–6) not loaded yet (`gen_sst_from_gsheet.py 2 …`); block 6 in the sheet is incomplete.
+- PBTC 5 Sep 00:41 "general-preMCE x.SET=1" carries AQ 1.10 as written in the sheet (see 12 §11: likely belongs to PBTC 23:34 of the next block — confirm).
+- Type/aq_type/glossary mapping is by convention, not by a documented spec — adjust if the page shows any row wrongly.
+
+
+## Update 2026-10-23 (2nd pass) — day 4–5 re-loaded to the May-2025 naming standard
+- User asked to conform to the May 2025 reference (batch 9–14 May is the cleanest). Standard applied (generator `gen_sst_from_gsheet.py::expand`, rule-based, raises on unknown labels): `story_action` e.g. `general-preMCE #Set=N` / `ShadowBlue VA1 #Set=N` / `1-postMCE #Set=N` / `2-postMCE #Set=N` / `1SP cMCE #Set=N` / `RT pink normal xPip #Set=N` (+ own row `nP-0SP AQH xPip`) / `Blue-VA2-XPip to eGVA` / `(Personal-offPost)-AQH-xpip` (+ own row `Inversion`) / `InV FrAn-nMR AO|AC`; every cMCE-type row `Action Close` (no pips), FrA AO `Action Open`; glossary = tokens (`{X}` valid, `invalid-{X}` failed, e.g. `invalid-{nonP-0SP.RTQ}`, `invalid-{p-offPost.RTQ-1}`, `{InV-iSP.SIM-1a}`, `{vGVA.btSP-00}`); status short (`InV MaxCap +1.3p`, `dePrio #1 iSP-cC`).
+- Decisions taken (user: "yes go"): `dePrio # tSP-cC` → `dePrio #1 tSP-cC` (pairs with `turn #1 tSP-cC` at the same minute — confirm); ABTC Inversion lost → `invalid-{InV-iSP.SIM-1a}`; PBTC 00:41 general-preMCE keeps pips 1.1 (sheet value; likely belongs to PBTC 23:34 next block — confirm); extra rows split like May.
+- Applied: 32 rows (was 28 → 25 old rows would have remained because of a **generator bug: DELETE range used 00:00 instead of 17:00** — caught by the post-count (57), fixed, re-run `DELETE 57 / INSERT 32 / COMMIT`; dry-run `BEGIN…ROLLBACK` first). Table now 302 rows (270 May + 32 Sept 4–5). Backups: `data_archive/server_backups/sst_before_sept_20261023.csv` (270) and `…sst_before_sept45_standardize_20261023.csv` (298).
+- Verified via `GET /api/v1/sst/?date_filter=2026-09-05&zone=Zone 1` → 32 rows. Rollback of the whole day: `DELETE FROM sst WHERE timestamp >= '2026-09-04 17:00' AND timestamp < '2026-09-05 17:00';`
+- Next: blocks 2–6 (`gen_sst_from_gsheet.py 2 …`) after the user OKs the day 4–5 result; extend `expand()` for new labels (FSP range, cMRE/nMRE-Landing + regSVA, Blue vGVA xPip w/ eGVA trigger, 0.SP Blue MCE, 1.SP cMCE, #1-preMCE, general preMCE spelled with a space, etc.).
+
+## Update 2026-10-23 (3rd pass) — status + personal naming corrected (user feedback)
+- User: `status` must be only the short `#tSP`-style tokens — **never the word "turn"**; `(Personal-offPost)…` is wrong. Re-read May 2025 (270 rows): final statuses = `#tSP`, `#iSP`, `#dePrio`, `#eGVA`, `#isoeGVA`, `eGVA #tSP`; newest personal naming = `P-offPre AQH xPip` (9 May) → Sept uses **`P-offPost AQH xPip`**.
+- Generator `norm_status()`: any `eGVA`+`tSP` → `eGVA #tSP`; `dePrio` → `#dePrio`; `iSP` → `#iSP`; `tSP` → `#tSP`; anything else (e.g. `InV MAXCAP +1.3`) → `None` (the MaxCap text is dropped, it is not a status in the May standard — tell me if it should live elsewhere).
+- Re-applied (`DELETE 32 / INSERT 32`, dry-run first, backup `data_archive/server_backups/sst_before_status_fix_20261023.csv`): Sept 4–5 statuses now `None`×26, `eGVA #tSP`×2, `#dePrio`×2, `#iSP`×1, `#tSP`×1; 0 rows contain "turn" or "Personal-offPost". May rows untouched (270). 
+
+## Update 2026-10-23 (4th pass, FINAL for 4–5 Sep) — audit vs May 2025 + "no data loss / rows equal to gsheet"
+- Audit vs May 2025 (field by field): 24/32 rows match May patterns fully; 8 deviate only where May has no exact equivalent (decisions taken = my proposals): `RT pink normal xPip #Set=N` (analog of `RT Blue VA2 normal xPip`), `P-offPost AQH xPip` (analog of `P-offPre AQH xPip`, 9 May), `{vGVA.btSP-00}` and `{InV-iSP.SIM-1a}` kept (official terms in the sheet's Checklist tab), cMCE pips 2.7 kept as in the sheet.
+- No-data-loss fixes: `1sp cmce` AQ **0.0 kept** (verifier caught it empty); `InV MAXCAP +1.3/+7.9` kept as glossary token `InV MaxCap +x.xp` (status stays token-only); `pass gate to {p-offPost.RTQ-1} fail RTQ …` → both `{p-offPost.RTQ-1}` and `invalid-{p-offPost.RTQ-1}`.
+- Verifier `dashboard/backend/migrations/verify_sst_vs_gsheet.py <block> <db.csv> [mapping.csv]`: every sheet row has its DB row at the same pair+timestamp, AQ==pips, `x.SET=N`→`#Set=N`, no extra DB row except the 4 documented split rows, no "turn"/"Personal-offPost". **Result: PASS** (28 sheet rows → 32 DB rows). Per-row mapping: `data_archive/gsheet_packages_mvp/sst_sept45_row_mapping.csv`.
+- Known, user-mandated, lossy-by-design: status numbers (`turn #1 tSP-cC`→`#tSP`, `turn eGVA #3 tSP-cC`→`eGVA #tSP`, `dePrio # tSP-cC`→`#dePrio`); original text is in the mapping CSV.
+- Applied: backup `sst_before_final45_20261023.csv` (302 rows), dry-run ROLLBACK, `DELETE 32 / INSERT 32 / COMMIT`; May rows 270 untouched (count + backup compare identical). Final server rows: `data_archive/server_backups/sst_sept45_final_20261023.csv`.
+
+## Day 5–6 Sep 2026 (done 2026-10-23) + standard clarifications
+- User rulings: (1) `InV` = inversion detected before → `InV FrA…`; otherwise normal `FrA1-nMR AO` (no `FHR`); (2) split `FrAn AC | nMRE-Landing | regSVA` into 3 rows; (3) `FSP range` → one `FSP` row; (4) HC (`x.SET=1 --> HC x.SET=0`) = sheet value → `#Set=0`; (5) no word "Interrupt" → interrupted regSVA = `regSVA` + `#dePrio` + glossary `{SVA.3-1regSVA}`; (6) glossary `{X}` = pass, `invalid-{X}` = fail (no "pass"/"fail" words); (7) `#isoeGVA`; (8) 1SP cMCE etc. — **`#Set=N` = running count of that action per trading day across all charts** (rule recorded in `.claude/rules/sst-set-story.md`, CLAUDE.md, memory). Generator computes Set (placeholder → cumulative count) and cross-checks the sheet: all sheet `x.SET` agree with the rule except the 2 HC rows (kept as sheet).
+- Applied `022_add_sst_sept5_sept6_data.sql`: backup `sst_before_sept56_20261023.csv` (302), dry-run ROLLBACK, `DELETE 0 / INSERT 32 / COMMIT`. Table 334 = 270 May + 32 (4–5) + 32 (5–6). Verifier on server rows: 5–6 PASS (23 sheet rows → 32 DB rows, 9 split rows); 4–5 still PASS; May unchanged.
+- Open: PBTC 5 Sep 00:41 `general-preMCE` pips 1.1 (block 4–5) vs PBTC 23:34 `preAQ` 1.1 (block 5–6) — decide whether to blank the 00:41 value (would differ from the sheet).
+
+## Day 6–7 Sep 2026 (done 2026-10-23)
+- `023_add_sst_sept6_sept7_data.sql` (11 rows from 8 sheet rows). New mappings (May reference): `preAQ turn eGVA trigger` → `preAQ to eGVA` (status `eGVA #tSP`); `#1-preMCE marker x.SET=1` → `1-preMCE #Set=1` (type cMCE); the sheet's `[MR1]` tag is kept in the story (`RT pink normal xPip [MR1] #Set=3`) so nothing is lost (Set counting ignores the tag); `1.SP cMCE` → `1SP cMCE #Set=N`. All sheet `x.SET` agree with the per-day cumulative rule.
+- Applied: backup `sst_before_sept67_20261023.csv` (334), dry-run ROLLBACK, `DELETE 0 / INSERT 11 / COMMIT`; table 345 = 270 + 32 + 32 + 11. Verifier on server rows: 6–7 PASS, 4–5 and 5–6 still PASS, May unchanged.
+
+## Standardization pass over 4–5, 5–6, 6–7 (2026-10-23) — all rows now conform
+- Independent audit of the 75 loaded rows found 8 glossary values in free text (`InV MaxCap +x.xp`, `MaxCap +0`, `interrupt fxbtc's regSVA`, `via peth`). User approved: all glossary values are `{…}` tokens → `{InV MaxCap +1.3p}`, `{InV MaxCap +7.9p}`, `{MaxCap +0}`, `{regSVA fxbtc}` (no word "interrupt"), `{via peth}`. User also asked to blank the pips on PBTC 5 Sep 00:41 `general-preMCE` (1.1 belongs to PBTC 23:34, next day) → `PIPS_BLANK` override (generator + verifier).
+- New tool: `dashboard/backend/migrations/audit_sst_standard.py <rows.csv>` (status tokens, forbidden words, glossary `{}`/`invalid-{}` only, action Open/Close, zones, aq_num==pips, `#Set=N` recomputed per day across charts; documented HC rows reported separately). **Run it before AND after every load** (pre-load: dry-run `BEGIN; migrations; COPY (select…) TO STDOUT WITH CSV HEADER; ROLLBACK;` and audit that CSV).
+- Applied in ONE transaction (backup `sst_before_standardize_all_20261023.csv`, 345 rows): `DELETE 32/INSERT 32, DELETE 32/INSERT 32, DELETE 11/INSERT 11, COMMIT`. Result: 345 = 270 May + 75 Sept; audit **0 deviations** (Set# rule: 25 rows OK + 2 documented HC `#Set=0`); verifier PASS for all three blocks; May rows unchanged.
+- Incident: a zsh array-index slip while regenerating wrote the migration files to the wrong names (caught before any server write; files regenerated with explicit names and re-verified). Lesson: no shell-array indexing for file names — spell them out.
+
+## Fix 2026-10-23: FXBTC 5 Sep 10:57 `P-offPost AQH xPip` was missing status `#iSP` (user-reported)
+- Cause: the sheet has ONE combined row (`Personal-offPost AQH xPip InVersion …`, status `turn #1 iSP-cC`); when split into `P-offPost AQH xPip` + `Inversion` the status was put only on `Inversion`. Rule now: the status of the combined sheet row goes on BOTH split rows (May 6 precedent: `(nP-1SP)-AQH-xpip` and `Inversion nP-1SP` both `#iSP`). ABTC (no status in the sheet) stays `None`.
+- Why the verifier missed it: it only checked AQ/Set. Added check (7) to `verify_sst_vs_gsheet.py`: every non-empty sheet Status must be present (normalized) on the PRIMARY DB row (not a split row); it now FAILS on the previously loaded state (proof) and PASSES after the fix.
+- Applied block 4–5 only (backup `sst_before_isp_fix_20261023.csv`, dry-run+audit, `DELETE 32/INSERT 32/COMMIT`); 5–6 and 6–7 untouched; audit 0 deviations; all 3 verifier PASS; May unchanged. Open question: FXBTC 11:30 `InV FrA2-nMR AC` sheet status `… dePrio #1-iSP-cC` is loaded as `#dePrio` only — add `#iSP` there too?
+
+## Fix 2026-10-23 (b): FXBTC 5 Sep 11:30 `InV FrA2-nMR AC` status → `#dePrio #iSP`
+- User confirmed ("yes GO"): the sheet status `InV MAXCAP +7.9 dePrio #1-iSP-cC` carries both `dePrio` and `iSP` → two space-separated tokens `#dePrio #iSP` (May has two-token statuses such as `#tSP #5`). Rule is deliberately narrow: only dePrio+iSP combos; analogous `dePrio #N tSP-cC` rows (4–5 PETH 01:42 cMCE, 5–6 PETH 06:37 cMCE, 5–6 FXBTC 04:06 regSVA) remain `#dePrio` — **open question: should those also become `#dePrio #tSP`?** `audit_sst_standard.py` allows `#dePrio #iSP`.
+- Applied block 4–5 only (backup `sst_before_isp1130_20261023.csv`, dry-run+audit, `DELETE 32/INSERT 32/COMMIT`); other days untouched; audit 0 deviations; verifier PASS ×3; May unchanged.
+
+## Fix 2026-10-23 (c): 5–6 Sep glossary of 4 rows set exactly as the user specified
+- PETH 04:06 `RT pink normal xPip #Set=5` → `{nonP-0SP.RTQ-3or3}`, `{SVA.3-1regSVA}`; FXBTC 01:21 → `{nonP-0SP.RTQ-3or3}`, `{AQH.btSP-1a}`; FXBTC 04:06 `regSVA` → `{SVA.3-1regSVA}`; ABTC 01:21 → `{nonP-0SP.RTQ-3or3}`, `invalid-{AQH.btSP-1a}`, `invalid-{InV-Qual.1}`.
+- Rule derived (generator `rtq_tokens`): when the legend has `pass RTQ {X-3or3}`, the superseded `invalid-{nonP-0SP.RTQ}` and generic `{btSP}`/`invalid-{btSP}` tokens are not stored; no `interrupt`/`via` text; FXETH/AETH 03:02 (`fail RTQ fail RT-Scan`) unchanged.
+- Applied block 5–6 only (backup `sst_before_gloss56_20261023.csv`, dry-run+audit, `DELETE 32/INSERT 32/COMMIT`). 4–5 and 6–7 content identical before/after; May unchanged; audit 0 deviations; verifier PASS ×3.
+- Note: a mid-edit slip deleted `norm_status` from the generator (caught by the first test run, before any server write); `git checkout` was blocked, so the file was rebuilt from `git show HEAD:…` + the new edits.
+
+## UI: pair order + Type 1 (Winners) moved to Forex page (2026-10-23) — prepared, NOT deployed to the server
+- Finding: the server backend (`dashboard2-backend`, image from 2026-06-26) is an OLDER `sst.py` — `/api/v1/sst/grouped` returns pairs alphabetically (`ORDER BY pair`) → the UI order differs from the gsheet. Local source already has `PAIR_ORDER` (peth, pbtc, fxeth, fxbtc, aeth, abtc). Minimal patch for the server file: `dashboard/deploy/sst_pair_order.patch` / `sst_server_patched.py` (adds PAIR_ORDER + sorts `/grouped`).
+- UI change (user: "halaman 1 type winner pindahkan ke halaman forex untuk sementara"): `dashboard/frontend/src/App.jsx` — Crypto Set Story now shows only Type 2 (Pairs; toggle removed); the Type 1 (Winners) component renders on the **Forex Set Story** page (temporary banner). `vite build` OK. Backup `App.jsx.pre_forexmove_20261023`; deploy copy `dashboard/deploy/App.jsx.forex_move`.
+- Server `frontend/src/App.jsx` md5 == the local pre-change App.jsx (`35c09af0…`) → safe to replace.
+- Deploy: `dashboard/deploy/deploy_server_20261023.sh` (md5 guards, file backups, image tags `pre_pairorder_20261023`/`pre_forexmove_20261023`, `docker compose up -d --build backend frontend`, post-check, rollback). Writing to the server (files/docker) was blocked by the permission classifier ("Remote Shell Writes") → user must run it or allow the rule. DB writes via psql were allowed earlier.
+
+## DEPLOYED 2026-10-23 (by the user, via `dashboard/deploy/deploy_server_20261023.sh`) — verified read-only by Claude
+- Server now runs: backend `sst.py` md5 `dbe3d3e0…` (pair order patch) and frontend `App.jsx` md5 `380828d5…` (Crypto Set Story = Type 2 only; Type 1 Winners on Forex Set Story). Containers `dashboard2-backend`/`dashboard2-frontend` rebuilt 2026-10-23 14:12–14:13 UTC; redis untouched.
+- Backups on the server: `backend/app/api/sst.py.bak_20261023`, `frontend/src/App.jsx.bak_20261023`; previous images tagged `dashboard2-backend:pre_pairorder_20261023` (a421b8ee5d58) and `dashboard2-frontend:pre_forexmove_20261023` (7456e587e367).
+- Verified: `/api/v1/sst/grouped?date_filter=2026-09-05` → pairs in order `poly-ethusd, poly-btcusd, fx-btcusd, amarket-ethusd, amarket-btcusd` (fx-ethusd has no rows that day) with 32 records; served JS bundle contains the Forex-page banner "Temporary: Type 1 (Winners)" and no longer the "Type 2 (Pairs)" toggle. Other endpoints still respond.
+- Not changed: `/winners` ordering (still `ORDER BY pair`).
+
+
+## Update 2026-10-28 - feedback on days 4-7 Sep: numbered tSP, failed-gate token, typed Inversion (+ same-minute order)
+- Trigger: user review list (same-minute label order / tSP number order / gate-pass label / inversion type / glossary pass-fail). Check of the 75 loaded rows found: same-minute order is not deterministic on the page (API `/grouped` had no tie-break; 5 of 18 same-minute groups reversed, e.g. PETH 6 Sep 04:43 `FrA3-nMR AO | FrA2-nMR AC`), tSP numbers were dropped, a failed gate was stored as `{X}` AND `invalid-{X}`, the Inversion row had no type. User approved points 1, 2, 4, 5 ("yes"); point 3 ("mt data still show chart") was not understood by the user and is left open.
+- Rules now (generator `gen_sst_from_gsheet.py`, tests `backend/migrations/test_sst_rules.py`, 6 pass): status carries the sheet's tSP sequence number - `#tSP-1`, `eGVA #tSP-3`; a blank sheet number stays `#tSP` / `eGVA #tSP`; `dePrio ... tSP-cC` rows stay `#dePrio` (open: `#dePrio #tSP-N`?). A failed RTQ is stored only as `invalid-{X}` (May template), never next to `{X}`. The type of an inversion is in **story_action** (not in the glossary), as in the sheet: `Inversion-P-offPost`.
+- Applied 2026-10-28 (the user ran the write - the permission classifier blocked Claude's remote write; Claude did backup, dry-run and verification): backup `data_source/sst_server_backups/sst_before_tsp_20261028.csv` in repo A (345 rows, sha256 `C200185F...AB75A14`); dry-run `BEGIN...ROLLBACK` (`DELETE 32 / INSERT 32` x2, total 345, May 270); real run = ONE transaction with a count guard (blocks 1 and 2 = migrations 021, 022), `COMMIT`, `total_after 345`. Verified on the real rows: only 9 Sept rows differ from the backup, 66 unchanged, May (270) identical, verifier PASS x3, audit 0 deviations, API `/sst/` 32/32/11. After-state: `sst_after_tsp_20261028.csv`.
+- The 9 rows: PETH 5 Sep 01:42 `#tSP-1`; FXBTC + ABTC 5 Sep 02:11 `eGVA #tSP-3` (the sheet has no `#2`, both rows say `#3` - kept as written); FXBTC + ABTC 5 Sep 10:57 `P-offPost AQH xPip` glossary only `invalid-{p-offPost.RTQ-1}` and `Inversion` -> `Inversion-P-offPost`; FXBTC 6 Sep 01:21 `#tSP-1`; PETH 6 Sep 04:06 `#tSP-2`. Rollback: restore those 9 rows from the backup CSV (or re-run the previous 021/022 from git history).
+- Same-minute order (point 1): `sst.py` `/` and `/grouped` get `, id DESC` (`deploy/sst_server_patched_20261028.py`, `deploy/deploy_server_20261028_sst_tiebreak.sh`: md5 guard `dbe3d3e0...`, backup `sst.py.bak_20261028`, image tag `pre_tiebreak_20261028`, backend only). **DEPLOYED 2026-10-28 by the user** (the classifier blocked Claude's remote write; upload md5 and guard checked first): server `sst.py` md5 now `94d9a890...`, backup `sst.py.bak_20261028`, image tag `dashboard2-backend:pre_tiebreak_20261028`, backend rebuilt only (frontend/redis untouched). Verified read-only on the live API `/grouped` (5, 6, 7 Sep): all 18 same-minute groups now in sheet/insert order (before: 5 reversed), `/sst/` still 32/32/11, `/sst/dates` and `/sst/zones` fine. The backend container healthcheck still reads `health: starting` (old `requests`-missing bug, row 14 in 13b).
+- Not loaded yet: blocks 4-5 (generator stops on `preAWQ` in block 4 and `Blue vGVA xPip` in block 5), block 6 has no Story-Actions in the sheet yet.
+
+## Update 2026-10-28 (b) - template deep check: `[MR1]` removed from the pink-normal story name
+- User: FXBTC 6-7 Sep `RT pink normal xPip [MR1] #Set=3` does not follow the template, and asked for a deep check of all action-story and glossary values. Template = May 2025 (cleanest batch 8-14 May: `RT Blue VA2 normal xPip #Set=N`, no sheet tag) + the earlier loads (4-5 and 5-6 Sep have no tag). Rule: the sheet's `[MRn]` tag is NOT stored in `story_action` (any pair, any block); the original text stays in the row-mapping CSV. Open question 3 in 13b section 8 is therefore answered ("dibuang"). The same fix applies to PBTC and ABTC 04:20 (all three rows had the tag).
+- Deep check: new tool `backend/migrations/audit_sst_template.py` (vocabulary, type/aq_type/action per family, split-row completeness, FrA chains, glossary format and pass/fail pairs, status, pips, same-minute order) -> on the planned state 0 ERROR, 3 WARN (pink split status, see below). An independent reviewer (fresh agent, read-only) checked all 75 rows against the sheet and the May template: no new ERROR; its WARN/INFO items are listed under "Decisions pending".
+- Migration 023 (PBTC, FXBTC, ABTC 6-7 Sep 04:20 -> `RT pink normal xPip #Set=3`) dry-run on the server: `DELETE 11 / INSERT 11`, only those 3 rows differ, `[MR` rows 3 -> 0, ROLLBACK. **APPLIED 2026-10-28 by the user** (`apply3.sql`: count guard 345 / 270 / 75, no `[MR` tag left, 3 rows `#Set=3`; `DELETE 11 / INSERT 0 11 / COMMIT`). Verified on the real rows: only those 3 rows differ from the previous state (72 unchanged), May 270 identical, verifier PASS x3, `audit_sst_standard` 0 deviations, `audit_sst_template` 0 ERROR / 3 WARN (pink split status, pending decision 2), API `/grouped` 5/6/7 Sep = 32/32/11 records with no `[MR` text. Backups in repo A `data_source/sst_server_backups/`: `sst_before_mr1_20261028.csv`, `sst_after_mr1_20261028.csv`. Rollback: re-run the old 023 from git history or restore the 3 rows from the backup.
+- Decisions pending: (1) `dePrio ... tSP-cC` rows (PETH 5 Sep 01:42 cMCE blank number, PETH 6 Sep 06:37 `#2`, FXBTC 6 Sep 04:06 regSVA `#1`) stay `#dePrio` - add `#tSP-N`? (2) pink splits (FXBTC 01:21 `#tSP-1`, PETH 04:06 `#tSP-2`, ABTC 01:21 `#isoeGVA`): the `nP-0SP AQH xPip` row has `None`; the doc said "status on BOTH split rows" but only the AQH+Inversion pair does it (May precedent for pink = status on the primary row only) - copy to the AQH row or narrow the doc? (3) PETH 5 Sep 10:22 `1SP cMCE` carries pips `0.00` (sheet AQ `0.0`; all 9 May and the 5 other Sept `1SP cMCE` are blank) - keep or blank? (4) glossary MaxCap spelling: `{InV MaxCap +1.3p}` has the `p`, `{MaxCap +0}` does not - normalise?
+
+## Update 2026-11-02 - AQH RTQ gates shown as `pass {X}` / `fail {X}` (user request) - APPLIED on the VM 2026-11-02
+- Rule (user 2026-11-02, replaces the `invalid-{X}` gate rule of 2026-10-28): every AQH RTQ gate in the glossary as `pass {X}` / `fail {X}`, names as in the sheet (`{p-offPost.RTQ-1..3}`, `{p-offPre.RTQ-1..3}`, `{nonP-1SP.RTQ-1..3}`, sheet `{nonP-0SP.RTQ-..}`); placed on the AQH row (`nP-0SP AQH xPip`, `P-offPost AQH xPip`, `P-offPre AQH xPip`); pink row keeps btSP/IQ/SVA/RT Scan. Unnumbered `fail RTQ` -> `fail {nonP-0SP.RTQ}` (sheet gives no number). Standard: `.claude/rules/sst-set-story.md`.
+- Code (dashboard repo, `backend/migrations/`): `gate_tokens()` + P-offPre mapping in `gen_sst_from_gsheet.py`; `gen_sst_glossary_update.py` (glossary-only UPDATEs, guarded by old glossary, one transaction); verifier check (8); both audits accept gate tokens and reject `invalid-` on gates. Tests 30/30 (after review fixes: gate state machine, stricter verifier check (8), bundle checks) (`test_sst_rules.py`, `test_sst_gates.py`, `test_sst_glossary_update.py`).
+- `024_update_sst_sept4_to_sept7_aqh_gates.sql`: 22 rows (4-5 Sep 6, 5-6 Sep 10, 6-7 Sep 6), sha256 `1511bc2e...b1a2`. VM `sst` for 4-7 Sep = 021-023 exactly (75 rows, 0 diff) before the change.
+- Checks: local Postgres restore of the full VM table (345 rows, identical) + 024 -> `verify_sst_vs_gsheet.py` PASS x3, `audit_sst_standard.py` Sept 12 -> 0 deviations, `audit_sst_template.py` 12 -> 0 ERROR (3 old T6 WARN unchanged); re-run aborts and rolls back. VM dry-run (BEGIN ... ROLLBACK): 22/22 matched, VM unchanged.
+- Backup (read-only COPY): `new_main_crypto/data_source/sst_server_backups/sst_before_024_20261102.csv` (345 rows, sha256 `431f81ec...7553`). Apply: `deploy/deploy_server_20261102_sst_aqh_gates.sh` (needs fresh approval, R16).
+- Day 7-8 Sep (block 4) has the first `Personal-offPre AQH` (FXETH 8 Sep 01:50): mapping ready (`fail {p-offPre.RTQ-3}`, `pass {p-offPre.RTQ-3or6}`), day not loaded.
+
+- **APPLIED 2026-11-02 14:10 UTC** (user: "go apply 024 ke VM"): bundle OK - VM backup `/home/admin/sst_backups/sst_before_024_20261102T141023Z.csv` (345 rows), 12 gate tokens pass/fail, 0 old-style, 345 rows. Read-only re-check: VM 4-7 Sep = 021-023 + 024 exactly (75 rows, 0 diff), `verify_sst_vs_gsheet.py` PASS x3, `/api/v1/sst/` shows the 12 gate tokens.
+
+## 2026-11-02 (b) - Set Story Sept 2026 from the B script output (migration 025, APPLIED)
+- User: Set Story "pure dari script" - no gsheet, no System C, no Set-Story logic. Generator `backend/migrations/gen_sst_from_b_output.py` (tests `test_sst_from_b.py`): each B `SingleAction` label part -> one `sst` row (story = label, pips/aq_num = row AQnum, status `None`, glossary empty, no `#Set`, detection Prezone/Postzone; FrA AO = Action Open).
+- Window: 1 Sep 00:00 - 4 Sep 17:00 and 7 Sep 17:00 - 1 Oct 00:00 (the gsheet days 4-7 Sep = migrations 021-024, 75 rows, kept). Sheet blocks 4-6 were not loaded (block 6 has no Set-Story table; script replaces them).
+- `025_add_sst_sept_from_b_script.sql`: 1,193 rows (peth 253, pbtc 206, fxeth 203, aeth 195, abtc 184, fxbtc 152); insert-only, aborts if the window holds rows. Local restore test + VM dry-run (ROLLBACK) 345 -> 1538.
+- Applied with `deploy/deploy_server_20261102_sst_from_b_script.sh`: backup `/home/admin/sst_backups/sst_before_025_20261102T150947Z.csv` (345 rows), after 1,538 rows, 4-7 Sep still 75. VM rows = B output 1,193/1,193 (0 diff). API `/api/v1/sst/?date_filter=2026-09-08&pair=fx-ethusd` = 11 rows.
+- Note: a label that shares a close row (e.g. `#1-postMCE marker`) carries that row's AQ (pure row data).
+
+## 2026-11-03 - Set Story 4-7 Sep: btSP pass/fail, no nonP-0SP gates, p-offPost pass-then-fail (migration 026, APPLIED)
+- User rules: btSP/atSP results `pass {X}` / `fail {X}`; `nP-0SP AQH xPip` carries no gates; a reached-then-failed gate shows `pass {X}` then `fail {X}` (FXBTC/ABTC 5 Sep 10:57). Standard: `.claude/rules/sst-set-story.md`.
+- `026_update_sst_btsp_gates_pass_fail.sql`: 15 glossary-only UPDATEs (4-5 Sep 5 rows, 5-6 Sep 7, 6-7 Sep 3). Local restore of the VM table + 026: verify PASS x3, audits 0 deviations, re-apply aborts. VM dry-run OK, then applied with `deploy/deploy_server_20261103_sst_btsp_gates.sh` (user: "implement show di VM"): backup `/home/admin/sst_backups/sst_before_026_20261102T182827Z.csv` (1538 rows), post-check 4 RTQ pass/fail / 3 btSP pass/fail / 0 nonP-0SP gates / 0 old btSP / 1538 rows.
+- API check: FXBTC 5 Sep 10:57 `P-offPost AQH xPip` = `pass {p-offPost.RTQ-1}`, `fail {p-offPost.RTQ-1}`; PETH 5 Sep 01:42 = `pass {vGVA.btSP-00}`; AETH 5 Sep 01:54 and PBTC 5 Sep 10:38 `nP-0SP AQH xPip` glossary empty; verify_sst_vs_gsheet PASS x3 on the VM rows.
+
+## 2026-11-08 - sst delta from the B script (migration 027, APPLIED) + Single Story reload #8
+- User ('yes update VM single dan sst'): B P13b/P13c/P19 (Blue VA1 not re-run after a void VA2, `invalid-RT Blue VA2 normal xPip`, VA2 xPip alone >= 10p = Set-eGVA, Personal-offPost AQH xPip) and the sheet day 7-8 hardcodes (PETH 8 Sep 02:03 AQ 5, FXETH 8 Sep 08:14 AQ 6; repo A `single_story_hardcodes.csv`).
+- `gen_sst_b_delta.py` (new; tests `test_sst_b_delta.py`) builds ONLY the rows that changed between two B outputs: `027_update_sst_p13b_p19_from_b_script.sql` = -15 / +14 rows (1527 -> 1526), one transaction, count guards, each removed row deleted by id (abort if missing). `gen_sst_from_b_output.py` now knows `invalid-RT Blue VA2 normal xPip`.
+- VM `sst` Sept is the B-script load (025), NOT System C output; 4-7 Sep stay the gsheet rows (64 rows after the 11-04 change). 112 rows still carry the old `InV FrA..` prefix that B withdrew (B 1de0179): NOT touched, pending a decision.
+- Backup (read-only COPY) `new_main_crypto/data_source/sst_server_backups/sst_before_027_20261108.csv` (1527 rows, sha256 `5D3CC5AB...F8B4F`). Dry-run BEGIN..ROLLBACK first (15 removed / 14 added, table unchanged), then applied. Verified: May 270 identical, 4-7 Sep identical, removed 15 / added 14, API `/sst/` shows the new rows. Restore: re-insert the 15 removed rows from the backup and delete the 14 added (preview CSV lists both).
+- Single Story CSVs on the VM (6 files, md5 guards, backup `/home/admin/dashboard2/data/rows_backup_pre_p19_20261108/`): `AQGTAtype` PETH 8 Sep 02:03 = `Personal-offPost AQH xPip | #2-postMCE marker`; `AQnum` PETH 5, FXETH 6 on the two hardcoded rows. Restore: `cp -a .../rows_backup_pre_p19_20261108/. /home/admin/dashboard2/data/rows/`.
+
+## 2026-11-08 (b) - `InV` prefix is a System C result: stripped from the B-script rows (migration 028, APPLIED)
+- User: `InV` = Inversion active = a System C result, not a B label. Lucid Flowchart.InV (`sNZNj._jfGYq` -> `.6ZNYxwUlLxc` -> `n.ZN.pO~RhPI` [FSP.InV] -> `4d0NNsBQhXsI` [FHR.InV-1]): an InV FrA exists only after an AQH turned the chart iSP (max InV FrA1/FrA2).
+- Check of the 116 Sept `InV FrA` rows on the VM against the C engine: 20 active (iSP: fxbtc 5 Sep, fxeth 8 Sep, pbtc 15 Sep, abtc 27 Sep, abtc 28 Sep), 4 beyond FrA2, 92 with no iSP. C bug fixed (C 1d31341): the feed flag (AQH type is personal) alone printed InV; now `storyline.inversion_entered`.
+- `028_strip_inv_prefix_from_b_script_rows.sql`: 112 B-script rows renamed (`InV FrA..` -> `FrA..`), count guards 112 / 1526, one transaction; the 4-7 Sep gsheet rows (incl. fxbtc 5 Sep InV FrA) and May 2025 untouched. Backup `new_main_crypto/data_source/sst_server_backups/sst_before_028_20261108.csv` (1526 rows, sha256 `0C47DB56...93DE2`). Dry-run ROLLBACK first. After: VM B-script window == generator(B now), 0 diff. Restore: re-add `InV ` to the 112 rows listed by diffing against the backup.
+- InV rows of the Set Story (System C output, 20 rows) are NOT loaded into the VM `sst` (it holds the B script).
+
+## 2026-11-10: migration 029, Set Story 5-6 Sep from System C with the sheet counter hardcodes
+- User: blue `--> HC x.SET=0` cells are counter hardcodes; the script output must equal the sheet; nothing hidden; `{MaxCap +0}` kept (sheet omission). Approved the VM update.
+- C (`new_main_aqset_story` 9ee3222) reads repo A `set_story_hardcodes.csv` (381be69): pbtc 6 Sep 01:08 ShadowBlue VA1 and 03:44 0SP Blue cMCE, 1 -> 0. fxbtc then wins btSP at 01:21 and the tSP story rows appear.
+- `029_update_sst_sept56_from_c_hc_counter.sql` (+ `.preview.csv`): window 5 Sep 17:00 - 6 Sep 17:00, 21 rows (ids 4197..4217) replaced by 41 rows; `sst` 1526 -> 1546. Guards: window count, ids, total.
+- VM procedure: read-only COPY backup `new_main_crypto/data_source/sst_server_backups/sst_before_029_20261110.csv` (1526 rows, md5 98B69339...), dry-run `BEGIN ... ROLLBACK` (41 / 1546, then 21 / 1526 again), apply with ON_ERROR_STOP, verify.
+- Verified: all 32 sheet rows (kolom kanan) are in the VM window; 9 extra engine rows (abtc FSP/FrA1 5 rows, plain cMCE fxbtc 05:28, abtc 05:57, fxeth and aeth 08:36) are not in the sheet; other days unchanged (1505 = 1505); `/api/v1/sst/grouped` answers 200.
+- Not loaded: 19 Sep amarket-ethusd 05:25 (AMB-110 changes it in C output; no sheet to check).
+
+## 2026-11-10: migration 030, Set Story 6-7 Sep from System C
+- User: the sheet leaves the tSP number blank (`eGVA #tSP`) and omits the plain cMCE rows; the engine output is right ("gsheet kurang menambahkan"). Approved the VM update.
+- `030_update_sst_sept67_from_c.sql` (+ `.preview.csv`): window 6 Sep 17:00 - 7 Sep 17:00, 11 gsheet-loaded rows (ids 1779..1789) replaced by 14 rows of C (9ee3222): the same 11 with `eGVA #tSP-1` instead of `eGVA #tSP`, plus plain cMCE pbtc 07:56, fxbtc 09:12, abtc 09:15; `sst` 1546 -> 1549.
+- Procedure: read-only COPY backup `new_main_crypto/data_source/sst_server_backups/sst_before_030_20261110.csv` (1546 rows, md5 54857D35...), dry-run ROLLBACK (14 / 1549, then 11 / 1546), apply with ON_ERROR_STOP, verify: VM window identical to C output, other days 1535 = 1535, `/api/v1/sst/grouped` 200.
+
+## 2026-11-10: migration 031, RTQ gate token on the nP-0SP AQH rows of 5-6 and 6-7 Sep
+- User: an `nP-0SP AQH xPip` row must show its RTQ result ("jangan ada label missing"); reverses the 2026-11-03 rule. C (new_main_aqset_story b1d7fbf, c88a526) prints the passed gate alone (`pass {nonP-0SP.RTQ-3or3}`) or one unnumbered `fail {nonP-0SP.RTQ}`.
+- `031_update_sst_sept57_nonp0sp_rtq_glossary.sql` (+ `.preview.csv`): glossary only, 8 rows by id with an old-value guard: 5-6 Sep fxbtc / abtc 01:21 and peth 04:06 `pass {nonP-0SP.RTQ-3or3}`, fxeth / aeth 03:02 `fail {nonP-0SP.RTQ}`; 6-7 Sep pbtc / fxbtc / abtc 04:20 `fail {nonP-0SP.RTQ}`. The other 47 window rows already equal the C output. `sst` stays 1549.
+- Procedure: read-only COPY backup `new_main_crypto/data_source/sst_server_backups/sst_before_031_20261110.csv` (1549 rows, md5 10E42C2F...), dry-run ROLLBACK (8 updated, then 8 empty again, 1549), apply with ON_ERROR_STOP, verify: only the 8 ids changed, the 55 window rows equal the C output, `/api/v1/sst/grouped` 200.
+
+## 2026-11-11: migration 032, Set Story 5-6 Sep glossary pass / fail (no invalid-)
+- User 2026-11-10: every outcome token is `pass {X}` / `fail {X}`, the `invalid-` prefix is gone (Lucid words are pass / fail, Win / Lose); only `{MaxCap +V}` / `{InV MaxCap +Vp}` stay plain. Interrupter that takes = pass, holder that loses = fail. Rules: `.claude/rules/sst-set-story.md` (update 2026-11-10), System C `docs/spec/examples/sst_naming_standard.md`.
+- `032_update_sst_sept56_glossary_pass_fail.sql` (+ `.preview.csv`): glossary only, 5 rows by id with an old-value guard: abtc 01:21 `fail {InV-Qual.1}` (was `invalid-`), fxeth / aeth 03:02 `fail {RT Scan}` (was `invalid-`), peth 04:06 `pass {SVA.3-1regSVA}`, fxbtc regSVA 04:06 `#dePrio` `fail {SVA.3-1regSVA}`. `sst` stays 1549.
+- Procedure: read-only COPY backup `new_main_crypto/data_source/sst_server_backups/sst_before_032_20261111.csv` (1549 rows, md5 ED2F080B...), dry-run ROLLBACK (5 updated, then 3 invalid- rows again, 1549), apply with ON_ERROR_STOP, verify: only the 5 ids changed, the 41 rows of 5-6 Sep equal the C output, `/api/v1/sst/grouped` 200.
+- `audit_sst_standard.py`: the C-loaded trading days 5-6 and 6-7 Sep are checked with the new grammar (outcome `pass/fail {X}`, plain MaxCap only); 0 deviations there (before 032: 5). The other days keep the old grammar check (443 deviations, unchanged, mostly B-loaded rows without `#Set`).
+
+## 2026-11-11: migration 033, `pass {AQH.btSP-2}` on 5-6 Sep peth 04:06; 6-7 Sep validated
+- User: the btSP result must show (`pass {btSP..}`). System C AMB-115 (Lucid JItaP1DVCZmL `{AQH.btSP-2}`): peth 04:06 hits strict-before the 1st Winner fxbtc's cMCE (05:28) and fxbtc has its FrA1 hit (02:42) -> atSP-currChart.
+- `033_update_sst_sept56_btsp2_pass.sql` (+ `.preview.csv`): id 4308 glossary `pass {SVA.3-1regSVA}` -> `pass {AQH.btSP-2}`, `pass {SVA.3-1regSVA}`; guarded old value; `sst` stays 1549. Backup `new_main_crypto/data_source/sst_server_backups/sst_before_033_20261111.csv` (md5 C1E399FB...), dry-run ROLLBACK, apply, verify: only id 4308 changed, 5-6 (41) and 6-7 (14) windows equal the C output, `/sst/grouped` 200, audit 0 deviations on 5-7 Sep.
+- 6-7 Sep validated against the sheet (G3): 11 sheet rows all present; differences = `eGVA #tSP-1` vs sheet `eGVA #tSP` (AMB-58) and the 3 plain cMCE rows (pbtc 07:56, fxbtc 09:12, abtc 09:15), both accepted by the user on 2026-11-10. No VM change needed for 6-7.
+
+## 2026-11-11: migration 034, no `fail {RT Scan}` on 5-6 Sep 03:02
+- User: `fail {RT Scan}` on the pink row is the same fact as the AQH row's `fail {nonP-0SP.RTQ}` (RT scan = RTQ). System C AMB-116.
+- `034_update_sst_sept56_drop_rt_scan_token.sql` (+ `.preview.csv`): ids 4297 (fxeth) and 4299 (aeth) `RT pink normal xPip #Set=4` glossary `fail {RT Scan}` -> empty; the AQH rows keep `fail {nonP-0SP.RTQ}`. Backup `new_main_crypto/data_source/sst_server_backups/sst_before_034_20261111.csv` (md5 8F5F2778...), dry-run ROLLBACK, apply, verify: only the 2 ids changed, total 1549, 5-6 (41) and 6-7 (14) windows equal the C output, `/sst/grouped` 200.
+
+## 2026-11-11: migration 035, RT Scan pass / fail on 5-6 and 6-7 Sep
+- User: RT Scan is its own stage (Lucid 'RT-anoChart detection Scan', class boxes); the box Win / Lose decides `pass {RT Scan}` / `fail {RT Scan}`. Reverts 034's removal. System C AMB-117.
+- `035_update_sst_sept57_rt_scan_pass_fail.sql` (+ `.preview.csv`), glossary only, 8 pink rows: 5-6 Sep 01:21 fxbtc / abtc `pass {RT Scan}` (Draw), 03:02 fxeth / aeth `fail {RT Scan}` (Lose {FHR.3}), 04:06 peth `pass {RT Scan}` (Win); 6-7 Sep 04:20 pbtc / fxbtc / abtc `pass {RT Scan}` (CSP Share eGVA, RTQ then fails). Backup `new_main_crypto/data_source/sst_server_backups/sst_before_035_20261111.csv` (md5 CF69A432...), dry-run ROLLBACK, apply, verify: only the 8 ids changed, total 1549, the 55 rows of 5-7 Sep equal the C output, `/sst/grouped` 200, audit 0 deviations on 5-7 Sep.
+
+## 2026-11-11: migration 037, action label before every glossary tag (5-6 Sep); 036 (7-8 Sep) prepared
+- User: every outcome token names its action: `<pass|fail> <ACTION> - {tag}`, e.g. `pass RTQ - {nonP-0SP.RTQ-3or3}`, `pass btSP - {AQH.btSP-2}`, `pass interrupt - {SVA.3-1regSVA}`, `fail RT - {RT Scan}`, `fail IQ - {InV-Qual.1}`. System C d55181d (`tokens.action_of`).
+- `037_update_sst_sept56_glossary_action_label.sql` (+ `.preview.csv`): glossary only, 11 rows of 5-6 Sep (ids 4289-4292, 4297-4300, 4308-4310). Backup `new_main_crypto/data_source/sst_server_backups/sst_before_037_20261111.csv` (md5 9ACA94B2...), dry-run ROLLBACK (11 labelled, 0 after rollback, 1549), apply, verify: only those 11 ids changed (glossary only), the 41 rows of 5-6 Sep equal the C output, `/sst/grouped` 200, audit 0 deviations on 5-7 Sep (audit: `interrupt` allowed only as the glossary action label; per-day grammar map `C_DAYS`).
+- 6-7 Sep on the VM still carries the 2026-11-10 form (`pass {X}`), pending a reload.
+- `036_update_sst_sept78_from_c.sql` (7-8 Sep, 55 B-script rows -> 60 C rows) is prepared, NOT applied (the VM write was refused by the session permission check). It was generated before the action label; regenerate it from C d55181d before applying.
+
+## 2026-11-11: migration 038, action label on 6-7 Sep
+- `038_update_sst_sept67_glossary_action_label.sql` (+ `.preview.csv`): glossary only, 6 rows of 6-7 Sep (04:20 pbtc / fxbtc / abtc: pink `pass RT - {RT Scan}`, AQH `fail RTQ - {nonP-0SP.RTQ}`). Backup `new_main_crypto/data_source/sst_server_backups/sst_before_038_20261111.csv` (md5 E06BC480...), dry-run ROLLBACK (0 labelled after rollback, 1549), apply, verify: only those 6 ids changed (glossary only), the 14 rows of 6-7 Sep equal the C output. 5-6 and 6-7 Sep now both carry `<pass|fail> <ACTION> - {tag}`.
+
+## 2026-11-11: migration 039, Set Story 7-8 Sep ORIGINAL from System C (036 superseded, never applied)
+- User: 7-8 Sep loaded "original first": no single-story hardcode (peth 8 Sep 02:03 AQ -1.4 instead of HC 5, fxeth 8 Sep 08:14 AQ -6.28 instead of HC 6) and no Set counter hardcode (general-preMCE 23:31 `#Set=5`, natural). B for peth / fxeth replayed without `single_story_hardcodes.csv` into `new_main_crypto/data_source/_regen/rows_sept_B_noHC/` (other 4 pairs copied from the canonical B); a control replay WITH the hardcodes equals the canonical B CSVs (0 differing rows of 2262 / 1819), so the replay is faithful. C run: `--b-dir <_regen/rows_sept_B_noHC> --no-hardcodes`.
+- Effect vs the HC run: no `P-offPost AQH xPip` row at peth 02:03 (the -1.4 close is no AQH), general-preMCE 23:31 `#Set=5`; fxeth 08:14 changes no Set-story row.
+- `039_update_sst_sept78_from_c_original.sql` (+ `.preview.csv`): the 55 B-script rows of 7-8 Sep (ids 3076..4234) replaced by the 59 C rows (Inversion fxeth 01:50 with FSP 01:51, FSP `#isoeGVA fail interrupt - {FSP.3-4}` 02:03, InV FrA1-cMR AC `#dePrio #iSP` 02:56; `<pass|fail> <ACTION> - {tag}` glossary). `sst` 1549 -> 1553. Backup `new_main_crypto/data_source/sst_server_backups/sst_before_039_20261111.csv` (md5 66468532...), dry-run ROLLBACK (59 in the transaction, 55 / 1549 after), apply, verify: other days identical (1494), the 59 rows equal the C output, `/sst/grouped` 200, audit 0 deviations on 5-8 Sep (audit fix: `FrA\d-[cn]MR AO` is Action Open).
+- `036_update_sst_sept78_from_c.sql` is superseded by 039 and must not be applied.
+
+## 2026-11-11: migration 040, HC G4-07 on 7-8 Sep (label scope)
+- User: apply the sheet hardcode `general preMCE x.SET=5 --> HC x.SET=2` (pbtc 7-8 Sep 23:31) and validate against the gsheet mapping. Label scope (user decision, Lucid r31LQQgjWTQJ / d34IiduxcIz9): only the `#Set` label changes, the gates keep the natural 5 (fxeth 01:50 RTQ fails -> Inversion, as the sheet). B stays without the single-story hardcodes; C `--hardcodes <G4-07 only>`.
+- `040_update_sst_sept78_hc_g4_07_label.sql`: id 4437 `general-preMCE #Set=5` -> `#Set=2`. Backup `new_main_crypto/data_source/sst_server_backups/sst_before_040_20261111.csv` (md5 69048E5F...), dry-run ROLLBACK, apply, verify: only id 4437 changed, the 59 rows of 7-8 Sep equal the C output, `/sst/grouped` 200; audit knows the documented HC (`HC_DOC`), 0 deviations on 5-8 Sep.
+- Validation vs the gsheet mapping (fixture G4, 57 mapped rows from the 56 sheet lines): 52 exact, 3 differ only by the tSP number (`eGVA #tSP-N` vs `eGVA #tSP`, accepted), G4-P02 peth 19:35 preAQ 2.8 vs sheet 2.7 (B 2.76, one-decimal half-up), G4-17 lacks the sheet's HC glossary `pass {p-offPre.RTQ-3or6}` (not reproduced: no HC glossary), engine-only aeth 14:02 `3-postMCE` (C counts the 3rd post MC end, AMB-24) and pbtc 16:29 `1SP cMCE #Set=3` (B 1.SP cMCE), both absent from the sheet. The sheet has no peth 02:03 AQH row, which matches the original B (no single-story HC).
+
+## 2026-11-12: hand-off to another PC — VM state confirmed, tooling committed (no VM write)
+- Read-only check of the VM: `sst` = 1553 rows, identical in content to the state after migration 040 (row-set compare of a fresh
+  `COPY ... ORDER BY id` with the post-040 snapshot: 0 rows differ; only the line endings of the old local copy differed).
+  Rows per trading day: 4-5 Sep 32 (gsheet era), 5-6 Sep 41, 6-7 Sep 14, 7-8 Sep 59 (System C), 8-9 Sep 71 and 9-10 Sep 52 (B script).
+- Backups 024-040 (+ `sst_before_56sep_nonhardcode_20261104.csv`) moved from the machine-local folder into the tracked hub
+  folder `new_main_crypto/data_source/sst_server_backups/` (18 files, 3.7 MB, md5 verified after copy). 036 and 037 backups are
+  identical (036 was never applied).
+- The scratch generators of 029-040 were replaced by the committed `new_main_dashboard/backend/migrations/gen_sst_from_c.py`
+  (modes `replace`, `update`, `compare`; writes `.preview.csv` and a ROLLBACK `.dryrun.sql`; tests `test_sst_from_c.py`).
+  Regression: `replace` regenerates the data lines of 039 identically (60/60), `update` regenerates 037 (11 UPDATEs) and 040,
+  `compare` gives 0 differences between the post-039 VM rows and the C output of 7-8 Sep.
+- B replay options now committed in `new_main_crypto/pipeline/sept_runners/gen_full_columns_csv.py` (`--out`,
+  `--no-single-story-hardcodes`, placeholder-symlink fallback): reproduces the canonical B files and `_regen/rows_sept_B_noHC`
+  byte for byte (peth, fxeth checked).
+- Next: 8-9 Sep (migration 041) after the user's decisions (`../DEPLOYMENT-PLAN.md` section 4).
+- Gap closed: the out-of-band VM write of **2026-11-04** (5-6 Sep from System C WITHOUT the sheet hardcodes, DELETE window +
+  INSERT 21 rows, ids 4197..4217 — "the 11-04 change" mentioned in the 2026-11-08 entry; backup
+  `sst_before_56sep_nonhardcode_20261104.csv`) had no migration file. Its SQL is now archived in
+  `new_main_dashboard/backend/migrations/out_of_band/2026-11-04_sst_sept56_from_c_no_hardcode.sql` (never re-apply; superseded by 029).
+
+## 2026-11-12: migration 041, 7-8 Sep FXETH 02:03 `#isoeGVA #dePrio` (APPLIED)
+- Three-way check of 7-8 Sep (sheet F-K live, C re-run with the 039/040 inputs, VM read-only COPY): VM = C output, 59/59 rows, 13
+  columns, id order = C order. Live sheet: 48 lines, all present in the VM; the PBTC 8 Sep 03:03-04:48 storyline (8 rows) is no longer
+  in the sheet (DEPLOYMENT-PLAN item 12).
+- User 2026-11-12: FXETH 8 Sep 02:03 must show 'turn iSOeGVA anoChart' + 'dePrio # tSP-cC'. Cause: the AMB-118 path turned the iSP
+  chart ISO without the dePrio of its tSP (fxeth `eGVA #tSP-2` since 00:02 stayed holder all day). System C ebec25f adds the dePrio
+  (as FSP-19 HOLDER_ISO, Lucid {FSP.3-1}/{FSP.3-3}) and the status `#isoeGVA #dePrio`. Natural: same row with `--no-hardcodes`; with
+  the G4-07 HC as `counter` the gate p-offPre.RTQ-3or6 passes and the hit disappears (Lucid r31LQQgjWTQJ or*6), so G4-07 stays `label`.
+  Month: only this row changes. C suite 3615 / 0 failed; dashboard 0c8f421 (audit allows the status), migrations 71 passed.
+- `041_update_sst_sept78_fxeth_0203_isoegva_deprio.sql` (+ `.preview.csv`): UPDATE id 4453 status `#isoeGVA` -> `#isoeGVA #dePrio`,
+  guards on total 1553 and the old row. Backup `new_main_crypto/data_source/sst_server_backups/sst_before_041_20261112.csv`
+  (1553 rows, md5 4826CC979B9B334DB42DC009D6091405). Local simulation: audit 0 deviations on 5-8 Sep (114 rows), compare 0 differences.
+- First dry-run attempt refused by the session permission classifier (KP-008). User 2026-11-12: 'go, selalu allow untuk lakukan dry-run
+  dan apply ke server' -> dry-run (`UPDATE 1`, window 59, total 1553, ROLLBACK; id 4453 unchanged after), apply (`UPDATE 1`, COMMIT).
+- Verified read-only: VM 7-8 Sep = C output (59 / 59, 0 differences); full table vs backup: 1553 = 1553, only id 4453 status changed;
+  audit 0 deviations on 5-8 Sep (114 rows); `GET /api/v1/sst/grouped?date_filter=2026-09-08` = 200 with `#isoeGVA #dePrio`.
+- Rollback: `UPDATE sst SET status = '#isoeGVA' WHERE id = 4453 AND status = '#isoeGVA #dePrio';` (same approval rules).
+
+## 2026-11-13: migration 042, Set Story 7-8 Sep with the HC G4-07 as COUNTER (APPLIED)
+- User 2026-11-13 ("GW MAU PAKAI HC"): pbtc 7 Sep 23:31 general-preMCE `x.SET=5 --> HC x.SET=2` counts 2 in the gates (counter scope,
+  reverses the label scope of 2026-11-11; repo A `set_story_hardcodes.csv` 4cd2548). Lucid r31LQQgjWTQJ or*6 (general-preMCE 0/2ct.):
+  fxeth 8 Sep 01:50 passes `p-offPre.RTQ-3or6`, BTSP-17 valid -> `#tSP-3`, no Inversion; peth #2-postMCE 02:03 hits its FSP ({FSP.3-4}).
+- System C aa0068f: engine fixes found on the way - the feed's `inversion` flag of a personal-AQH FSP is only a candidate (normal FSP
+  phase unless the engine made the chart iSP), and the btSP status of a personal AQH targets its AQH row (three more labels appear on
+  13 / 22 / 24 Sep, days not loaded from C yet).
+- `042_update_sst_sept78_from_c_hc_g4_07_counter.sql` (+ `.preview.csv`): the 59 rows of 7-8 Sep (ids 4415..4473) replaced by 58 C rows
+  (fxeth 01:50 `#tSP-3` `pass RTQ - {p-offPre.RTQ-3or6}`, no `Inversion-P-offPre`, 02:03 FSP `#isoeGVA #dePrio` `fail interrupt - {FSP.3-4}`,
+  FrA1-cMR AO 02:06 / AC 02:56 plain, aeth 03:22 `eGVA #tSP-4`). Backup `sst_before_042_20261113.csv` (1553 rows, md5
+  CA8BE13999ADB293964280DB20DCEEA7). Dry-run DELETE 59 / INSERT 58 / window 58 / total 1552 / ROLLBACK (VM unchanged 1553 / 59 after);
+  apply COMMIT (standing approval of 2026-11-12). Verified: 7-8 Sep = C output (58 / 58, 0 differences), other days identical (1494),
+  audit 0 deviations on 5-8 Sep (113 rows), `/sst/grouped?date_filter=2026-09-08` 200. New window ids 4532..4589.
+- Rollback: restore the 59 rows of the window from the backup (gen_sst_from_c.py replace with the backup rows), same approval rules.
+
+## 2026-11-13: migration 043, 7-8 Sep no FXETH FrA1 after the 02:03 dePrio (AMB-119, APPLIED)
+- User: "kenapa masih ada FrA1-cMR AO jam 2:06, bukankah sudah deprio?!". System C 7af9090 (AMB-119 DECIDED): a tSP holder dePrio'd AND turned
+  ISO-eGVA in one minute leaves the Set storyline; its later FrA / landing / regSVA rows are no Set-story rows (Lucid "turn current tSP's FSP
+  Interrupted Lose"); an iSP chart keeps its Inversion (AMB-118). Month: only fxeth 8 Sep 02:06 FrA1-cMR AO and 02:56 FrA1-cMR AC disappear.
+- `043_update_sst_sept78_fxeth_no_fra_after_deprio.sql` (+ `.preview.csv`): 58 rows of 7-8 Sep replaced by 56. Backup `sst_before_043_20261113.csv`
+  (1552 rows, md5 7832D400D6B349C845F82EE3F8E57395). Dry-run DELETE 58 / INSERT 56 / total 1550 / ROLLBACK (VM unchanged after); apply COMMIT.
+  Verified: window = C output (56 / 56, 0 differences), other days identical, audit 0 deviations on 5-8 Sep (111 rows), `/sst/grouped` 200.
+  fxeth 7-8 Sep from 01:50: P-offPre AQH xPip `#tSP-3`, FSP 01:51, FSP 02:03 `#isoeGVA #dePrio`, then 1-postMCE 05:13 / 2-postMCE 08:14 only.
+
+## 2026-11-13: migration 044, 7-8 Sep FXETH 01:50 `pass Gate - {p-offPre.RTQ-3}` (APPLIED)
+- User: fxeth 1:50 glossary must be `pass Gate - {p-offPre.RTQ-3}`, `pass RTQ - {p-offPre.RTQ-3or6}` (sheet 'Gate {p-offPre.RTQ-3}' then
+  'pass RTQ {p-offPre.RTQ-3or6}'). System C e1e0e95: the reached gate bracket is its own token `pass Gate - {F.RTQ-N}` (only pass, only a
+  numbered gate), then the RTQ result; a failed gate prints `pass Gate - {G}`, `fail RTQ - {G}`; nonP-0SP keeps its passed gate alone.
+  Dashboard 9085814: audit accepts the Gate token on C days. Among the loaded C days only this row changes (5-6 / 6-7 Sep are nonP-0SP).
+- `044_update_sst_sept78_fxeth_0150_gate_token.sql`: UPDATE id 4680 glossary (old-value guard). Backup `sst_before_044_20261113.csv` (1550 rows,
+  md5 0AB8095FC82A62EEC53E144E757D1575). Dry-run UPDATE 1 / 56 / 1550 / ROLLBACK (unchanged after), apply COMMIT. Verified: only id 4680
+  glossary changed, 7-8 Sep = C output (56 / 56, 0 differences), audit 0 deviations on 5-8 Sep, `/sst/grouped` 200 with the Gate token.
+
+## 2026-11-13: migrations 045 (5-6 Sep) and 046 (7-8 Sep), AMB-120 phase rows only for the Set Prio holder (APPLIED)
+- User: "kenapa di pbtc show FrA ... logic single FrA detections hanya di show saat oleh TSP chart active saja". System C df21e96 (AMB-120
+  DECIDED): FSP / FrA / landing / regSVA rows only for the active tSP / ShadowVoid tSP / cSP / iSP holder; an ISO-only anoChart shows none
+  (supersedes AMB-111). Loaded days: 5-6 Sep abtc 6 Sep 01:22 FSP .. 03:43 regSVA (5 rows) and 7-8 Sep pbtc 8 Sep 03:03 FSP .. 03:36 regSVA
+  (7 rows) go; 6-7 Sep unchanged; every other row equal. Plain MCE rows stay (pbtc 8 Sep 04:48 cMCE).
+- 045 `045_update_sst_sept56_no_abtc_phase_rows.sql`: 41 -> 36 rows. Backup `sst_before_045_20261113.csv` (1550 rows, md5
+  B3AA270B2B61727151091B046376003F). Dry-run DELETE 41 / INSERT 36 / 1545 / ROLLBACK. The first apply was refused by the session classifier
+  (KP-008); after the user's renewed "yes go ... run for me now" the apply ran (COMMIT). Verified: 5-6 Sep = C output 36 / 36, other days identical.
+- 046 `046_update_sst_sept78_no_pbtc_phase_rows.sql` (generated against the post-045 state, guard total 1545): 56 -> 49 rows. Backup
+  `sst_before_046_20261113.csv` (1545 rows, md5 81A06B1F2C6C768B910CC0187A8BCE8D). Dry-run DELETE 56 / INSERT 49 / 1538 / ROLLBACK, apply
+  COMMIT. Verified: 7-8 Sep = C output 49 / 49, 5-6 Sep still 36 / 36, other days identical, audit 0 deviations on 5-8 Sep (99 rows),
+  `/sst/grouped` 200 for 2026-09-06 and 2026-09-08. `sst` = 1538.
+
+## 2026-11-13: migration 047, Set Story 7-8 Sep HC2 (APPLIED)
+- User: "m-p adalah HC2 ... lakukan edit HC, dan running lagi system C, pastikan hasilnya natural! tidak ada Hardcode di glossary!, dan
+  push hasilnya ke VM". HC2 = sheet 'sept 2026' columns M-P (Single Story, cyan cells = HC: peth 8 Sep 02:03 AQ -1.4 -> 5, fxeth 08:14
+  AQ -6.28 -> 6 = `single_story_hardcodes.csv`, sheet_ref now names HC2), Set Story mapping = columns R-W. Input: canonical B
+  `rows_sept_nmc_newaq_full_B` (built with that CSV) + `set_story_hardcodes.csv` (G4-07 counter); before 047 the day used the no-HC B (039).
+- System C `b1ccdf7`: AMB-121 (an AQH on the MC-end close row takes the MR its MC ran in; the HC row has MR `MCEND`), personal AQH
+  interrupter on its own AQH row (CONV-09), AMB-122 (interrupter turned ISO by the FSP validation in its btSP minute never held tSP).
+  Month run: only the peth 8 Sep 02:03 AQH row changes. Glossary computed by the engine, no hardcode in it.
+- 047 `047_update_sst_sept78_hc2_from_c.sql` (`gen_sst_from_c.py replace`): 49 -> 50 rows, the only difference = peth 8 Sep 02:03
+  `P-offPost AQH xPip` 5.0 `#isoeGVA` `pass Gate - {p-offPost.RTQ-2}, pass RTQ - {p-offPost.RTQ-2or3}, fail interrupt - {FSP.3-8}`.
+  Backup `sst_before_047_20261113.csv` (1538 rows, md5 8C0F323AD6409992C1AD87EABE0DBF0A). Dry-run window 50 / total 1539 / ROLLBACK;
+  apply DELETE 49 / INSERT 50 / COMMIT (standing approval for prepared sst migrations + the user's "push hasilnya ke VM").
+- Verified (after-COPY md5 A55B1BECE70F4BBF6381A8C8FCBB7F36, 1539 rows): 7-8 Sep = C output 50 / 50 (`compare` 0 differences), the 1489
+  rows outside the window identical, audit 0 deviations on the C days, `/sst/grouped?date_filter=2026-09-08` 200 with the new tokens.
+- Against sheet R-W: every HC2 row matches except (a) the sheet's untagged `pass btSP` (user 2026-11-13: an always-valid btSP prints no
+  token), (b) status `#isoeGVA` on the peth AQH row (Lucid {FSP.3-8} 'turn FSP-INTer to ISOeGVA anoChart'; sheet cell empty), (c) the
+  grammar `fail interrupt - {FSP.3-8}` for the sheet's `fail FSP {FSP.3-8}`. R-W still lists pbtc FSP / FrA rows and the fxeth Inversion
+  path, which F-K (HC1) dropped / the user decided earlier (AMB-120, G4-07 counter, AMB-119).
+
+## 2026-11-13: migration 048, 7-8 Sep peth 8 Sep 02:03 RT Scan token (APPLIED); 049 for 8-9 Sep prepared (NOT applied)
+- User: "1. yes mengikuti logic, tapi pastikan ... sesuai lucid 2. yes DECIDED (AMB-121 / AMB-122)". Lucid check of the peth row: RT Scan
+  (Win) -> RTQ `p-offPost.RTQ-2or3` -> btSP always valid (no token) -> FSP lane {FSP.3-8} (cB-6cKiF9UI-: fxeth = P-offPre tSP in FSP.3,
+  peth = P-offPost interrupter = different personal-off type -> Lockout FSP, interrupter ISO-eGVA) => `#isoeGVA` is Lucid. The RT Scan token
+  of a personal AQH was an orphan (pink target); System C `e331b21` puts it on the AQH row (CONV-09).
+- 048 `048_update_sst_sept78_peth_rt_scan.sql` (`gen_sst_from_c.py update`, 1 cell): id 4958 glossary -> `pass RT - {RT Scan}, pass Gate -
+  {p-offPost.RTQ-2}, pass RTQ - {p-offPost.RTQ-2or3}, fail interrupt - {FSP.3-8}`. Backup `sst_before_048_20261113.csv` (1539 rows, md5
+  A55B1BECE70F4BBF6381A8C8FCBB7F36 = the after-047 dump). Dry-run 1539 / ROLLBACK, apply UPDATE 1 / COMMIT. Verified: after-COPY md5
+  47AF47099710B955B7EDEE2D48F1BA1F, only id 4958 changed, 7-8 Sep = C 50 / 50, audit 0 on the C days.
+- 049 `049_update_sst_sept89_from_c.sql` (`replace`, C `e331b21`, canonical B; no hardcode row in the window; the no-HC B + `--no-hardcodes`
+  gives the same file, md5 b17e94155ca064519e6ecaafb2910c75): 71 B-script rows -> 59 C rows, `sst` 1539 -> 1527. Backup
+  `sst_before_049_20261113.csv` (= after-048). Dry-run DELETE 71 / INSERT 59 / window 59 / total 1527 / ROLLBACK. Waiting for the user's
+  answers on the 8-9 Sep differences (DEPLOYMENT-PLAN section 4 items 1, 2, 9) before the apply.
+
+## 2026-11-13: migration 049, Set Story 8-9 Sep from System C (APPLIED)
+- User: "semuanya sesuai LUCID logic untuk hasil glossary!" for the four 8-9 Sep differences with the live sheet F-K:
+  (B) abtc 8 Sep 22:11 general-preMCE (B: MC end in PreZone on a non-eGVA chart, same as fxbtc) -> `#Set` 3 at 22:11 (fxeth / fxbtc / abtc)
+  and 5 at 9 Sep 00:25 (peth / aeth); sheet 2 / 4. (C) abtc eGVA trigger 8 Sep 23:58 (Lucid tl4vph9AGgpel 'preAQ Sum >= 25p', sum 26.6);
+  sheet 00:31. (D) fxbtc / abtc 9 Sep 01:53 Blue vGVA 31.7 (Lucid tl4vph9AGgpel 'allow pre+AQ to hit after eGVA hit to set up Blue VA1
+  Search') `#isoeGVA fail btSP - {vGVA.btSP-6}` (=2ct eGVA triggers, =0ct #1-postMCE); not in the sheet. (E) peth 9 Sep 11:01 Blue vGVA
+  `#isoeGVA pass RT - {RT Scan}, fail btSP - {vGVA.btSP-10a}` (3 eGVA triggers, general-preMCE >= 3), hence no FrA1 AO 11:22 (AMB-120).
+  Also data-level: preAQ minutes from A (peth 19:53 / 22:24, fxeth 18:28 vs sheet 19:54 / 22:40 / 18:29), fxbtc 22:11 7.6 (B 7.572 half-up).
+- 049 `049_update_sst_sept89_from_c.sql` (C `e331b21`): DELETE 71 B-script rows / INSERT 59 C rows / COMMIT; backup
+  `sst_before_049_20261113.csv` (1539 rows, md5 47AF47099710B955B7EDEE2D48F1BA1F). Verified: after-COPY md5 9B7A3537DEDE98A1D140A798CEDEDC34,
+  `sst` = 1527, 8-9 Sep = C 59 / 59, 7-8 Sep still 50 / 50, 1468 rows outside the window identical, audit (C_DAYS + 2026-09-08) 0
+  deviations on 5-6 .. 8-9 Sep, `/sst/grouped?date_filter=2026-09-09` 200.
+
+## 2026-11-13: migrations 050 + 051, the whole of September 2026 from System C (APPLIED)
+- User: "GO lanjutkan full sampai sisa data semua sept 2026 ... sesuai dengan LOGIC LUCID ... verify ... confirm verify gsheet".
+- Engine before the load: System C `37324de` (CONV-09 row targets: a Blue VA2 normal xPip's RT Scan / btSP status on its `va2` row, a FrA
+  interrupter's status / token on its FrA row; month orphan scan: 7 rows regained their label on 12, 16, 18, 26, 28, 30 Sep). 5-6 .. 8-9 Sep
+  unchanged (compare 0). C output `out/c_sept_full.csv` 31 Aug 17:00 .. 30 Sep 16:59: 931 rows, md5 af7f48c6e604cdcc50f457985d33fbde,
+  every glossary token parses (`tokens.parse_token`).
+- gsheet check (live 'sept 2026' F-K): 4-5 Sep matches except A-timing (fxbtc #2-postMCE 14:04 vs 13:47 -> abtc `#Set=1` vs 2, FrA2 AO 11:06
+  vs 11:10) and extra MCE / FSP rows; 9-10 Sep matches except peth 10 Sep 01:29 (B has a preAQ 3.42 at 00:44 the sheet lacks -> VA2 + VA1 +
+  preAQ = 22.4 >= 20 -> `Blue-VA2-XPip to eGVA`, sheet `RT Blue VA2 normal xPip`) and fxbtc / abtc 10 Sep 08:24 `nonPersonal-1.SP AQH xPip`
+  1.1 `Void RTQ {VoidRTQattempt.nonP1SP-3}` (B has no AQH label there -> no C row; B gap). Other days have no sheet block (Lucid + audit only).
+- Audit: `audit_sst_standard.py` C_DAYS = every Sept trading day; `0SP pink cMCE` is a Set carrier (Lucid '0.SP pink/Blue-MCE', C AMB-78);
+  'Never FHR' applies to story names, not to Lucid tags such as `{FHR-EZreg.1-1}`. Simulated after-state 0 deviations on Sept 2026.
+- 050 `050_update_sst_sept01_to_05_from_c.sql` (31 Aug 17:00 - 5 Sep 17:00, incl. the gsheet-era 4-5 Sep rows): DELETE 125 / INSERT 110,
+  `sst` 1527 -> 1512. Backup `sst_before_050_20261113.csv` (md5 9B7A3537DEDE98A1D140A798CEDEDC34).
+- 051 `051_update_sst_sept10_to_30_from_c.sql` (9 Sep 17:00 - 30 Sep 17:00): DELETE 973 / INSERT 662, `sst` 1512 -> 1201. Backup
+  `sst_before_051_20261113.csv` (md5 11FD5ACF73A0DDD599EE93DB10DCBFB8).
+- Both: dry-run (counts + ROLLBACK), apply COMMIT, verify. After-COPY md5 C60CA18325C58EC8A96EF858AD4DB7D9: `sst` = 1201 (270 May 2025
+  reference rows untouched + 931 Sept rows); 31 Aug 17:00 .. 30 Sep 17:00 = C 931 / 931, 0 differences; audit 0 deviations on Sept 2026;
+  `/sst/grouped` 200 for 1, 5, 10, 16, 26, 30 Sep.
+- Open (not hidden, no row to carry them): the daily 11:01 eGVA-share-end dePrio; peth 18 Sep 05:24 dePrio + `fail atSP - {eGVA.atSP-xPip}`
+  (holder since 02:17 without a phase row); peth 24 Sep 14:41 dePrio at an MC end B leaves unlabelled. B gaps above (10 Sep 08:24).
+
+## 2026-11-14: migration 052, Sept 2026 after the B P20 eGVA lock (APPLIED)
+- User: "if hit any eGVA trigger in pre or post zone, then lock any kind of trigger action but 1premce or 1postmce or 2premce or 2postmce
+  or AQH xpip" and "8-9 single story abtc / fxbtc: setelah preAQ turn eGVA seharusnya ga ada lagi preAQ dan vgva". Not yet a Lucid block.
+- B `d23f0a9` (P20 `egva_lock_gate.py`, output column `B_SingleActionLocked`), A `eb7841b` (B output regenerated, 101 columns), C `ff7948d`
+  (DRV-16 entry reads the locked parts). Single Story vs sheet `compare_all_sept.py` unchanged 255 / 275; B dropped preAQ 23, Blue vGVA 7 and
+  their FrA routes. Set Story: 8-9, 10-11, 15-16, 19-20, 20-21, 21-22, 26-27 Sep change; 8-9 Sep fxbtc / abtc now 23:54 preAQ, 23:58 eGVA
+  `eGVA #tSP-2`, 06:42 `1-postMCE #Set=2`, 11:55 `2-postMCE #Set=2` (no 00:31 preAQ, no 01:53 vGVA, as in the sheet F-K).
+- 052 `052_update_sst_sept_b_p20_egva_lock.sql` (31 Aug 17:00 - 30 Sep 17:00): DELETE 931 / INSERT 899, `sst` 1201 -> 1169. Backup
+  `sst_before_052_20261114.csv` (md5 C60CA18325C58EC8A96EF858AD4DB7D9). Dry-run counts + ROLLBACK, apply COMMIT. Verified: after-COPY md5
+  27A42245865DADF7D18DBDB7BE287C3E, Sept = C 899 / 899, audit 0 deviations on Sept, May 2025 270 rows untouched, `/sst/grouped` 200.
+
+## 2026-11-14: migration 053, `pass btSP - {neutral}` (APPLIED)
+- User: "jika tidak ada kondisi yang masuk untuk if ... maka tetap show pass btsp: pass btSP - {neutral}" (reverses 'tanpa token' of
+  2026-11-13). System C `0851cec`. `053_update_sst_sept_btsp_neutral.sql` (`gen_sst_from_c.py update`): 7 glossary cells (peth 2 Sep 04:56,
+  4 Sep 01:43, fxeth 8 Sep 01:50, peth 8 Sep 02:03, peth 18 Sep 02:17, aeth 22 Sep 02:27, peth 24 Sep 10:38). Backup
+  `sst_before_053_20261114.csv` (md5 27A42245865DADF7D18DBDB7BE287C3E). Dry-run 7 x UPDATE 1 / ROLLBACK, apply COMMIT. Verified: after-COPY
+  md5 353B997FF3E1C4069AA59DBE3A9EC2A3, 7 ids changed, Sept = C 899 / 899, audit 0, `/sst/grouped` 200.
+
+## 2026-11-14: migration 054, Sept after B P21 nonPersonal-1.SP AQH (APPLIED)
+- User 'yes go NOW' for P21 (1.SP AQH = the AQH of the next active cycle, MR1, AQ < 9.3). B P21 + C formatter (nP-1SP AQH keeps its AQ when
+  no pink row). `054_update_sst_sept_nonp1sp_aqh.sql` (`gen_sst_from_c.py replace`, window 31 Aug 17:00 - 30 Sep 17:00): DELETE 899 /
+  INSERT 946, `sst` 1169 -> 1216 (9-10 Sep 36 -> 49, 10-30 Sep 598 -> 632; 4-9 Sep unchanged). Backup `sst_before_054_20261114.csv`
+  (1169 rows, md5 353B997FF3E1C4069AA59DBE3A9EC2A3 = after 053). Dry-run window 946 / total 1216 / ROLLBACK; apply COMMIT. Verified:
+  after-COPY 1216 rows md5 C946F9FC6F7B494C9E3A3851784390E3, Sept C = VM 946 / 946 (0 differences), audit 0 Sept deviations (179 = the
+  unchanged May 2025 baseline), `/sst/grouped` 200.
+
+## 2026-11-16: migration 055, 9-10 Sep HC2 + void tag + nP-1SP Inversion route (APPLIED)
+- Sheet 'sept 2026' 9-10 Sep HC2 (live read 2026-11-16; block header row 303, PETH row 304; no cyan cell, HCs written as text): R-W T311
+  peth 10 Sep 2:25 `#1-postMCE Set=1--> HC Set=0` (M-P O311 'HC empty'), R-W V341 fxbtc 8:24 `HC Void RTQ {VoidRTQattempt.nonP1SP-3}`,
+  R-W V369 abtc 8:24 `Void RTQ {VoidRTQattempt.nonP1SP-3}`; sheet abtc 8:24 AQ 1.1 (data 1.4).
+- User decisions 2026-11-16: (1) Set HC peth 10 Sep 02:25 family `1-postMCE` 1 -> 0, counter scope (new `hardcodes.FAMILY_EVENT_KIND`
+  entry); the B label stays ('lakukan natural'); (2) single-story HC abtc 10 Sep 08:24 AQ 1.4 -> 1.1 -> fxbtc 1.121 wins
+  {InV-iSP.SIM-1a} and turns #iSP; (3) a family-void RTQ prints its Lucid tag `fail RTQ - {VoidRTQattempt.<rule>}` (allAQH-0a/0b,
+  nonP1SP-1..4; `rtq_gates.VOID_TAG`, `tokens.void_rtq`); (4) the INV-19 dePrio prints `fail interrupt - {FHR.InV-AQdePrio}`.
+- Fixes found while validating: an nP-1SP AQH has an Inversion type and starts the Inversion FrA route (`derive_sequence._aqh_inversion`;
+  only nonP-0SP has none, Lucid INV-15 / sNZNj._jfGYq); the INV-19 dePrio ([FHR.InV-AQdePrio] WthQUuFJjtRW) ends the Inversion like
+  INV-17 and the first end is kept (a later FrA2 AC no longer moves it; `storyline.ISP_END_RULES`).
+- Result 9-10 Sep = R-W except two Lucid-consistent differences: fxbtc Inversion token `pass InV - {InV-iSP.SIM-1a}` (two SIM candidates;
+  sheet `pass IQ {InV.nonP-1SP.AQH}`) and the abtc loser row `Inversion-nP-1SP` `fail InV - {InV-iSP.SIM-1a}` (nothing hidden).
+- `055_update_sst_sept_hc2_9_10_void_inversion.sql` (replace, window 31 Aug 17:00 - 30 Sep 17:00): DELETE 946 / INSERT 924, `sst` 1216 -> 1194.
+  Backup `sst_before_055_20261116.csv` (1216 rows, md5 C946F9FC6F7B494C9E3A3851784390E3 = after 054). Dry-run window 924 / total 1194 /
+  ROLLBACK; apply COMMIT. Verified: after-COPY 1194 rows md5 F3960B191D48FA32DE13A64E785A1F13, Sept C = VM 924 / 924 (0 differences),
+  audit 0 Sept deviations (179 = May 2025 baseline), `/sst/grouped` 200.
+
+## 2026-11-16: migration 056, 7-8 Sep HC3 (APPLIED)
+- User 2026-11-16 'HC3 jadi produksi': 7-8 Sep follows the sheet's HC3 (Y-AB Single Story, AD-AI Set Story, header row 171; live read).
+  HC3 = cyan Y-AB row 181 EMPTY (the single-story HC peth 8 Sep 02:03 AQ -1.4 -> 5 of HC2 is removed), cyan row 209 fxeth 8:14 AQ 6 (kept),
+  AD 'general preMCE x.SET=5' (the G4-07 counter HC 5 -> 2 of HC1 / HC2 is removed) and AE182 'PETH 2:03:00 HC 03:05 #2-postMCE marker'.
+- New Set-hardcode scope `time` (`set_story_hardcodes.csv` column `hc_time`; `hardcodes.shift_mce_events`, feed `extra_minutes`): the
+  marker event moves to 03:05 for every reader. Natural results (Lucid): pbtc 03:02 Blue vGVA is no longer after a #2-postMCE marker,
+  {vGVA.btSP-13} stays silent, `pass btSP - {vGVA.btSP-7}`, `#tSP-3`, FSP 03:03, FrA1 / FrA2-nMR, nMRE-Landing / regSVA, 04:48 cMCE `#dePrio`
+  (AD-AI rows 186-195); fxeth 01:50 fails RTQ-3 and enters the Inversion (`#iSP`, `pass InV - {InV.p-offPre.AQH}`, InV FrA1 AO / AC
+  `#dePrio #iSP`, AD-AI row 205), no {FSP.3-4} at 02:03.
+- Open: AD-AI 3:05 'FSP Interrupt via peth {FSP.2-3} turn Shadowvoid' - the live Lucid has no {FSP.2-3} (FSP.2 box K1.32vjXzIqx lists
+  0a / 0b / 1 / 1a / 2 / eGVAtrig; eGVAtrig names the #1-postMCE marker); the engine shows no ShadowVoid at 03:05 (user question).
+- `056_update_sst_sept_hc3_7_8.sql` (replace, window 31 Aug 17:00 - 30 Sep 17:00): DELETE 924 / INSERT 932, `sst` 1194 -> 1202 (7-8 Sep 50 -> 58).
+  Backup `sst_before_056_20261116.csv` (1194 rows, md5 F3960B191D48FA32DE13A64E785A1F13 = after 055). Dry-run window 932 / total 1202 /
+  ROLLBACK; apply COMMIT. Verified: after-COPY 1202 rows md5 EC9D4096D43C6C3503FB2FA15A776D3B, Sept C = VM 932 / 932 (0 differences),
+  audit 0 Sept deviations (179 = May 2025 baseline), `/sst/grouped` 200.
+
+## 2026-11-16: migration 057, drop HC / VoidRTQattempt step / RT Scan token (APPLIED)
+- User 2026-11-16 (after the 9-10 Sep HC2 rerun): "kalau ct=0, artinya di single tidak ada (hardcode), dan di set story tidak tampilkan
+  any 1-postMCE" - peth 10 Sep 02:25 (sheet M-P row 311 'HC empty', R-W T311 `--> HC Set=0`): repo A `single_story_label_hardcodes.csv`
+  (new, B label '#1-postMCE marker' -> empty; runner `gen_full_columns_csv.py`) + `set_story_hardcodes.csv` scope `counter` -> `drop`
+  (C removes the event). "VoidRTQattempt di check setelah RT scan dan sebelum RTQ yang biasanya": C `rtq_gates` VoidRTQattempt step
+  (p-offPost gate voids print `fail RTQ - {VoidRTQattempt.PoffPost-N}`; abtc 28 Sep 16:40 PoffPost-3b). Fix: the RT Scan token of 8 nP-1SP
+  AQH rows without an RT pink row was dropped by the formatter (fxbtc / abtc 10 Sep 08:24 now `pass RT - {RT Scan}, fail RTQ - {VoidRTQattempt.nonP1SP-3}`).
+- `057_update_sst_sept_void_scan_drop_hc.sql` (replace, window 31 Aug 17:00 - 30 Sep 17:00): DELETE 932 / INSERT 931, `sst` 1202 -> 1201.
+  Backup `sst_before_057_20261116.csv` (1202 rows, md5 EC9D4096D43C6C3503FB2FA15A776D3B = after 056). Dry-run window 931 / total 1201 /
+  ROLLBACK; apply COMMIT (standing user approval). Verified: after-COPY 1201 rows md5 BA5125EE273ABD3CFBF7105869805831, Sept C = VM 931 / 931
+  (0 differences), audit 0 Sept deviations (179 = May 2025 baseline), `/sst/grouped` 200 (10 Sep, 28 Sep).
+
+## 2026-11-18: migration 058, {FSP.2-3} also on the #2-postMCE (7-8 Sep HC3 pbtc 03:05) (APPLIED)
+- User 2026-11-18: "cek lagi di lucid! logic ini sudah ada" + "yes, berlaku juga untuk #2-postMCE, lanjutkan". The Lucid K1.32vjXzIqx clause
+  (text tag {FSP.2-eGVAtrig}, user tag {FSP.2-3}) names the #1-postMCE marker; peth's #2-postMCE (HC3 03:05) inside pbtc's Blue vGVA FSP.2
+  range 03:03-03:06 matched no rule. System C AMB-123: tag {FSP.2-3} and the #2-postMCE too. Month 931 -> 932 rows: pbtc 8 Sep 03:05 `FSP`
+  `#tSP-3` `pass interrupt - {FSP.2-3}` (sheet AD-AI row 190); FrA1-nMR AC 03:31 / FrA2-nMR AC 03:36 lose `{MaxCap +0}` (ShadowVoid, AMB-21).
+- `058_update_sst_sept_hc3_fsp_2_3.sql` (replace, window 31 Aug 17:00 - 30 Sep 17:00): DELETE 931 / INSERT 932, `sst` 1201 -> 1202.
+  Backup `sst_before_058_20261118.csv` (1201 rows, md5 BA5125EE273ABD3CFBF7105869805831 = after 057). Pre-check: VM window = C before
+  (931 / 931, 0 differences). Dry-run window 932 / total 1202 / ROLLBACK; apply COMMIT (standing user approval). Verified: after-COPY
+  1202 rows md5 F16F813BB9A342A7DF5600C9E85CBB25, Sept C = VM 932 / 932 (0 differences), audit 0 Sept deviations (179 = May 2025 baseline),
+  `/sst/grouped?date_filter=2026-09-08` 200 with the {FSP.2-3} row. No Pipeline Data reload (System B unchanged).
+
+## 2026-11-18: migration 059, VoidRTQattempt `valid void` / `invalid void`; a valid void skips the Inversion (APPLIED)
+- User 2026-11-18 (sheet 9-10 Sep HC1 F-K abtc 08:24 'Void RTQ {VoidRTQattempt.nonP1SP-3}' without Inversion): "label ganti jadi : valid
+  void - {VoidRTQattempt.nonP1SP-3}, jika pass ... invalid void ... jika not pass ... jika valid void, seharusnya tidak scan inversion
+  logic"; invalid void = the AQH family's own rules; 9-10 Sep stays HC2. System C AMB-124. Month 932 -> 910 rows: 9 AQH rows `valid void`,
+  22 Inversion rows gone (10, 23, 26, 28, 29 Sep), 8 AQH rows gain `invalid void` tokens.
+- `059_update_sst_sept_void_valid_invalid.sql` (replace, window 31 Aug 17:00 - 30 Sep 17:00): DELETE 932 / INSERT 910, `sst` 1202 -> 1180.
+  Backup `sst_before_059_20261118.csv` (1202 rows, md5 F16F813BB9A342A7DF5600C9E85CBB25 = after 058). Pre-check VM = C before (932 / 932,
+  0 differences). Dry-run window 910 / total 1180 / ROLLBACK; apply COMMIT (standing user approval). Verified: after-COPY 1180 rows md5
+  728BFCF8DC828ABC743ABA5E3955CBE8, Sept C = VM 910 / 910 (0 differences), audit 0 Sept deviations (179 = May 2025 baseline; the audit now
+  accepts `valid|invalid void - {VoidRTQattempt.X}`), `/sst/grouped?date_filter=2026-09-10` 200 (fxbtc / abtc 08:24 valid void, no Inversion).
+
+## 2026-11-18: migration 060, deep-audit fixes (one FSP row; no previous-day sequence rows after 17:00) (APPLIED)
+- System C audit fixes (report `new_main_aqset_story/docs/reports/lucid_stage5_semantic_audit_20261118.md`): 1-2 Sep peth 2 Sep 04:57 duplicate
+  `FSP` and 27-28 Sep abtc 28 Sep 17:12-19:04 (FrA2 AC, FrA3 AO / AC, cMRE-Landing, regSVA) removed. Month 910 -> 904.
+- `060_update_sst_sept_audit_fsp_dup_postzone.sql`: DELETE 910 / INSERT 904, `sst` 1180 -> 1174. Backup `sst_before_060_20261118.csv` (md5
+  728BFCF8DC828ABC743ABA5E3955CBE8 = after 059); pre-check VM = C before (0 differences); dry-run ROLLBACK; apply COMMIT (standing approval).
+  Verified: after md5 40EEF7D1B86FBFB1FFED29D16C213CE8, Sept C = VM 904 / 904, audit 0 Sept deviations, `/sst/grouped` 200.
+
+## 2026-11-22: dashboard deploy, Crypto Set Story lists every chart (APPLIED)
+- User 2026-11-22: "untuk poly-btc, atau actually untuk anychart. kalau tidak ada data, tetap show di set story dashboard. tapi drop down detailnya hanya show 'no data' ... go update dan implement di VM dashboard".
+  Case: 15-16 Sep poly-btcusd has no rows (no event that day).
+- Dashboard `eaf2308`: backend `/api/v1/sst/grouped` adds an empty entry (count 0, `records []`, status `None`) for each of the 6 charts without rows (`PAIR_ORDER`); page `CryptoSetStoryType2.jsx` shows
+  "No data" under the chart name and in its dropdown, the date of an empty chart = the selected date. Backend tests `backend/tests/test_sst_grouped_empty_pairs.py` (4).
+- `deploy/deploy_server_20261122_sst_no_data_charts.sh` on the VM: md5 guards (sst.py 94d9a890... = the 2026-10-28 file, page aab1cd03... = repo), backups `*.bak_20261122` and images `pre_nodata_20261122`,
+  `docker compose up -d --build backend frontend` (redis / DB untouched). Verify: containers up, `/sst/grouped?date_filter=2026-09-16` = 6 charts (poly-btcusd 0), bundle contains "No data". Rollback in the script.
+
+## 2026-11-22: migration 070, 15-16 Sep HC1 (APPLIED)
+- User 2026-11-22: "HC1 Sep 15-16 is done. HC injections in peth, fxbtc, aeth and abtc ... pastikan implement dan test NATURAL dari SCRIPT dari single dan set story". Sheet 'sept 2026'
+  L-O / P-U (table 'HC1 15 to 16SST'); Lucid `r31LQQgjWTQJ` {p-offPre.RTQ-2or3}, `JItaP1DVCZmL` {AQH.btSP-6}, `XsZNC975VskJ` {IQ.9} / {InV-Qual.6}. A `03aa7ca` (OA-INC-07), B `3e26288`, C `7f83b84`.
+- `070_update_sst_sept1516_hc1_from_c.sql`: window 15 Sep 17:00 .. 16 Sep 17:00, DELETE 25 / INSERT 26, `sst` 1152 -> 1153. Backup `sst_before_070_20261122.csv` (1152 rows, md5
+  0b3ba1be8698847b963d7a53bea4e878). Before: VM = C before the HC (0 differences); new C vs VM = exactly 2 rows (aeth 01:59 `#Set=0`, peth 03:35 AQH). Dry-run + ROLLBACK (window 26, total 1153),
+  apply COMMIT; compare C 26 = VM 26, 0 differences; outside the window unchanged (1126 rows identical); audit Sept 0 deviations; API 200.
+
+## 2026-11-21: migration 069, Sept after B P24 final - no 17:00 carry, 1.SP AQH-only (APPLIED)
+- User 2026-11-21: "wait yang tadi pink normal adalah benar, karena 2026-09-16 01:59:00 MCEND ... adalah day yang sebelumnya ... my bad!" and
+  "cabut revert, tapi untuk 1sp tetap allowance hanya AQH. dan (normal dan vgva) hanya di 0sp!". B `abe2737`, canonical B A `309a959` (OA-INC-06,
+  hardcodes back to P23), C `85a40e0`. vs 067: -12 / +6 rows in 11-12 Sep (pbtc 03:17), 22-23 Sep (fxeth / peth / aeth 09:00-13:42), 28-29 Sep
+  (fxbtc 04:30); no sheet day.
+- `069_update_sst_sept_b_p24_final_no_carry.sql`: DELETE 813 / INSERT 882, `sst` 1083 -> 1152. Backup `sst_before_069_20261121.csv` (1083 rows,
+  md5 713dff9902a26cf6e6ad782b4d65ef46). Before: VM = migration 068 (0 diffs). Dry-run + ROLLBACK, apply COMMIT; C 882 = VM 882, 0 differences;
+  audit 0 deviations; outside window unchanged; API 200.
+
+## 2026-11-21: migration 068, Sept after B P24 - 1.SP carry, only AQH in 1.SP (APPLIED)
+- User 2026-11-21: "normal dan vGVA xpip hanya bisa di 0sp (next cycle), 1sp hanya untuk AQH" (AETH / FXETH 16-17 Sep 17 Sep 06:09) and on the
+  sheet conflict "take note di md untuk semua impact ke sheet day berapa, akan cek nanti ! implement now first di VM!". B `795240c`, canonical
+  B A `a2dd3d2` (OA-INC-05), C `8c37686`. C month 888 -> 813 rows (-143 / +68, 35 chart-days; list: C `docs/reports/p24_sheet_impact_20261121.md`).
+- `068_update_sst_sept_b_p24_one_sp_carry.sql`: window 31 Aug 17:00 .. 30 Sep 17:00, DELETE 888 / INSERT 813, `sst` 1158 -> 1083. Backup
+  `sst_before_068_20261121.csv` (1158 rows, md5 0b1cd3e7b8372da41247a79239093da1). Before: VM = C before P24 (888, 0 diffs). Dry-run + ROLLBACK
+  (1083 inside, 1158 after), apply COMMIT; compare C 813 = VM 813, 0 differences; audit Sept 0 deviations; outside window unchanged (270); API 200.
+
+## 2026-11-21: migration 067, Sept after B P23 - Personal AQH only in MR1 (APPLIED)
+- User 2026-11-21: "untuk AQH tidak valid XPIP jika bukan di MR1" (B `54f1a36`, canonical B A `34fc905`, OA-INC-04). C month 903 -> 888 rows:
+  14 `P-off… AQH xPip` rows (all `fail RTQ`) and 1 `Inversion-P-offPre` (pbtc 27 Sep 15:00) removed, in 3-4, 11-12, 15-16, 17-18, 23-24, 26-27,
+  29-30 Sep; no sheet day touched.
+- `067_update_sst_sept_b_p23_personal_aqh_mr1.sql` (dashboard `260b9c8`): window 31 Aug 17:00 .. 30 Sep 17:00, DELETE 903 / INSERT 888, `sst`
+  1173 -> 1158. Backup `sst_before_067_20261121.csv` (1173 rows, md5 bf6c492ecab90d241dc68c3f805fa75e). Before: VM = C before P23 (0 diffs).
+  Dry-run + ROLLBACK, apply COMMIT; compare C 888 = VM 888, 0 differences; audit Sept 0 deviations; API 200.
+
+## 2026-11-21: migration 066, 16-17 Sep AMB-131 - a plain cMCE is no 0.SP MCE (APPLIED)
+- User 2026-11-21 (operator decision D-6): 0.SP pink / Blue MCE = no eGVA, no normal xPip, no SIM vGVA; a plain cMCE (MC hit an xPip) is
+  no 0.SP MCE (System C AMB-131, `efc5736`). pbtc 17 Sep 10:31 `nP-0SP AQH xPip` `pass RTQ - {nonP-0SP.RTQ-1}` (was `fail RTQ - {nonP-0SP.RTQ}`;
+  the peth 06:21 cMCE no longer counts), RT pink xPip `#tSP-3` + `pass btSP - {neutral}`, new FrA1-cMR AO / AC `{MaxCap +74}`, FrA2-cMR AO / AC
+  `{MaxCap +1.1}`, cMRE-Landing, regSVA (11:14), 15:42 cMCE `#dePrio`.
+- `066_update_sst_sept1617_amb131_xpip_cmce_not_0sp.sql` (dashboard `39fa7b9`): DELETE 10 / INSERT 16, `sst` 1167 -> 1173. Backup
+  `sst_before_066_20261121.csv` (1167 rows, md5 d03b51238bbf7c3801cdc0670104f5c1). Before: VM Sept 897 = C before AMB-131, 0 differences.
+  Dry-run + ROLLBACK (1173 inside, 1167 after), apply COMMIT; compare Sept C 903 = VM 903, 0 differences; audit Sept 0 deviations; API 200.
+
+## 2026-11-20: migration 065, 7-8 Sep AMB-130 - {vGVA.atSP-1} without an AQH / vGVA tSP-cC (APPLIED)
+- User 2026-11-20: 'atsp ct=0, memang saat tidak ada holder AQH atau vGVA'. pbtc 8 Sep 03:02 Blue vGVA xPip `#tSP-3` `pass atSP - {vGVA.atSP-1}`
+  (was {2b}); everything else unchanged. `065_update_sst_sept78_amb130_vgva_atsp1_no_holder.sql`: DELETE 52 / INSERT 52, `sst` 1167. Backup
+  `sst_before_065_20261120.csv`. Dry-run + ROLLBACK, apply COMMIT; compare Sept C 897 = VM 897, 0 differences; audit Sept 0.
+
+## 2026-11-20: migration 064, 7-8 Sep AMB-129 - cMCE SIM a vGVA xPip is no 0.SP MCE (APPLIED)
+- User 2026-11-20: fxbtc / abtc 8 Sep 01:07 cMCE hit SIM their Blue vGVA xPip -> no 0.SP pink/Blue-MCE (System C AMB-129). fxeth 01:50
+  `fail RTQ - {p-offPre.RTQ-3}` + `pass InV - {InV.p-offPre.AQH}` `#iSP`, InV FrA1 02:06 / 02:56 back (sheet HC4); pbtc 03:02 `#tSP-3`
+  `{vGVA.atSP-2b}`, aeth 03:04 `#tSP-4`; pbtc 03:04 `fail interrupt - {FSP.2-1a}` unchanged. Replaces the 063 cascade.
+- `064_update_sst_sept78_amb129_vgva_cmce_not_0sp.sql`: DELETE 52 / INSERT 52, `sst` 1167. Backup `sst_before_064_20261120.csv`. Dry-run 1167 +
+  ROLLBACK, apply COMMIT; compare Sept C 897 = VM 897, 0 differences; audit Sept 0; API 8 Sep 200.
+
+## 2026-11-19: migration 063, 7-8 Sep HC4 strikethrough - aeth drop hardcodes (APPLIED)
+- User: the struck cells of HC4 (AD-AI rows 294 / 295 / 298 / 299) do not exist -> System C `drop` hardcodes (repo A
+  `set_story_hardcodes.csv`, 4 rows; C `docs/DECISIONS.md` 2026-11-19). Cascade accepted: fxeth 01:50 P-offPre AQH `#tSP-3`
+  `pass RTQ - {p-offPre.RTQ-3or5}` (no RT ShadowBlue VA1), pbtc 03:02 `#tSP-4` `pass atSP - {vGVA.atSP-2a}` `pass interrupt - {FSP.3-1a}`,
+  fxeth 03:02 FSP `#isoeGVA #dePrio` `fail interrupt - {FSP.3-1a}`, pbtc 03:04 `fail interrupt - {FSP.2-1a}` kept, aeth 03:22 cMCE `#dePrio`.
+- `063_update_sst_sept78_hc4_strikethrough.sql` (window 7-8 Sep): DELETE 57 / INSERT 52, `sst` 1172 -> 1167. Backup `sst_before_063_20261119.csv`
+  (md5 5fe8349581e9441061d4e55324393f07 = after 062). Dry-run total 1167 + ROLLBACK, apply COMMIT; compare Sept C 897 = VM 897, 0
+  differences; audit 179 deviations (May baseline), Sept 0; API 8 Sep 200.
+
+## 2026-11-19: migration 062, 7-8 Sep audit D3 - vGVA atSP PostAQ progress of the current tSP-cC (APPLIED)
+- User: "yes hasil harus sesuai dengan logic, yang pasti untuk test : fail interrupt - {FSP.2-1a}". System C 59714ac: AMB-127 (Lucid
+  s0c-eZwWGlw7: {vGVA.atSP-1} / {2a} count only the current AQH / vGVA xPip tSP-currChart, Lucid if/elif order) and AMB-128 (a 'turn
+  ShadowVoid' lane rule skips an already ShadowVoid holder). Month 903 -> 902, only 7-8 Sep: aeth 8 Sep 03:04 `pass atSP - {vGVA.atSP-1}`
+  (was 2a) and still `pass interrupt - {FSP.2-1a}`; pbtc 03:04 `FSP #isoeGVA #dePrio fail interrupt - {FSP.2-1a}` unchanged; aeth 03:05
+  `FSP #tSP-4 pass interrupt - {FSP.2-3}` gone (one plain FSP row = HC4 row 297); pbtc 03:02 `{vGVA.atSP-2a}` -> `{vGVA.atSP-2b}`.
+- `062_update_sst_sept78_d3_vgva_atsp1.sql` (window 7-8 Sep): DELETE 58 / INSERT 57, `sst` 1173 -> 1172. Backup `sst_before_062_20261119.csv`
+  (md5 1DA0E5A21A302F14B7C5087784BACB27 = after 061); dry-run ROLLBACK (total 1172); apply COMMIT (standing approval). Verified: after md5
+  5FE8349581E9441061D4E55324393F07, Sept C = VM 902 / 902 and 7-8 Sep 57 / 57 (0 differences), audit 0 Sept deviations (179 = May 2025
+  baseline), `/sst/grouped` 7 / 8 Sep 200 (8 Sep shows `{vGVA.atSP-1}` and pbtc `fail interrupt - {FSP.2-1a}`, no `{FSP.2-3}`).
+
+## 2026-11-19: migration 061, eGVA Set Prio share (D1 / D2) + 7-8 Sep HC4 insert hardcode (APPLIED)
+- User: "yes kerjakan D1 dan D2 dulu sesuai Lucid" and "update 7-8 dengan SST dari HC4, yaitu AD-AI, dari baris 240" (aeth 03:04 HC row:
+  "Hardcode di C"). System C cc06eef: AMB-125 (CzRxN42jyYBi take-Share, XHG~oU4dpIWX CSP Share) and AMB-126 (`insert` scope, 3 rows in
+  `data_source/gsheet_packages_mvp/set_story_hardcodes.csv`, column `hc_aq`). Month 904 -> 903: D1 / D2 change 6 rows (3-4 Sep peth 4 Sep
+  02:55 / 05:03 dePrio moves to the cMCE; `pass RT - {RT Scan}` gone on peth 16 Sep 04:46, fxeth 22 Sep 08:58, fxbtc / abtc 27 Sep 01:31);
+  7-8 Sep HC4: aeth 8 Sep 03:04 Blue vGVA `#tSP-4` + `{FSP.2-1a}` on pbtc (`#isoeGVA #dePrio`), aeth 03:05 FSP, 03:22 cMCE, 08:02
+  `1SP cMCE #Set=3`; pbtc 03:05 {FSP.2-3} and pbtc FrA / landing / regSVA 03:07-03:36 gone (AMB-119/120), pbtc 16:29 `#Set=4`.
+- `061_update_sst_sept_egva_share_hc4_insert.sql`: DELETE 904 / INSERT 903, `sst` 1174 -> 1173. Backup `sst_before_061_20261119.csv` (md5
+  40EEF7D1B86FBFB1FFED29D16C213CE8 = after 060); dry-run ROLLBACK (window 903, total 1173); apply COMMIT (standing approval).
+  Verified: after md5 1DA0E5A21A302F14B7C5087784BACB27, Sept C = VM 903 / 903 (0 differences), audit 0 Sept deviations (179 = May 2025
+  baseline), `/sst/grouped` 200 (8 Sep shows aeth 03:04 / {FSP.2-1a}).
+
+## 2026-11-22: migration 071 - 7-8 Sep HC5 (APPLIED, standing approval 2026-11-12 + "reload VM selalu")
+- Inputs: canonical B A `763422a` (aeth only changed: engine-fed AQ 0 at 7 Sep 21:55 / 22:20, 8 Sep 00:02; aeth xPip moved to 03:05 by `single_story_time_hardcodes.csv`), set_story_hardcodes without the 7 HC4 aeth rows, peth 2-postMCE hc_time 05:05; B `3fc2ae0` (month fixture rebuilt), C `2286c76` (golden g4 re-derived, no engine change). Gates: A 2809 / 121, B 864 / 2663, C 4038 / 54 / 13 xfailed; GATE A identical; 6 CSVs identical.
+- Backup `new_main_crypto/data_source/sst_server_backups/sst_before_071_20261122.csv` (1153 rows, md5 586fddfb8bd152ce3259ddacbf858413). Dry-run: window 54, total 1155, ROLLBACK. Apply: DELETE 52, INSERT 0 54, COMMIT. Verify: `gen_sst_from_c.py compare` 0 differences; audit_sst_standard on the 885 Sept rows 0 deviations; rows outside the window unchanged (1101); API `/api/v1/sst/grouped` 7 and 8 Sep = 200.
+- Rows out (VM before): aeth 21:55 / 22:20 / 00:02 preAQ, aeth 03:04 Blue vGVA xPip `#tSP-4`, aeth 03:05 FSP, aeth 03:22 `cMCE #dePrio`, pbtc 03:04 FSP `#isoeGVA #dePrio`, pbtc 04:48 `cMCE`, peth 03:05 `2-postMCE`. Rows in: aeth 01:03 `ShadowBlue VA1 #Set=1`, aeth 03:05 `RT Blue VA2 normal xPip #Set=1` (`fail RT - {RT Scan}`), aeth 03:22 `cMCE`, pbtc FrA1-nMR AO 03:07 / FrA1 AC + FrA2 AO 03:31 / FrA2 AC + nMRE-Landing + regSVA 03:36, pbtc 04:48 `cMCE #dePrio`, peth 05:05 `2-postMCE #Set=1`.
+- Rollback: re-apply the 070-era window rows from the backup CSV (same generator, `replace` mode with the backup window rows), not a blind restore.
+
+## 2026-11-23: migration 072 - 7-8 Sep {FSP.2-1} narrow btSP-exempt interrupt (APPLIED, standing approval 2026-11-12)
+- Inputs: C `1b10fcb` (AMB-143, DECISIONS, golden g4: G4-41 divergence resolved, golden report 880 rows), canonical B unchanged. Gates: C 4063 passed / 54 skipped / 12 xfailed with AQSET_B_DIR, ruff / format / mypy 0; month 885 -> 880 rows, only the 7-8 Sep window changes (rows outside identical).
+- Backup `sst_before_072_20261123.csv` (1155 rows, md5 630be79e6ad8b6fde01659dad1ab3376). Dry-run: window 49, total 1150, ROLLBACK. Apply: DELETE 54, INSERT 0 49, COMMIT. Verify: `gen_sst_from_c.py compare` 0 differences; audit_sst_standard on 880 Sept rows 0 deviations; rows outside the window unchanged; API `/api/v1/sst/grouped` 7 and 8 Sep = 200.
+- Rows out: pbtc 03:07 FrA1-nMR AO, 03:31 FrA1-nMR AC / FrA2-nMR AO, 03:36 FrA2-nMR AC / nMRE-Landing / regSVA, 04:48 `cMCE #dePrio`; in: pbtc 03:05 `FSP` `#isoeGVA #dePrio` (`fail interrupt - {FSP.2-1}`), 04:48 `cMCE` (status None). Rollback: re-apply the window rows of the backup CSV with the generator (`replace`), not a blind restore.
+
+
+### Migrations 076 + 077 (2026-11-26)
+- 076 (21-22 Sep, replace 44 -> 42, sst 1161 -> 1159): fxeth / aeth 22 Sep 08:58 `P-offPost AQH xPip` with
+  `valid void - {VoidRTQattempt.PoffPost-2}`, `pass Gate - {p-offPost.RTQ-2}`; the two `Inversion-P-offPre` rows are gone (valid void, no IQ scan).
+- 077 (27-28 Sep, update 1 cell): abtc 28 Sep 16:40 adds `pass Gate - {p-offPost.RTQ-3}` after `valid void - {VoidRTQattempt.PoffPost-3b}`
+  (C rule: a p-offPost gate void is shown in tandem with its gate, Lucid OuXLV9PvHB6X).
+- First 077 was built from the pre-076 backup and its count guard refused (no change); rebuilt from `sst_before_077_20261126.csv`.
+  Lesson: build each migration from a backup taken after the previous apply.
+- Verify: compare Aug 31 17:00 .. Sep 30 17:00 C 889 = VM 889, 0 differences; audit_sst_standard 0 Sept deviations (179 old May lines, unchanged).
+- Next migration: 078.

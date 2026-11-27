@@ -6,7 +6,7 @@
 ## Context
 
 The reference backend owns its schema: goose migrations per module, `Migrate()` on boot or a one-shot migrate job, and a
-"delete, do not patch / `docker compose down -v`" culture. In OASUS, `forex.sst` is written only by reviewed, guarded SQL
+"delete, do not patch / `docker compose down -v`" culture. In OASUS, table `sst` in database `forex` (schema `public`) is written only by reviewed, guarded SQL
 migrations in `new_main_dashboard/backend/migrations/` that the user applies after a backup and a dry-run (R16, R7).
 The `*_result` tables belong to the VM container `crypto_live`. The pipeline CSVs belong to repo A.
 

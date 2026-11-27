@@ -52,7 +52,7 @@ database name contains `test`; the guard refuses any other name.
 ```bash
 make contract-lint      # Redocly (pinned in Makefile)
 make contract-types     # regenerate web/src/types/generated, fails on diff
-make fixtures-verify    # RESULT PASS expected (Sept 2026 sst total 891)
+make fixtures-verify    # RESULT PASS expected (counts equal the INDEX.json snapshot)
 ```
 
 Re-capturing fixtures (read-only GETs against a live FastAPI) is a deliberate step:

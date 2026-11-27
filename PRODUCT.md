@@ -28,7 +28,7 @@ Dropped: Trading Diagrams stub, dead WebSocket feeds, the unused "Log Out" butto
 1. **Validate a loaded day.** Set Story -> trading-day picker "8-9 Sep · 2026-09-09 · 55 rows" -> scan the six charts
    -> filter status class `#dePrio` -> copy a row reference (`fxeth · 8-9 Sep · 2026-09-09 02:55 UTC`) into the notes.
 2. **Confirm nothing is hidden.** For any day, the rows rendered per chart equal the API `count`; the e2e suite proves
-   it for every Sept 2026 day (sum 891).
+   it for every Sept 2026 day (sum = `snapshot.sstSeptTotal` in `contracts/fixtures/v1/INDEX.json`).
 3. **Check a pipeline range.** Pipeline -> chart tab `pbtc` -> range 1-30 Sep -> sort `AQnum` numerically -> export CSV.
 
 ## Principles

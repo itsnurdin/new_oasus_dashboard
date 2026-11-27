@@ -4,7 +4,7 @@ Operator runbook for shipping a tagged version of `oasus-v2` to the VM. Claude p
 the VM (R16). Detail: [docs/runbooks/deploy-vm.md](docs/runbooks/deploy-vm.md). Rollback:
 [deploy/ROLLBACK.md](deploy/ROLLBACK.md).
 
-This stack owns no data. A redeploy never touches `forex.sst`, the `*_result` tables or the pipeline CSVs. Never run
+This stack owns no data. A redeploy never touches table `sst`, the `*_result` tables or the pipeline CSVs. Never run
 `docker compose down -v` or a prune on the VM (R7).
 
 ## Before
