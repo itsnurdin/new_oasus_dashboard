@@ -2,9 +2,9 @@
 
 import { ChevronsDownUpIcon, ChevronsUpDownIcon, DownloadIcon } from 'lucide-react';
 import { DataTableSearchInput } from '@/components/data-table/search-input';
+import { Segmented } from '@/components/segmented/segmented';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { Segmented } from '../../set-story/_components/segmented';
 import type { KindFilter, SortDir } from '../_lib/tsp-view';
 
 /**

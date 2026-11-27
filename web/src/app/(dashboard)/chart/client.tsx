@@ -100,6 +100,12 @@ export function ChartClient() {
 		return sortMarkers([...sstMarkersOf(chart, records), ...pipeMarkersOf(chart, data.rows)]);
 	}, [range, pipeline.data, sst.charts, sst.isPending, chart]);
 
+	const greyTint = useViewSettings((state) => state.greyNotInPrezone);
+	const canvasMarkers = useMemo(
+		() => markers?.map((marker) => ({ ...marker, grey: marker.grey && greyTint })) ?? null,
+		[markers, greyTint],
+	);
+
 	const outsideSix = useMemo(
 		() =>
 			sst.charts
@@ -178,7 +184,7 @@ export function ChartClient() {
 						<ChartCanvas
 							chart={chart}
 							candles={NO_CANDLES}
-							markers={markers}
+							markers={canvasMarkers ?? markers}
 							timeframe={TF_MINUTES[tfParam]}
 							indicators={indicators}
 							tool={tool}

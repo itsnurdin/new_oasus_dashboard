@@ -1,0 +1,28 @@
+import { SettingCard } from './setting-card';
+
+/** The written time basis (D19). Plain text, no control. */
+export function BasisCard() {
+	return (
+		<SettingCard title="Time basis">
+			<ul className="flex list-disc flex-col gap-1.5 py-2 pl-4 text-xs text-muted-foreground">
+				<li>
+					Every sst and pipeline clock value is shown as stored and labelled ET (New York
+					time). Nothing is converted.
+				</li>
+				<li>
+					A trading day starts at 17:00 ET and ends at 16:59 ET the next day, unless a
+					Magnetic Cycle (MC) is still running (no cMCE yet): an MC keeps all its rows in
+					the day it started until its first MCEND row.
+				</li>
+				<li>
+					Prezone is the clock window 17:00 to 00:59 ET. Postzone is 01:00 to 16:59 ET.
+				</li>
+				<li>
+					A pipeline row in the Prezone window is grey while the chart has not entered
+					Prezone yet, or while its MC is still running. A Postzone row is never grey. A
+					Set Story record is never grey.
+				</li>
+			</ul>
+		</SettingCard>
+	);
+}
