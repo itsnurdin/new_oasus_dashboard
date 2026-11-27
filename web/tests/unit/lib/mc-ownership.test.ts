@@ -1,0 +1,174 @@
+import { describe, expect, it } from 'vitest';
+import { CHART_IDS } from '@/config/charts';
+import { assignMcOwnership, type McRowInput, rowsInRange } from '@/lib/mc-ownership';
+import { hasFixtures, pipelineRows } from './oracle-fixtures';
+
+const read = (row: McRowInput) => row;
+const row = (time: string, mcId: string, mr = '1'): McRowInput => ({ time, mcId, mr });
+
+describe('assignMcOwnership: window day, owner day, MC start and end', () => {
+	it('uses the nominal 17:00 cut for rows without an MC (16:59:59 vs 17:00:00)', () => {
+		const owned = assignMcOwnership(
+			[row('2026-09-01 16:59:59', ''), row('2026-09-01 17:00:00', '')],
+			read,
+		);
+		expect(owned.map((entry) => [entry.windowDay, entry.ownerDay])).toEqual([
+			['2026-09-01', '2026-09-01'],
+			['2026-09-02', '2026-09-02'],
+		]);
+		expect(owned.every((entry) => entry.mcStart === null && entry.mcEnd === null)).toBe(true);
+	});
+
+	it('keeps a running MC in the day it started until its first MCEND', () => {
+		const owned = assignMcOwnership(
+			[
+				row('2026-09-01 15:27:00', 'a'),
+				row('2026-09-01 17:04:00', 'a'),
+				row('2026-09-01 20:11:00', 'a', 'MCEND'),
+				row('2026-09-01 20:11:00', 'a', 'MCEND'),
+				row('2026-09-01 21:00:00', 'b'),
+			],
+			read,
+		);
+		expect(owned.map((entry) => entry.ownerDay)).toEqual([
+			'2026-09-01',
+			'2026-09-01',
+			'2026-09-01',
+			'2026-09-01',
+			'2026-09-02',
+		]);
+		expect(owned[1]).toMatchObject({
+			windowDay: '2026-09-02',
+			mcStart: '2026-09-01 15:27:00',
+			mcEnd: '2026-09-01 20:11:00',
+		});
+	});
+
+	it('an MC without MCEND keeps every later row in its start day', () => {
+		const owned = assignMcOwnership(
+			[row('2026-09-01 16:00:00', 'a'), row('2026-09-03 09:00:00', 'a')],
+			read,
+		);
+		expect(owned.map((entry) => entry.ownerDay)).toEqual(['2026-09-01', '2026-09-01']);
+		expect(owned[1]?.mcEnd).toBeNull();
+	});
+
+	it('after the first MCEND the next rows of the chart follow the window day', () => {
+		const owned = assignMcOwnership(
+			[
+				row('2026-09-01 16:00:00', 'a'),
+				row('2026-09-01 18:00:00', 'a', 'MCEND'),
+				row('2026-09-01 18:05:00', 'c'),
+			],
+			read,
+		);
+		expect(owned[2]).toMatchObject({ windowDay: '2026-09-02', ownerDay: '2026-09-02' });
+	});
+
+	it('sorts by time (stable) and never drops a row', () => {
+		const input = [row('2026-09-01 10:00:00', ''), row('2026-09-01 09:00:00', '')];
+		const owned = assignMcOwnership(input, read);
+		expect(owned).toHaveLength(2);
+		expect(owned.map((entry) => entry.row.time)).toEqual([
+			'2026-09-01 09:00:00',
+			'2026-09-01 10:00:00',
+		]);
+	});
+
+	it('keeps a row with an unparseable time (day null) instead of dropping it', () => {
+		const owned = assignMcOwnership([row('garbage', '')], read);
+		expect(owned).toHaveLength(1);
+		expect(owned[0]).toMatchObject({ windowDay: null, ownerDay: null });
+		expect(rowsInRange(owned, { from: '2026-09-01', to: '2026-09-01' })).toHaveLength(1);
+	});
+});
+
+describe('rowsInRange: each physical row once per range, kind tail or carry', () => {
+	const rows = [
+		row('2026-09-01 16:00:00', 'a'),
+		row('2026-09-01 18:00:00', 'a'),
+		row('2026-09-01 19:00:00', 'a', 'MCEND'),
+		row('2026-09-01 19:30:00', ''),
+	];
+	const owned = assignMcOwnership(rows, read);
+	const kinds = (from: string, to: string) =>
+		rowsInRange(owned, { from, to }).map((entry) => entry.kind);
+
+	it('owner day view tags the rows past 17:00 as tail', () => {
+		expect(kinds('2026-09-01', '2026-09-01')).toEqual(['', 'tail', 'tail']);
+	});
+
+	it('the next day shows those rows as carry, then its own rows', () => {
+		expect(kinds('2026-09-02', '2026-09-02')).toEqual(['carry', 'carry', '']);
+	});
+
+	it('a range holding both days lists every row once, as tail never carry', () => {
+		const result = rowsInRange(owned, { from: '2026-09-01', to: '2026-09-02' });
+		expect(result).toHaveLength(rows.length);
+		expect(new Set(result.map((entry) => entry.owned.index)).size).toBe(rows.length);
+		expect(result.map((entry) => entry.kind)).toEqual(['', 'tail', 'tail', '']);
+	});
+
+	it('a day outside the MC lists nothing', () => {
+		expect(kinds('2026-08-30', '2026-08-31')).toEqual([]);
+	});
+});
+
+describe.skipIf(!hasFixtures)('oracle: Sept 2026 pipeline fixtures', () => {
+	const owned = pipelineRows('peth').map((entry) => entry);
+	const peth = assignMcOwnership(owned, (entry) => ({
+		time: entry.time,
+		mcId: entry.MC_id,
+		mr: entry.MR,
+	}));
+	const view = (from: string, to = from) => rowsInRange(peth, { from, to });
+
+	it('total pipeline rows over six charts = 11,266 (none lost)', () => {
+		const total = CHART_IDS.reduce((sum, chart) => {
+			const rows = assignMcOwnership(pipelineRows(chart), (entry) => ({
+				time: entry.time,
+				mcId: entry.MC_id,
+				mr: entry.MR,
+			}));
+			return sum + rowsInRange(rows, { from: '2026-08-01', to: '2026-10-31' }).length;
+		}, 0);
+		expect(total).toBe(11266);
+	});
+
+	it('MC d95ad096 started 2026-09-01 15:27 and ends (first MCEND) at 20:11', () => {
+		const mc = peth.filter((entry) => entry.row.MC_id === 'd95ad096');
+		expect(mc[0]?.mcStart).toBe('2026-09-01 15:27:00');
+		expect(mc[0]?.mcEnd).toBe('2026-09-01 20:11:00');
+		expect(new Set(mc.map((entry) => entry.ownerDay))).toEqual(new Set(['2026-09-01']));
+	});
+
+	it('peth 2026-09-01: 55 rows, 26 of them tail of d95ad096', () => {
+		const rows = view('2026-09-01');
+		expect(rows).toHaveLength(55);
+		const tail = rows.filter((entry) => entry.kind === 'tail');
+		expect(tail).toHaveLength(26);
+		expect(new Set(tail.map((entry) => entry.owned.row.MC_id))).toEqual(new Set(['d95ad096']));
+	});
+
+	it('peth 2026-09-02: 71 rows, 26 of them carry of d95ad096', () => {
+		const rows = view('2026-09-02');
+		expect(rows).toHaveLength(71);
+		const carry = rows.filter((entry) => entry.kind === 'carry');
+		expect(carry).toHaveLength(26);
+		expect(new Set(carry.map((entry) => entry.owned.row.MC_id))).toEqual(new Set(['d95ad096']));
+	});
+
+	it('peth 2026-09-08: 47 rows, no tail or carry', () => {
+		const rows = view('2026-09-08');
+		expect(rows).toHaveLength(47);
+		expect(rows.every((entry) => entry.kind === '')).toBe(true);
+	});
+
+	it('range 09-01..09-02 lists the 26 MC rows once, as tail, with no carry', () => {
+		const rows = view('2026-09-01', '2026-09-02');
+		expect(rows.filter((entry) => entry.kind === 'carry')).toHaveLength(0);
+		expect(rows.filter((entry) => entry.kind === 'tail')).toHaveLength(26);
+		expect(new Set(rows.map((entry) => entry.owned.index)).size).toBe(rows.length);
+		expect(rows).toHaveLength(55 + 71 - 26);
+	});
+});
