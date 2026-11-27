@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Starts the fixture server and `next dev` together (cross-platform, no shell).
-// Run from web/ (bun run dev:mock). The password gate is switched off for this process only:
-// an empty FRONTEND_OASUS_ACCESS_HASH counts as unset (env.ts: emptyStringAsUndefined).
+// Run from web/ (bun run dev:mock). The password gate is switched off for this process only,
+// through the dev-only opt-out FRONTEND_AUTH_DISABLED=true (decision D6).
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -17,6 +17,7 @@ const env = {
 	MOCK_API_PORT: port,
 	FRONTEND_ENVIRONMENT: 'development',
 	FRONTEND_OASUS_API_URL: `http://127.0.0.1:${port}/api/v1`,
+	FRONTEND_AUTH_DISABLED: 'true',
 	FRONTEND_OASUS_ACCESS_HASH: '',
 	FRONTEND_SESSION_SECRET: '',
 };

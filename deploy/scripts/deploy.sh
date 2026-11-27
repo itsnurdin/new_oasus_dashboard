@@ -24,6 +24,15 @@ cd "$(dirname "$0")/.."
 [ -f .env ] || die "deploy/.env is missing (copy env.example and fill it on the VM)"
 command -v docker >/dev/null || die "docker not found"
 
+# Fail-closed gate pre-check (decision D6). Reads only whether the values exist and how long the secret is; it never
+# prints a value. The web app repeats these rules at start and refuses to run without them.
+env_value() { grep -E "^$1=" .env | tail -n1 | cut -d= -f2- | sed -e "s/^['\"]//" -e "s/['\"]\$//" || true; }
+[ -n "$(env_value FRONTEND_OASUS_ACCESS_HASH)" ] || die "FRONTEND_OASUS_ACCESS_HASH is empty in deploy/.env (bun run hash:password)"
+secret_value="$(env_value FRONTEND_SESSION_SECRET)"
+[ "${#secret_value}" -ge 32 ] || die "FRONTEND_SESSION_SECRET in deploy/.env must have at least 32 characters"
+unset secret_value
+[ "$(env_value FRONTEND_AUTH_DISABLED)" != "true" ] || die "FRONTEND_AUTH_DISABLED=true is for local development only; remove it from deploy/.env"
+
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
 	die "the checkout has local changes; the VM build must come from a clean tag (see docs/deployment/deploy-vm.md)"
 fi

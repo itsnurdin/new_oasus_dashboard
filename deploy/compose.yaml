@@ -1,7 +1,7 @@
 # VM compose project `oasus-v2` (decision D11, runbook docs/deployment/deploy-vm.md). USER-RUN ONLY on the VM (R16).
 #
 # Files:
-#   compose.yaml      web (P4 parallel run on :3001, upstream = old FastAPI over the old stack network)
+#   compose.yaml      web (P4 parallel run on 127.0.0.1:3001 behind a TLS reverse proxy, upstream = old FastAPI over the old stack network)
 #   compose.api.yaml  api overlay (P5: Go API on the internal network, never host-published)
 # Pick them with COMPOSE_FILE in deploy/.env: "compose.yaml" (P4) or "compose.yaml:compose.api.yaml" (P5).
 # The api lives in an overlay, not in a profile, because compose interpolates every service: its `:?` guards would
@@ -19,12 +19,15 @@ services:
     image: oasus-web:${OASUS_RELEASE_TAG:?set OASUS_RELEASE_TAG (deploy.sh sets it from the git tag)}
     restart: unless-stopped
     ports:
-      - "${OASUS_WEB_PORT:?set OASUS_WEB_PORT (3001 during the parallel run, 3000 after cutover)}:3000"
+      # Loopback by default: the target is a TLS reverse proxy on the VM. Set OASUS_WEB_BIND=0.0.0.0 only when the
+      # host firewall restricts the port (decision D6 note, docs/deployment/deploy-vm.md).
+      - "${OASUS_WEB_BIND:-127.0.0.1}:${OASUS_WEB_PORT:?set OASUS_WEB_PORT (3001 during the parallel run, 3000 after cutover)}:3000"
     environment:
       FRONTEND_ENVIRONMENT: production
       FRONTEND_OASUS_API_URL: ${FRONTEND_OASUS_API_URL:?set FRONTEND_OASUS_API_URL (P4 http://dashboard2-backend:8000/api/v1, P5 http://api:8080/api/v1)}
-      FRONTEND_OASUS_ACCESS_HASH: ${FRONTEND_OASUS_ACCESS_HASH:-}
-      FRONTEND_SESSION_SECRET: ${FRONTEND_SESSION_SECRET:-}
+      # Fail-closed gate (D6): the app refuses to start without both, so compose refuses first.
+      FRONTEND_OASUS_ACCESS_HASH: ${FRONTEND_OASUS_ACCESS_HASH:?set FRONTEND_OASUS_ACCESS_HASH (bun run hash:password)}
+      FRONTEND_SESSION_SECRET: ${FRONTEND_SESSION_SECRET:?set FRONTEND_SESSION_SECRET (at least 32 characters)}
       FRONTEND_UPSTREAM_TIMEOUT_MS: ${FRONTEND_UPSTREAM_TIMEOUT_MS:-30000}
     # Healthcheck comes from the image (HEALTHCHECK on /api/health).
     read_only: true
