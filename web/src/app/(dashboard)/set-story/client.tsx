@@ -7,6 +7,7 @@ import { ProblemErrorState } from '@/components/error-state/problem-error-state'
 import { PageHead } from '@/components/layout/page-head';
 import { PageShell } from '@/components/page-header';
 import { LegendChips } from '@/components/pair-filter/legend-chips';
+import { WindowedList } from '@/components/windowed-list';
 import { useActiveRange } from '@/hooks/use-active-range';
 import { useIsHydrated } from '@/hooks/use-is-hydrated';
 import { daysInRange, rangeLabel } from '@/lib/trading-range';
@@ -19,6 +20,9 @@ import { ChartCardsSkeleton } from './_components/states';
 import { SstToolbar } from './_components/toolbar';
 import { ZoneTabs } from './_components/zone-tabs';
 import { setStorySearchParams, setStoryUrlOptions } from './search-params';
+
+/** First guess of one day block in px; the real height is measured when the block mounts. */
+const DAY_BLOCK_ESTIMATE = 1600;
 
 /**
  * Crypto Set Story: the trading-day range of the page head (clock values labelled ET), one block
@@ -111,10 +115,14 @@ export function SetStoryClient() {
 			) : !range || !zone ? (
 				<ChartCardsSkeleton />
 			) : (
-				<div className="flex flex-col gap-8">
-					{days.map((day) => (
+				<WindowedList
+					items={days}
+					getKey={(day) => day}
+					estimateSize={DAY_BLOCK_ESTIMATE}
+					noun={days.length === 1 ? 'trading day' : 'trading days'}
+					itemClassName="pb-8"
+					renderItem={(day) => (
 						<SetStoryDay
-							key={day}
 							day={day}
 							zone={zone}
 							showHeading={days.length > 1}
@@ -125,8 +133,8 @@ export function SetStoryClient() {
 							bulk={bulk}
 							onClearFilters={clearFilters}
 						/>
-					))}
-				</div>
+					)}
+				/>
 			)}
 		</PageShell>
 	);
