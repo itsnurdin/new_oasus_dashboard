@@ -1,9 +1,11 @@
 'use client';
 
+import { useCallback } from 'react';
 import { PAIR_STRIPE_CLASS, PAIR_TINT_CLASS } from '@/components/pair-filter/pair-style';
 import { type RowAttributes, type VirtualColumn, VirtualTable } from '@/components/virtual-table';
 import type { ChartMarker } from '@/lib/chart-view/markers';
 import { cn } from '@/lib/utils';
+import { useViewSettings } from '@/stores/view-settings';
 import { stampOf } from '../_lib/chart-markers';
 
 /**
@@ -48,7 +50,7 @@ const COLUMNS: readonly VirtualColumn<ChartMarker>[] = [
 	},
 ];
 
-function rowProps(row: ChartMarker): RowAttributes {
+function markerRowProps(row: ChartMarker, greyTint: boolean): RowAttributes {
 	return {
 		'data-slot': 'marker-row',
 		'data-kind': row.kind,
@@ -58,7 +60,7 @@ function rowProps(row: ChartMarker): RowAttributes {
 		className: cn(
 			'border-l-[3px]',
 			PAIR_STRIPE_CLASS[row.chart],
-			row.grey ? 'bg-not-in-prezone/10' : PAIR_TINT_CLASS[row.chart],
+			row.grey && greyTint ? 'bg-not-in-prezone/10' : PAIR_TINT_CLASS[row.chart],
 		),
 	};
 }
@@ -72,6 +74,8 @@ export function MarkerTable({
 	rowHeight: number;
 	label: string;
 }) {
+	const greyTint = useViewSettings((state) => state.greyNotInPrezone);
+	const rowProps = useCallback((row: ChartMarker) => markerRowProps(row, greyTint), [greyTint]);
 	return (
 		<VirtualTable
 			columns={COLUMNS}

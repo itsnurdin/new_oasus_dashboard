@@ -1,11 +1,12 @@
 'use client';
 
 import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { PAIR_STRIPE_CLASS, PAIR_TINT_CLASS } from '@/components/pair-filter/pair-style';
 import { type RowAttributes, type VirtualColumn, VirtualTable } from '@/components/virtual-table';
 import { chartById } from '@/config/charts';
 import { cn } from '@/lib/utils';
+import { useViewSettings } from '@/stores/view-settings';
 import { PairChip } from '../../set-story/_components/pair-chip';
 import type { TspItem, TspRow } from '../_lib/tsp-view';
 
@@ -38,16 +39,16 @@ function tagOf(row: TspRow): string {
 	return [row.kind, row.grey ? 'not in Prezone yet' : ''].filter(Boolean).join(' · ');
 }
 
-function rowClass(row: TspRow): string {
+function rowClass(row: TspRow, greyTint: boolean): string {
 	const stripe = PAIR_STRIPE_CLASS[row.chart];
 	return cn(
 		'border-l-[3px]',
 		stripe,
-		row.grey ? 'bg-not-in-prezone/10' : PAIR_TINT_CLASS[row.chart],
+		row.grey && greyTint ? 'bg-not-in-prezone/10' : PAIR_TINT_CLASS[row.chart],
 	);
 }
 
-function itemRowProps(item: TspItem): RowAttributes {
+function itemRowProps(item: TspItem, greyTint: boolean): RowAttributes {
 	if (item.type === 'sep') return { 'data-slot': 'tsp-date-sep', 'data-date': item.date };
 	if (item.type === 'group')
 		return {
@@ -64,7 +65,7 @@ function itemRowProps(item: TspItem): RowAttributes {
 		'data-chart': row.chart,
 		'data-kind': row.kind || 'own',
 		'data-grey': row.grey ? 'true' : undefined,
-		className: rowClass(row),
+		className: rowClass(row, greyTint),
 	};
 }
 
@@ -160,6 +161,8 @@ export function TspTable({
 	onToggleGroup: (key: string) => void;
 	empty: React.ReactNode;
 }) {
+	const greyTint = useViewSettings((state) => state.greyNotInPrezone);
+	const rowProps = useCallback((item: TspItem) => itemRowProps(item, greyTint), [greyTint]);
 	const tableColumns = useMemo(
 		() => columnsOf(columns.filter((column) => !KNOWN.has(column))),
 		[columns],
@@ -173,7 +176,7 @@ export function TspTable({
 				rows={items}
 				getRowKey={(item) => item.key}
 				rowHeight={rowHeight}
-				rowProps={itemRowProps}
+				rowProps={rowProps}
 				empty={empty}
 				fullRow={(item) => {
 					if (item.type === 'sep')

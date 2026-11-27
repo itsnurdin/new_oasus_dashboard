@@ -1,4 +1,7 @@
+'use client';
+
 import { cn } from '@/lib/utils';
+import { useViewSettings } from '@/stores/view-settings';
 import type { PipelineRow } from '@/types/pipeline';
 import { type McGroup, mcGroupTitle } from '../_lib/pipeline-view';
 
@@ -18,6 +21,7 @@ function McTable({
 	columns: readonly string[];
 	chart: string;
 }) {
+	const greyTint = useViewSettings((state) => state.greyNotInPrezone);
 	return (
 		<section
 			aria-label={`${mcGroupTitle(group)} rows of ${chart}, scrollable`}
@@ -53,7 +57,7 @@ function McTable({
 							aria-label={entry.ref}
 							className={cn(
 								'border-t border-border/40 align-top',
-								entry.grey && 'bg-not-in-prezone/10',
+								entry.grey && greyTint && 'bg-not-in-prezone/10',
 							)}
 						>
 							<td className="px-3 py-1.5 pl-4 font-mono whitespace-nowrap">

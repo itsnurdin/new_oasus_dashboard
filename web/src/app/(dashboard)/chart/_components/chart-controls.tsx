@@ -2,8 +2,8 @@
 
 import { MinusIcon, MousePointer2Icon, Trash2Icon, TrendingUpIcon } from 'lucide-react';
 import type { ChartIndicators, ChartTool } from '@/components/chart-canvas/chart-canvas';
+import { Segmented } from '@/components/segmented/segmented';
 import { cn } from '@/lib/utils';
-import { Segmented } from '../../set-story/_components/segmented';
 import { CHART_TIMEFRAMES, type ChartTimeframeParam } from '../search-params';
 
 const TF_OPTIONS = CHART_TIMEFRAMES.map((value) => ({ value, label: value }));

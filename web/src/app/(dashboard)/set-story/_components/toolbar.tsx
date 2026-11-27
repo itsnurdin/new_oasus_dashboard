@@ -2,11 +2,11 @@
 
 import { ChevronsDownUpIcon, ChevronsUpDownIcon } from 'lucide-react';
 import { DataTableSearchInput } from '@/components/data-table/search-input';
+import { Segmented } from '@/components/segmented/segmented';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { ZoneFilter } from '../_lib/filters';
 import type { SortDir, ViewLayout, ViewMode } from '../_lib/view-model';
-import { Segmented } from './segmented';
 
 /**
  * Toolbar split by role. Row 1 = data filters (zone pills, With status, search). Row 2 = view

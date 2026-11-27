@@ -5,6 +5,7 @@ import { DeskHydrator } from '@/components/layout/desk/desk-hydrator';
 import { DeskPanel } from '@/components/layout/desk/desk-panel';
 import type { NavFeatures } from '@/components/layout/nav-config';
 import { TopBar } from '@/components/layout/top-bar';
+import { ViewSettingsHydrator } from '@/components/layout/view-settings-hydrator';
 import { cn } from '@/lib/utils';
 import { useDeskStore } from '@/stores/desk';
 
@@ -28,6 +29,7 @@ export function AppShell({
 	return (
 		<div className="flex min-h-svh flex-col bg-background">
 			<DeskHydrator />
+			<ViewSettingsHydrator />
 			<TopBar features={features} appName={appName} showAccount={showAccount} />
 			<div
 				className={cn(
