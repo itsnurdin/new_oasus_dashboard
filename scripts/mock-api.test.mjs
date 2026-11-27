@@ -70,6 +70,32 @@ describe('mock server', () => {
 		assert.equal(res.headers.get('allow'), 'GET');
 	});
 
+	it('derives /pipeline/all for any date range from the Sept pair fixtures (labelled degraded)', async () => {
+		const res = await fetch(`${base}/api/v1/pipeline/all?date_from=2026-09-02&date_to=2026-09-02&limit=5000`);
+		assert.equal(res.status, 200);
+		assert.equal(res.headers.get('x-mock-degraded'), 'pipeline-all-derived-from-pair-fixtures');
+		const body = await res.json();
+		assert.deepEqual(body.pairs, ['aeth', 'abtc', 'peth', 'pbtc', 'fxeth', 'fxbtc']);
+		assert.equal(body.date_from, '2026-09-02');
+		assert.equal(body.date_to, '2026-09-02');
+		assert.ok(body.data.peth.length > 0);
+		assert.ok(body.data.peth.every((r) => r.time.startsWith('2026-09-02')));
+		const count = Object.values(body.data).reduce((n, rows) => n + rows.length, 0);
+		assert.equal(body.total, count);
+	});
+	it('keeps the exact pipeline fixture when one exists and applies limit per chart otherwise', async () => {
+		const exact = await (await fetch(`${base}/api/v1/pipeline/all?date_from=2026-09-01&date_to=2026-09-30&limit=5`)).json();
+		assert.equal(exact.data.peth.length, 5);
+		const limited = await (await fetch(`${base}/api/v1/pipeline/all?date_from=2026-09-01&date_to=2026-09-30&limit=7`)).json();
+		assert.ok(Object.values(limited.data).every((rows) => rows.length === 7));
+	});
+	it('returns empty lists, not an error, for a range outside the fixtures', async () => {
+		const res = await fetch(`${base}/api/v1/pipeline/all?date_from=2026-10-05&date_to=2026-10-06&limit=5000`);
+		assert.equal(res.status, 200);
+		const body = await res.json();
+		assert.equal(body.total, 0);
+		assert.ok(Object.values(body.data).every((rows) => rows.length === 0));
+	});
 	it('logs one line per request', () => {
 		assert.ok(logs.length >= 5);
 		assert.ok(logs.some((l) => l.includes('404')));
