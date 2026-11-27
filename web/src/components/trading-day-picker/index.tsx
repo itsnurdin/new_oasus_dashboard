@@ -72,7 +72,7 @@ export function TradingDayPicker({
 					/>
 					<CommandList>
 						<CommandEmpty>No trading day matches.</CommandEmpty>
-						<CommandGroup heading="Trading days (UTC 17:00 to 17:00)">
+						<CommandGroup heading="Trading days (ET 17:00 to 17:00)">
 							{options.map((option) => (
 								<CommandItem
 									key={option.day}

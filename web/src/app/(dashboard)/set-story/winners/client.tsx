@@ -27,7 +27,7 @@ function WinnerCard({ winner, dayLabel }: { winner: SstWinner; dayLabel: string 
 	return (
 		<BaseCard
 			title={<ChartBadge chart={chart} pair={winner.pair} />}
-			description={`${chart?.id ?? winner.pair} · ${dayLabel} · ${winner.date} ${winner.timestamp} UTC`}
+			description={`${chart?.id ?? winner.pair} · ${dayLabel} · ${winner.date} ${winner.timestamp} ET`}
 			headerRight={<StatusBadge status={winner.status} />}
 		>
 			<div className="flex flex-col gap-3 p-4 text-xs">
