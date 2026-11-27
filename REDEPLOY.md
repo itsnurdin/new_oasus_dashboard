@@ -1,7 +1,7 @@
 # Redeploy (VM, user-run)
 
 Operator runbook for shipping a tagged version of `oasus-v2` to the VM. Claude prepares; the user runs every step on
-the VM (R16). Detail: [docs/runbooks/deploy-vm.md](docs/runbooks/deploy-vm.md). Rollback:
+the VM (R16). Detail: [docs/deployment/deploy-vm.md](docs/deployment/deploy-vm.md). Rollback:
 [deploy/ROLLBACK.md](deploy/ROLLBACK.md).
 
 This stack owns no data. A redeploy never touches table `sst`, the `*_result` tables or the pipeline CSVs. Never run

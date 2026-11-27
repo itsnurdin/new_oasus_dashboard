@@ -33,7 +33,7 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
     the VM build needs outbound HTTPS);
   - ARCHITECTURE has a "not adopted from the reference" table;
   - hub `NEW-PC-SETUP` lists bun and Playwright.
-- Next session: hub `docs/workspace/prompt/PROMPT-NEW-DASHBOARD-DEPLOY-PC.md` (S0 baseline, then S1 P1 close-out).
+- Next session: [prompt/PROMPT-NEW-DASHBOARD-DEPLOY-PC.md](prompt/PROMPT-NEW-DASHBOARD-DEPLOY-PC.md) (S0 baseline, then S1 P1 close-out). All planning and deployment docs: [deployment/](deployment/README.md).
 
 ### 2026-11-27: P0 closed (registry, VM facts, snapshot fixtures, decisions)
 

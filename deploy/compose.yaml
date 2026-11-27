@@ -1,4 +1,4 @@
-# VM compose project `oasus-v2` (decision D11, runbook docs/runbooks/deploy-vm.md). USER-RUN ONLY on the VM (R16).
+# VM compose project `oasus-v2` (decision D11, runbook docs/deployment/deploy-vm.md). USER-RUN ONLY on the VM (R16).
 #
 # Files:
 #   compose.yaml      web (P4 parallel run on :3001, upstream = old FastAPI over the old stack network)

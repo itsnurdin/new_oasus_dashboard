@@ -8,13 +8,13 @@ This file holds the plan and the current-state facts. It does not hold rules or 
 
 | Need | Single source |
 |---|---|
-| Decisions D1-D18 and their status | [DECISIONS.md](DECISIONS.md) (this file only links them) |
-| Live phase status and dated log | [PROGRESS.md](PROGRESS.md) |
+| Decisions D1-D18 and their status | [DECISIONS.md](../DECISIONS.md) (this file only links them) |
+| Live phase status and dated log | [PROGRESS.md](../PROGRESS.md) |
 | Bug register B1-B14, risk register R1-R14, `DASH-INC-001` | [RISKS-AND-BUGS.md](RISKS-AND-BUGS.md) |
-| Target architecture (layers, request flow, topology) | [../ARCHITECTURE.md](../ARCHITECTURE.md) |
-| Tokens and component rules | [../DESIGN.md](../DESIGN.md), [adr/0005-design-tokens-ciora.md](adr/0005-design-tokens-ciora.md) |
-| VM facts of 2026-11-27 | [reports/2026-11-27-p0-vm-facts.md](reports/2026-11-27-p0-vm-facts.md) |
-| Run / deploy / parity procedures | [runbooks/](runbooks/) |
+| Target architecture (layers, request flow, topology) | [../ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| Tokens and component rules | [../DESIGN.md](../../DESIGN.md), [adr/0005-design-tokens-ciora.md](../adr/0005-design-tokens-ciora.md) |
+| VM facts of 2026-11-27 | [reports/2026-11-27-p0-vm-facts.md](../reports/2026-11-27-p0-vm-facts.md) |
+| Run / deploy / parity procedures | [runbooks/](../runbooks/) |
 
 Paths are relative to the workspace root or to the named repo (R17). The VM address is `<VM host>` (the hub file
 `docs/workspace/SERVER-AND-ACCESS.md` owns it). A claim not proven is marked UNVERIFIED.
@@ -30,7 +30,7 @@ the VM runs, the main page hides data, and the VM exposes its database and API t
 
 **Target:** the reference stack (Next.js 16 / React 19 / TS / Tailwind 4 / shadcn base-nova / TanStack / BFF `/api`
 proxy) in front of a Go modular-monolith API (gin, RFC 9457 problem+json, read-only), styled with the ciora.id tokens.
-Layers and flow: [ARCHITECTURE.md](../ARCHITECTURE.md).
+Layers and flow: [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 **Strategy (D2, ADR 0002): strangler.** Frontend first on the existing FastAPI, then the Go API behind a frozen
 contract. Reasons that still hold:
@@ -74,7 +74,7 @@ the new API keeps byte-compatible in v1:
 
 - Containers were built 2026-11-21 from a VM folder that is not a git checkout. Five files differ from the repo
   (`pipeline.py`, `sst.py`, `config.py`, `docker-compose.yml`, `PipelineDataPage.jsx`). Detail and the verdict "repo is
-  a superset of the VM build" are in the [P0 VM facts report](reports/2026-11-27-p0-vm-facts.md).
+  a superset of the VM build" are in the [P0 VM facts report](../reports/2026-11-27-p0-vm-facts.md).
 - Counts move with each `sst` load: use `INDEX.json.snapshot` in `contracts/fixtures/v1/` as the reference, never a
   number copied into a doc (`sst` 1161 rows and Sept 891 on 2026-11-26; 1159 and 889 after the 2026-11-27 loads).
 - Pipeline Sept total 11,266 (pbtc 1923; the repo docs said 11,265; cause UNVERIFIED). The VM serves 12 columns.
@@ -141,16 +141,16 @@ Error model change: the old API answers HTTP 200 `success:false` and leaks `str(
 deadline). Interim, the BFF mappers turn `success:false` into a thrown `ProblemError`.
 
 Not carried over: the local CSV viewer workflow (`docker-compose.local.yml`, DB-less Pipeline Data) is covered by the
-mock API of D18 (`scripts/mock-api.mjs`); see [runbooks/local-dev.md](runbooks/local-dev.md).
+mock API of D18 (`scripts/mock-api.mjs`); see [runbooks/local-dev.md](../runbooks/local-dev.md).
 
-The do-not-port list of dead old files is in [../ARCHITECTURE.md](../ARCHITECTURE.md) section 10.
+The do-not-port list of dead old files is in [../ARCHITECTURE.md](../../ARCHITECTURE.md) section 10.
 
 ---
 
 ## 4. Target architecture (summary)
 
-Do not duplicate: [ARCHITECTURE.md](../ARCHITECTURE.md) holds the layers (web table, API L0-L5), request flow, topology
-and observability; [adr/](adr/) holds the reasons. In one paragraph:
+Do not duplicate: [ARCHITECTURE.md](../../ARCHITECTURE.md) holds the layers (web table, API L0-L5), request flow, topology
+and observability; [adr/](../adr/) holds the reasons. In one paragraph:
 
 One repo `new_oasus_dashboard` (D3, ADR 0001): `web/` (Next.js, BFF same-origin, ADR 0003), `api/` (Go, read-only, owns
 no table, ADR 0004), `contracts/` (hand-written OpenAPI 3.1 plus golden fixtures, SSOT between the tiers), `deploy/`
@@ -163,7 +163,7 @@ Contract-first rule: `contracts/openapi.yaml` describes the v1 paths exactly as 
 `contracts/fixtures/v1/` are golden responses captured read-only from the live FastAPI. The Go API must reproduce 200
 bodies byte-for-byte after key-order normalisation.
 
-Design: the ciora.id tokens of ADR 0005 / [DESIGN.md](../DESIGN.md) (D1). The first draft's candidate token set was
+Design: the ciora.id tokens of ADR 0005 / [DESIGN.md](../../DESIGN.md) (D1). The first draft's candidate token set was
 replaced; do not use it.
 
 ---
@@ -171,7 +171,7 @@ replaced; do not use it.
 ## 5. Phased roadmap
 
 Effort: S up to 3 days, M 1-2 weeks, L 3 weeks or more (one developer with Claude). Live status is in
-[PROGRESS.md](PROGRESS.md); this table is the plan.
+[PROGRESS.md](../PROGRESS.md); this table is the plan.
 
 | Phase | Status (2026-11-27) |
 |---|---|
@@ -253,7 +253,7 @@ Effort: S up to 3 days, M 1-2 weeks, L 3 weeks or more (one developer with Claud
 ## 6. Tooling: adopt and drop
 
 Versions are pinned in `web/package.json` and `api/go.mod`; those files are the record, not this document. What was
-adopted and what was deliberately not is in [ARCHITECTURE.md](../ARCHITECTURE.md) section 9 ("Not adopted from the reference (and why)").
+adopted and what was deliberately not is in [ARCHITECTURE.md](../../ARCHITECTURE.md) section 9 ("Not adopted from the reference (and why)").
 
 Two corrections from the fact-check worth keeping: the reference mixes two bun versions (Dockerfile versus CI) and two
 golangci-lint versions (Makefile versus CI), so pin each tool in exactly one place; and the reference's CI is GitLab and
@@ -265,7 +265,7 @@ its deploy is Kubernetes, so the GitHub Actions workflows here are a port.
 
 1. **Parallel run.** Old stack stays on `:3000` and `:8000`; the new `web` runs on `:3001` (P4). Later the Go API sits
    behind the same `web` (P5). Nothing in the old stack changes until P6.
-2. **Data parity (three levels, procedure in [runbooks/parity-check.md](runbooks/parity-check.md)).**
+2. **Data parity (three levels, procedure in [parity-check.md](parity-check.md)).**
    - API level: byte diff FastAPI versus Go for every endpoint and every date in `/sst/dates`, plus pipeline Sept per
      chart.
    - UI level: Playwright against the VM URL (read-only) asserts that rendered sub-rows per chart and day equal the API
@@ -304,7 +304,7 @@ its deploy is Kubernetes, so the GitHub Actions workflows here are a port.
 
 ## 9. Open decisions
 
-Status of D1-D18 lives only in [DECISIONS.md](DECISIONS.md). As of 2026-11-27 the PROPOSED ones that gate later phases
+Status of D1-D18 lives only in [DECISIONS.md](../DECISIONS.md). As of 2026-11-27 the PROPOSED ones that gate later phases
 are D4 (package manager), D7 (realtime), D9 (unused endpoints), D12 (migrations home), D14 (Redis) and D15 (pipeline
 columns); D13 (security remediation) is DEFERRED to the last session.
 
