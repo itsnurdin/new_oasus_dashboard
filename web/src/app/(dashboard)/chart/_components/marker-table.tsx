@@ -60,7 +60,7 @@ function markerRowProps(row: ChartMarker, greyTint: boolean): RowAttributes {
 		className: cn(
 			'border-l-[3px]',
 			PAIR_STRIPE_CLASS[row.chart],
-			row.grey && greyTint ? 'bg-not-in-prezone/10' : PAIR_TINT_CLASS[row.chart],
+			row.grey && greyTint ? 'bg-not-in-prezone/6' : PAIR_TINT_CLASS[row.chart],
 		),
 	};
 }

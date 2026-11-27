@@ -56,7 +56,10 @@ export function TopBar({
 			>
 				{appName}
 			</Link>
-			<nav aria-label="Primary" className="min-w-0 flex-1 overflow-x-auto">
+			<nav
+				aria-label="Primary"
+				className="-mx-1.5 -my-1.5 min-w-0 flex-1 overflow-x-auto px-1.5 py-1.5"
+			>
 				<ul className="m-0 flex list-none items-center gap-1 p-0">
 					{primaryNav.map((item) => {
 						const isActive = item === active;

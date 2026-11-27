@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { PAIR_TINT_CLASS } from '@/components/pair-filter/pair-style';
 
 /**
  * WCAG AA contrast floors for the design tokens (adapted from the reference tokens test).
@@ -244,6 +245,43 @@ describe.each(['light', 'dark'] as const)('not-in-prezone grey (%s)', (theme) =>
 			}
 		});
 	}
+});
+
+/** The alpha the app really paints (`bg-pair-x/NN`, `bg-not-in-prezone/NN`), read from the class strings. */
+const tintAlphaOf = (className: string) => Number(className.split('/')[1]) / 100;
+const PAINTED_PAIR_ALPHA = tintAlphaOf(PAIR_TINT_CLASS.peth);
+const PAINTED_GREY_ALPHA = 0.06;
+
+describe.each(['light', 'dark'] as const)('tone pills on tinted rows (%s)', (theme) => {
+	it.each(TONES)(
+		'text-%s pill (/15) on every painted pair and grey row tint clears AA',
+		(tone) => {
+			const toneRgb = colour(theme, tone);
+			const rows = [
+				...PAIRS.map((pair) => ({
+					name: `pair-${pair}`,
+					rgb: colour(theme, `pair-${pair}`),
+					alpha: PAINTED_PAIR_ALPHA,
+				})),
+				{
+					name: 'not-in-prezone',
+					rgb: colour(theme, 'not-in-prezone'),
+					alpha: PAINTED_GREY_ALPHA,
+				},
+			];
+			for (const row of rows) {
+				for (const surface of ['card', 'background'] as const) {
+					const rowBg = composite(row.rgb, row.alpha, colour(theme, surface));
+					const pillBg = composite(toneRgb, PILL_TINT_ALPHA, rowBg);
+					const ratio = contrast(toneRgb, pillBg);
+					expect(
+						ratio,
+						`text-${tone} pill on ${row.name}/${row.alpha * 100} over --${surface} (${theme}) is ${ratio.toFixed(2)}:1`,
+					).toBeGreaterThanOrEqual(AA_FLOOR);
+				}
+			}
+		},
+	);
 });
 
 describe('Tailwind @theme map', () => {

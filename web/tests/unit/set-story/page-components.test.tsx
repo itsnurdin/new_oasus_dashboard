@@ -82,9 +82,9 @@ describe('MergedTable', () => {
 		expect(first.getAttribute('aria-label')).toBe(first.getAttribute('title'));
 		expect(first.getAttribute('data-chart')).toBe('peth');
 		expect(first.getAttribute('data-day')).toBe('2026-09-08');
-		expect(first.className).toContain('bg-pair-peth/10');
+		expect(first.className).toContain('bg-pair-peth/6');
 		expect(first.textContent).toContain('peth');
-		expect(rows[1].className).toContain('bg-pair-fxeth/10');
+		expect(rows[1].className).toContain('bg-pair-fxeth/6');
 		const separators = Array.from(container.querySelectorAll('[data-slot="sst-date-sep"]'));
 		expect(separators.map((sep) => sep.textContent)).toEqual([
 			'Mon 7 Sep 2026 ET',
