@@ -2,17 +2,17 @@ import { type DayZone, formatEtTime, zoneOf } from '@/lib/trading-day';
 import type { SstRecord } from '@/schemas/sst';
 
 /**
- * Groups the records of one chart into one row per UTC minute. Every record becomes one sub-row
+ * Groups the records of one chart into one row per clock minute (ET, D19). Every record becomes one sub-row
  * (nothing merged, nothing dropped): `sum(row.records.length) === records.length` always holds.
  * Input order is kept inside a minute, so pass records already sorted timestamp ASC, id ASC.
  * A record whose timestamp cannot be parsed gets its own row keyed by the raw text.
  */
 export interface MinuteRow {
-	/** `YYYY-MM-DDTHH:MM` in UTC, or `raw:<timestamp>` for an unparseable timestamp. */
+	/** `YYYY-MM-DDTHH:MM` clock value as stored (ET, D19), or `raw:<timestamp>` for an unparseable timestamp. */
 	readonly key: string;
-	/** `HH:MM` UTC, or the raw timestamp text. */
+	/** `HH:MM` ET, or the raw timestamp text. */
 	readonly time: string;
-	/** `YYYY-MM-DD` UTC calendar date of the minute. */
+	/** `YYYY-MM-DD` calendar date of the minute (ET clock). */
 	readonly date: string;
 	readonly zone: DayZone | null;
 	/** ISO instant of the minute start (for `<time dateTime>`), null when unparseable. */

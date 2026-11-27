@@ -50,7 +50,7 @@ export interface ChartCanvasProps {
 	readonly timeframe: Timeframe;
 	readonly indicators: ChartIndicators;
 	readonly tool: ChartTool;
-	/** The selected trading-day range as clock-as-UTC ms; it is fitted on load and shaded. */
+	/** The selected trading-day range as clock-as-UTC ms (an ET clock, never converted, D19); it is fitted on load and shaded. */
 	readonly window: { readonly fromMs: number; readonly toMs: number };
 	readonly drawings: readonly Drawing[];
 	readonly onAddDrawing: (drawing: Drawing) => void;
