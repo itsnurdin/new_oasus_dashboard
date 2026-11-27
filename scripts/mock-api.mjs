@@ -40,6 +40,32 @@ function loadRoutes(dir) {
 	return routes;
 }
 
+const PIPELINE_CHARTS = ['aeth', 'abtc', 'peth', 'pbtc', 'fxeth', 'fxbtc'];
+
+/**
+ * Degraded fallback for GET /api/v1/pipeline/all with a range that has no captured fixture.
+ * It slices the six Sept pair fixtures: date_from/date_to are inclusive calendar dates of `time`,
+ * `limit` is per chart and keeps the earliest rows, `total` counts the rows returned.
+ * Output is labelled with x-mock-degraded so it is never mistaken for a live capture.
+ */
+export function derivePipelineAll(dir, searchParams) {
+	const from = searchParams.get('date_from');
+	const to = searchParams.get('date_to');
+	const limit = Number(searchParams.get('limit') ?? '');
+	if (!from || !to || !Number.isFinite(limit) || limit < 1) return null;
+	const data = {};
+	let columns = [];
+	let total = 0;
+	for (const chart of PIPELINE_CHARTS) {
+		const fixture = JSON.parse(readFileSync(join(dir, 'pipeline-pair', `${chart}__sept-2026.json`), 'utf8'));
+		columns = fixture.columns;
+		const rows = fixture.data.filter((row) => row.time.slice(0, 10) >= from && row.time.slice(0, 10) <= to).slice(0, limit);
+		data[chart] = rows;
+		total += rows.length;
+	}
+	return { data, pairs: PIPELINE_CHARTS, columns, date_from: from, date_to: to, total };
+}
+
 function send(res, status, contentType, body, extra = {}) {
 	res.writeHead(status, {
 		'content-type': contentType,
@@ -70,7 +96,14 @@ export function createMockServer({ fixtureDir = FIXTURE_DIR, log = console.log }
 			);
 		} else {
 			const hit = routes.get(normaliseRequest(target));
-			if (hit) {
+			const url = new URL(target, 'http://local');
+			const derived = hit || url.pathname !== '/api/v1/pipeline/all' ? null : derivePipelineAll(fixtureDir, url.searchParams);
+			if (derived) {
+				status = 200;
+				send(res, 200, 'application/json; charset=utf-8', JSON.stringify(derived), {
+					'x-mock-degraded': 'pipeline-all-derived-from-pair-fixtures',
+				});
+			} else if (hit) {
 				status = hit.status;
 				send(res, hit.status, 'application/json; charset=utf-8', hit.body);
 			} else {
