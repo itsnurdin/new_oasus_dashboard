@@ -133,12 +133,15 @@ test('the day that owns the tail of the MC lists its tail rows', async ({ page }
 });
 
 test('chart links keep the range and mark the active chart', async ({ page }) => {
+	test.setTimeout(60_000);
 	await stubApi(page);
 	await page.goto('/single-story/peth?start=2026-09-08&end=2026-09-08');
 	const nav = page.getByRole('navigation', { name: 'Chart' });
 	await expect(nav.getByRole('link', { name: 'peth' })).toHaveAttribute('aria-current', 'page');
+	// "Full Month" is enabled only after hydration and the sst lookup. A click before that is lost.
+	await expect(page.getByRole('button', { name: 'Full Month' })).toBeEnabled({ timeout: 20_000 });
 	await nav.getByRole('link', { name: 'fxeth' }).click();
-	await expect(page).toHaveURL(/\/single-story\/fxeth\?.*start=2026-09-08/);
+	await expect(page).toHaveURL(/\/single-story\/fxeth\?.*start=2026-09-08/, { timeout: 20_000 });
 	await expect(page.getByRole('heading', { name: 'Single Story · fxeth' })).toBeVisible();
 	await expect(page.locator('[data-slot="sst-subrow"]')).toHaveCount(14);
 });

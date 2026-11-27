@@ -109,7 +109,9 @@ test('an empty chart still shows "No data for 7-8 Sep"', async ({ page }) => {
 		},
 	});
 	await page.goto('/set-story?day=2026-09-08');
-	await expect(page.locator('[data-chart="pbtc"]')).toContainText('No data for pbtc on 7-8 Sep');
+	await expect(charts(page).and(page.locator('[data-chart="pbtc"]'))).toContainText(
+		'No data for pbtc on 7-8 Sep',
+	);
 	await expect(charts(page)).toHaveCount(6);
 });
 
@@ -132,7 +134,10 @@ test('the legend chips and the TelemetryDesk cards share one pair filter', async
 	await stubSst(page);
 	await page.goto('/set-story?day=2026-09-08');
 	await expect(charts(page)).toHaveCount(6);
-	await page.getByRole('button', { name: 'Hide peth' }).first().click();
+	await page
+		.getByRole('group', { name: 'Charts shown' })
+		.getByRole('button', { name: 'peth', exact: true })
+		.click();
 	await expect(charts(page)).toHaveCount(5);
 	await expect(page.locator('[data-slot="set-story-chart-hidden"]')).toContainText(
 		'hidden by filter · 9 records',
@@ -149,8 +154,11 @@ test('search filters sub-rows and the latest day is the default', async ({ page 
 	await page.goto('/set-story');
 	await expect(page.getByLabel('Start day')).toHaveValue('2026-09-30');
 	await page.goto('/set-story?day=2026-09-08');
-	await page.getByRole('textbox', { name: /Search story action/ }).fill('regSVA');
-	await expect(page).toHaveURL(/q=regSVA/);
+	// The dev server can hydrate several seconds late; input typed before that is lost, so retry it.
+	await expect(async () => {
+		await page.getByRole('textbox', { name: /Search story action/ }).fill('regSVA');
+		await expect(page).toHaveURL(/q=regSVA/, { timeout: 3000 });
+	}).toPass({ timeout: 25_000 });
 	await expect(page.locator('[data-chart="fxeth"] [data-slot="sst-subrow"]')).not.toHaveCount(0);
 	await expect(charts(page)).toHaveCount(6);
 });
