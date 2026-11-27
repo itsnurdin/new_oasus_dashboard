@@ -1,77 +1,45 @@
-import {
-	ActivityIcon,
-	BookOpenTextIcon,
-	FlaskConicalIcon,
-	LayersIcon,
-	type LucideIcon,
-	TrophyIcon,
-	WorkflowIcon,
-} from 'lucide-react';
 import { routes } from '@/routes';
 
 /**
- * Data-driven navigation (reference nav-config pattern). Feature routes plug in here; an item with
- * `feature` is shown only when that behaviour flag is on (the server layout passes the flags,
- * because config/behaviour.ts reads server env).
+ * Data-driven navigation. `primaryNav` is the five-page top bar (a semantic nav, not tabs).
+ * `moreNav` holds the routes that stay reachable but are not primary pages (Winners, Crypto Test,
+ * Status); the top bar shows them in a "More" menu. An item with `feature` is shown only when that
+ * behaviour flag is on (the server layout passes the flags, because config/behaviour.ts reads
+ * server env).
  */
 export type NavFeature = 'winners';
 
 export interface NavItem {
 	title: string;
 	url: string;
-	icon: LucideIcon;
 	feature?: NavFeature;
 	/** Path prefixes that also mark this item active (e.g. /single-story/peth). */
 	matchPrefix?: string;
 }
 
-export interface NavGroup {
-	label: string;
-	items: NavItem[];
-}
-
 export type NavFeatures = Readonly<Record<NavFeature, boolean>>;
 
-export const navGroups: NavGroup[] = [
+export const primaryNav: readonly NavItem[] = [
+	{ title: 'Set Story', url: routes.web.setStory.index },
 	{
-		label: 'Story',
-		items: [
-			{ title: 'Set Story', url: routes.web.setStory.index, icon: LayersIcon },
-			{
-				title: 'Winners',
-				url: routes.web.setStory.winners,
-				icon: TrophyIcon,
-				feature: 'winners',
-			},
-			{
-				title: 'Single Story',
-				url: routes.web.singleStory.chart('peth'),
-				icon: BookOpenTextIcon,
-				matchPrefix: routes.web.singleStory.index,
-			},
-		],
+		title: 'Single Story',
+		url: routes.web.singleStory.chart('peth'),
+		matchPrefix: routes.web.singleStory.index,
 	},
-	{
-		label: 'Market',
-		items: [
-			{ title: 'Crypto Test', url: routes.web.cryptoTest, icon: FlaskConicalIcon },
-			{ title: 'Pipeline', url: routes.web.pipeline, icon: WorkflowIcon },
-		],
-	},
-	{
-		label: 'System',
-		items: [{ title: 'Status', url: routes.web.status, icon: ActivityIcon }],
-	},
+	{ title: 'TSP Log', url: routes.web.tspLog },
+	{ title: 'Chart', url: routes.web.chart },
+	{ title: 'Setting', url: routes.web.setting },
 ];
 
-/** Groups with flagged-off items removed; empty groups dropped. */
-export function visibleNavGroups(groups: readonly NavGroup[], features: NavFeatures): NavGroup[] {
-	return groups
-		.map((group) => ({
-			...group,
-			items: group.items.filter((item) => !item.feature || features[item.feature]),
-		}))
-		.filter((group) => group.items.length > 0);
+export const moreNav: readonly NavItem[] = [
+	{ title: 'Winners', url: routes.web.setStory.winners, feature: 'winners' },
+	{ title: 'Crypto Test', url: routes.web.cryptoTest },
+	{ title: 'Status', url: routes.web.status },
+];
+
+/** Items with a flagged-off feature removed. */
+export function visibleNav(items: readonly NavItem[], features: NavFeatures): NavItem[] {
+	return items.filter((item) => !item.feature || features[item.feature]);
 }
 
 /** Active when the path equals the item url, or starts with its url / matchPrefix segment. */
@@ -82,13 +50,12 @@ export function isNavItemActive(item: NavItem, pathname: string): boolean {
 	return prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
-/** Deepest matching nav item (one active item even when urls nest, e.g. /set-story/winners). */
+/** Deepest matching primary item (one active item even when urls nest). */
 export function activeNavItem(
 	pathname: string,
-	groups: readonly NavGroup[] = navGroups,
+	items: readonly NavItem[] = primaryNav,
 ): NavItem | undefined {
-	return groups
-		.flatMap((group) => group.items)
+	return items
 		.filter((item) => isNavItemActive(item, pathname))
 		.sort((a, b) => b.url.length - a.url.length)[0];
 }

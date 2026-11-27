@@ -52,7 +52,7 @@ describe('architecture standards', () => {
 		const problems = findLines(
 			files.filter((file) => !/^src\/(routes|config|types\/generated)\//.test(file.path)),
 			// Comment lines are skipped; code lines must not carry an app or BFF path literal.
-			/^(?!\s*(\/\*|\*|\/\/)).*['"`]\/(api|set-story|single-story|pipeline|crypto-test|status|login)\b/,
+			/^(?!\s*(\/\*|\*|\/\/)).*['"`]\/(api|set-story|single-story|pipeline|tsp-log|setting|crypto-test|status|login)\b/,
 		);
 		expect(problems, `\n${problems.join('\n')}\nAdd the path to src/routes.\n`).toEqual([]);
 	});
@@ -101,7 +101,7 @@ describe('architecture standards', () => {
 			'set-story/page.tsx',
 			'set-story/winners/page.tsx',
 			'crypto-test/page.tsx',
-			'pipeline/page.tsx',
+			'tsp-log/page.tsx',
 			'single-story/[chart]/page.tsx',
 		];
 		const problems = pages.flatMap((page) => {

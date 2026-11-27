@@ -13,6 +13,10 @@ export const webRoutes = {
 		chart: (chart: ChartId) => `/single-story/${chart}`,
 	},
 	cryptoTest: '/crypto-test',
+	/** Legacy path of the TSP Log page; it redirects to `tspLog`. */
 	pipeline: '/pipeline',
+	tspLog: '/tsp-log',
+	chart: '/chart',
+	setting: '/setting',
 	status: '/status',
 } as const;

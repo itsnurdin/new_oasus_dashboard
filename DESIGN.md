@@ -134,12 +134,17 @@ grey) and is reviewed by eye.
   14 px controls, 20 px h3, display 800 weight for page titles.
 ## 4. Layout
 
-- Sidebar 248 px, `bg-sidebar`, no right border. Section labels 10 px uppercase `tracking-wider`
-  `text-muted-foreground/70`. Nav item `rounded-lg px-2.5 py-1.5 text-[13px] font-medium` with a 28 px tinted icon
-  tile; active item `bg-sidebar-accent font-semibold`.
-- Top bar `sticky top-0 min-h-16 border-b border-border/20 bg-card/95 backdrop-blur-md px-4 sm:px-5`: sidebar toggle,
-  breadcrumb (`text-xs` muted), pill segmented links (`rounded-full h-8 px-3.5 text-xs`, active = primary), UTC clock,
-  theme cycle.
+- One sticky top bar (ADR 0007; no left sidebar, no bottom dock, no fake live badge): brand, a semantic `<nav
+  aria-label="Primary">` of five links (Set Story, Single Story, TSP Log, Chart, Setting; `aria-current="page"`, not
+  `role=tablist`), a More menu, theme cycle, the TelemetryDesk toggle (`aria-pressed`) and, with the gate on, the account
+  menu. Winners (flag), Crypto Test and Status stay routable and sit in the More menu, not in the primary nav.
+- Page head: h1, info text, and at the top right the trading-day range filter (Prev / Next by range length, edge-disabled
+  at the data bounds, two labelled date inputs, Full Month, label "7-8 Sep" or "7-8 Sep -> 14-15 Sep"). The range lives in
+  the URL as `start` and `end`; times are labelled ET.
+- TelemetryDesk aside (right on wide screens, below the content on narrow ones, hideable; the state persists in the
+  browser): pair cards (toggle button and Chart link are siblings), text filter, latest activity as one row per pair.
+  Legend chips and desk cards share one pair-filter store ("N of 6 charts", Show all). Focus rings are visible on every
+  control and on `summary`.
 - Page shell `flex flex-1 flex-col gap-6 p-6`, `p-4` under 640 px (16 px phone gutter). No horizontal page scroll; wide
   tables scroll inside their card.
 - Touch targets 44 px under `pointer: coarse`.

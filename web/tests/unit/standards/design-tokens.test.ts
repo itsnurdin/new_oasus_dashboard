@@ -19,9 +19,6 @@ const RAW_COLOUR = new RegExp(
 const DARK_VARIANT = /(?<![\w-])dark:[\w[]/;
 const RECASE = /['"`][^'"`\n]*(?<![\w-])(?:uppercase|capitalize|lowercase)(?![\w-])[^'"`\n]*['"`]/;
 
-/** Files whose re-cased text is a fixed UI label, never data. */
-const RECASE_ALLOWED = new Set(['src/components/layout/sidebar/dashboard-sidebar.tsx']);
-
 describe('design token standards', () => {
 	const files = readSourceFiles(['.tsx', '.ts']);
 
@@ -42,10 +39,7 @@ describe('design token standards', () => {
 	});
 
 	it('never re-cases text outside allow-listed label files', () => {
-		const problems = findLines(
-			files.filter((file) => !RECASE_ALLOWED.has(file.path)),
-			RECASE,
-		);
+		const problems = findLines(files, RECASE);
 		expect(problems, `\n${problems.join('\n')}\nsst tokens must render verbatim.\n`).toEqual(
 			[],
 		);

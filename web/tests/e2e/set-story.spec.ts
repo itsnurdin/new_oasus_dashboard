@@ -61,9 +61,9 @@ test('shows the six charts in fixed order with every record of 7-8 Sep', async (
 	);
 	expect(order).toEqual(['peth', 'pbtc', 'fxeth', 'fxbtc', 'aeth', 'abtc']);
 	await expect(page.locator('[data-slot="sst-subrow"]')).toHaveCount(58);
-	await expect(
-		page.getByRole('button', { name: /Trading day 7-8 Sep · 2026-09-08/ }),
-	).toBeVisible();
+	await expect(page.getByLabel('Start day')).toHaveValue('2026-09-08');
+	await expect(page.getByLabel('End day')).toHaveValue('2026-09-08');
+	await expect(page.getByRole('group', { name: 'Trading day range' })).toContainText('7-8 Sep');
 });
 
 test('fxeth 8 Sep 02:55 has three sub-rows and #dePrio renders verbatim', async ({ page }) => {
@@ -97,23 +97,37 @@ test('an empty chart still shows "No data for 7-8 Sep"', async ({ page }) => {
 	await expect(charts(page)).toHaveCount(6);
 });
 
-test('the trading-day picker writes ?day= to the URL', async ({ page }) => {
+test('the range filter writes start and end to the URL and Prev / Next shift the range', async ({
+	page,
+}) => {
 	await stubSst(page);
 	await page.goto('/set-story?day=2026-09-08');
-	await page.getByRole('button', { name: /Trading day 7-8 Sep/ }).click();
-	await page.getByRole('option', { name: /6-7 Sep · 2026-09-07/ }).click();
-	await expect(page).toHaveURL(/day=2026-09-07/);
-	await expect(
-		page.getByRole('button', { name: /Trading day 6-7 Sep · 2026-09-07/ }),
-	).toBeVisible();
+	await page.getByRole('button', { name: 'Previous range' }).click();
+	await expect(page).toHaveURL(/start=2026-09-07/);
+	await expect(page).toHaveURL(/end=2026-09-07/);
+	await expect(page.getByLabel('Start day')).toHaveValue('2026-09-07');
+	await page.getByRole('button', { name: 'Full Month' }).click();
+	await expect(page).toHaveURL(/start=2026-09-01/);
+	await expect(page).toHaveURL(/end=2026-09-30/);
+	await expect(page.getByRole('button', { name: 'Next range' })).toBeDisabled();
+});
+
+test('the legend chips and the TelemetryDesk cards share one pair filter', async ({ page }) => {
+	await stubSst(page);
+	await page.goto('/set-story?day=2026-09-08');
+	await expect(charts(page)).toHaveCount(6);
+	await page.getByRole('button', { name: 'Hide peth' }).first().click();
+	await expect(charts(page)).toHaveCount(5);
+	await expect(page.getByText('5 of 6 charts')).toBeVisible();
+	await expect(page.getByRole('complementary', { name: 'TelemetryDesk' })).toContainText('5 / 6');
+	await page.getByRole('button', { name: 'Show all' }).click();
+	await expect(charts(page)).toHaveCount(6);
 });
 
 test('search filters sub-rows and the latest day is the default', async ({ page }) => {
 	await stubSst(page);
 	await page.goto('/set-story');
-	await expect(
-		page.getByRole('button', { name: /Trading day 29-30 Sep · 2026-09-30/ }),
-	).toBeVisible();
+	await expect(page.getByLabel('Start day')).toHaveValue('2026-09-30');
 	await page.goto('/set-story?day=2026-09-08');
 	await page.getByRole('textbox', { name: /Search story action/ }).fill('regSVA');
 	await expect(page).toHaveURL(/q=regSVA/);

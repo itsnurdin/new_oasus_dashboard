@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { csvCell, csvFileName, toCsv } from '@/app/(dashboard)/pipeline/_lib/csv';
+import { csvCell, csvFileName, toCsv } from '@/app/(dashboard)/tsp-log/_lib/csv';
 import { usePipelineScroll } from '@/stores/pipeline-scroll';
 
 describe('pipeline CSV export', () => {

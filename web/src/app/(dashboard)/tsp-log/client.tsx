@@ -8,6 +8,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { VirtualSort } from '@/components/virtual-table';
 import { CHARTS, type ChartId, isChartId } from '@/config/charts';
 import { PIPELINE_MAX_LIMIT } from '@/config/paging';
+import { useActiveRange } from '@/hooks/use-active-range';
+import { calendarSpanOf, rangeLabel } from '@/lib/trading-range';
 import { useGetPipelineAll } from '@/services/pipeline/get-pipeline-all';
 import type { PipelineAll } from '@/types/pipeline';
 import { PipelineNotices } from './_components/pipeline-notices';
@@ -31,21 +33,12 @@ function visibleRows(data: PipelineAll, chart: ChartId, q: string, sort: Virtual
 	return { kinds, rows: sorted };
 }
 
-function InvalidRangeAlert() {
-	return (
-		<p role="alert" className="text-xs text-destructive">
-			The start date is after the end date. Pick a start on or before the end.
-		</p>
-	);
-}
-
 export function PipelineClient() {
-	const [{ chart, from, to, q }, setParams] = useQueryStates(
-		pipelineSearchParams,
-		pipelineUrlOptions,
-	);
+	const [{ chart, q }, setParams] = useQueryStates(pipelineSearchParams, pipelineUrlOptions);
 	const [sortByChart, setSortByChart] = useState<SortByChart>({});
-	const rangeValid = from <= to;
+	const { range: activeRange } = useActiveRange();
+	const { from, to } = activeRange ? calendarSpanOf(activeRange) : { from: '', to: '' };
+	const rangeValid = activeRange !== undefined;
 	const range = { from, to, limit: PIPELINE_MAX_LIMIT };
 	const query = useGetPipelineAll(range, rangeValid);
 	const scope = `${from}..${to}`;
@@ -61,18 +54,11 @@ export function PipelineClient() {
 	return (
 		<div className="flex flex-col gap-4">
 			<PipelineToolbar
-				from={from}
-				to={to}
 				q={q}
-				onRangeChange={(next) => {
-					setSortByChart({});
-					void setParams(next);
-				}}
 				onSearchChange={(value) => void setParams({ q: value })}
 				onExport={exportCsv}
 				exportDisabled={!view || view.rows.length === 0}
 			/>
-			{rangeValid ? null : <InvalidRangeAlert />}
 			{query.isError ? (
 				<ProblemErrorState error={query.error} onRetry={() => query.refetch()} />
 			) : null}
@@ -108,7 +94,7 @@ export function PipelineClient() {
 								<span className="font-mono tabular-nums">
 									{query.data.byChart[chart].length.toLocaleString('en-US')}
 								</span>{' '}
-								rows · {chartLabel} · {from}..{to} ·{' '}
+								rows · {chartLabel} · {activeRange ? rangeLabel(activeRange) : ''} ·{' '}
 								<span className="font-mono tabular-nums">
 									{query.data.total.toLocaleString('en-US')}
 								</span>{' '}
@@ -132,7 +118,7 @@ export function PipelineClient() {
 										? 'No rows match the search'
 										: `No data for ${chartLabel}`
 								}
-								emptyDescription={`${from}..${to}`}
+								emptyDescription={activeRange ? rangeLabel(activeRange) : ''}
 							/>
 						</TabsContent>
 					</Tabs>

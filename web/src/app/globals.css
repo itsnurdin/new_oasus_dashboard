@@ -113,6 +113,10 @@
   html {
     @apply font-sans antialiased;
   }
+  summary:focus-visible,
+  [tabindex]:focus-visible {
+    @apply ring-2 ring-ring ring-offset-2 ring-offset-background outline-none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

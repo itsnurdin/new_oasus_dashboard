@@ -4,7 +4,7 @@ import {
 	isNumericText,
 	searchPipelineRows,
 	sortPipelineRows,
-} from '@/app/(dashboard)/pipeline/_lib/typed-sort';
+} from '@/app/(dashboard)/tsp-log/_lib/typed-sort';
 import type { PipelineRow } from '@/types/pipeline';
 
 const row = (id: string, cells: Record<string, string>): PipelineRow => ({ id, cells });
