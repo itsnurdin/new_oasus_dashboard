@@ -5,12 +5,14 @@ import { SIDEBAR_COOKIE_NAME, SidebarInset, SidebarProvider } from '@/components
 import { behaviour } from '@/config/behaviour';
 import { env } from '@/config/env';
 import { gateConfig } from '@/lib/auth/gate';
+import { requireSession } from '@/lib/auth/require-session';
 
 /**
  * Dashboard shell: SidebarProvider + 248px sidebar + sticky topbar. The auth redirect happens in
- * src/proxy.ts before this renders. Feature flags are resolved here (server env) and passed down.
+ * src/proxy.ts; requireSession() repeats the check here (defense in depth). Feature flags are resolved here (server env) and passed down.
  */
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+	await requireSession();
 	const cookieStore = await cookies();
 	const isSidebarOpen = cookieStore.get(SIDEBAR_COOKIE_NAME)?.value !== 'false';
 	const features = { winners: behaviour.winners } as const;

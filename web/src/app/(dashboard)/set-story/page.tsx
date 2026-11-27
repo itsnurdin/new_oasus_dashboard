@@ -2,6 +2,7 @@ import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import type { Metadata } from 'next';
 import type { SearchParams } from 'nuqs/server';
 import { Suspense } from 'react';
+import { requireSession } from '@/lib/auth/require-session';
 import { getQueryClient } from '@/lib/query/get-client';
 import { prefetchSetStory } from '@/services/sst/prefetch.server';
 import { SetStorySkeleton } from './_components/states';
@@ -20,6 +21,7 @@ export default async function SetStoryPage({
 }: {
 	searchParams: Promise<SearchParams>;
 }) {
+	await requireSession();
 	const urlState = await loadSetStorySearchParams(searchParams);
 	const queryClient = getQueryClient();
 	await prefetchSetStory(queryClient, { day: urlState.day, zone: urlState.zone });

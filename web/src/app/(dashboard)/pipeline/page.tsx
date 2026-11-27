@@ -5,6 +5,7 @@ import { Suspense } from 'react';
 import { PageHeader, PageShell } from '@/components/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PIPELINE_MAX_LIMIT } from '@/config/paging';
+import { requireSession } from '@/lib/auth/require-session';
 import { getQueryClient } from '@/lib/query/get-client';
 import { prefetchPipeline } from '@/services/pipeline/prefetch.server';
 import { PipelineClient } from './client';
@@ -18,6 +19,7 @@ export default async function PipelinePage({
 }: {
 	searchParams: Promise<SearchParams>;
 }) {
+	await requireSession();
 	const { from, to } = await loadPipelineSearchParams(searchParams);
 	const queryClient = getQueryClient();
 	await prefetchPipeline(queryClient, { from, to, limit: PIPELINE_MAX_LIMIT });

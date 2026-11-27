@@ -4,6 +4,7 @@ import type { SearchParams } from 'nuqs/server';
 import { Suspense } from 'react';
 import { PageHeader, PageShell } from '@/components/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
+import { requireSession } from '@/lib/auth/require-session';
 import { getQueryClient } from '@/lib/query/get-client';
 import { prefetchCryptoTest } from '@/services/crypto-test/prefetch.server';
 import { CryptoTestClient } from './client';
@@ -17,6 +18,7 @@ export default async function CryptoTestPage({
 }: {
 	searchParams: Promise<SearchParams>;
 }) {
+	await requireSession();
 	const { tz } = await loadCryptoTestSearchParams(searchParams);
 	const queryClient = getQueryClient();
 	await prefetchCryptoTest(queryClient, tz);

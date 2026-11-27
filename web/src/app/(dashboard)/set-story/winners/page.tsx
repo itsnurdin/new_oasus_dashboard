@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import type { SearchParams } from 'nuqs/server';
 import { Suspense } from 'react';
 import { behaviour } from '@/config/behaviour';
+import { requireSession } from '@/lib/auth/require-session';
 import { getQueryClient } from '@/lib/query/get-client';
 import { prefetchSstWinners } from '@/services/sst/prefetch.server';
 import { SetStorySkeleton } from '../_components/states';
@@ -22,6 +23,7 @@ export default async function WinnersPage({
 }: {
 	searchParams: Promise<SearchParams>;
 }) {
+	await requireSession();
 	if (!behaviour.winners) notFound();
 	const urlState = await loadSetStorySearchParams(searchParams);
 	const queryClient = getQueryClient();

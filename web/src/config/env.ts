@@ -1,15 +1,17 @@
 import { createEnv } from '@t3-oss/env-nextjs';
 import { z } from 'zod';
+import { authConfigIssues, MIN_SESSION_SECRET_LENGTH } from './auth-config';
 
 /**
  * The only module that reads `process.env`. FRONTEND_* keys are server-only and read at runtime;
  * an unknown FRONTEND_* key is refused at boot (strict config, as in the reference repo).
+ * The gate is fail-closed: authConfigIssues() runs inside createEnv, so a server that lacks the hash
+ * and secret (and has no dev-only opt-out) refuses to start. src/instrumentation.ts triggers it at boot.
  * NEXT_PUBLIC_APP_NAME is a display string only: never put a host, URL or secret in a
  * NEXT_PUBLIC_ variable, because it is inlined into the bundle at build time.
  */
 const FRONTEND_PREFIX = 'FRONTEND_';
 const BUILD_PHASE = 'phase-production-build';
-const MIN_SESSION_SECRET_LENGTH = 32;
 
 export const frontendEnvironments = ['development', 'staging', 'production'] as const;
 export type FrontendEnvironment = (typeof frontendEnvironments)[number];
@@ -26,6 +28,8 @@ export const frontendEnvSchema = {
 	FRONTEND_OASUS_API_URL: z.url({ protocol: /^https?$/ }),
 	FRONTEND_OASUS_ACCESS_HASH: accessHash.optional(),
 	FRONTEND_SESSION_SECRET: z.string().min(MIN_SESSION_SECRET_LENGTH).optional(),
+	/** Dev-only explicit opt-out of the password gate. Rejected unless FRONTEND_ENVIRONMENT=development. */
+	FRONTEND_AUTH_DISABLED: z.enum(['true', 'false']).optional(),
 	FRONTEND_UPSTREAM_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300_000).default(30_000),
 };
 
@@ -51,6 +55,18 @@ if (!isBuildPhase && typeof window === 'undefined') {
 
 export const env = createEnv({
 	server: frontendEnvSchema,
+	createFinalSchema: (shape) =>
+		z.object(shape).superRefine((values, ctx) => {
+			const issues = authConfigIssues({
+				environment: values.FRONTEND_ENVIRONMENT,
+				hash: values.FRONTEND_OASUS_ACCESS_HASH,
+				secret: values.FRONTEND_SESSION_SECRET,
+				authDisabled: values.FRONTEND_AUTH_DISABLED,
+			});
+			for (const issue of issues) {
+				ctx.addIssue({ code: 'custom', path: [issue.path], message: issue.message });
+			}
+		}),
 	client: {
 		NEXT_PUBLIC_APP_NAME: z.string().min(1).max(40).default('OASUS'),
 	},
