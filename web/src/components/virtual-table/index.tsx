@@ -287,10 +287,13 @@ function BoxTable<TRow>(props: VirtualTableProps<TRow>) {
 	}, []);
 
 	return (
-		<div
+		<section
 			ref={scrollRef}
 			data-slot="virtual-table"
 			data-scroll="box"
+			aria-label={props.label}
+			// biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard reachable
+			tabIndex={0}
 			onScroll={(event) => onScrollOffsetChange?.(event.currentTarget.scrollTop)}
 			style={{ height }}
 			className={cn('relative w-full overflow-auto overscroll-contain', className)}
@@ -302,7 +305,7 @@ function BoxTable<TRow>(props: VirtualTableProps<TRow>) {
 				sticky
 				scrollMargin={0}
 			/>
-		</div>
+		</section>
 	);
 }
 
@@ -345,10 +348,13 @@ function PageTable<TRow>(props: VirtualTableProps<TRow>) {
 		virtualizer.measure();
 	}, [rowHeight, virtualizer]);
 	return (
-		<div
+		<section
 			ref={wrapperRef}
 			data-slot="virtual-table"
 			data-scroll="page"
+			aria-label={props.label}
+			// biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard reachable
+			tabIndex={0}
 			className={cn('relative w-full overflow-x-auto', className)}
 		>
 			<TableView
@@ -361,7 +367,7 @@ function PageTable<TRow>(props: VirtualTableProps<TRow>) {
 				sticky={false}
 				scrollMargin={scrollMargin}
 			/>
-		</div>
+		</section>
 	);
 }
 

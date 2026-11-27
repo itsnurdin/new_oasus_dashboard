@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TelemetryDesk } from '@/components/layout/desk/telemetry-desk';
 import { TradingRangeFilter } from '@/components/layout/range-filter';
@@ -168,5 +169,18 @@ describe('TradingRangeFilter', () => {
 		expect(onChange).toHaveBeenCalledWith({ start: '2026-09-02', end: '2026-09-02' });
 		fireEvent.click(screen.getByRole('button', { name: 'Full Month' }));
 		expect(onChange).toHaveBeenLastCalledWith({ start: '2026-09-01', end: '2026-09-30' });
+	});
+
+	it('server-renders the controls disabled even when bounds are already cached (no hydration mismatch)', () => {
+		const html = renderToString(
+			<TradingRangeFilter
+				range={{ start: '2026-09-05', end: '2026-09-05' }}
+				bounds={bounds}
+				onChange={() => {}}
+			/>,
+		);
+		const disabled = html.match(/ disabled=""/g) ?? [];
+		// Prev, Next, both date inputs and Full Month are disabled in the server HTML.
+		expect(disabled.length).toBe(5);
 	});
 });

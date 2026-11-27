@@ -3,6 +3,7 @@
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useIsHydrated } from '@/hooks/use-is-hydrated';
 import { isTradingDay } from '@/lib/trading-day';
 import {
 	canShift,
@@ -59,7 +60,15 @@ function DayField({
  * Trading-day range (top right of the page head). Dates are trading days D, labelled "D-1 to D"
  * in ET. Prev / Next shift by the range length and are disabled at the data bounds.
  */
-export function TradingRangeFilter({ range, bounds, onChange }: TradingRangeFilterProps) {
+export function TradingRangeFilter({
+	range,
+	bounds: knownBounds,
+	onChange,
+}: TradingRangeFilterProps) {
+	// Bounds can already sit in the client query cache while the server HTML was built without
+	// them. Ignore them until hydration is done so both renders agree.
+	const hydrated = useIsHydrated();
+	const bounds = hydrated ? knownBounds : undefined;
 	const prevDisabled = !bounds || !canShift(range, -1, bounds);
 	const nextDisabled = !bounds || !canShift(range, 1, bounds);
 	const commit = (next: TradingRange) => onChange(bounds ? normalizeRange(next, bounds) : next);

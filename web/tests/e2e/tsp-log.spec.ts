@@ -139,6 +139,7 @@ test('Grouped by MC shows MC headers that collapse and expand', async ({ page })
 test('Time desc reverses the order', async ({ page }) => {
 	await stubApi(page);
 	await page.goto(`${day('2026-09-08')}&order=desc`);
+	await expect(page.getByText('455 rows', { exact: true })).toBeVisible();
 	const times = await page.locator('tr[data-slot="tsp-row"] time').allTextContents();
 	expect(times.length).toBeGreaterThan(1);
 	expect(times[0] >= times[times.length - 1] || times[0] < '17:00').toBeTruthy();

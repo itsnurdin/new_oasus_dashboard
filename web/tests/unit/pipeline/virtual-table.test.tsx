@@ -81,6 +81,16 @@ function renderTable(props: Partial<Parameters<typeof VirtualTable<Row>>[0]> = {
 }
 
 describe('VirtualTable', () => {
+	it.each(['box', 'page'] as const)(
+		'makes the %s scroll region keyboard focusable and named',
+		(scroll) => {
+			renderTable({ scroll });
+			const region = screen.getByRole('region', { name: 'Pipeline rows of peth' });
+			expect(region.getAttribute('tabindex')).toBe('0');
+			expect(region.getAttribute('data-slot')).toBe('virtual-table');
+		},
+	);
+
 	it('renders only a window of the 5000 rows', async () => {
 		renderTable();
 		const table = screen.getByRole('table', { name: 'Pipeline rows of peth' });
