@@ -54,7 +54,9 @@ are mirrored from the hub into `docs/workspace/` and `.claude/rules/`; never edi
 - **Nothing hide.** Every `sst` record is rendered as its own row or sub-row. Never merge, collapse or drop records; an
   empty chart still shows "No data". A record the UI cannot parse is shown raw with a marker.
 - **Context on every row.** Every row, label and diff names the chart (`peth`..`abtc`), the trading day ("7-8 Sep") and the
-  date + time in UTC.
+  date + time. `sst` and pipeline clock values are used as-is and labelled ET (D19); never write UTC for them. The table
+  shows `HH:MM` next to the chart. The row context ref, `title` and `aria-label` carry the trading day and the full
+  date + time.
 - **Tokens verbatim.** `story_action`, `status` and `glossary` text render exactly as stored. No CSS `uppercase`, no
   `capitalize`, no rewriting of `#Set=N`, `#tSP-N`, `xPip`, `#dePrio`, `{tag}`.
 - **The API owns no table.** No migrations and no writes in `api/`. Table `sst` (database `forex`, schema `public`) changes only through the guarded SQL flow
