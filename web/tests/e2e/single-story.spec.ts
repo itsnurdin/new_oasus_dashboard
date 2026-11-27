@@ -93,3 +93,20 @@ test('the tz switch keeps the New York wire time, labels the zone and shows the 
 		'2026-09-08 13:55:00 UTC',
 	);
 });
+
+test('the UTC label stays on every row while the tz switch changes (D16)', async ({ page }) => {
+	await stubApi(page);
+	await page.goto('/single-story/peth');
+	const utcCells = page.locator('[data-slot="utc-time"]');
+	const expectUtcLabels = async () => {
+		await expect(utcCells).toHaveCount(2);
+		await expect(utcCells.first()).toContainText('2026-09-08 13:55:00 UTC');
+		await expect(utcCells.nth(1)).toContainText('2026-09-07 22:10:00 UTC');
+	};
+	await expectUtcLabels();
+	for (const tz of ['rio', 'mexico', 'newyork']) {
+		await page.getByRole('button', { name: tz }).click();
+		await expect(page).toHaveURL(tz === 'newyork' ? /^(?!.*tz=)/ : new RegExp(`tz=${tz}`));
+		await expectUtcLabels();
+	}
+});

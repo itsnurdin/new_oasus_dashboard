@@ -34,6 +34,23 @@ describe('TimeCell (D16: wire time is local wall clock of the variant)', () => {
 	});
 });
 
+describe('D16: the UTC label never disappears when ?tz= changes', () => {
+	const WIRE = '2026-09-08 09:55:00';
+	const UTC = '2026-09-08 13:55:00 UTC';
+
+	it.each(['newyork', 'mexico', 'rio'] as const)(
+		'the derived UTC line is identical for display zone %s',
+		(display) => {
+			const view = toZonedView(WIRE, 'newyork', display);
+			const { container } = render(<TimeCell time={WIRE} dayLabel="7-8 Sep" view={view} />);
+			expect(container.querySelector('[data-slot="utc-time"]')?.textContent).toBe(
+				`${UTC} · 7-8 Sep`,
+			);
+			expect(container.firstElementChild?.getAttribute('title')).toBe(UTC);
+		},
+	);
+});
+
 describe('createMarketColumns', () => {
 	const labelOfTime = (...args: Parameters<typeof createMarketColumns>) =>
 		(

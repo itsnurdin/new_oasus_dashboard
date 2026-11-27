@@ -23,6 +23,8 @@ export default defineConfig({
 		env: {
 			FRONTEND_ENVIRONMENT: 'development',
 			FRONTEND_OASUS_API_URL: 'http://localhost:8000/api/v1',
+			// Fail-closed gate (D6): the unit suites run in development with the explicit opt-out.
+			FRONTEND_AUTH_DISABLED: 'true',
 		},
 	},
 });

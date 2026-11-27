@@ -12,7 +12,11 @@ const files = readSourceFiles();
 describe('architecture standards', () => {
 	it('reads process.env only in config/env.ts', () => {
 		const problems = findLines(
-			files.filter((file) => file.path !== 'src/config/env.ts'),
+			// instrumentation.ts reads only the Next-set NEXT_RUNTIME marker, before env.ts may load.
+			files.filter(
+				(file) =>
+					file.path !== 'src/config/env.ts' && file.path !== 'src/instrumentation.ts',
+			),
 			/process\.env\b/,
 		);
 		expect(problems, `\n${problems.join('\n')}\n`).toEqual([]);
@@ -122,5 +126,19 @@ describe('architecture standards', () => {
 			/from ['"]\.\.\/(?!_components|_lib)[\w-]+\/_components\//,
 		);
 		expect(problems, `\n${problems.join('\n')}\nMove it to src/components.\n`).toEqual([]);
+	});
+
+	it('gates every dashboard page that prefetches data with requireSession()', () => {
+		// A layout guard does not re-run on soft navigation between sibling pages.
+		const pages = files.filter(
+			(file) =>
+				/^src\/app\/\(dashboard\)\/.*page\.tsx$/.test(file.path) &&
+				file.text.includes('prefetch.server'),
+		);
+		expect(pages.length).toBeGreaterThan(0);
+		const problems = pages
+			.filter((page) => !/await requireSession\(\)/.test(page.text))
+			.map((page) => page.path);
+		expect(problems, `\n${problems.join('\n')}\n`).toEqual([]);
 	});
 });
