@@ -18,7 +18,7 @@ There is no multi-user or role model. Auth is a single-operator gate at most (de
 | `/set-story/winners` | Forex Set Story (winners) | Legacy Type 1 view | Behind a flag until D8 defines "winner" on current tokens, or retired |
 | `/crypto-test` | Crypto Test | 12-column live grid per chart | `?tz=newyork&chart=pbtc`. Correct PreZone/PostZone rule. 30 s refetch on this route only. Explicit display timezone |
 | `/single-story/[chart]` | Single Story (inline in `App.jsx`) | History of one chart | Hero = latest row (MR & MC id, cross & route, latest signal, clock). `limit` 10/20/50/100 honoured. Start/end date filter |
-| `/pipeline` | Pipeline Data | System B CSV rows | `?chart=peth&from=2026-09-01&to=2026-09-30`. Tabs with counts, dynamic columns, sticky header, typed sort, search, virtualized rows, per-chart scroll memory, notice at the 5000 cap, CSV export |
+| `/tsp-log` (`/pipeline` redirects here) | Pipeline Data | System B CSV rows | `?chart=peth&start=2026-09-07&end=2026-09-08` (shared page-head range; the upstream gets the calendar dates start-1..end). Tabs with counts, dynamic columns, sticky header, typed sort, search, virtualized rows, per-chart scroll memory, notice at the 5000 cap, CSV export |
 | `/status` (optional) | `/health` (HTML today) | Upstream health | `/api/health` (web) and upstream `/ready` |
 
 Dropped: Trading Diagrams stub, dead WebSocket feeds, the unused "Log Out" button (unless D6 adds auth).

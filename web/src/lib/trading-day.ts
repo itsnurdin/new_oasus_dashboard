@@ -68,6 +68,11 @@ function parseTradingDay(day: TradingDay): Date {
 	return new Date(Date.UTC(year, month - 1, date));
 }
 
+/** Calendar shift of an ISO trading day by whole days (negative = earlier). */
+export function addTradingDays(day: TradingDay, days: number): TradingDay {
+	return isoDateOf(new Date(parseTradingDay(day).getTime() + days * DAY_MS));
+}
+
 /** Trading day D that contains the clock value: ts in [D-1 17:00, D 17:00). */
 export function tradingDayOf(value: Instant): TradingDay {
 	return isoDateOf(new Date(toDate(value).getTime() + ROLL_OFFSET_MS));

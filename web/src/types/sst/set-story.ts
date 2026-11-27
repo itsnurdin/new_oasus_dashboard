@@ -43,3 +43,10 @@ export interface ZoneOption {
 	readonly zone: string;
 	readonly count: number;
 }
+
+/** Grouped sst of every day of a trading-day range, flattened in day order. */
+export interface SstRangeResult {
+	readonly charts: readonly SetStoryChart[];
+	readonly isPending: boolean;
+	readonly isError: boolean;
+}

@@ -10,7 +10,7 @@ export function getSstGrouped(params: SstDayParams): Promise<SetStoryChart[]> {
 	return requestSstGrouped(axiosClient, params);
 }
 
-const sstGroupedQueryOptions = (params: SstDayParams) =>
+export const sstGroupedQueryOptions = (params: SstDayParams) =>
 	queryOptions({
 		queryKey: sstQueryKeys.grouped(params),
 		queryFn: () => getSstGrouped(params),

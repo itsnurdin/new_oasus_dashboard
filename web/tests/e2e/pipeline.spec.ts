@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 
-/** Pipeline: every `/api/**` call is stubbed (same-origin BFF); no backend, never the VM. */
+/** TSP Log (was Pipeline): every `/api/**` call is stubbed (same-origin BFF); no backend, never the VM. */
 const COLUMNS = ['time', 'crossnum', 'MR', 'AQnum', 'AQGTAtype'];
 const row = (time: string, aq: string, action = '') => ({
 	time,
@@ -35,6 +35,9 @@ async function stubApi(page: Page, requests: string[] = []) {
 				},
 			});
 		}
+		if (url.pathname === '/api/sst/dates') {
+			return route.fulfill({ status: 200, json: { success: true, dates: ['2026-09-09'] } });
+		}
 		return route.fulfill({
 			status: 404,
 			contentType: 'application/problem+json',
@@ -46,11 +49,12 @@ async function stubApi(page: Page, requests: string[] = []) {
 test('pipeline shows chart tabs with counts and the dynamic columns', async ({ page }) => {
 	const requests: string[] = [];
 	await stubApi(page, requests);
-	await page.goto('/pipeline?chart=peth&from=2026-09-01&to=2026-09-30');
+	await page.goto('/tsp-log?chart=peth&start=2026-09-09&end=2026-09-09');
 	await expect(page.getByRole('tab', { name: /peth/ })).toContainText('3');
 	await expect(page.getByRole('columnheader', { name: 'AQGTAtype' })).toBeVisible();
 	await expect(page.getByRole('cell', { name: 'preAQ' })).toBeVisible();
-	expect(requests[0]).toContain('date_from=2026-09-01');
+	expect(requests[0]).toContain('date_from=2026-09-08');
+	expect(requests[0]).toContain('date_to=2026-09-09');
 	expect(requests[0]).toContain('limit=5000');
 
 	const results = await new AxeBuilder({ page }).analyze();
@@ -59,19 +63,18 @@ test('pipeline shows chart tabs with counts and the dynamic columns', async ({ p
 
 test('pipeline sorts AQnum as a number', async ({ page }) => {
 	await stubApi(page);
-	await page.goto('/pipeline?chart=peth');
+	await page.goto('/tsp-log?chart=peth&start=2026-09-09&end=2026-09-09');
 	await page.getByRole('button', { name: 'AQnum' }).click();
 	const firstAq = page.locator('tbody tr[data-index="0"] td').nth(3);
 	await expect(firstAq).toHaveText('-2.5');
 });
 
-test('an inverted date range sends no request', async ({ page }) => {
+test('an inverted range in the URL is swapped, not rejected', async ({ page }) => {
 	const requests: string[] = [];
 	await stubApi(page, requests);
-	await page.goto('/pipeline?from=2026-09-30&to=2026-09-01');
-	// Filter by text: Next's route announcer is also role=alert.
-	await expect(
-		page.getByRole('alert').filter({ hasText: 'start date is after the end date' }),
-	).toBeVisible();
-	expect(requests).toEqual([]);
+	await page.goto('/tsp-log?start=2026-09-09&end=2026-09-08');
+	await expect(page.getByLabel('Start day')).toHaveValue('2026-09-08');
+	await expect(page.getByLabel('End day')).toHaveValue('2026-09-09');
+	await expect.poll(() => requests.length).toBeGreaterThan(0);
+	expect(requests[0]).toContain('date_from=2026-09-07');
 });
