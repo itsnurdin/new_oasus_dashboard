@@ -82,3 +82,28 @@ export function statusClassesOf(status: string | null | undefined): StatusClass[
 export function isNoneStatus(status: string | null | undefined): boolean {
 	return statusClassesOf(status).every((statusClass) => statusClass === 'none');
 }
+
+/** One badge of the single status-badge model. `text` is verbatim; `tone` is the role colour. */
+export interface StatusBadgeModel {
+	readonly text: string;
+	readonly statusClass: StatusClass;
+	readonly tone: StatusTone;
+	/** None is drawn muted with a hatch. */
+	readonly hatch: boolean;
+	/** Tooltip: the full status for an unknown (legacy) token, otherwise undefined. */
+	readonly title: string | undefined;
+}
+
+/** One badge per status token, role-coloured (council #17). The single source for StatusBadge. */
+export function statusBadges(status: string | null | undefined): StatusBadgeModel[] {
+	return splitStatus(status).map((part) => ({
+		text: part.text,
+		statusClass: part.statusClass,
+		tone: STATUS_TONE[part.statusClass],
+		hatch: part.statusClass === 'none',
+		title:
+			part.statusClass === 'legacy'
+				? `Legacy status token: ${status ?? part.text}`
+				: undefined,
+	}));
+}

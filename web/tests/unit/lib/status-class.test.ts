@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { isNoneStatus, STATUS_TONE, splitStatus, statusClassesOf } from '@/lib/status-class';
+import {
+	isNoneStatus,
+	STATUS_TONE,
+	splitStatus,
+	statusBadges,
+	statusClassesOf,
+} from '@/lib/status-class';
+import { hasFixtures, septSstRows } from './oracle-fixtures';
 
 describe('splitStatus', () => {
 	it.each([
@@ -71,5 +78,63 @@ describe('status classes', () => {
 			none: 'muted',
 			legacy: 'outline',
 		});
+	});
+});
+
+describe('statusBadges: the single badge model (one badge per token, role colour)', () => {
+	it('gives #isoeGVA #dePrio two badges with their own role tones', () => {
+		expect(statusBadges('#isoeGVA #dePrio')).toEqual([
+			{
+				text: '#isoeGVA',
+				statusClass: 'isoegva',
+				tone: 'violet',
+				hatch: false,
+				title: undefined,
+			},
+			{
+				text: '#dePrio',
+				statusClass: 'deprio',
+				tone: 'warning',
+				hatch: false,
+				title: undefined,
+			},
+		]);
+	});
+
+	it('keeps eGVA #tSP-N as one primary badge', () => {
+		expect(statusBadges('eGVA #tSP-3')).toMatchObject([
+			{ text: 'eGVA #tSP-3', tone: 'primary' },
+		]);
+	});
+
+	it('shows None muted with a hatch', () => {
+		expect(statusBadges('None')).toMatchObject([{ text: 'None', tone: 'muted', hatch: true }]);
+		expect(statusBadges(null)).toMatchObject([{ text: 'None', tone: 'muted', hatch: true }]);
+	});
+
+	it('gives an unknown token the legacy outline and the full status as tooltip', () => {
+		expect(statusBadges('iWinner-1')).toMatchObject([
+			{
+				text: 'iWinner-1',
+				statusClass: 'legacy',
+				tone: 'outline',
+				title: 'Legacy status token: iWinner-1',
+			},
+		]);
+	});
+
+	it('maps every class to its STATUS_TONE', () => {
+		for (const badge of statusBadges('#tSP-1 #iSP #dePrio #isoeGVA x')) {
+			expect(badge.tone).toBe(STATUS_TONE[badge.statusClass]);
+		}
+	});
+
+	it.skipIf(!hasFixtures)('renders every Sept sst status verbatim, token for token', () => {
+		for (const row of septSstRows()) {
+			const joined = statusBadges(row.status)
+				.map((badge) => badge.text)
+				.join(' ');
+			expect(joined).toBe(row.status.trim().replace(/\s+/g, ' '));
+		}
 	});
 });

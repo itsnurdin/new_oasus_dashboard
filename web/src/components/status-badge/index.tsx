@@ -1,5 +1,5 @@
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
-import { type StatusClass, splitStatus } from '@/lib/status-class';
+import { type StatusClass, statusBadges } from '@/lib/status-class';
 import { cn } from '@/lib/utils';
 
 /**
@@ -29,23 +29,19 @@ interface StatusBadgeProps {
 }
 
 export function StatusBadge({ status, className }: StatusBadgeProps) {
-	const parts = splitStatus(status);
+	const badges = statusBadges(status);
 	return (
 		<span data-slot="status-badge" className={cn('inline-flex flex-wrap gap-1', className)}>
-			{parts.map((part, index) => (
+			{badges.map((badge, index) => (
 				<Badge
 					// biome-ignore lint/suspicious/noArrayIndexKey: a token may repeat in one status
-					key={`${index}-${part.text}`}
-					variant={STATUS_BADGE_VARIANT[part.statusClass]}
-					data-status-class={part.statusClass}
-					title={
-						part.statusClass === 'legacy'
-							? `Legacy status token: ${status ?? part.text}`
-							: undefined
-					}
-					className={cn('font-mono', EXTRA_CLASS[part.statusClass])}
+					key={`${index}-${badge.text}`}
+					variant={STATUS_BADGE_VARIANT[badge.statusClass]}
+					data-status-class={badge.statusClass}
+					title={badge.title}
+					className={cn('font-mono', EXTRA_CLASS[badge.statusClass])}
 				>
-					{part.text}
+					{badge.text}
 				</Badge>
 			))}
 		</span>
