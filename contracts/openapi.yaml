@@ -718,7 +718,7 @@ components:
           description: "detection_zone, else zone."
         time:
           type: ["string", "null"]
-          description: "HH:MM:SS (UTC)."
+          description: "HH:MM:SS clock value as stored, labelled ET (D19)."
         pips:
           type: "number"
           description: "null pips are sent as 0."
@@ -756,7 +756,7 @@ components:
           format: "date"
         timestamp:
           type: ["string", "null"]
-          description: "HH:MM:SS (UTC)."
+          description: "HH:MM:SS clock value as stored, labelled ET (D19)."
         pair:
           $ref: "#/components/schemas/SstPair"
         story_action:

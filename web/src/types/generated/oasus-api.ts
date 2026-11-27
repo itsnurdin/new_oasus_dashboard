@@ -478,7 +478,7 @@ export interface components {
         SstWinnerHistory: {
             /** @description detection_zone, else zone. */
             zone: string;
-            /** @description HH:MM:SS (UTC). */
+            /** @description HH:MM:SS clock value as stored, labelled ET (D19). */
             time: string | null;
             /** @description null pips are sent as 0. */
             pips: number;
@@ -496,7 +496,7 @@ export interface components {
             id: string;
             /** Format: date */
             date: string | null;
-            /** @description HH:MM:SS (UTC). */
+            /** @description HH:MM:SS clock value as stored, labelled ET (D19). */
             timestamp: string | null;
             pair: components["schemas"]["SstPair"];
             story_action: string | null;
