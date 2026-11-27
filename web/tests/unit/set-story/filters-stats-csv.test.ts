@@ -99,4 +99,15 @@ describe.skipIf(!hasFixtures)('stats and csv on the 7-8 Sep fixture', () => {
 		).toBe(true);
 		expect(lines.some((line) => line.includes('#dePrio'))).toBe(true);
 	});
+
+	it('labels the clock column ET, never UTC (D19)', () => {
+		const header = buildSetStoryCsv(
+			applyFilters(charts, { q: '', statuses: [], chart: 'fxeth' }),
+			'2026-09-08',
+		)
+			.split('\r\n')[0]
+			.split(',');
+		expect(header).toContain('et');
+		expect(header).not.toContain('utc');
+	});
 });

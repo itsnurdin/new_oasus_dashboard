@@ -11,7 +11,7 @@ export const CSV_COLUMNS = [
 	'chart',
 	'trading_day',
 	'trading_day_label',
-	'utc',
+	'et',
 	'id',
 	'timestamp',
 	'date',
@@ -41,9 +41,9 @@ export function csvCell(value: string | number | null | undefined): string {
 }
 
 function lineOf(chart: string, day: TradingDay, record: SstRecord, pair: string): string {
-	let utc = record.timestamp;
+	let et = record.timestamp;
 	try {
-		utc = formatEtDateTime(record.timestamp);
+		et = formatEtDateTime(record.timestamp);
 	} catch {
 		// Unparseable timestamp: the raw text is exported as is (nothing hidden).
 	}
@@ -51,7 +51,7 @@ function lineOf(chart: string, day: TradingDay, record: SstRecord, pair: string)
 		chart,
 		day,
 		labelOf(day),
-		utc,
+		et,
 		record.id,
 		record.timestamp,
 		record.date,
