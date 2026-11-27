@@ -32,7 +32,7 @@ func TestLoadAppliesDefaults(t *testing.T) {
 	assert.Equal(t, uint16(8080), configuration.HTTP.Port)
 	assert.Equal(t, slog.LevelInfo, configuration.Log.Level)
 	assert.Equal(t, uint16(5432), configuration.Postgres.Port)
-	assert.Equal(t, "forex", configuration.Postgres.Schema)
+	assert.Equal(t, "public", configuration.Postgres.Schema)
 	assert.Equal(t, SSLMode("prefer"), configuration.Postgres.SSLMode)
 	assert.Equal(t, 600, configuration.RateLimit.GlobalPerMin)
 	assert.Empty(t, configuration.Pipeline.RowsDir)
@@ -119,6 +119,14 @@ func TestDSNQuotesValuesAndPinsTheSession(t *testing.T) {
 	assert.Contains(t, dsn, "search_path='forex,public'")
 	assert.Contains(t, dsn, "timezone=UTC")
 	assert.Contains(t, dsn, "sslmode=disable")
+}
+
+func TestDSNSearchPathHasNoDuplicateForPublic(t *testing.T) {
+	t.Parallel()
+
+	postgres := Postgres{Host: "db", Port: 5432, Name: "forex", User: "reader", Password: Secret("x"), Schema: "public", SSLMode: "disable"}
+
+	assert.Contains(t, postgres.DSN(), "search_path='public'")
 }
 
 func TestBehaviourFollowsEnvironment(t *testing.T) {
