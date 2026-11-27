@@ -36,6 +36,49 @@ The BFF forwards `/api/*` to `FRONTEND_OASUS_API_URL`. Choose one upstream:
 make dev-web     # http://localhost:3000
 ```
 
+## Local dev against fixtures (no VM)
+
+`scripts/mock-api.mjs` serves the golden fixtures in `contracts/fixtures/v1` on `127.0.0.1:8799` (GET only; the
+route is matched by path + query, parameter order ignored; an unknown route answers 404 problem JSON, a non-GET 405).
+It needs Node 22 or newer and no packages. Nothing leaves your machine.
+
+One terminal (works in Windows PowerShell and bash):
+
+```bash
+cd web
+bun run dev:mock        # starts the mock on :8799 and next dev on :3000; the password gate is off for this process
+```
+
+Or two terminals:
+
+```bash
+# terminal 1
+cd web && bun run mock:api                     # MOCK_API_PORT overrides 8799
+# terminal 2 (PowerShell)
+cd web
+$env:FRONTEND_ENVIRONMENT = 'development'; $env:FRONTEND_OASUS_API_URL = 'http://127.0.0.1:8799/api/v1'; $env:FRONTEND_OASUS_ACCESS_HASH = ''
+bun run dev
+```
+
+Check the mock and run its tests:
+
+```bash
+curl http://127.0.0.1:8799/api/v1/sst/zones
+curl "http://127.0.0.1:8799/api/v1/sst/grouped?date_filter=2026-09-08&zone=Zone%201"
+node --test scripts/mock-api.test.mjs           # from the repo root
+```
+
+Screenshots (light and dark; set-story also at 390x844) of a running app, default `web/test-results/screens`
+(gitignored):
+
+```bash
+cd web
+bun run screenshots                             # SCREENSHOT_BASE_URL defaults to http://127.0.0.1:3000
+bun run screenshots -- --out ../scratch/screens # another folder
+```
+
+Playwright browsers must be installed once (`bunx playwright install chromium`).
+
 ## API
 
 ```bash
