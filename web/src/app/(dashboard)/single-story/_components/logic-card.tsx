@@ -1,0 +1,56 @@
+import { cn } from '@/lib/utils';
+import type { McGroup, TradingDayVerdict } from '../_lib/pipeline-view';
+
+/**
+ * "Trading day logic (System B)": the one-line verdict for this chart and range is always visible;
+ * the rule text and the list of the MCs that cross 17:00 ET sit in a closed `<details>`.
+ */
+export const TRADING_DAY_RULE =
+	'A trading day starts at 17:00 ET (Prezone 17:00-00:59, Postzone 01:00-16:59). A Magnetic Cycle (MC) keeps all its rows in the day it started until its first MCEND row; the next day of that chart starts after it. Rows of such an MC past 17:00 are tagged tail, rows whose MC started before the range are tagged carry. Each row appears once per range.';
+
+function span(group: McGroup<unknown>): string {
+	if (group.start === null) return 'start unknown';
+	return `${group.start.slice(0, 16)} ET -> ${group.end ? `${group.end.slice(0, 16)} ET` : 'still running'}`;
+}
+
+export function LogicCard({
+	verdict,
+	crossing,
+}: {
+	verdict: TradingDayVerdict;
+	crossing: readonly McGroup<unknown>[];
+}) {
+	return (
+		<details
+			data-slot="trading-day-logic"
+			className="group rounded-2xl border border-border/80 bg-card px-4 py-3"
+		>
+			<summary
+				className={cn(
+					'flex cursor-pointer flex-wrap items-baseline gap-x-3 gap-y-1 rounded-md outline-none',
+					'focus-visible:ring-2 focus-visible:ring-ring',
+				)}
+			>
+				<span className="text-sm font-semibold text-foreground">
+					Trading day logic (System B)
+				</span>
+				<span data-slot="logic-verdict" className="font-mono text-xs text-muted-foreground">
+					{verdict.text}
+				</span>
+			</summary>
+			<div className="mt-3 flex flex-col gap-3 border-t border-border/60 pt-3">
+				<p className="m-0 text-xs text-muted-foreground">{TRADING_DAY_RULE}</p>
+				{crossing.length > 0 ? (
+					<ul className="m-0 flex list-none flex-col gap-1 p-0">
+						{crossing.map((group) => (
+							<li key={group.key} className="font-mono text-xs text-foreground">
+								MC {group.mcId} · {span(group)} · tail {group.tail} · carry{' '}
+								{group.carry}
+							</li>
+						))}
+					</ul>
+				) : null}
+			</div>
+		</details>
+	);
+}

@@ -1,101 +1,187 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import { useQueryStates } from 'nuqs';
-import { useMemo } from 'react';
-import { BaseCard } from '@/components/card/base-card';
-import { DataTable } from '@/components/data-table';
-import { createMarketColumns } from '@/components/market-columns';
-import { TimezoneSwitch } from '@/components/timezone-switch';
+import { useEffect, useMemo } from 'react';
+import { EmptyState } from '@/components/empty-state';
+import { ProblemErrorState } from '@/components/error-state/problem-error-state';
+import { PageHead } from '@/components/layout/page-head';
+import { PageShell } from '@/components/page-header';
+import { Skeleton } from '@/components/ui/skeleton';
 import { type ChartId, chartById } from '@/config/charts';
-import { timezoneLabel } from '@/lib/timezone';
-import { labelOf } from '@/lib/trading-day';
-import { PAIR_HISTORY_WINDOW, useGetPairHistory } from '@/services/pairs/get-pair-history';
-import { filterMarketRows, PAIR_HISTORY_TIMEZONE } from '@/services/pairs/mappers';
+import { PIPELINE_MAX_LIMIT } from '@/config/paging';
+import { useActiveRange } from '@/hooks/use-active-range';
+import { createPrezoneIndex } from '@/lib/prezone-grey';
+import { calendarSpanOf, daysInRange, rangeLabel } from '@/lib/trading-range';
+import { useGetPipelineAll } from '@/services/pipeline/get-pipeline-all';
+import { useSstRange } from '@/services/sst/get-sst-range';
+import { useSstZones } from '@/services/sst/get-sst-zones';
+import { defaultZoneOf } from '@/services/sst/mappers';
+import { useViewSettings } from '@/stores/view-settings';
+import type { PipelineRow } from '@/types/pipeline';
+import { Segmented } from '../../set-story/_components/segmented';
+import { computeKpis } from '../../set-story/_lib/stats';
+import type { ViewLayout } from '../../set-story/_lib/view-model';
+import { PipelineNotices } from '../../tsp-log/_components/pipeline-notices';
 import { ChartSwitcher } from '../_components/chart-switcher';
-import { HeroCard } from '../_components/hero-card';
-import { HistoryToolbar } from '../_components/history-toolbar';
-import {
-	SINGLE_STORY_DEFAULT_LIMIT,
-	SINGLE_STORY_DEFAULT_TZ,
-	singleStorySearchParams,
-	singleStoryUrlOptions,
-} from '../search-params';
+import { LogicCard } from '../_components/logic-card';
+import { McSection } from '../_components/mc-section';
+import { SingleKpis } from '../_components/single-kpis';
+import { StoryDay } from '../_components/story-day';
+import { buildPipelineView, groupByMc, type PipelineInput, verdictOf } from '../_lib/pipeline-view';
+import { singleStorySearchParams, singleStoryUrlOptions } from '../search-params';
 
-function rangeText(from: string | null, to: string | null): string {
-	if (!from && !to) return 'all trading days';
-	return `${from ? labelOf(from) : '…'} to ${to ? labelOf(to) : '…'}`;
-}
+const LAYOUTS = [
+	{ value: 'table', label: 'Table' },
+	{ value: 'cards', label: 'Cards' },
+] as const;
 
-/** Query string the chart links carry over (rows per page, display timezone); defaults are omitted. */
-function searchOf(params: { limit: number; tz: string }): string {
-	const query = new URLSearchParams();
-	if (params.limit !== SINGLE_STORY_DEFAULT_LIMIT) query.set('limit', String(params.limit));
-	if (params.tz !== SINGLE_STORY_DEFAULT_TZ) query.set('tz', params.tz);
-	const text = query.toString();
-	return text === '' ? '' : `?${text}`;
+function inputOf(row: PipelineRow): PipelineInput {
+	return {
+		time: row.cells.time ?? '',
+		mcId: row.cells.MC_id ?? '',
+		mr: row.cells.MR ?? '',
+		action: row.cells.action ?? '',
+		entryType: row.cells.EntryType ?? '',
+		exitType: row.cells.ExitType ?? '',
+	};
 }
 
 /**
- * Single Story of one chart: latest-row hero + history table. The history window is the latest
- * PAIR_HISTORY_WINDOW rows, refetched every 30 s on this route only; search and the trading-day
- * range filter that window on the client, `limit` sets the rows per page.
+ * Single Story of one chart over the shared trading-day range: KPI strip, the trading-day verdict,
+ * the Set Story records (same row component as /set-story) and the pipeline by Magnetic Cycle (MC).
+ * Clock values are ET as stored (D19). Nothing is capped: the page scrolls.
  */
 export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 	const chart = chartById(chartId);
-	const [params, setParams] = useQueryStates(singleStorySearchParams, singleStoryUrlOptions);
-	const query = useGetPairHistory(chartId);
-	const rows = query.data?.rows ?? [];
-	const filtered = filterMarketRows(rows, params);
-	const columns = useMemo(
-		() => createMarketColumns(PAIR_HISTORY_TIMEZONE, params.tz),
-		[params.tz],
+	const [url, setUrl] = useQueryStates(singleStorySearchParams, singleStoryUrlOptions);
+	const search = useSearchParams().toString();
+	const { range, isError: datesError, isPending: datesPending } = useActiveRange();
+	const zones = useSstZones();
+	const zone = zones.data ? defaultZoneOf(zones.data) : undefined;
+	const settings = useViewSettings();
+	const layout: ViewLayout = url.layout ?? settings.defaultLayout;
+	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
+	const sst = useSstRange(days, zone);
+	const span = range ? calendarSpanOf(range) : { from: '', to: '' };
+	const pipeline = useGetPipelineAll(
+		{ from: span.from, to: span.to, limit: PIPELINE_MAX_LIMIT },
+		range !== undefined,
 	);
-	const zoneLabel = timezoneLabel(params.tz);
-	const search = searchOf(params);
+
+	useEffect(() => {
+		void useViewSettings.persist.rehydrate();
+	}, []);
+
+	const mine = useMemo(
+		() => sst.charts.filter((entry) => entry.chart?.id === chartId),
+		[sst.charts, chartId],
+	);
+	const groups = useMemo(() => {
+		if (!range || !pipeline.data) return null;
+		const index = createPrezoneIndex(
+			mine.flatMap((entry) =>
+				entry.records.map((record) => ({
+					chart: chartId,
+					timestamp: record.timestamp,
+					detectionZone: record.detection_zone,
+				})),
+			),
+		);
+		const view = buildPipelineView(chartId, pipeline.data.byChart[chartId], inputOf, index, {
+			from: range.start,
+			to: range.end,
+		});
+		return { view, groups: groupByMc(view) };
+	}, [range, pipeline.data, mine, chartId]);
+
+	const kpis = useMemo(
+		() =>
+			computeKpis(
+				mine,
+				mine.reduce((sum, entry) => sum + entry.records.length, 0),
+				range?.start ?? '',
+			),
+		[mine, range],
+	);
+	const mcGroups = groups?.groups.filter((group) => group.mcId !== '') ?? [];
+	const crossing = mcGroups.filter((group) => group.carry > 0 || group.tail > 0);
+	const verdict = groups ? verdictOf(chartId, groups.groups) : null;
+	const compact = settings.density === 'compact';
 
 	return (
-		<div className="flex flex-col gap-4">
-			<ChartSwitcher active={chartId} search={search} />
-			<HeroCard
-				chart={chart}
-				latest={rows[0]}
-				loading={query.isPending}
-				fetchedAt={query.data?.fetchedAt ?? null}
-				tz={params.tz}
+		<PageShell>
+			<PageHead
+				title={`Single Story · ${chart.label}`}
+				info={
+					range
+						? `${chart.venue} ${chart.asset} · ${rangeLabel(range)} · trading day starts 17:00 ET · times are ET`
+						: 'Trading day starts 17:00 ET'
+				}
 			/>
-			<TimezoneSwitch value={params.tz} onChange={(tz) => void setParams({ tz })} />
-			<HistoryToolbar
-				q={params.q}
-				from={params.from}
-				to={params.to}
-				limit={params.limit}
-				onChange={(next) => void setParams(next)}
-			/>
-			<BaseCard
-				title={`${chart.label} · history`}
-				description={`${filtered.length} of ${rows.length} rows (latest ${PAIR_HISTORY_WINDOW}) · ${rangeText(params.from, params.to)} · times ${zoneLabel}, UTC beneath`}
-			>
-				<DataTable
-					key={`${chartId}:${params.limit}`}
-					columns={columns}
-					data={filtered}
-					loading={query.isPending}
-					error={query.isError ? query.error : undefined}
-					onRetry={() => query.refetch()}
-					emptyTitle={
-						rows.length > 0 ? 'No rows match the filters' : `No data for ${chart.label}`
-					}
-					emptyDescription={
-						rows.length > 0
-							? 'Change or clear the search and the trading-day range.'
-							: undefined
-					}
-					defaultPageSize={params.limit}
-					pageSizeOptions={[params.limit]}
-					getRowId={(row) => row.id}
-					framed={false}
+			<ChartSwitcher active={chartId} search={search === '' ? '' : `?${search}`} />
+			{!range && !datesPending && !datesError ? (
+				<EmptyState
+					kind="no-data"
+					framed
+					title="No trading days"
+					description="The sst table holds no rows yet."
 				/>
-			</BaseCard>
-		</div>
+			) : !range || !zone ? (
+				<Skeleton className="h-96 w-full rounded-2xl" />
+			) : (
+				<div className="flex flex-col gap-6">
+					<SingleKpis
+						kpis={kpis}
+						mcCount={mcGroups.length}
+						carried={mcGroups.filter((group) => group.carry > 0).length}
+					/>
+					{verdict ? <LogicCard verdict={verdict} crossing={crossing} /> : null}
+					<section
+						aria-label={`Set Story of ${chart.label}`}
+						className="flex flex-col gap-3"
+					>
+						<div className="flex flex-wrap items-center justify-between gap-2">
+							<h2 className="text-sm font-semibold">Story set</h2>
+							<Segmented
+								label="Layout"
+								value={layout}
+								options={LAYOUTS}
+								onChange={(next) => void setUrl({ layout: next })}
+							/>
+						</div>
+						{days.map((day) => (
+							<StoryDay
+								key={day}
+								chart={chartId}
+								day={day}
+								zone={zone}
+								layout={layout}
+								compact={compact}
+								showHeading={days.length > 1}
+							/>
+						))}
+					</section>
+					{pipeline.isError ? (
+						<ProblemErrorState
+							error={pipeline.error}
+							onRetry={() => void pipeline.refetch()}
+						/>
+					) : pipeline.isPending || !groups ? (
+						<Skeleton className="h-64 w-full rounded-2xl" />
+					) : (
+						<>
+							{pipeline.data ? <PipelineNotices data={pipeline.data} /> : null}
+							<McSection
+								chart={chart.label}
+								groups={groups.groups}
+								columns={pipeline.data?.columns ?? []}
+								rowCount={groups.view.length}
+							/>
+						</>
+					)}
+				</div>
+			)}
+		</PageShell>
 	);
 }

@@ -1,22 +1,14 @@
 import { createLoader, parseAsStringLiteral } from 'nuqs/server';
-import { PAGE_SIZE_OPTIONS } from '@/config/paging';
-import { parseAsLimit, parseAsSearch, parseAsTradingDay } from '@/lib/nuqs/parsers';
-import { QUOTE_TIMEZONES } from '@/types/crypto-test';
+import { rangeSearchParams } from '@/lib/nuqs/range-params';
 
 /**
- * URL state of /single-story/[chart]: `?q&from&to&limit&tz`. `from` / `to` are inclusive trading days
- * (D = [D-1 17:00Z, D 17:00Z)); `limit` = rows per page, one of 10 / 20 / 50 / 100; `tz` = display
- * timezone of the time column (newyork | mexico | rio, default newyork; the rows are New York wall-clock time, D16).
+ * URL state of /single-story/[chart]: the shared trading-day range `?start&end` of the page head
+ * plus `layout` (table | cards; absent = the default of the Setting page). Parsers come from
+ * `nuqs/server` so the server loader and the client hook share one map.
  */
-export const SINGLE_STORY_DEFAULT_LIMIT = 20;
-export const SINGLE_STORY_DEFAULT_TZ = 'newyork';
-
 export const singleStorySearchParams = {
-	q: parseAsSearch,
-	from: parseAsTradingDay,
-	to: parseAsTradingDay,
-	limit: parseAsLimit(PAGE_SIZE_OPTIONS, SINGLE_STORY_DEFAULT_LIMIT),
-	tz: parseAsStringLiteral(QUOTE_TIMEZONES).withDefault(SINGLE_STORY_DEFAULT_TZ),
+	...rangeSearchParams,
+	layout: parseAsStringLiteral(['table', 'cards'] as const),
 };
 
 export const singleStoryUrlOptions = { history: 'replace', shallow: true } as const;

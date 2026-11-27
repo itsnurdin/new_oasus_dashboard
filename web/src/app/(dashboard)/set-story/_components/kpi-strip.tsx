@@ -4,7 +4,7 @@ import type { SetStoryKpis } from '../_lib/stats';
  * Four left-aligned stat tiles (D22): no corner icon badges, no centred tiles, no filler tile.
  * Label small on top, value large mono, one mono sub-line.
  */
-function Tile({
+export function Tile({
 	label,
 	value,
 	sub,
