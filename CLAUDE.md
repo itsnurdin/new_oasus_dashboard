@@ -7,11 +7,11 @@ that the code, an ADR or a doc below already holds.
 
 ## Workspace (read first, any PC)
 
-This repo is a sibling of the five OASUS repos in the workspace root (the parent folder; its path differs per PC). The
-workspace onboarding lives in the hub. Until this repo is registered in `../new_main_crypto/tools/workspace/repos.json`
-and receives the `docs/workspace/` mirror, import it from the sibling hub:
+This repo is one of the six OASUS repos (required, registered in `../new_main_crypto/tools/workspace/repos.json` on
+2026-11-27) in the workspace root (the parent folder; its path differs per PC). The workspace onboarding and shared rules
+are mirrored from the hub into `docs/workspace/` and `.claude/rules/`; never edit those mirrors here (`workspace-ssot.md`).
 
-@../new_main_crypto/docs/workspace/START-HERE.md
+@docs/workspace/START-HERE.md
 
 | Topic | Single source |
 |---|---|
@@ -53,7 +53,7 @@ and receives the `docs/workspace/` mirror, import it from the sibling hub:
   date + time in UTC.
 - **Tokens verbatim.** `story_action`, `status` and `glossary` text render exactly as stored. No CSS `uppercase`, no
   `capitalize`, no rewriting of `#Set=N`, `#tSP-N`, `xPip`, `#dePrio`, `{tag}`.
-- **The API owns no table.** No migrations and no writes in `api/`. `forex.sst` changes only through the guarded SQL flow
+- **The API owns no table.** No migrations and no writes in `api/`. Table `sst` (database `forex`, schema `public`) changes only through the guarded SQL flow
   in `new_main_dashboard/backend/migrations/`.
 
 ## 3. Reference stack
@@ -78,7 +78,7 @@ A deviation from the reference is recorded in an ADR with the reason.
 make check            # web: biome + tsc; api: gofmt + vet + golangci-lint
 make test             # web: vitest; api: go test -race -cover
 make contract         # openapi lint + type generation, no diff allowed
-make fixtures-verify  # fixtures vs openapi.yaml (Sept 2026 sst total must be 891)
+make fixtures-verify  # fixtures vs openapi.yaml (counts must equal the INDEX.json snapshot)
 ```
 
 `make` may be missing on Windows. Read the Makefile recipe and run the command by hand. Go tests on Windows run in the

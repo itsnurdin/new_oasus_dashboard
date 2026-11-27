@@ -5,7 +5,7 @@ strangler migration: the new frontend ships first on top of the existing FastAPI
 contract. The architecture, folder layout, scripts and tooling follow the reference stack (Next.js frontend, Go modular
 monolith backend); the UI uses a ciora.id-derived token set (own tokens, no copied brand assets).
 
-The dashboard computes no trading logic. It shows the Set Story table `forex.sst`, the live `*_result` tables and the
+The dashboard computes no trading logic. It shows the Set Story table `sst` (database `forex`, schema `public`), the live `*_result` tables and the
 System B pipeline CSVs for the six charts `peth, pbtc, fxeth, fxbtc, aeth, abtc` (always in that order).
 
 ## Layout

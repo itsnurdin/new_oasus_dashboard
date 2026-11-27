@@ -1,0 +1,161 @@
+# 10 — Next Actions & Pending Items
+
+> Part of the `docs/Progress/` progress-tracking set (see `00-INDEX.md`). Living document — every item here
+> should be checked off (or moved to a per-track file) as it's resolved, and new items added the moment they're
+> discovered (see `.claude/rules/progress-docs.md`). Last updated: 2026-11-13
+
+Prioritized checklist of everything currently open, blocked, or stale across the workspace. Each item names why
+it matters and a next step.
+
+---
+
+## New dashboard `new_oasus_dashboard` (added 2026-11-27)
+| # | Item | Owner |
+|---|---|---|
+| D-1 | P1: web cleanups (types/schemas folders, `nuqs/server` loaders, `vitest.config.mts`), first CI run on GitHub, user approves the look on screenshots | Claude session in `new_oasus_dashboard` |
+| D-2 | P2-P4: Set Story on the new FE against FastAPI, parallel run on VM `:3001`; every VM write user-run (R16, D11) | user + session |
+| D-3 | D13 (deferred to the last session): rotate the DB password, create a SELECT-only role, close `:6544` / `:5050` / `:8000` / `:6379` | user |
+| D-4 | After every approved `sst` load: refresh the golden fixtures with `scripts/capture-fixtures.mjs` (read-only GET); `INDEX.json.snapshot` then holds the new totals | session |
+
+## Priority 0 — 2026-10-27 hand-off (standalone repos)
+| # | Item | Owner |
+|---|---|---|
+| 1 | **Rotate the `oasus-m0` SSH key** (a key file was committed to repo A history 540b824, deleted 78a8b65; repo is private, history keeps it). Then update `~/.ssh/config` on both laptops. | user |
+| 2 | Decide: rewrite A history (force-push, destructive) or rely on rotation only | user |
+| 3 | Laptop-2: dashboard source now in `new_main_dashboard`; run via Docker on free ports (3000 is taken there), `PIPELINE_ROWS_DIR` → repo A `data_source/rows_sept_nmc_newaq_full_B`, `PIPELINE_ALL_COLUMNS=1` | laptop-2 session |
+| 4 | Provide oracle repos (`reference_*`, legacy `main_aqsingle`, ~1.1 GB, USB/zip, never GitHub) for Tier-2 tests (B 2775 pass) | user |
+| 5 | Decisions for the 14 sheet diffs: cMCE beside postMCE marker; Set-level eGVA trigger order FXBTC→ABTC; PETH 00:44 preAQ 3.42 | user / Adrian |
+| 6 | SSH to `oasusserver` from the main laptop returned `Connection refused` (port 22) on 2026-10-28 while HTTP :3000 = 200 — investigate (sshd / security group / key rotation) | user |
+
+## Priority 1 — commit hygiene (things sitting on disk, not in git)
+
+- [ ] **Sweep the F-077 poly-order fix in `new_main_crypto/` into a workspace commit.**
+  The fix (guard-sort ascending in `static_npy_ohlc.bars()` / `probe_ref_may._build_ohlc`) is applied on disk and
+  verified (May now byte-identical to ref2 on 4/6 pairs, identical-to-crash on the other 2 — see
+  `docs/Progress/09-PARITY-RESULTS-CURRENT.md` §1.3). `new_main_crypto/` is manual-commit-only (guardrail G1:
+  Claude never auto-commits it) — **only the user can commit it.** Why it matters: until committed, this
+  correctness fix is one `git clean`/reset away from being lost. Next step: user reviews and commits
+  `new_main_crypto/` when ready; Claude should not attempt to commit this directory even if asked to "commit
+  everything" without an explicit carve-out confirmation.
+
+- [ ] **~191 entries in the main workspace `git status` are uncommitted** (count as of 2026-07-25; recheck with
+  `git status --short | wc -l` — it will have grown further from this session's own `docs/Progress/` and rule
+  files, which is expected and fine to include in the next commit). Breakdown at last check: 111 new `docs/*.md`
+  files (phase reports, System A/B/C architecture docs, `docs/REFACTOR-DOCS-AND-REPORTS/`), 40 `pipeline_runs/`
+  derived artifacts (these are working data, not necessarily meant to be tracked — confirm with user before
+  adding), untracked `dashboard/`, `docker/`, `pipeline_dashboard/` directories, a handful of modified tracked
+  files (`CLAUDE.md`, `.claude/rules/main_crypto.md`, `docs/ECC/DECISIONS.md`, `docs/ECC/planning/main_crypto.md`,
+  etc.), and one deletion (`docs/main_crypto/MASTER-PROMPT-OOP-REFACTOR.md`, superseded by the new doc set). Why
+  it matters: the workspace's own R1 (mandatory auto-commit) is not being honored for this backlog. Next step:
+  a dedicated commit pass, staging specific files (never `git add -A`), split into logical commits (docs vs
+  dashboard tooling vs rule changes), explicitly excluding `new_main_crypto/`/`main_crypto/`/`main_aqsingle/`/
+  `main_aqset/`/`reference_*` (nested/untracked-by-design repos, see `.claude/rules/non-negotiables.md` R13/R14).
+
+---
+
+## Priority 2 — stale documentation
+
+- [ ] **`docs/ECC/planning/main_crypto.md` is STALE.** Its "Next 3 Sessions" section still describes Phase-4
+  C1–C6 cycle-engine work (Session 112-era framing: FIX 2a/2b, `trace_track_creation.py`) with no mention of the
+  `new_main_crypto` pivot or the frozen-since-2026-06-30 decision. Why it matters: a reader following this file
+  literally would not know `main_crypto` is frozen and effort moved to `new_main_crypto`. Next step: rewrite the
+  top of the file to state the frozen status up front, keep the Phase-4 detail as historical/reference material
+  below a fold, and point to `docs/Progress/01-SYSTEM-A-main_crypto-legacy.md` / `02-SYSTEM-A-new_main_crypto.md`
+  as the current-state view.
+
+- [ ] **`docs/ECC/planning/main_aqsingle.md` is STALE.** Its "Next 3 Sessions" section still lists Session
+  101-103 (P4 triple-key 5-col target) and a "Blockers/Deferred" table with `BLOCK-1..3`/`DEFER-1..2` that predate
+  the cold-oracle gate (D-007), `main_aqsingle`'s F-062 100% result, and the entire `new_main_aqsingle`
+  from-scratch rewrite (F-067..F-070, P0-P5 complete). Why it matters: same risk as above — a reader would miss
+  that System B has TWO tracks now, both at 100% on their real gate. Next step: rewrite to reflect current
+  status, point to `docs/Progress/03-SYSTEM-B-main_aqsingle.md` / `04-SYSTEM-B-new_main_aqsingle.md`.
+
+---
+
+## Priority 3 — known latent bugs (not gate-blocking, but real)
+
+- [ ] **`reference_main_crypto2` (ref2) itself crashes at `mag_route.py:671` (`'AQ' in None`) in the
+  beyond-crash tail region on fresh pbtc/peth May regens** (noted S124, 2026-07-03, "Secondary — NOT fixed, G1
+  manual-commit"). This is a 3rd unguarded latent site in ref2 itself, distinct from the main F-061 crash sites
+  (`Magroute :1287`, `F02RRTrack :363/375`). Why it matters: it's beyond the crash boundary so it does not affect
+  any gate number (pre-crash rows are unaffected and match), but it means `new_main_crypto`'s "beyond-crash tail"
+  output for pbtc/peth has no reference ground-truth to compare against at all for that region. Next step: no
+  action required unless the crash boundary itself needs to move earlier; track only.
+
+---
+
+## Priority 4 — System C (`main_aqset`)
+
+- [ ] **No recent session activity found** for `main_aqset` in the S120-125 window covered by this audit. Per
+  `.claude/rules/main_aqset.md` it remains "designed & structured, NOT production-ready." See
+  `docs/Progress/05-SYSTEM-C-main_aqset.md` for whatever narrative detail that file captures; if it has no
+  concrete next-step beyond "not yet started," the honest next step is: System C work resumes only after System
+  A/B parity work stabilizes further (it consumes System B's `aq_single_output`, which only recently got a
+  Pydantic contract via `new_main_aqsingle` P5).
+
+---
+
+## Priority 5 — operational / dashboard
+
+- [ ] **The dashboard backend is an ephemeral local process, not a persistent service.** Every prior session that
+  served results on `:3000`/`:8000` (or the separate `pipeline_dashboard` stack on `:8801`/`:8800`) ran
+  `uvicorn`/`vite` as a foreground or backgrounded local process that **dies when the session ends** — there is
+  no supervisor (systemd/pm2/docker `restart: unless-stopped` is only configured for the *separate*
+  `pipeline_dashboard/` docker-compose stack, not the `dashboard/` app used for the `new_main_crypto` +
+  `new_main_aqsingle` combination). Why it matters: "the dashboard is live" is never true across sessions unless
+  re-verified. Next step: see `docs/Progress/06-PIPELINE-INTEGRATION-AND-DASHBOARD.md` for the current
+  (2026-07-25) rerun/reload status and exact restart commands; if a persistent dashboard is wanted, dockerizing
+  the `dashboard/` app (mirroring `pipeline_dashboard/`'s `docker-compose.yml` with `restart: unless-stopped`) is
+  the natural next step but has not been requested or done yet.
+
+---
+
+## Housekeeping note on this file
+
+Items should be **removed** (not just checked off and left) once genuinely resolved, to keep this file a true
+"what's open" view rather than an accumulating changelog — the changelog role belongs to `docs/ECC/PROGRESS.md`
+and the per-track files (`01`–`06`). If an item needs to persist as historical record, move its final line into
+the relevant per-track file's own history section instead of leaving it here.
+
+## Cross-references
+
+`docs/Progress/09-PARITY-RESULTS-CURRENT.md` (numbers behind the commit-hygiene caveats) ·
+`docs/Progress/00-INDEX.md` (file map) · `.claude/rules/non-negotiables.md` (R1 auto-commit, R13/R14 untracked
+repos, R15 this-file's-own update mandate) · `docs/ECC/planning/main_crypto.md`, `docs/ECC/planning/main_aqsingle.md`
+(the stale files themselves).
+
+
+## 2026-10-28 additions (laptop 2)
+- [ ] **Rotate the key committed as `oasus-m0.pem`** (A commits 540b824 / 78a8b65, present in GitHub history); decide on history purge (owner approval needed).
+- [x] **Step B1 not reproducible standalone** (machine path in `static_sr_config.py`). **Closed 2026-11-13** (A `52429f1`): no
+  machine path left; `sr_config.py` is found via env `OASUS_SR_CONFIG_DIR`, then `data_source/sr_config/` (vendored copy, not
+  committed yet), then `<workspace root>/pipeline_runs/may_2025_A_to_B/`; a clear `FileNotFoundError` otherwise. Vendoring the
+  SR levels (96 ETH + 50 BTC) stays optional.
+- [x] **Windows symlinks** (V5 placeholders -> empty replay). **Closed 2026-11-13** (fixed 2026-11-12, A `52429f1`):
+  `gen_full_columns_csv.py` `source_file()`, `replay_A_into_B.py` `a_rows_file()` / `read_a_rows()` and `snap_b_state.py` read
+  `<pair>_new_maincrypto.csv` when the V5 file is under 200 bytes (placeholders are 23-24 bytes) and refuse an input without rows
+  (`../ECC/TROUBLESHOOTING.md` E-037).
+- [x] **A tests need oracles.** **Closed 2026-11-13:** no test hardcodes `/Users/nurdin` any more; oracle-dependent tests skip
+  without the references (`tests/_paths.py`); `py -3.10 -m pytest tests -q -p no:cacheprovider` = 456 passed, 119 skipped,
+  0 failed (2026-11-13).
+- [x] `pyproject.toml` (A) `build-backend` invalid. **Closed 2026-11-13** (fixed 2026-11-12): `setuptools.build_meta`.
+- [x] Docs/deploy copies drifting between A, B and C. **Closed 2026-11-13:** workspace docs and shared rules are canonical in
+  the hub and mirrored by `tools/workspace/sync_workspace_docs.py` (`--check` gate, no-data-loss guard; `../../.claude/rules/workspace-ssot.md`).
+
+- [ ] Local dashboard compose publishes on `0.0.0.0`; bind to `127.0.0.1` (`"127.0.0.1:${FRONTEND_PORT}:80"`) if the laptop is on an untrusted network.
+
+## 2026-11-12 additions (hand-off to another PC) — current open items
+Deployment (details and recommendation in `../DEPLOYMENT-PLAN.md` section 4):
+- [ ] 8-9 Sep: decide B-vs-sheet differences (abtc 22:11 general-preMCE, abtc eGVA trigger 23:58 vs 00:31, preAQ minute offsets, fxbtc 00:31 preAQ) and the fxbtc/abtc 01:53 vGVA 31.7p rows (their FSP / FrA rows are gone since AMB-120, 2026-11-13); then migration 047.
+- [ ] AMB-118 confirmation; `{vGVA.btSP-12b}` name; G4-P02 rounding (2.76 -> 2.8 vs sheet 2.7); AMB-114 (FrA.PostZoneExpiration); 4-5 Sep reload from C (grammar consistency).
+- [ ] 9-10 Sep sheet block incomplete; 10-30 Sep and 1-4 Sep have no sheet examples (phase D2 in the plan).
+Security / repo hygiene (user decisions):
+- [ ] Rotate the SSH key once committed as `oasus-m0.pem` (still open since 2026-10-27).
+- [ ] Rotate the dashboard DB password (literal was in tracked files of `new_main_dashboard`, the `deploy/dashboard/` copies of A and B, and 34 files of `new_main_aqset`; redacted 2026-11-12/13, still in git history: DASH-INC-001, AQSET-INC-001).
+- [ ] `new_main_aqset_story` commit 5d408ce has a Claude co-author trailer (R1): pushed 2026-11-12, kept and logged as `SETSTORY-INC-001` (`new_main_aqset_story/docs/INCIDENTS.md`); a rewrite would change the C commit ids cited by migrations 029-038 (user decision).
+- [ ] `data_source/gsheet_packages_mvp/packages_mvp*.xlsx` in repo A contain personal journal tabs (tracked since 2026-10-27): untrack/replace?
+- [ ] Add `"includeCoAuthoredBy": false` to `~/.claude/settings.json` on every PC (missing on the first laptop).
+Resolved by the hand-off (2026-11-12): Windows symlink stubs (runner fallback), `docs/workspace` drift (hub + sync), machine paths in rules/docs/scripts (R17 pass), committed C->migration generator (`gen_sst_from_c.py`), VM backups tracked in the hub.
+- 2026-11-13: `compare_all_sept.py` (local B vs sheet Single-Action list) = **255/275** on the current B output; classified
+  (`04`, 2026-11-13 entry): the same 14 open diffs as 2026-10-28 + 6 sheet parts dropped by design by P18 rule 2 (EZreg-0
+  landings FXBTC / ABTC 7 Sep 06:42, FXETH 8 Sep 02:56). Open user decisions stay those of Priority 0 item 5.

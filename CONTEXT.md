@@ -9,7 +9,7 @@ Authoritative rules for Set Story rows: hub `.claude/rules/sst-set-story.md` (mi
 |---|---|---|
 | **chart** | One of six price feeds, always shown in this order: `peth`, `pbtc`, `fxeth`, `fxbtc`, `aeth`, `abtc` | "pair" in UI copy, "symbol" |
 | **chart id** | The short id above. Pipeline keys use it directly | |
-| **sst pair** | Pair name stored in `forex.sst.pair` | |
+| **sst pair** | Pair name stored in `sst.pair` (table `sst`, database `forex`, schema `public`) | |
 | **history pair** | Pair name of `/api/v1/pairs/{pair}/history` | |
 | **venue** | Polygon (`p`), fx MT5 (`fx`), amarkets MT5 (`a`) | "broker" |
 
@@ -43,11 +43,11 @@ Forex history pairs (no chart id): `amarkets-eurusd`, `amarkets-usdcad`, `metaq-
 Every row the UI shows names the chart, the trading-day label and the date + time in UTC, e.g.
 `fxeth · 7-8 Sep · 2026-09-08 02:55 UTC`.
 
-## Set Story (`forex.sst`)
+## Set Story (table `sst`, database `forex`, schema `public`)
 
 | Term | Meaning |
 |---|---|
-| **sst record** | One row of `forex.sst`: `timestamp, date, pair, story_action, type, zone, detection_zone, status, pips, aq_num, aq_type, action, glossary` (+ `id`, `created_at`). Never merged, never dropped ("nothing hide") |
+| **sst record** | One row of table `sst`: `timestamp, date, pair, story_action, type, zone, detection_zone, status, pips, aq_num, aq_type, action, glossary` (+ `id`, `created_at`). Never merged, never dropped ("nothing hide") |
 | **minute group** | All records of one chart with the same UTC minute. The UI shows one row per minute with one sub-row per record |
 | **story_action** | The label, e.g. `1SP cMCE #Set=3`, `RT pink normal xPip #Set=2`, `regSVA`, `InV FrA1-nMR AO`. Rendered verbatim |
 | **`#Set=N`** | Nth occurrence of a Set action in the trading day across all six charts |
@@ -76,4 +76,4 @@ Every row the UI shows names the chart, the trading-day label and the date + tim
 | **old stack** | Compose project `dashboard2` on the VM (React SPA :3000, FastAPI :8000, Redis) |
 | **v2 stack** | Compose project `oasus-v2` (this repo: `web`, `api`) |
 | **BFF** | The Next.js route handler under `/api` that proxies to the backend |
-| **load / migration** | A guarded SQL file that changes `forex.sst` (user-run, `new_main_dashboard`). This repo never loads data |
+| **load / migration** | A guarded SQL file that changes table `sst` (user-run, `new_main_dashboard`). This repo never loads data |
