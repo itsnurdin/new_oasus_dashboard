@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { ChartId } from '@/config/charts';
 import { PIPELINE_MAX_LIMIT } from '@/config/paging';
 import { useActiveRange } from '@/hooks/use-active-range';
+import { useIsHydrated } from '@/hooks/use-is-hydrated';
 import type { Candle, Timeframe } from '@/lib/chart-view/candles';
 import { clockMs } from '@/lib/chart-view/time-axis';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
@@ -57,7 +58,9 @@ export function ChartClient() {
 	const tfParam: ChartTimeframeParam = url.tf ?? 'M15';
 	const { range, isError: datesError, isPending: datesPending } = useActiveRange();
 	const zones = useSstZones();
-	const zone = zones.data ? defaultZoneOf(zones.data) : undefined;
+	// The lookup can sit in the client cache while the server HTML was built without it (see use-active-range).
+	const hydrated = useIsHydrated();
+	const zone = hydrated && zones.data ? defaultZoneOf(zones.data) : undefined;
 	const density = useViewSettings((state) => state.density);
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
 	const sst = useSstRange(days, zone);
