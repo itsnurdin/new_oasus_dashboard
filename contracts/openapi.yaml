@@ -22,6 +22,8 @@ tags:
     description: "System B pipeline CSVs (Pipeline Data page). No database."
   - name: "sst-v2"
     description: "Planned v2 Set Story endpoints (Go API only)."
+  - name: "pairs-v2"
+    description: "Planned v2 price endpoints (Go API only)."
 paths:
   "/":
     get:
@@ -371,6 +373,55 @@ paths:
               schema:
                 $ref: "#/components/schemas/ZoneListV2"
         "422":
+          $ref: "#/components/responses/Problem"
+  "/api/v2/pairs/{chart}/candles":
+    get:
+      operationId: "getPairCandles"
+      tags: ["pairs-v2"]
+      x-status: "planned"
+      summary: "OHLC candles of one chart (price series for the Chart page)."
+      description: "No price series exists in API v1 (pair history rows hold tracker columns, no open/high/low/close). Planned, not served: the Chart page shows 'Price feed not available in API v1' until this route is implemented. Times are the stored clock, labelled ET (D19), never converted. Every candle of the window is returned; nothing is sampled."
+      parameters:
+        - name: "chart"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            enum: ["peth", "pbtc", "fxeth", "fxbtc", "aeth", "abtc"]
+        - name: "from"
+          in: "query"
+          required: true
+          description: "First calendar date (clock date), inclusive."
+          schema:
+            type: "string"
+            format: "date"
+        - name: "to"
+          in: "query"
+          required: true
+          description: "Last calendar date (clock date), inclusive."
+          schema:
+            type: "string"
+            format: "date"
+        - name: "tf"
+          in: "query"
+          required: false
+          description: "Candle size in minutes."
+          schema:
+            type: "integer"
+            enum: [15, 60, 240]
+            default: 15
+      responses:
+        "200":
+          description: "Candles, clock ASC."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandleSeriesV2"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "503":
           $ref: "#/components/responses/Problem"
 components:
   parameters:
@@ -1140,6 +1191,48 @@ components:
               type: "string"
             zone:
               type: ["string", "null"]
+            total:
+              type: "integer"
+              minimum: 0
+    CandleV2:
+      type: "object"
+      required: ["time", "open", "high", "low", "close", "volume"]
+      properties:
+        time:
+          type: "string"
+          description: "Candle open, stored clock 'YYYY-MM-DD HH:MM:SS' (ET, as-is)."
+        open:
+          type: "number"
+        high:
+          type: "number"
+        low:
+          type: "number"
+        close:
+          type: "number"
+        volume:
+          type: ["number", "null"]
+    CandleSeriesV2:
+      type: "object"
+      required: ["data", "meta"]
+      properties:
+        data:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/CandleV2"
+        meta:
+          type: "object"
+          required: ["chart", "tf", "from", "to", "total"]
+          properties:
+            chart:
+              type: "string"
+            tf:
+              type: "integer"
+            from:
+              type: "string"
+              format: "date"
+            to:
+              type: "string"
+              format: "date"
             total:
               type: "integer"
               minimum: 0

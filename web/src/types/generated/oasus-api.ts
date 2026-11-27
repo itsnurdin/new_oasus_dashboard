@@ -334,6 +334,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/pairs/{chart}/candles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * OHLC candles of one chart (price series for the Chart page).
+         * @description No price series exists in API v1 (pair history rows hold tracker columns, no open/high/low/close). Planned, not served: the Chart page shows 'Price feed not available in API v1' until this route is implemented. Times are the stored clock, labelled ET (D19), never converted. Every candle of the window is returned; nothing is sampled.
+         */
+        get: operations["getPairCandles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -684,6 +704,27 @@ export interface components {
                 total: number;
             };
         };
+        CandleV2: {
+            /** @description Candle open, stored clock 'YYYY-MM-DD HH:MM:SS' (ET, as-is). */
+            time: string;
+            open: number;
+            high: number;
+            low: number;
+            close: number;
+            volume: number | null;
+        };
+        CandleSeriesV2: {
+            data: components["schemas"]["CandleV2"][];
+            meta: {
+                chart: string;
+                tf: number;
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+                total: number;
+            };
+        };
         ZoneListV2: {
             data: components["schemas"]["ZoneCount"][];
             meta: components["schemas"]["ListMeta"];
@@ -785,6 +826,8 @@ export type TradingDayList = components['schemas']['TradingDayList'];
 export type SstDayRecordV2 = components['schemas']['SstDayRecordV2'];
 export type SstChartDayV2 = components['schemas']['SstChartDayV2'];
 export type SstDayV2 = components['schemas']['SstDayV2'];
+export type CandleV2 = components['schemas']['CandleV2'];
+export type CandleSeriesV2 = components['schemas']['CandleSeriesV2'];
 export type ZoneListV2 = components['schemas']['ZoneListV2'];
 export type ResponseFastApiBadRequest = components['responses']['FastApiBadRequest'];
 export type ResponseFastApiServerError = components['responses']['FastApiServerError'];
@@ -1246,6 +1289,38 @@ export interface operations {
                 };
             };
             422: components["responses"]["Problem"];
+        };
+    };
+    getPairCandles: {
+        parameters: {
+            query: {
+                /** @description First calendar date (clock date), inclusive. */
+                from: string;
+                /** @description Last calendar date (clock date), inclusive. */
+                to: string;
+                /** @description Candle size in minutes. */
+                tf?: 15 | 60 | 240;
+            };
+            header?: never;
+            path: {
+                chart: "peth" | "pbtc" | "fxeth" | "fxbtc" | "aeth" | "abtc";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Candles, clock ASC. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandleSeriesV2"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
 }
