@@ -4,9 +4,12 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import type { ReactElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { ChartClient } from '@/app/(dashboard)/chart/client';
 import { SetStoryClient } from '@/app/(dashboard)/set-story/client';
 import { SingleStoryClient } from '@/app/(dashboard)/single-story/[chart]/client';
+import { PipelineClient } from '@/app/(dashboard)/tsp-log/client';
 import { DeskPanel } from '@/components/layout/desk/desk-panel';
+import { pipelineQueryKeys } from '@/services/pipeline/query-keys';
 import { sstQueryKeys } from '@/services/sst/query-keys';
 
 vi.mock('next/navigation', () => ({
@@ -22,6 +25,28 @@ function warmClient(): QueryClient {
 	client.setQueryData(sstQueryKeys.dates(), [{ day: DAY, label: '29-30 Sep' }]);
 	client.setQueryData(sstQueryKeys.zones(), [{ zone: 'Zone 1', count: 3 }]);
 	client.setQueryData(sstQueryKeys.grouped({ day: DAY, zone: 'Zone 1' }), []);
+	return client;
+}
+
+/**
+ * An explicit range: the server page prefetches the pipeline rows, so BOTH renders hold them. The
+ * lookups (dates, zones, sst day) exist only in the browser cache, created by a layout component.
+ */
+function pipelineData() {
+	return {
+		range: { from: '2026-09-28', to: '2026-10-01', limit: 5000 },
+		columns: [],
+		byChart: { peth: [], pbtc: [], fxeth: [], fxbtc: [], aeth: [], abtc: [] },
+		total: 0,
+		capped: [],
+		unmapped: [],
+	};
+}
+function withPipeline(client: QueryClient): QueryClient {
+	client.setQueryData(
+		pipelineQueryKeys.range({ from: '2026-09-28', to: '2026-10-01', limit: 5000 }),
+		pipelineData(),
+	);
 	return client;
 }
 
@@ -47,8 +72,25 @@ const CASES: [string, string, () => ReactElement][] = [
 		`?start=${DAY}&end=${DAY}`,
 		() => <SingleStoryClient chartId="peth" />,
 	],
+	['TSP Log, default range', '', () => <PipelineClient />],
+	['TSP Log, explicit day', `?start=${DAY}&end=${DAY}`, () => <PipelineClient />],
+	['Chart, default range', '', () => <ChartClient />],
+	['Chart, explicit day', `?start=${DAY}&end=${DAY}`, () => <ChartClient />],
 	['TelemetryDesk panel', `?start=${DAY}&end=${DAY}`, () => <DeskPanel />],
 ];
+
+const PREFETCHED: [string, string, () => ReactElement][] = [
+	['TSP Log, prefetched pipeline', `?start=${DAY}&end=${DAY}`, () => <PipelineClient />],
+	['Chart, prefetched pipeline', `?start=${DAY}&end=${DAY}`, () => <ChartClient />],
+];
+
+describe('first render with a prefetched pipeline does not depend on the lookup cache', () => {
+	it.each(PREFETCHED)('%s', (_name, search, ui) => {
+		const server = html(withPipeline(new QueryClient()), search, ui());
+		const client = html(withPipeline(warmClient()), search, ui());
+		expect(client).toBe(server);
+	});
+});
 
 describe('first render does not depend on the query cache', () => {
 	it.each(CASES)('%s', (_name, search, ui) => {

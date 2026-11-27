@@ -10,6 +10,7 @@ import { LegendChips } from '@/components/pair-filter/legend-chips';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PIPELINE_MAX_LIMIT } from '@/config/paging';
 import { useActiveRange } from '@/hooks/use-active-range';
+import { useIsHydrated } from '@/hooks/use-is-hydrated';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
 import { calendarSpanOf, daysInRange, rangeLabel } from '@/lib/trading-range';
 import { useGetPipelineAll } from '@/services/pipeline/get-pipeline-all';
@@ -47,7 +48,9 @@ export function PipelineClient() {
 	const [url, setUrl] = useQueryStates(pipelineSearchParams, pipelineUrlOptions);
 	const { range, isError: datesError, isPending: datesPending } = useActiveRange();
 	const zones = useSstZones();
-	const zone = zones.data ? defaultZoneOf(zones.data) : undefined;
+	// The lookup can sit in the client cache while the server HTML was built without it (see use-active-range).
+	const hydrated = useIsHydrated();
+	const zone = hydrated && zones.data ? defaultZoneOf(zones.data) : undefined;
 	const settings = useViewSettings();
 	const hidden = usePairFilter((state) => state.hidden);
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
