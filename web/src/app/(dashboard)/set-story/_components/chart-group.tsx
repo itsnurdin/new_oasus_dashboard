@@ -170,7 +170,8 @@ export function SetStoryChartGroup(props: SetStoryChartGroupProps) {
 				</span>
 			</header>
 			<div id={bodyId} hidden={!open} className="border-t border-border/60">
-				{section.state === 'no-data' ? (
+				{/* A collapsed group mounts nothing: its rows cost no DOM until it opens (D20). */}
+				{!open ? null : section.state === 'no-data' ? (
 					<div className="hatch flex flex-col gap-1 px-4 py-5">
 						<p className="text-sm font-semibold text-foreground">
 							No data for {chartLabel} on {dayLabel}
