@@ -574,3 +574,12 @@
   Lesson: build each migration from a backup taken after the previous apply.
 - Verify: compare Aug 31 17:00 .. Sep 30 17:00 C 889 = VM 889, 0 differences; audit_sst_standard 0 Sept deviations (179 old May lines, unchanged).
 - Next migration: 078.
+
+### Migration 078 (2026-11-27, Sept month replace)
+- Window 31 Aug 17:00 .. 30 Sep 17:00: DELETE 889 / INSERT 873, sst 1159 -> 1143 (backup `sst_before_078_20261127.csv`, dry-run, user go).
+- Content: B rules above + C AMB-145 (no `invalid void` tokens) and AMB-146 ({FrA.PostZoneExpiration} strictly after 11:00, AO row status
+  `#shadowVoid`: peth 2 Sep 12:00 / 13:00, fxbtc 5 Sep 11:06 InV, pbtc 17 Sep 11:13, peth 24 Sep 12:16); new rows `Blue-VA1-XPip to eGVA`,
+  `cMCE-Landing`; natural cascade of the removed pink AQHs (aeth 28 Sep 06:16 nP-1SP fails {InV-Qual.6}, no Inversion).
+- Verify: compare C 873 = VM 873, 0 differences; audit_sst_standard 0 Sept deviations (179 old May lines unchanged; `#shadowVoid` added to
+  ALLOWED); API 24 Sep shows `Blue-VA1-XPip to eGVA`, `#shadowVoid`, no `invalid void`.
+- Next migration: 079.

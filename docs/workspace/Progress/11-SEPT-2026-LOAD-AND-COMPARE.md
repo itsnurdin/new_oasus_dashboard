@@ -194,3 +194,10 @@ B personal-origin fix (user 2026-11-26): a Personal AQH SIM/after the chart's Se
 21-22 Sep (22 Sep 08:58) `AQGTAtype` `Personal-offPre AQH xPip | FrA1-cMR AO` -> `Personal-offPost AQH xPip | FrA1-cMR AO`; the other
 4 pairs md5-identical. Applied by the user after guards + dry-run; md5 verified. Restore:
 `cp -a /home/admin/dashboard2/data/rows_backup_pre_aqgta23_20261126/. /home/admin/dashboard2/data/rows/`
+
+### Reload #24 (2026-11-27, tag `aqgta24_20261127`)
+B label rules of 2026-11-27 (user): `Blue VA1 turn eGVA trigger` (peth 24 Sep 02:07), `cMCE` on a later MC end that closes its regSVA
+(peth 24 Sep 14:41), a pink normal xPip off MR1/MR1+0 |0.1p<=AQH<9.3p| is no AQH and opens no FrA route (12 rows, e.g. fxbtc / abtc 25 Sep
+03:46), a FrA route ending on the MC end lands as `cMCE-Landing | regSVA {EZreg range}` (aeth 1 Sep 01:29). All 6 pairs changed; applied
+after guards + dry-run with the user's go; the 6 live md5 equal the build. Restore:
+`cp -a /home/admin/dashboard2/data/rows_backup_pre_aqgta24_20261127/. /home/admin/dashboard2/data/rows/`
