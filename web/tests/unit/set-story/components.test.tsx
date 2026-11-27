@@ -143,9 +143,22 @@ describe('GlossaryLine', () => {
 	});
 
 	it('shows text outside the grammar raw with a marker', () => {
-		const { container } = render(<GlossaryLine entries={['{MaxCap +7.1}']} />);
+		const { container } = render(<GlossaryLine entries={['odd text {x']} />);
 		const raw = container.querySelector('[data-kind="raw"]');
-		expect(raw?.textContent).toBe('{MaxCap +7.1}raw');
+		expect(raw?.textContent).toBe('odd text {xraw');
+	});
+
+	it('shows a plain {tag} verbatim without the raw marker', () => {
+		const { container } = render(<GlossaryLine entries={['{MaxCap +7.1}']} />);
+		expect(container.querySelector('[data-kind="plain"]')?.textContent).toBe('{MaxCap +7.1}');
+		expect(container.querySelector('[data-kind="raw"]')).toBeNull();
+	});
+
+	it('styles a void result neutral, not as an error', () => {
+		const { container } = render(
+			<GlossaryLine entries={['invalid void - {VoidRTQattempt.PoffPost-1}']} />,
+		);
+		expect(container.querySelector('.text-destructive')).toBeNull();
 	});
 
 	it('renders an empty glossary as an em dash', () => {
