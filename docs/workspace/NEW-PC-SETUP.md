@@ -7,7 +7,7 @@
 ## 1. Accounts and access (ask the user)
 | Need | How |
 |---|---|
-| GitHub access to the 5 private repos (owner `itsnurdin`) | log in as the owner, or as a collaborator account (the first laptop uses `nurdins-dci` through Git Credential Manager; it must be added as collaborator to `new_main_aqset_story-` too) |
+| GitHub access to the 6 private repos (owner `itsnurdin`) | log in as the owner, or as a collaborator account (the first laptop uses `nurdins-dci` through Git Credential Manager; it must be added as collaborator to `new_main_aqset_story-` too) |
 | claude.ai account for Claude Code | same account as before (connectors and synced skills follow the account) |
 | SSH key for the VM | a new key per PC, public key registered on the VM by a PC that already has access (`SERVER-AND-ACCESS.md` section 3) |
 | Lucid + Google Sheets/Drive connectors | authorise in claude.ai connector settings (or `/mcp`) with the account that can open the Lucid doc and the sheet (`memory/reference_external_sources.md`) |
@@ -19,7 +19,9 @@
 | Python | 3.10 (CPython, with the `py` launcher on Windows) | every command uses `py -3.10` (Windows) / `python3.10` (Linux/macOS). Another `python` on PATH (e.g. Miniconda 3.13) is fine but not used by the docs |
 | Python packages | `py -3.10 -m pip install numpy==2.2.6 pandas==2.3.3 pytz==2025.2 python-dateutil==2.9.0.post0 pydantic==2.13.3 pytest==9.1.1 pytest-cov==7.1.0` (versions that produced the loaded rows on the first laptop, 2026-11-12; B needs pydantic + dateutil, A needs numpy/pytz, pipeline scripts pandas; `psycopg2-binary` only for live adapters) | C (`new_main_aqset_story`) is stdlib-only. Python 3.10 is end-of-life since Oct 2026: the last Windows installer is 3.10.11 (python.org); running the suites on 3.11+ is untested |
 | Node.js | 22 LTS (npm, npx) | Claude Code, graft MCP/helpers, dashboard frontend |
-| Docker Desktop | 28+ | local dashboard viewer `new_main_dashboard/docker-compose.local.yml` (ports 3100/8100) |
+| Docker Desktop | 28+ | local dashboard viewer `new_main_dashboard/docker-compose.local.yml` (ports 3100/8100); `new_oasus_dashboard` Go checks run in the `golang:1.27.4-trixie` container (`make test-api-docker`), because a local Go is not required and Windows Application Control can block self-built test binaries |
+| bun | 1.3.14 (pinned in `new_oasus_dashboard/web/package.json` `packageManager`) | `new_oasus_dashboard/web`: `bun install --frozen-lockfile`, `bun run check / typecheck / test / build`; install with `npm i -g bun@1.3.14` or the bun installer |
+| Playwright chromium | as locked in `web/bun.lock` | `cd new_oasus_dashboard/web && bunx playwright install chromium` (e2e and `bun run screenshots`) |
 | OpenSSH client | bundled with Git / Windows | alias `oasusserver` |
 | Git Bash | with Git for Windows | runs `*.sh` helpers (`refresh_sept45_check.sh` with `PYTHON="py -3.10"`) |
 
@@ -92,6 +94,9 @@ py -3.10 new_main_crypto/tools/workspace/bootstrap_workspace.py --fetch         
 cd new_main_crypto;      py -3.10 -m pytest tests/unit/test_workspace_tools.py -q; cd ..
 cd new_main_aqset_story; py -3.10 -m pytest tests -q; cd ..
 cd new_main_dashboard/backend/migrations; py -3.10 -m pytest -q; cd ../../..
+cd new_oasus_dashboard/web; bun install --frozen-lockfile; bun run check; bun run typecheck; bun run test; cd ..
+node scripts/verify-fixtures.mjs; node --test scripts/mock-api.test.mjs scripts/lib/fixture-counts.test.mjs; cd ..
 ssh oasusserver "docker ps --format '{{.Names}}'"                                  # read-only
 ```
-Then read `START-HERE.md` and run the launcher of `prompt/NEXT-SESSION-MASTER-PROMPT.md`.
+Then read `START-HERE.md`. For the Set Story VM loads, run the launcher of `prompt/NEXT-SESSION-MASTER-PROMPT.md`. For the new
+dashboard (`new_oasus_dashboard` P2+, deployment PC), run the launcher of `prompt/PROMPT-NEW-DASHBOARD-DEPLOY-PC.md`.
