@@ -48,6 +48,18 @@ async function stubSst(page: Page, options: StubOptions = {}) {
 	});
 }
 
+function sstDays(): string[] {
+	const dates = fixture('sst-dates/_.json') as { dates: string[] };
+	return dates.dates.filter((day) => day.startsWith('2026-09'));
+}
+
+function groupedCount(day: string): number {
+	const file = `sst-grouped/date_filter_${day}__zone_Zone-1.json`;
+	if (!existsSync(join(FIXTURES, file))) return 0;
+	const body = fixture(file) as GroupedBody;
+	return body.data.reduce((sum, group) => sum + group.records.length, 0);
+}
+
 const charts = (page: Page) => page.locator('[data-slot="set-story-chart"]');
 
 test.skip(!existsSync(FIXTURES), 'contracts/fixtures/v1 is not present');
@@ -73,7 +85,11 @@ test('fxeth 8 Sep 02:55 has three sub-rows and #dePrio renders verbatim', async 
 		'[data-chart="fxeth"] [data-slot="sst-minute"][data-minute="2026-09-08T02:55"]',
 	);
 	await expect(minute.locator('[data-slot="sst-subrow"]')).toHaveCount(3);
-	await expect(minute).toContainText('fxeth · 7-8 Sep · 2026-09-08 02:55 UTC');
+	await expect(minute.locator('[data-slot="sst-subrow"]').first()).toHaveAttribute(
+		'data-ref',
+		'fxeth · 7-8 Sep · 2026-09-08 02:55 ET',
+	);
+	await expect(minute.locator('th[scope="rowgroup"]')).toHaveText('02:55');
 	const badge = minute.locator('[data-status-class="deprio"]');
 	await expect(badge).toHaveText('#dePrio');
 	expect(await badge.evaluate((node) => getComputedStyle(node).textTransform)).toBe('none');
@@ -93,7 +109,7 @@ test('an empty chart still shows "No data for 7-8 Sep"', async ({ page }) => {
 		},
 	});
 	await page.goto('/set-story?day=2026-09-08');
-	await expect(page.locator('[data-chart="pbtc"]')).toContainText('No data for 7-8 Sep');
+	await expect(page.locator('[data-chart="pbtc"]')).toContainText('No data for pbtc on 7-8 Sep');
 	await expect(charts(page)).toHaveCount(6);
 });
 
@@ -118,7 +134,11 @@ test('the legend chips and the TelemetryDesk cards share one pair filter', async
 	await expect(charts(page)).toHaveCount(6);
 	await page.getByRole('button', { name: 'Hide peth' }).first().click();
 	await expect(charts(page)).toHaveCount(5);
-	await expect(page.getByText('5 of 6 charts')).toBeVisible();
+	await expect(page.locator('[data-slot="set-story-chart-hidden"]')).toContainText(
+		'hidden by filter · 9 records',
+	);
+	await expect(page.getByText('5 of 6 charts').first()).toBeVisible();
+	await expect(page.getByText('Showing 49 of 58 records')).toBeVisible();
 	await expect(page.getByRole('complementary', { name: 'TelemetryDesk' })).toContainText('5 / 6');
 	await page.getByRole('button', { name: 'Show all' }).click();
 	await expect(charts(page)).toHaveCount(6);
@@ -133,6 +153,45 @@ test('search filters sub-rows and the latest day is the default', async ({ page 
 	await expect(page).toHaveURL(/q=regSVA/);
 	await expect(page.locator('[data-chart="fxeth"] [data-slot="sst-subrow"]')).not.toHaveCount(0);
 	await expect(charts(page)).toHaveCount(6);
+});
+
+test('merge mode lists all 58 records by time with pair-tinted rows and a status line on filter', async ({
+	page,
+}) => {
+	await stubSst(page);
+	await page.goto('/set-story?day=2026-09-08&mode=merge');
+	const rows = page.locator('[data-slot="sst-subrow"]');
+	await expect(rows).toHaveCount(58);
+	await expect(page.locator('[data-slot="set-story-chart"]')).toHaveCount(0);
+	const times = await rows.evaluateAll((nodes) =>
+		nodes.map((node) => node.getAttribute('data-ref')?.split(' · ')[2] ?? ''),
+	);
+	expect(times).toEqual([...times].sort());
+	await expect(rows.first()).toHaveAttribute('data-day', '2026-09-08');
+	await page.getByRole('button', { name: 'With status' }).click();
+	await expect(page.locator('[data-slot="filter-status"]')).toContainText('of 58 records');
+	await page.getByRole('button', { name: 'Clear filters' }).click();
+	await expect(rows).toHaveCount(58);
+});
+
+test('a filter that matches nothing says how many records the day holds', async ({ page }) => {
+	await stubSst(page);
+	await page.goto('/set-story?day=2026-09-08&q=zzzz-no-match');
+	await expect(
+		page.getByText('58 records on this day, 0 match the current filter'),
+	).toBeVisible();
+	await expect(page.locator('[data-slot="filter-status"]')).toContainText(
+		'Showing 0 of 58 records',
+	);
+});
+
+test('Full Month renders every September record, none capped', async ({ page }) => {
+	await stubSst(page);
+	const expected = sstDays().reduce((sum, day) => sum + groupedCount(day), 0);
+	await page.goto('/set-story?start=2026-09-01&end=2026-09-30&mode=merge');
+	await expect(page.locator('[data-slot="sst-subrow"]')).toHaveCount(expected, {
+		timeout: 30_000,
+	});
 });
 
 test('a success:false body shows the error state with retry', async ({ page }) => {

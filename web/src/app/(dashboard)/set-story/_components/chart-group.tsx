@@ -6,41 +6,38 @@ import { ChartBadge } from '@/components/chart-badge';
 import { EmptyState } from '@/components/empty-state';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
-import { TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
-import type { SstRecord } from '@/schemas/sst';
-import type { SetStoryChart } from '@/types/sst';
 import { groupByMinute } from '../_lib/group-by-minute';
+import {
+	type ChartSection,
+	dateSeparatorLabel,
+	type SortDir,
+	type ViewLayout,
+} from '../_lib/view-model';
+import { RecordCards } from './record-cards';
 import { SstRow } from './sst-row';
+import { SstHeadRow } from './sst-subrow';
 
 /**
- * One chart card. Header: chart identity, record count, latest non-None status, collapse toggle.
- * Body: one row per UTC minute with one sub-row per record. A chart without records is never
- * omitted: it shows a hatched "No data for 7-8 Sep" strip.
+ * One chart card (by-chart mode). Header: chart identity, record count, latest non-None status,
+ * collapse toggle. A chart hidden by a filter is a collapsed header that keeps its record count; a
+ * chart without records shows "No data for <chart> on <day>". Nothing is silently dropped.
  */
-const COLUMNS = [
-	'Story action',
-	'Type',
-	'Detection zone',
-	'Status',
-	'Pips',
-	'AQ',
-	'AQ type',
-	'Action',
-	'Glossary',
-] as const;
+const COLUMN_COUNT = 10;
 
 /** Keyboard users must reach the horizontal scroll of a wide table (axe scrollable-region-focusable). */
 const FOCUSABLE_SCROLL_REGION = { tabIndex: 0 } as const;
 
 interface SetStoryChartGroupProps {
-	entry: SetStoryChart;
-	records: readonly SstRecord[];
+	section: ChartSection;
 	day: string;
 	dayLabel: string;
 	zone: string;
 	open: boolean;
 	filtered: boolean;
+	layout: ViewLayout;
+	dir: SortDir;
+	compact: boolean;
 	onOpenChange: (open: boolean) => void;
 }
 
@@ -49,19 +46,94 @@ function countText(shown: number, total: number, filtered: boolean): string {
 	return filtered ? `${shown} of ${total} ${noun}` : `${total} ${noun}`;
 }
 
-export function SetStoryChartGroup({
-	entry,
-	records,
+export function HiddenChartHeader({ section }: { section: ChartSection }) {
+	const { entry, chartLabel, total } = section;
+	return (
+		<section
+			data-slot="set-story-chart-hidden"
+			data-chart={chartLabel}
+			aria-label={`${chartLabel} hidden by filter`}
+			className="flex min-h-12 flex-wrap items-center gap-3 rounded-2xl border border-dashed border-border bg-card px-4 py-2"
+		>
+			<ChartBadge chart={entry.chart} pair={entry.pair} />
+			<span className="font-mono text-xs text-muted-foreground">
+				hidden by filter · {total} {total === 1 ? 'record' : 'records'}
+			</span>
+		</section>
+	);
+}
+
+function TableBody({
+	section,
 	day,
 	dayLabel,
-	zone,
-	open,
-	filtered,
-	onOpenChange,
-}: SetStoryChartGroupProps) {
-	const rows = useMemo(() => groupByMinute(records), [records]);
-	const chartLabel = entry.chart?.id ?? entry.pair;
-	const bodyId = `set-story-${entry.key.replace(/[^\w-]/g, '-')}`;
+	dir,
+	compact,
+}: Pick<SetStoryChartGroupProps, 'section' | 'day' | 'dayLabel' | 'dir' | 'compact'>) {
+	const minutes = useMemo(() => {
+		const grouped = groupByMinute(section.rows.map((row) => row.record));
+		return dir === 'asc' ? grouped : [...grouped].reverse();
+	}, [section.rows, dir]);
+	const withDates = new Set(minutes.map((minute) => minute.date).filter(Boolean)).size > 1;
+	let lastDate = '';
+	return (
+		<section
+			aria-label={`${section.chartLabel} records, scrollable`}
+			{...FOCUSABLE_SCROLL_REGION}
+			className="relative w-full overflow-x-auto focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+		>
+			<table className="w-full border-collapse text-xs">
+				<caption className="sr-only">
+					{section.chartLabel} Set Story records on {dayLabel} ({day}), times in ET
+				</caption>
+				<SstHeadRow showChart={false} />
+				{minutes.flatMap((minute) => {
+					const separator =
+						withDates && minute.date !== '' && minute.date !== lastDate
+							? minute.date
+							: null;
+					if (minute.date !== '') lastDate = minute.date;
+					return [
+						separator ? (
+							<tbody
+								key={`sep-${separator}`}
+								data-slot="sst-date-sep"
+								data-date={separator}
+							>
+								<tr>
+									<th
+										scope="colgroup"
+										colSpan={COLUMN_COUNT}
+										className="bg-raised px-4 py-1.5 text-left font-mono text-[11px] font-semibold text-muted-foreground"
+									>
+										{dateSeparatorLabel(separator)}
+									</th>
+								</tr>
+							</tbody>
+						) : null,
+						<SstRow
+							key={minute.key}
+							row={minute}
+							chartLabel={section.chartLabel}
+							day={day}
+							compact={compact}
+						/>,
+					];
+				})}
+			</table>
+		</section>
+	);
+}
+
+export function SetStoryChartGroup(props: SetStoryChartGroupProps) {
+	const { section, day, dayLabel, zone, open, filtered, layout, dir, compact, onOpenChange } =
+		props;
+	const { entry, chartLabel } = section;
+	const bodyId = `set-story-${entry.key.replace(/[^\w-]/g, '-')}-${day}`;
+	const cardRows = useMemo(
+		() => (dir === 'asc' ? section.rows : [...section.rows].reverse()),
+		[section.rows, dir],
+	);
 
 	return (
 		<section
@@ -70,10 +142,15 @@ export function SetStoryChartGroup({
 			aria-label={`${chartLabel} · ${dayLabel}`}
 			className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border/80 bg-card shadow-2xs"
 		>
-			<header className="flex min-h-14 flex-wrap items-center gap-3 px-4 py-3">
+			<header
+				className={cn(
+					'flex flex-wrap items-center gap-3 px-4',
+					compact ? 'min-h-11 py-2' : 'min-h-14 py-3',
+				)}
+			>
 				<ChartBadge chart={entry.chart} pair={entry.pair} showVenue />
 				<span className="font-mono text-xs text-muted-foreground tabular-nums">
-					{countText(records.length, entry.records.length, filtered)}
+					{countText(section.rows.length, section.total, filtered)}
 				</span>
 				<span className="ml-auto flex items-center gap-2">
 					<span className="text-xs text-muted-foreground">Latest status</span>
@@ -93,52 +170,32 @@ export function SetStoryChartGroup({
 				</span>
 			</header>
 			<div id={bodyId} hidden={!open} className="border-t border-border/60">
-				{entry.records.length === 0 ? (
+				{section.state === 'no-data' ? (
 					<div className="hatch flex flex-col gap-1 px-4 py-5">
 						<p className="text-sm font-semibold text-foreground">
-							No data for {dayLabel}
+							No data for {chartLabel} on {dayLabel}
 						</p>
 						<p className="font-mono text-xs text-muted-foreground">
 							{chartLabel} · {entry.pair} · {day} · {zone}
 						</p>
 					</div>
-				) : records.length === 0 ? (
+				) : section.state === 'no-match' ? (
 					<EmptyState
 						kind="search"
 						size="compact"
 						title="No records match the filters"
-						description={`${entry.records.length} records of ${chartLabel} on ${dayLabel} are hidden by the search or status filter.`}
+						description={`${section.total} records of ${chartLabel} on ${dayLabel} are hidden by the search or filters.`}
 					/>
+				) : layout === 'cards' ? (
+					<RecordCards rows={cardRows} showChart={false} tint={false} compact={compact} />
 				) : (
-					<section
-						aria-label={`${chartLabel} records, scrollable`}
-						{...FOCUSABLE_SCROLL_REGION}
-						className="relative w-full overflow-x-auto focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-					>
-						<table className="w-full border-collapse text-xs">
-							<caption className="sr-only">
-								{chartLabel} Set Story records on {dayLabel} ({day}), UTC
-							</caption>
-							<TableHeader>
-								<TableRow>
-									<TableHead scope="col">UTC minute</TableHead>
-									{COLUMNS.map((column) => (
-										<TableHead key={column} scope="col">
-											{column}
-										</TableHead>
-									))}
-								</TableRow>
-							</TableHeader>
-							{rows.map((row) => (
-								<SstRow
-									key={row.key}
-									row={row}
-									chartLabel={chartLabel}
-									dayLabel={dayLabel}
-								/>
-							))}
-						</table>
-					</section>
+					<TableBody
+						section={section}
+						day={day}
+						dayLabel={dayLabel}
+						dir={dir}
+						compact={compact}
+					/>
 				)}
 			</div>
 		</section>

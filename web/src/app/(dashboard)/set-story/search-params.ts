@@ -2,10 +2,11 @@ import {
 	createLoader,
 	createParser,
 	parseAsArrayOf,
+	parseAsBoolean,
 	parseAsString,
 	parseAsStringLiteral,
 } from 'nuqs/server';
-import { CHART_IDS, type ChartId, isChartId } from '@/config/charts';
+import { type ChartId, isChartId } from '@/config/charts';
 import { rangeSearchParams } from '@/lib/nuqs/range-params';
 import { STATUS_CLASSES } from './_lib/filters';
 
@@ -26,10 +27,16 @@ export const setStorySearchParams = {
 	chart: parseAsChart.withDefault('all'),
 	q: parseAsString.withDefault(''),
 	status: parseAsArrayOf(parseAsStringLiteral(STATUS_CLASSES)).withDefault([]),
+	/** Detection-zone pill; absent = all zones. */
+	dz: parseAsStringLiteral(['pre', 'post'] as const),
+	/** "With status" pill. */
+	ws: parseAsBoolean.withDefault(false),
+	/** View: absent = the default of the Setting page. */
+	mode: parseAsStringLiteral(['chart', 'merge'] as const),
+	layout: parseAsStringLiteral(['table', 'cards'] as const),
+	order: parseAsStringLiteral(['asc', 'desc'] as const).withDefault('asc'),
 };
 
 export const setStoryUrlOptions = { history: 'replace', shallow: true } as const;
 
 export const loadSetStorySearchParams = createLoader(setStorySearchParams);
-
-export const CHART_FILTER_VALUES: readonly (ChartId | 'all')[] = ['all', ...CHART_IDS];

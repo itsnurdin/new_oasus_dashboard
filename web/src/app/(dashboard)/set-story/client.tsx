@@ -1,7 +1,7 @@
 'use client';
 
 import { useQueryStates } from 'nuqs';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
 import { ProblemErrorState } from '@/components/error-state/problem-error-state';
 import { PageHead } from '@/components/layout/page-head';
@@ -11,8 +11,11 @@ import { useActiveRange } from '@/hooks/use-active-range';
 import { daysInRange, rangeLabel } from '@/lib/trading-range';
 import { useSstZones } from '@/services/sst/get-sst-zones';
 import { defaultZoneOf } from '@/services/sst/mappers';
-import { SetStoryDay } from './_components/set-story-day';
+import { usePairFilter } from '@/stores/pair-filter';
+import { useViewSettings } from '@/stores/view-settings';
+import { type BulkOpen, SetStoryDay } from './_components/set-story-day';
 import { ChartCardsSkeleton } from './_components/states';
+import { SstToolbar } from './_components/toolbar';
 import { ZoneTabs } from './_components/zone-tabs';
 import { setStorySearchParams, setStoryUrlOptions } from './search-params';
 
@@ -28,6 +31,27 @@ export function SetStoryClient() {
 	const zone = url.zone || (zones.data ? defaultZoneOf(zones.data) : undefined);
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
 	const lookupError = !range && (datesError || zones.isError);
+	const settings = useViewSettings();
+	const mode = url.mode ?? settings.defaultMode;
+	const layout = url.layout ?? settings.defaultLayout;
+	const compact = settings.density === 'compact';
+	const rangeKey = range ? `${range.start}:${range.end}` : '';
+	const [bulk, setBulk] = useState<BulkOpen>({ open: true, epoch: 0 });
+
+	// Preferences live in localStorage; rehydrate after mount so server and client markup match.
+	useEffect(() => {
+		void useViewSettings.persist.rehydrate();
+	}, []);
+	// Auto-expand: every chart group opens again on a new range and when the setting turns on.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: rangeKey is the trigger
+	useEffect(() => {
+		if (settings.autoExpand) setBulk((current) => ({ open: true, epoch: current.epoch + 1 }));
+	}, [rangeKey, settings.autoExpand]);
+
+	function clearFilters() {
+		void setUrl({ q: null, status: null, chart: null, dz: null, ws: null });
+		usePairFilter.getState().showAll();
+	}
 
 	return (
 		<PageShell>
@@ -45,6 +69,26 @@ export function SetStoryClient() {
 				onChange={(next) => setUrl({ zone: next })}
 			/>
 			<LegendChips />
+			<SstToolbar
+				q={url.q}
+				zone={url.dz}
+				withStatus={url.ws}
+				mode={mode}
+				layout={layout}
+				dir={url.order}
+				compact={compact}
+				allOpen={bulk.open}
+				onSearch={(q) => setUrl({ q: q || null })}
+				onZone={(next) => setUrl({ dz: next })}
+				onWithStatus={(on) => setUrl({ ws: on ? true : null })}
+				onMode={(next) => setUrl({ mode: next })}
+				onLayout={(next) => setUrl({ layout: next })}
+				onDir={(next) => setUrl({ order: next === 'asc' ? null : next })}
+				onCompact={(on) => settings.set({ density: on ? 'compact' : 'comfortable' })}
+				onToggleAll={() =>
+					setBulk((current) => ({ open: !current.open, epoch: current.epoch + 1 }))
+				}
+			/>
 			{lookupError ? (
 				<ProblemErrorState
 					error={zones.error}
@@ -69,6 +113,12 @@ export function SetStoryClient() {
 							day={day}
 							zone={zone}
 							showHeading={days.length > 1}
+							mode={mode}
+							layout={layout}
+							dir={url.order}
+							compact={compact}
+							bulk={bulk}
+							onClearFilters={clearFilters}
 						/>
 					))}
 				</div>

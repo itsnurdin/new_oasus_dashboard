@@ -3,8 +3,38 @@ import { GlossaryLine } from '@/components/glossary-line';
 import { StatusBadge } from '@/components/status-badge';
 import { StoryAction } from '@/components/token-pill';
 import { Badge } from '@/components/ui/badge';
-import { TableCell } from '@/components/ui/table';
+import { TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { SstRecord } from '@/schemas/sst';
+
+/** Column headers after the leading time (and chart) columns. `AQ #` = aq_num, `Detection zone` = detection_zone. */
+export const SST_COLUMNS = [
+	'Story action',
+	'Type',
+	'Detection zone',
+	'Status',
+	'Pips',
+	'AQ #',
+	'AQ type',
+	'Action',
+	'Glossary',
+] as const;
+
+/** Header row shared by the by-chart and the merged table; `showChart` adds the Chart column. */
+export function SstHeadRow({ showChart }: { showChart: boolean }) {
+	return (
+		<TableHeader>
+			<TableRow>
+				<TableHead scope="col">Time (ET)</TableHead>
+				{showChart ? <TableHead scope="col">Chart</TableHead> : null}
+				{SST_COLUMNS.map((column) => (
+					<TableHead key={column} scope="col">
+						{column}
+					</TableHead>
+				))}
+			</TableRow>
+		</TableHeader>
+	);
+}
 
 /** Text cell: the stored value verbatim, an em dash for null (never an invented value). */
 function TextCell({ value, mono = false }: { value: string | null; mono?: boolean }) {

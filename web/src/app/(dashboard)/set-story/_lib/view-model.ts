@@ -1,0 +1,214 @@
+import type { ChartDef, ChartId } from '@/config/charts';
+import { CHARTS } from '@/config/charts';
+import {
+	formatEtDateTime,
+	formatEtTime,
+	labelOf,
+	type TradingDay,
+	tradingDayOf,
+} from '@/lib/trading-day';
+import type { SstRecord } from '@/schemas/sst';
+import type { SetStoryChart } from '@/types/sst';
+import { chartSelected, recordMatches, type SetStoryFilters } from './filters';
+
+/**
+ * View model of one trading-day block of the Set Story page. Pure: components only render it.
+ * Nothing is dropped: a chart hidden by a filter becomes a collapsed section that keeps its
+ * record count, and every record keeps a context ref (chart, trading day, full ET date + time).
+ */
+export type ViewMode = 'chart' | 'merge';
+export type ViewLayout = 'table' | 'cards';
+export type SortDir = 'asc' | 'desc';
+
+export interface RecordRef {
+	readonly chart: string;
+	/** Trading day the clock value belongs to (the page day when the time is unparseable). */
+	readonly day: TradingDay;
+	readonly dayLabel: string;
+	/** `YYYY-MM-DD` ET calendar date, '' when unparseable. */
+	readonly date: string;
+	/** `HH:MM` ET, or the raw timestamp text. */
+	readonly time: string;
+	/** `YYYY-MM-DD HH:MM ET`, or the raw timestamp text. */
+	readonly dateTime: string;
+	/** `fxeth · 7-8 Sep · 2026-09-08 02:55 ET`: title, aria-label and data-ref of a row or card. */
+	readonly text: string;
+}
+
+export function contextRefOf(chart: string, pageDay: TradingDay, record: SstRecord): RecordRef {
+	const ms = Date.parse(record.timestamp);
+	if (Number.isNaN(ms)) {
+		const dayLabel = labelOf(pageDay);
+		return {
+			chart,
+			day: pageDay,
+			dayLabel,
+			date: '',
+			time: record.timestamp,
+			dateTime: record.timestamp,
+			text: `${chart} · ${dayLabel} · ${record.timestamp} (unparsed time)`,
+		};
+	}
+	const day = tradingDayOf(ms);
+	const dayLabel = labelOf(day);
+	const dateTime = formatEtDateTime(ms);
+	return {
+		chart,
+		day,
+		dayLabel,
+		date: dateTime.slice(0, 10),
+		time: formatEtTime(ms),
+		dateTime,
+		text: `${chart} · ${dayLabel} · ${dateTime}`,
+	};
+}
+
+export interface FlatRecord {
+	readonly record: SstRecord;
+	readonly chartKey: string;
+	readonly chart: ChartDef | undefined;
+	/** Chart id, or the raw pair for a pair outside the six. */
+	readonly chartLabel: string;
+	readonly ref: RecordRef;
+	/** Clock value as a number for sorting; null when unparseable. */
+	readonly ms: number | null;
+}
+
+export type SectionState = 'rows' | 'no-data' | 'no-match' | 'hidden';
+
+export interface ChartSection {
+	readonly entry: SetStoryChart;
+	readonly key: string;
+	readonly chartLabel: string;
+	readonly state: SectionState;
+	/** Every record of the chart on this day, before any filter. */
+	readonly total: number;
+	/** Filtered records in ascending order (the page reverses minute groups for `desc`). */
+	readonly rows: readonly FlatRecord[];
+}
+
+export interface DayView {
+	readonly sections: readonly ChartSection[];
+	/** All visible records of all charts, sorted by time in the view direction. */
+	readonly merged: readonly FlatRecord[];
+	readonly shown: number;
+	readonly total: number;
+	/** `no-records`: the day holds nothing; `no-match`: it holds records but none match. */
+	readonly empty: 'none' | 'no-records' | 'no-match';
+}
+
+interface BuildInput {
+	readonly charts: readonly SetStoryChart[];
+	readonly day: TradingDay;
+	readonly filters: SetStoryFilters;
+	readonly hiddenCharts: readonly ChartId[];
+	readonly dir: SortDir;
+}
+
+const CHART_ORDER = new Map<string, number>(CHARTS.map((chart, index) => [chart.id, index]));
+
+function orderOf(label: string): number {
+	return CHART_ORDER.get(label) ?? CHARTS.length;
+}
+
+function flatOf(entry: SetStoryChart, record: SstRecord, day: TradingDay): FlatRecord {
+	const chartLabel = entry.chart?.id ?? entry.pair;
+	const ms = Date.parse(record.timestamp);
+	return {
+		record,
+		chartKey: entry.key,
+		chart: entry.chart,
+		chartLabel,
+		ref: contextRefOf(chartLabel, day, record),
+		ms: Number.isNaN(ms) ? null : ms,
+	};
+}
+
+/** Time ascending, then chart order, then id; unparseable times go last. `desc` reverses it all. */
+export function sortFlat(rows: readonly FlatRecord[], dir: SortDir): FlatRecord[] {
+	const sorted = [...rows].sort((a, b) => {
+		if (a.ms === null || b.ms === null) {
+			if (a.ms === b.ms) return a.record.id - b.record.id;
+			return a.ms === null ? 1 : -1;
+		}
+		return (
+			a.ms - b.ms ||
+			orderOf(a.chartLabel) - orderOf(b.chartLabel) ||
+			a.record.id - b.record.id
+		);
+	});
+	return dir === 'asc' ? sorted : sorted.reverse();
+}
+
+function stateOf(hidden: boolean, total: number, matched: number): SectionState {
+	if (hidden) return 'hidden';
+	if (total === 0) return 'no-data';
+	return matched === 0 ? 'no-match' : 'rows';
+}
+
+export function buildDayView({ charts, day, filters, hiddenCharts, dir }: BuildInput): DayView {
+	const sections = charts.map((entry): ChartSection => {
+		const chartLabel = entry.chart?.id ?? entry.pair;
+		const hidden =
+			!chartSelected(entry, filters.chart) ||
+			(entry.chart !== undefined && hiddenCharts.includes(entry.chart.id));
+		const matched = entry.records
+			.filter((record) => recordMatches(record, filters))
+			.map((record) => flatOf(entry, record, day));
+		return {
+			entry,
+			key: entry.key,
+			chartLabel,
+			state: stateOf(hidden, entry.records.length, matched.length),
+			total: entry.records.length,
+			rows: hidden ? [] : matched,
+		};
+	});
+	const merged = sortFlat(
+		sections.flatMap((section) => section.rows),
+		dir,
+	);
+	const total = sections.reduce((sum, section) => sum + section.total, 0);
+	return {
+		sections,
+		merged,
+		shown: merged.length,
+		total,
+		empty: total === 0 ? 'no-records' : merged.length === 0 ? 'no-match' : 'none',
+	};
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "Tue 8 Sep 2026 ET" for an ET calendar date `YYYY-MM-DD`. */
+export function dateSeparatorLabel(date: string): string {
+	const [year, month, dayOfMonth] = date.split('-').map(Number);
+	const weekday = WEEKDAYS[new Date(Date.UTC(year, month - 1, dayOfMonth)).getUTCDay()];
+	return `${weekday} ${dayOfMonth} ${MONTHS[month - 1]} ${year} ET`;
+}
+
+/** True when the rows span more than one ET calendar date (unparseable rows have no date). */
+export function dateSeparatorsNeeded(rows: readonly FlatRecord[]): boolean {
+	return new Set(rows.map((row) => row.ref.date).filter((date) => date !== '')).size > 1;
+}
+
+export type SeparatedEntry =
+	| { readonly kind: 'sep'; readonly date: string; readonly label: string }
+	| { readonly kind: 'row'; readonly row: FlatRecord };
+
+/** Rows with one ET date separator before the first row of each date (only when dates differ). */
+export function withDateSeparators(rows: readonly FlatRecord[]): SeparatedEntry[] {
+	if (!dateSeparatorsNeeded(rows)) return rows.map((row) => ({ kind: 'row', row }));
+	const out: SeparatedEntry[] = [];
+	let current = '';
+	for (const row of rows) {
+		const date = row.ref.date;
+		if (date !== '' && date !== current) {
+			current = date;
+			out.push({ kind: 'sep', date, label: dateSeparatorLabel(date) });
+		}
+		out.push({ kind: 'row', row });
+	}
+	return out;
+}

@@ -36,6 +36,19 @@ describe('filters', () => {
 		expect(recordMatches(base, { ...none, q: 'xPip' })).toBe(false);
 	});
 
+	it('filters by detection zone (stored text, else clock) and With status', () => {
+		expect(recordMatches(base, { ...none, zone: 'post' })).toBe(true);
+		expect(recordMatches(base, { ...none, zone: 'pre' })).toBe(false);
+		const clockOnly = { ...base, detection_zone: null, timestamp: '2026-09-08T18:00:00+00:00' };
+		expect(recordMatches(clockOnly, { ...none, zone: 'pre' })).toBe(true);
+		expect(recordMatches({ ...base, status: 'None' }, { ...none, withStatus: true })).toBe(
+			false,
+		);
+		expect(recordMatches(base, { ...none, withStatus: true })).toBe(true);
+		expect(hasActiveRecordFilter({ ...none, withStatus: true })).toBe(true);
+		expect(hasActiveRecordFilter({ ...none, zone: 'pre' })).toBe(true);
+	});
+
 	it('matches a combined status on any of its classes', () => {
 		expect(recordMatches(base, { ...none, statuses: ['deprio'] })).toBe(true);
 		expect(recordMatches(base, { ...none, statuses: ['isoegva'] })).toBe(true);

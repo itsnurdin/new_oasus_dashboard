@@ -1,136 +1,138 @@
 'use client';
 
-import {
-	ChevronsDownUpIcon,
-	ChevronsUpDownIcon,
-	DownloadIcon,
-	FilterIcon,
-	LayersIcon,
-	XIcon,
-} from 'lucide-react';
+import { ChevronsDownUpIcon, ChevronsUpDownIcon } from 'lucide-react';
 import { DataTableSearchInput } from '@/components/data-table/search-input';
 import { Button } from '@/components/ui/button';
-import {
-	DropdownMenu,
-	DropdownMenuCheckboxItem,
-	DropdownMenuContent,
-	DropdownMenuGroup,
-	DropdownMenuLabel,
-	DropdownMenuRadioGroup,
-	DropdownMenuRadioItem,
-	DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import type { ChartId } from '@/config/charts';
-import { STATUS_CLASS_LABEL, type StatusClass } from '@/lib/status-class';
-import { STATUS_CLASSES } from '../_lib/filters';
-import { CHART_FILTER_VALUES } from '../search-params';
+import { cn } from '@/lib/utils';
+import type { ZoneFilter } from '../_lib/filters';
+import type { SortDir, ViewLayout, ViewMode } from '../_lib/view-model';
+import { Segmented } from './segmented';
 
-/** Search (debounced 300 ms), status-class and chart filters, expand/collapse all, CSV export. */
+/**
+ * Toolbar split by role. Row 1 = data filters (zone pills, With status, search). Row 2 = view
+ * (By chart / Merge all charts, Audit Table / Story Cards, Time asc / desc, Expand / Collapse,
+ * Compact). The filters live in the URL, the view too; Compact is a Setting preference.
+ */
 interface SstToolbarProps {
 	q: string;
-	statuses: readonly StatusClass[];
-	chart: ChartId | 'all';
-	shown: number;
-	total: number;
+	zone: ZoneFilter | null;
+	withStatus: boolean;
+	mode: ViewMode;
+	layout: ViewLayout;
+	dir: SortDir;
+	compact: boolean;
 	allOpen: boolean;
 	onSearch: (q: string) => void;
-	onStatuses: (statuses: StatusClass[]) => void;
-	onChart: (chart: ChartId | 'all') => void;
+	onZone: (zone: ZoneFilter | null) => void;
+	onWithStatus: (on: boolean) => void;
+	onMode: (mode: ViewMode) => void;
+	onLayout: (layout: ViewLayout) => void;
+	onDir: (dir: SortDir) => void;
+	onCompact: (on: boolean) => void;
 	onToggleAll: () => void;
-	onReset: () => void;
-	onExport: () => void;
 }
 
-function toggled(list: readonly StatusClass[], value: StatusClass, on: boolean): StatusClass[] {
-	const next = on ? [...list, value] : list.filter((entry) => entry !== value);
-	return STATUS_CLASSES.filter((entry) => next.includes(entry));
+const PILL =
+	'inline-flex h-8 items-center rounded-full border px-3 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
+
+function Pill({
+	pressed,
+	onClick,
+	children,
+}: {
+	pressed: boolean;
+	onClick: () => void;
+	children: React.ReactNode;
+}) {
+	return (
+		<button
+			type="button"
+			aria-pressed={pressed}
+			onClick={onClick}
+			className={cn(
+				PILL,
+				pressed
+					? 'border-primary bg-primary/15 font-semibold text-foreground'
+					: 'border-border bg-card text-muted-foreground hover:bg-raised',
+			)}
+		>
+			{children}
+		</button>
+	);
 }
 
 export function SstToolbar(props: SstToolbarProps) {
-	const { q, statuses, chart, shown, total, allOpen } = props;
-	const filtered = q !== '' || statuses.length > 0 || chart !== 'all';
+	const { zone, mode } = props;
 	return (
-		<div data-slot="set-story-toolbar" className="flex flex-wrap items-center gap-2">
-			<DataTableSearchInput
-				value={q}
-				onChange={props.onSearch}
-				label="Search story action, status or glossary"
-				placeholder="Search action, status, glossary"
-			/>
-			<DropdownMenu>
-				<DropdownMenuTrigger render={<Button variant="outline" />}>
-					<FilterIcon data-icon="inline-start" />
-					Status{statuses.length > 0 ? ` (${statuses.length})` : ''}
-				</DropdownMenuTrigger>
-				<DropdownMenuContent className="w-56">
-					<DropdownMenuGroup>
-						<DropdownMenuLabel>Status class</DropdownMenuLabel>
-						{STATUS_CLASSES.map((statusClass) => (
-							<DropdownMenuCheckboxItem
-								key={statusClass}
-								checked={statuses.includes(statusClass)}
-								onCheckedChange={(on) =>
-									props.onStatuses(toggled(statuses, statusClass, on))
-								}
-								className="font-mono"
-							>
-								{STATUS_CLASS_LABEL[statusClass]}
-							</DropdownMenuCheckboxItem>
-						))}
-					</DropdownMenuGroup>
-				</DropdownMenuContent>
-			</DropdownMenu>
-			<DropdownMenu>
-				<DropdownMenuTrigger render={<Button variant="outline" />}>
-					<LayersIcon data-icon="inline-start" />
-					<span className="font-mono">{chart === 'all' ? 'All charts' : chart}</span>
-				</DropdownMenuTrigger>
-				<DropdownMenuContent className="w-48">
-					<DropdownMenuGroup>
-						<DropdownMenuLabel>Chart</DropdownMenuLabel>
-						<DropdownMenuRadioGroup
-							value={chart}
-							onValueChange={(value) => props.onChart(value as ChartId | 'all')}
-						>
-							{CHART_FILTER_VALUES.map((value) => (
-								<DropdownMenuRadioItem
-									key={value}
-									value={value}
-									className="font-mono"
-								>
-									{value === 'all' ? 'All charts' : value}
-								</DropdownMenuRadioItem>
-							))}
-						</DropdownMenuRadioGroup>
-					</DropdownMenuGroup>
-				</DropdownMenuContent>
-			</DropdownMenu>
-			{filtered ? (
-				<Button variant="ghost" onClick={props.onReset}>
-					<XIcon data-icon="inline-start" />
-					Reset
-				</Button>
-			) : null}
-			<span
-				className="font-mono text-xs text-muted-foreground tabular-nums"
-				aria-live="polite"
-			>
-				{shown} of {total} records
-			</span>
-			<span className="ml-auto flex items-center gap-2">
-				<Button variant="outline" onClick={props.onToggleAll}>
-					{allOpen ? (
-						<ChevronsDownUpIcon data-icon="inline-start" />
-					) : (
-						<ChevronsUpDownIcon data-icon="inline-start" />
-					)}
-					{allOpen ? 'Collapse all' : 'Expand all'}
-				</Button>
-				<Button variant="outline" onClick={props.onExport} disabled={shown === 0}>
-					<DownloadIcon data-icon="inline-start" />
-					Export CSV
-				</Button>
-			</span>
+		<div data-slot="set-story-toolbar" className="flex flex-col gap-2">
+			<div className="flex flex-wrap items-center gap-2">
+				<span className="text-[11px] text-muted-foreground">Zone</span>
+				<Pill pressed={zone === null} onClick={() => props.onZone(null)}>
+					All zones
+				</Pill>
+				<Pill pressed={zone === 'pre'} onClick={() => props.onZone('pre')}>
+					Prezone
+				</Pill>
+				<Pill pressed={zone === 'post'} onClick={() => props.onZone('post')}>
+					Postzone
+				</Pill>
+				<Pill
+					pressed={props.withStatus}
+					onClick={() => props.onWithStatus(!props.withStatus)}
+				>
+					With status
+				</Pill>
+				<div className="min-w-56 flex-1">
+					<DataTableSearchInput
+						value={props.q}
+						onChange={props.onSearch}
+						label="Search story action, status or glossary"
+						placeholder="Search action, status, glossary"
+					/>
+				</div>
+			</div>
+			<div className="flex flex-wrap items-center gap-2">
+				<Segmented
+					label="Grouping"
+					value={mode}
+					onChange={props.onMode}
+					options={[
+						{ value: 'chart', label: 'By chart' },
+						{ value: 'merge', label: 'Merge all charts' },
+					]}
+				/>
+				<Segmented
+					label="Layout"
+					value={props.layout}
+					onChange={props.onLayout}
+					options={[
+						{ value: 'table', label: 'Audit Table' },
+						{ value: 'cards', label: 'Story Cards' },
+					]}
+				/>
+				<Segmented
+					label="Time order"
+					value={props.dir}
+					onChange={props.onDir}
+					options={[
+						{ value: 'asc', label: 'Time asc' },
+						{ value: 'desc', label: 'Time desc' },
+					]}
+				/>
+				{mode === 'chart' ? (
+					<Button variant="outline" size="sm" onClick={props.onToggleAll}>
+						{props.allOpen ? (
+							<ChevronsDownUpIcon data-icon="inline-start" />
+						) : (
+							<ChevronsUpDownIcon data-icon="inline-start" />
+						)}
+						{props.allOpen ? 'Collapse all' : 'Expand all'}
+					</Button>
+				) : null}
+				<Pill pressed={props.compact} onClick={() => props.onCompact(!props.compact)}>
+					Compact
+				</Pill>
+			</div>
 		</div>
 	);
 }

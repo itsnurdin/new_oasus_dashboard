@@ -1,21 +1,27 @@
 'use client';
 
+import { DownloadIcon } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
 import { ProblemErrorState } from '@/components/error-state/problem-error-state';
+import { Button } from '@/components/ui/button';
+import { CHARTS } from '@/config/charts';
 import { labelOf, type TradingDay } from '@/lib/trading-day';
 import { useSstGrouped } from '@/services/sst/get-sst-grouped';
 import { usePairFilter } from '@/stores/pair-filter';
 import type { SetStoryChart } from '@/types/sst';
 import { buildSetStoryCsv, csvFileName } from '../_lib/csv';
-import { applyFilters, hasActiveRecordFilter, type SetStoryFilters } from '../_lib/filters';
-import { computeStats } from '../_lib/stats';
+import { hasActiveRecordFilter, type SetStoryFilters } from '../_lib/filters';
+import { computeKpis } from '../_lib/stats';
+import { buildDayView, type SortDir, type ViewLayout, type ViewMode } from '../_lib/view-model';
 import { setStorySearchParams, setStoryUrlOptions } from '../search-params';
-import { SetStoryChartGroup } from './chart-group';
-import { SetStoryStats } from './set-story-stats';
+import { HiddenChartHeader, SetStoryChartGroup } from './chart-group';
+import { FilterStatus } from './filter-status';
+import { KpiStrip } from './kpi-strip';
+import { MergedTable } from './merged-table';
+import { RecordCards } from './record-cards';
 import { ChartCardsSkeleton } from './states';
-import { SstToolbar } from './toolbar';
 
 const EMPTY_CHARTS: readonly SetStoryChart[] = [];
 
@@ -28,107 +34,182 @@ function downloadText(text: string, fileName: string): void {
 	URL.revokeObjectURL(url);
 }
 
+/** Bulk expand / collapse command: a new `epoch` resets every per-group override to `open`. */
+export interface BulkOpen {
+	readonly open: boolean;
+	readonly epoch: number;
+}
+
+interface SetStoryDayProps {
+	day: TradingDay;
+	zone: string;
+	showHeading: boolean;
+	mode: ViewMode;
+	layout: ViewLayout;
+	dir: SortDir;
+	compact: boolean;
+	bulk: BulkOpen;
+	onClearFilters: () => void;
+}
+
+function filterParts(filters: SetStoryFilters, hiddenCount: number): string[] {
+	const parts: string[] = [];
+	if (filters.zone) parts.push(`zone ${filters.zone === 'pre' ? 'Prezone' : 'Postzone'}`);
+	if (filters.withStatus) parts.push('with status');
+	if (filters.chart !== 'all') parts.push(`chart ${filters.chart}`);
+	if (filters.statuses.length > 0) parts.push(`status ${filters.statuses.join(', ')}`);
+	if (filters.q.trim() !== '') parts.push(`search "${filters.q.trim()}"`);
+	if (hiddenCount > 0) parts.push(`charts ${CHARTS.length - hiddenCount}/${CHARTS.length}`);
+	return parts;
+}
+
 /**
- * One trading day of one zone: stats, toolbar and the six chart cards. The page renders one of
- * these per day of the range, so every day of a multi-day range stays reachable. Charts hidden in
- * the shared pair filter are left out of the list (their records stay in the total).
+ * One trading day of one zone: KPI strip, filter status and the records (by chart or merged,
+ * table or cards). The page renders one block per day of the range, so every day stays reachable
+ * and the PAGE scrolls (no row cap, D20).
  */
 export function SetStoryDay({
 	day,
 	zone,
 	showHeading,
-}: {
-	day: TradingDay;
-	zone: string;
-	showHeading: boolean;
-}) {
-	const [url, setUrl] = useQueryStates(setStorySearchParams, setStoryUrlOptions);
+	mode,
+	layout,
+	dir,
+	compact,
+	bulk,
+	onClearFilters,
+}: SetStoryDayProps) {
+	const [url] = useQueryStates(setStorySearchParams, setStoryUrlOptions);
 	const hiddenCharts = usePairFilter((state) => state.hidden);
 	const grouped = useSstGrouped({ day, zone });
-	const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+	const [overrides, setOverrides] = useState<Readonly<Record<string, boolean>>>({});
 	const charts = grouped.data ?? EMPTY_CHARTS;
-	const filters: SetStoryFilters = { q: url.q, statuses: url.status, chart: url.chart };
+	const filters = useMemo<SetStoryFilters>(
+		() => ({
+			q: url.q,
+			statuses: url.status,
+			chart: url.chart,
+			zone: url.dz,
+			withStatus: url.ws,
+		}),
+		[url.q, url.status, url.chart, url.dz, url.ws],
+	);
+	const view = useMemo(
+		() => buildDayView({ charts, day, filters, hiddenCharts, dir }),
+		[charts, day, filters, hiddenCharts, dir],
+	);
+	const kpis = useMemo(() => computeKpis(charts, view.shown, day), [charts, view.shown, day]);
+	const dayLabel = labelOf(day);
+	const filtered =
+		hasActiveRecordFilter(filters) || url.chart !== 'all' || hiddenCharts.length > 0;
 	const visible = useMemo(
 		() =>
-			applyFilters(charts, { q: url.q, statuses: url.status, chart: url.chart }).filter(
-				({ entry }) => !entry.chart || !hiddenCharts.includes(entry.chart.id),
-			),
-		[charts, url.q, url.status, url.chart, hiddenCharts],
+			view.sections
+				.filter((section) => section.state !== 'hidden')
+				.map((section) => ({
+					entry: section.entry,
+					records: section.rows.map((row) => row.record),
+				})),
+		[view.sections],
 	);
-	const stats = useMemo(() => computeStats(charts), [charts]);
-	const shown = visible.reduce((total, entry) => total + entry.records.length, 0);
-	const dayLabel = labelOf(day);
-	const allOpen = visible.every(({ entry }) => !collapsed.has(entry.key));
 
-	function setOpen(key: string, open: boolean) {
-		setCollapsed((current) => {
-			const next = new Set(current);
-			if (open) next.delete(key);
-			else next.add(key);
-			return next;
-		});
-	}
+	// A new bulk command (Expand all / Collapse all / auto-expand) clears the per-group overrides.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: epoch is the trigger
+	useEffect(() => setOverrides({}), [bulk.epoch]);
 
 	return (
 		<section
 			aria-label={`Trading day ${dayLabel}`}
 			data-slot="set-story-day"
 			data-day={day}
-			className="flex flex-col gap-4"
+			className="flex flex-col gap-3"
 		>
 			{showHeading ? (
 				<h2 className="font-mono text-sm font-semibold">
 					{dayLabel} · {day}
 				</h2>
 			) : null}
-			{grouped.isSuccess ? <SetStoryStats stats={stats} /> : null}
-			<SstToolbar
-				q={url.q}
-				statuses={url.status}
-				chart={url.chart}
-				shown={shown}
-				total={stats.rows}
-				allOpen={allOpen}
-				onSearch={(q) => setUrl({ q: q || null })}
-				onStatuses={(status) => setUrl({ status: status.length > 0 ? status : null })}
-				onChart={(chart) => setUrl({ chart: chart === 'all' ? null : chart })}
-				onToggleAll={() =>
-					setCollapsed(
-						allOpen ? new Set(visible.map(({ entry }) => entry.key)) : new Set(),
-					)
-				}
-				onReset={() => setUrl({ q: null, status: null, chart: null })}
-				onExport={() =>
-					downloadText(buildSetStoryCsv(visible, day), csvFileName(day, zone))
-				}
-			/>
+			{grouped.isSuccess ? <KpiStrip kpis={kpis} filtered={filtered} /> : null}
+			{grouped.isSuccess ? (
+				<div className="flex flex-wrap items-center gap-2">
+					{filtered ? (
+						<FilterStatus
+							shown={view.shown}
+							total={view.total}
+							parts={filterParts(filters, hiddenCharts.length)}
+							onClear={onClearFilters}
+						/>
+					) : null}
+					<Button
+						variant="outline"
+						size="sm"
+						className="ml-auto"
+						disabled={view.shown === 0}
+						onClick={() =>
+							downloadText(buildSetStoryCsv(visible, day), csvFileName(day, zone))
+						}
+					>
+						<DownloadIcon data-icon="inline-start" />
+						Export CSV
+					</Button>
+				</div>
+			) : null}
 			{grouped.isError ? (
 				<ProblemErrorState error={grouped.error} onRetry={() => void grouped.refetch()} />
 			) : !grouped.isSuccess ? (
 				<ChartCardsSkeleton />
-			) : visible.length === 0 ? (
-				<EmptyState
-					kind="search"
-					framed
-					size="compact"
-					title={`No charts shown for ${dayLabel}`}
-					description="Every chart is hidden by the legend or the filters. Use Show all."
-				/>
+			) : mode === 'merge' ? (
+				view.empty !== 'none' ? (
+					<EmptyState
+						kind="search"
+						framed
+						size="compact"
+						title={
+							view.empty === 'no-match'
+								? `${view.total} records on this day, 0 match the current filter`
+								: `No records on this trading day (${dayLabel})`
+						}
+						description={
+							view.empty === 'no-match'
+								? 'Use Clear filters to see them.'
+								: `${zone} · ${day}`
+						}
+					/>
+				) : layout === 'cards' ? (
+					<div className="rounded-2xl border border-border/80 bg-card">
+						<RecordCards rows={view.merged} showChart tint compact={compact} />
+					</div>
+				) : (
+					<MergedTable rows={view.merged} dayLabel={dayLabel} compact={compact} />
+				)
 			) : (
 				<div className="flex flex-col gap-4">
-					{visible.map(({ entry, records }) => (
-						<SetStoryChartGroup
-							key={entry.key}
-							entry={entry}
-							records={records}
-							day={day}
-							dayLabel={dayLabel}
-							zone={zone}
-							filtered={hasActiveRecordFilter(filters)}
-							open={!collapsed.has(entry.key)}
-							onOpenChange={(open) => setOpen(entry.key, open)}
-						/>
-					))}
+					{view.empty === 'no-match' ? (
+						<p role="status" className="m-0 text-sm font-semibold text-foreground">
+							{view.total} records on this day, 0 match the current filter
+						</p>
+					) : null}
+					{view.sections.map((section) =>
+						section.state === 'hidden' ? (
+							<HiddenChartHeader key={section.key} section={section} />
+						) : (
+							<SetStoryChartGroup
+								key={section.key}
+								section={section}
+								day={day}
+								dayLabel={dayLabel}
+								zone={zone}
+								filtered={filtered}
+								layout={layout}
+								dir={dir}
+								compact={compact}
+								open={overrides[section.key] ?? bulk.open}
+								onOpenChange={(open) =>
+									setOverrides((current) => ({ ...current, [section.key]: open }))
+								}
+							/>
+						),
+					)}
 				</div>
 			)}
 		</section>
