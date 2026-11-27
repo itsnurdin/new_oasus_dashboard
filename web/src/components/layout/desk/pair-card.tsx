@@ -15,10 +15,13 @@ export function PairCard({
 	summary,
 	visible,
 	onToggle,
+	selection,
 }: {
 	summary: PairSummary;
 	visible: boolean;
 	onToggle: () => void;
+	/** Chart page only: the card's second control selects this chart for the canvas. */
+	selection?: { selected: boolean; onSelect: () => void };
 }) {
 	const { id, count, lastStatus, lastTime } = summary;
 	return (
@@ -56,14 +59,32 @@ export function PairCard({
 					) : null}
 				</span>
 			</button>
-			<Link
-				href={routes.web.singleStory.chart(id)}
-				aria-label={`Chart ${id}`}
-				title={`Open ${id} in Single Story`}
-				className="flex items-center self-center rounded-full px-2.5 py-1 text-xs text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-			>
-				Chart
-			</Link>
+			{selection ? (
+				<button
+					type="button"
+					aria-pressed={selection.selected}
+					aria-label={`Select chart ${id}`}
+					title={`Show ${id} on the chart`}
+					onClick={selection.onSelect}
+					className={cn(
+						'flex items-center self-center rounded-full px-2.5 py-1 text-xs outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring',
+						selection.selected
+							? 'bg-primary/15 font-semibold text-foreground'
+							: 'text-primary',
+					)}
+				>
+					{selection.selected ? 'Selected' : 'Select'}
+				</button>
+			) : (
+				<Link
+					href={routes.web.singleStory.chart(id)}
+					aria-label={`Chart ${id}`}
+					title={`Open ${id} in Single Story`}
+					className="flex items-center self-center rounded-full px-2.5 py-1 text-xs text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+				>
+					Chart
+				</Link>
+			)}
 		</li>
 	);
 }
