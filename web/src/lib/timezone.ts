@@ -10,7 +10,8 @@ import type { QuoteTimezone } from '@/routes';
  *
  * This module turns that wall clock into the UTC instant. Trading-day and zone maths then use the
  * instant (lib/trading-day.ts, UTC only). The UI shows the wire text verbatim with its zone label
- * and the derived UTC as secondary text. `sst.timestamp` and pipeline CSV times are already UTC.
+ * and the derived UTC as secondary text. This module serves the market-quote variants only. `sst` and pipeline clock values are labelled ET
+ * (D19, conflict with F-080 UNVERIFIED) and never pass through here.
  */
 export type SourceZone =
 	| { readonly kind: 'iana'; readonly name: string; readonly iana: string }
