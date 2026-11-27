@@ -1,7 +1,7 @@
 # deploy/
 
 VM deployment of compose project `oasus-v2`. Everything here is run by the user on the VM (R16); Claude prepares and
-verifies read-only. Runbook: [../docs/runbooks/deploy-vm.md](../docs/runbooks/deploy-vm.md).
+verifies read-only. Runbook: [../docs/deployment/deploy-vm.md](../docs/deployment/deploy-vm.md).
 
 | File | What |
 |---|---|

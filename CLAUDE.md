@@ -22,8 +22,10 @@ are mirrored from the hub into `docs/workspace/` and `.claude/rules/`; never edi
 | Definition of done | [CHECKLIST.md](CHECKLIST.md) |
 | Decisions | [docs/DECISIONS.md](docs/DECISIONS.md) (D1-D18), [docs/adr/](docs/adr/) (one decision per ADR) |
 | Phase status | [docs/PROGRESS.md](docs/PROGRESS.md) |
-| Migration plan, parity matrix, cutover | [docs/MIGRATION-BLUEPRINT.md](docs/MIGRATION-BLUEPRINT.md) |
-| Bug register, risk register, `DASH-INC-001` | [docs/RISKS-AND-BUGS.md](docs/RISKS-AND-BUGS.md) |
+| Deployment-laptop session prompt | [docs/prompt/PROMPT-NEW-DASHBOARD-DEPLOY-PC.md](docs/prompt/PROMPT-NEW-DASHBOARD-DEPLOY-PC.md) |
+| Planning + deployment docs (index, phase checklist) | [docs/deployment/README.md](docs/deployment/README.md) |
+| Migration plan, parity matrix, cutover | [docs/deployment/MIGRATION-BLUEPRINT.md](docs/deployment/MIGRATION-BLUEPRINT.md) |
+| Bug register, risk register, `DASH-INC-001` | [docs/deployment/RISKS-AND-BUGS.md](docs/deployment/RISKS-AND-BUGS.md) |
 | API contract | [contracts/openapi.yaml](contracts/openapi.yaml) (SSOT), golden fixtures `contracts/fixtures/v1/` |
 | Web rules / API rules | `.claude/rules/dashboard-web.md`, `.claude/rules/dashboard-api.md` |
 | How to add a page, service, endpoint, module | `.claude/skills/new-oasus-dashboard-patterns/SKILL.md` |

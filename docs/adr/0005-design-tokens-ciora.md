@@ -43,5 +43,5 @@ Mono, radius 14 px, pill controls, OS-following theme. The reference frontend su
 - The contrast test must pass for every text pair and status tone in both themes; an inferred or measured value that
   fails is adapted, and the change is recorded in DESIGN.md section 2 in the same change.
 - The 0005 values replace the candidate token set of the first draft of the migration blueprint; the persisted
-  blueprint ([../MIGRATION-BLUEPRINT.md](../MIGRATION-BLUEPRINT.md)) points here.
+  blueprint ([../MIGRATION-BLUEPRINT.md](../deployment/MIGRATION-BLUEPRINT.md)) points here.
 - Offline or restricted-network builds fail on the Geom download until Geom is vendored.

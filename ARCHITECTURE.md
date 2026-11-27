@@ -113,7 +113,7 @@ README.md           purpose, routes, data source, invariants
 ## 6. Deployment topology
 
 Compose project `oasus-v2` on the VM, beside the old project `dashboard2` (see `deploy/compose.yaml`,
-`docs/runbooks/deploy-vm.md`). `web` publishes one host port; `api` publishes none. Both run as non-root
+`docs/deployment/deploy-vm.md`). `web` publishes one host port; `api` publishes none. Both run as non-root
 (web uid 1001 on `node:24-alpine`; api uid 65532 on distroless static). Rollback is an env flip (backend) or a port
 swap (frontend), documented in `deploy/ROLLBACK.md`.
 
@@ -202,7 +202,7 @@ section 3). The dashboard is read-only with one operator, so these parts are lef
 ## 10. Endpoint keep / fix / drop and do-not-port files
 
 The per-endpoint table (14 v1 GET routes, the 4 dead WebSocket routes, the v2 additions, FastAPI upstream versus Go)
-lives in [docs/MIGRATION-BLUEPRINT.md](docs/MIGRATION-BLUEPRINT.md) section 3.2, with the page parity matrix in section
+lives in [docs/deployment/MIGRATION-BLUEPRINT.md](docs/deployment/MIGRATION-BLUEPRINT.md) section 3.2, with the page parity matrix in section
 3.1. This file does not repeat it.
 
 **Do not port these old files** (they exist in `new_main_dashboard/frontend/src/` and are dead, backups or templates):

@@ -9,7 +9,7 @@
 // - Output: contracts/fixtures/v1/<endpoint>/<params>.json (pretty-printed JSON, LF), INDEX.json,
 //   MANIFEST.sha256 and, when a call fails, FAILURES.md. The base URL is never written to disk.
 // - JSON is re-serialised with JSON.parse/JSON.stringify: number formatting is normalised (Python `3.0`
-//   becomes `3`). Parity checks compare parsed values, not raw bytes (docs/runbooks/parity-check.md).
+//   becomes `3`). Parity checks compare parsed values, not raw bytes (docs/deployment/parity-check.md).
 
 import { createHash } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';

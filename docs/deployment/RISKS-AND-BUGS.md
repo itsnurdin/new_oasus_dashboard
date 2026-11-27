@@ -1,7 +1,7 @@
 # Risks and bugs
 
 Persisted registers for the migration from `new_main_dashboard` (the old dashboard) to this repo. Plan context:
-[MIGRATION-BLUEPRINT.md](MIGRATION-BLUEPRINT.md). Decisions: [DECISIONS.md](DECISIONS.md). Status: [PROGRESS.md](PROGRESS.md).
+[MIGRATION-BLUEPRINT.md](MIGRATION-BLUEPRINT.md). Decisions: [DECISIONS.md](../DECISIONS.md). Status: [PROGRESS.md](../PROGRESS.md).
 
 Evidence paths are relative to the repo `new_main_dashboard` (the old dashboard). Line numbers are from the fact-check of
 2026-11-26 and can drift. Nothing here holds a secret, the VM address (`<VM host>`) or a password.
@@ -13,7 +13,7 @@ Severity: CRITICAL, HIGH, MEDIUM, LOW. "Fixed in" names the phase and the mechan
 | # | Sev | Bug | Evidence (`new_main_dashboard`) | Fixed in |
 |---|---|---|---|---|
 | B1 | CRITICAL | A DB password literal sits in git history (commit `5b02c23`) and, per the first audit, in the VM `config.py`. Not rotated. VM-side value UNVERIFIED (not opened, R4). Repo default is now empty | git history `5b02c23`; `backend/app/core/config.py` | P7 rotation (user-run, `DASH-INC-001`); v2 config is env only, `Secret` type, no default |
-| B2 | CRITICAL | Postgres `:6544`, pgAdmin `:5050`, API `:8000` are reachable from the internet (TCP connect confirmed 2026-11-26); Redis `:6379` is also published and the only DB role `myuser` is a superuser (2026-11-27). The backend reaches the DB over the public address | [P0 VM facts](reports/2026-11-27-p0-vm-facts.md); `docker-compose.yml` | P6 (v2 `api` publishes no port, internal network); P7 firewall and SELECT-only role |
+| B2 | CRITICAL | Postgres `:6544`, pgAdmin `:5050`, API `:8000` are reachable from the internet (TCP connect confirmed 2026-11-26); Redis `:6379` is also published and the only DB role `myuser` is a superuser (2026-11-27). The backend reaches the DB over the public address | [P0 VM facts](../reports/2026-11-27-p0-vm-facts.md); `docker-compose.yml` | P6 (v2 `api` publishes no port, internal network); P7 firewall and SELECT-only role |
 | B3 | CRITICAL | The VM runs something other than the repo: 5 files drifted and the bundle hardcodes the API host | `frontend/src/api.js`, `backend/app/core/config.py`, `docker-compose.yml`, `PipelineDataPage.jsx`, `sst.py`; P0 report | P0 documented; D11 deploy from a git tag; BFF same-origin `/api` (ADR 0003) |
 | B4 | HIGH | Set Story hides statuses: records of one minute are merged and the first one wins, so fxeth 7-8 Sep 02:55 `regSVA` `#dePrio` shows as `None` (sst ids 31976, 31977, 31978) | `frontend/src/pages/CryptoSetStoryType2.jsx` (reverse to ascending, then `status: first.status`, about lines 88-121) | P2: one sub-row per record (nothing hide) |
 | B5 | HIGH | Winners ("Forex Set Story") page is always empty for Sept 2026: the filter uses pre-System-C tokens (`%Winner%`, `eGVA`, `isoeGVA`); only two May 2025 legacy rows match | `backend/app/api/sst.py` (about line 233); `frontend/src/pages/CryptoSetStory.jsx` | D8: behind the `winners` flag until the user defines "winner" |
@@ -39,12 +39,12 @@ Likelihood and impact: Low, Medium, High, Critical. Owner: User, FE, BE, Ops, Da
 | R1 | Design reference wrong | Low | Low | Closed by D1 / ADR 0005 (ciora.id measured); look is token-only, so a change touches `tokens.css` only; user screenshot approval still open at P1 | User / FE | Mitigated, screenshot approval open |
 | R2 | Rebuilding loses VM-only changes (drift) | Low | Medium | P0 report: repo is a superset of the VM build; deploy from git tags only (D11); old stack is not reconciled and retires at P6 | BE | Mitigated |
 | R3 | New FE shows more detail than the old FE and the user loses trust | Medium | High | Scripted delta list of merged-minute examples ([MIGRATION-BLUEPRINT.md](MIGRATION-BLUEPRINT.md) section 7); day-by-day validation in P4 | FE | Open |
-| R4 | The Go port subtly changes semantics (window boundary, tie-break, float format, `+00:00`, empty-pair fill, pair status rule) | Medium | High | Byte-parity fixtures over all dates; boundary unit tests; live dual-run diff ([runbooks/parity-check.md](runbooks/parity-check.md)) | BE | Open (P5) |
+| R4 | The Go port subtly changes semantics (window boundary, tie-break, float format, `+00:00`, empty-pair fill, pair status rule) | Medium | High | Byte-parity fixtures over all dates; boundary unit tests; live dual-run diff ([parity-check.md](parity-check.md)) | BE | Open (P5) |
 | R5 | VM writes blocked by the auto-mode classifier or not approved | High | Medium | Prepare scripts and runbooks; the user runs them; read-only verification afterwards (R16) | Ops | Open (standing) |
 | R6 | The exposed credential stays live and the data ports stay public (B1, B2), now including Redis `:6379` and a superuser-only role | High | Critical | `DASH-INC-001` (section 3); remediation deferred to the last session by the user (D13) | User | OPEN, accepted by the user until the last session |
 | R7 | The compose network to `postgres_container` cannot be shared | Low | Low | Closed by the P0 report (network names read-only); fallback is the host gateway, never the public address | Ops | Closed |
 | R8 | Bleeding-edge stack (Next 16, TS 7, Tailwind 4, Vitest 5) breaks on Windows or tooling | Medium | Medium | Pinned versions; TS 7 accepted with the generator on a pinned TS 5.9 side-toolchain (D5); Go tests in the `golang` container; CI on Linux | FE / BE | Mitigated locally, CI run open |
-| R9 | Scope creep from the reference | Medium | Medium | The "Not adopted" table in [../ARCHITECTURE.md](../ARCHITECTURE.md); an ADR per deviation | Lead | Mitigated |
+| R9 | Scope creep from the reference | Medium | Medium | The "Not adopted" table in [../ARCHITECTURE.md](../../ARCHITECTURE.md); an ADR per deviation | Lead | Mitigated |
 | R10 | Pipeline CSV volume (11k rows) is slow in the browser | Low | Medium | Virtual table; Go mtime cache; server-side limit kept | FE / BE | Open (P3, P5) |
 | R11 | The SST migration flow is accidentally coupled to the new stack | Low | High | It stays in `new_main_dashboard/backend/migrations/` (D12); the API owns no table (ADR 0004); hub runbook unchanged | Lead | Mitigated |
 | R12 | Empty `mexico` / `rio` variants look like a v2 bug | Medium | Low | Documented as data side; "no data for tz" empty state | FE | Open |
@@ -93,5 +93,5 @@ Facts added on 2026-11-27 that change the register:
 | 5 | Rotation | The user confirms in the session that the password was rotated and the old one no longer works; Claude never reads or prints the value (R4) |
 | 6 | History | The old credential stays in git history of `new_main_dashboard`; closure relies on rotation, not on rewriting history (R7) |
 
-Record the closure date and the output of checks 1, 2 and 4 in [PROGRESS.md](PROGRESS.md) and in the hub
+Record the closure date and the output of checks 1, 2 and 4 in [PROGRESS.md](../PROGRESS.md) and in the hub
 `docs/workspace/SERVER-AND-ACCESS.md` (via the hub).

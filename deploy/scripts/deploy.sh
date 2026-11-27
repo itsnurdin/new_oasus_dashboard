@@ -25,7 +25,7 @@ cd "$(dirname "$0")/.."
 command -v docker >/dev/null || die "docker not found"
 
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
-	die "the checkout has local changes; the VM build must come from a clean tag (see docs/runbooks/deploy-vm.md)"
+	die "the checkout has local changes; the VM build must come from a clean tag (see docs/deployment/deploy-vm.md)"
 fi
 
 git fetch --tags --quiet origin

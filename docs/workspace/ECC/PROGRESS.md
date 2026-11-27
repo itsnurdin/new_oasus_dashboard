@@ -34,7 +34,7 @@
   - `DESIGN.md` and the fonts aligned with `tokens.css`;
   - "not adopted from mars" table added;
   - `NEW-PC-SETUP` lists bun and Playwright.
-- Deployment PC starts with `prompt/PROMPT-NEW-DASHBOARD-DEPLOY-PC.md`.
+- Deployment PC starts with `new_oasus_dashboard/docs/prompt/PROMPT-NEW-DASHBOARD-DEPLOY-PC.md`; all planning lives in `new_oasus_dashboard/docs/deployment/` (user, 2026-11-27; the hub keeps a pointer).
 
 **OPS-INC003-20261124 (2026-11-23..24) - Live aeth/abtc halt fixed (INC-003), mode 4 HEALTH + approved server writes**
 - Root cause: AMarkets forced MT5 build 6230 and rejected the oasusserver3 terminal (build 5574) on 2026-11-19 19:38 UTC; crypto_live got

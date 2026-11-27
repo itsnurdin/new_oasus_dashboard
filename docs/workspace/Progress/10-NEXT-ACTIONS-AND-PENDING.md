@@ -12,7 +12,7 @@ it matters and a next step.
 ## New dashboard `new_oasus_dashboard` (added 2026-11-27)
 | # | Item | Owner |
 |---|---|---|
-| D-1 | P1 close-out: first GitHub CI run green; user approves the look on the fixture-mock screenshots (`bun run dev:mock` + `bun run screenshots`). The web cleanups and the market time basis fix (F-080) are DONE (2026-11-27). Start the deployment-PC session with `prompt/PROMPT-NEW-DASHBOARD-DEPLOY-PC.md` | deployment-PC session in `new_oasus_dashboard` |
+| D-1 | P1 close-out: first GitHub CI run green; user approves the look on the fixture-mock screenshots (`bun run dev:mock` + `bun run screenshots`). The web cleanups and the market time basis fix (F-080) are DONE (2026-11-27). Start the deployment-PC session with `new_oasus_dashboard/docs/prompt/PROMPT-NEW-DASHBOARD-DEPLOY-PC.md` (planning: `new_oasus_dashboard/docs/deployment/`) | deployment-PC session in `new_oasus_dashboard` |
 | D-2 | P2-P4: Set Story on the new FE against FastAPI, parallel run on VM `:3001`; every VM write user-run (R16, D11) | user + session |
 | D-3 | D13 (deferred to the last session): rotate the DB password, create a SELECT-only role, close `:6544` / `:5050` / `:8000` / `:6379` | user |
 | D-4 | After every approved `sst` load: refresh the golden fixtures with `scripts/capture-fixtures.mjs` (read-only GET); `INDEX.json.snapshot` then holds the new totals | session |

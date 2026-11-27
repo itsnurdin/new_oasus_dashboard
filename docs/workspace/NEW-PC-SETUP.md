@@ -99,4 +99,4 @@ node scripts/verify-fixtures.mjs; node --test scripts/mock-api.test.mjs scripts/
 ssh oasusserver "docker ps --format '{{.Names}}'"                                  # read-only
 ```
 Then read `START-HERE.md`. For the Set Story VM loads, run the launcher of `prompt/NEXT-SESSION-MASTER-PROMPT.md`. For the new
-dashboard (`new_oasus_dashboard` P2+, deployment PC), run the launcher of `prompt/PROMPT-NEW-DASHBOARD-DEPLOY-PC.md`.
+dashboard (`new_oasus_dashboard` P2+, deployment PC), run the launcher of `new_oasus_dashboard/docs/prompt/PROMPT-NEW-DASHBOARD-DEPLOY-PC.md` (planning docs: `new_oasus_dashboard/docs/deployment/`).
