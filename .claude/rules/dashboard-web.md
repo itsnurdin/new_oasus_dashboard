@@ -21,10 +21,11 @@ Applies to every file under `web/`. Architecture: [ARCHITECTURE.md](../../ARCHIT
 
 7. Chart order, ids and the three naming schemes come only from `src/config/charts.ts`.
 8. Trading-day and zone maths happen only in `src/lib/trading-day.ts` (`tradingDayOf`, `labelOf`, `zoneOf`), unit-tested
-   on 16:59:59, 17:00:00, 00:59 and 01:00 UTC.
-9. Nothing hide: one row per UTC minute and one sub-row per sst record; never `first.status`, never dedupe, never drop a
+   on 16:59:59, 17:00:00, 00:59 and 01:00 ET (clock values as stored, D19).
+9. Nothing hide: one row per clock minute (ET, D19) and one sub-row per sst record; never `first.status`, never dedupe, never drop a
    record the parser does not understand (render raw + marker). An empty chart renders "No data for <label>".
-10. Every row header shows `chart · <label> · YYYY-MM-DD HH:MM UTC`.
+10. Every row shows `HH:MM` (ET, clock value as stored, D19) in the table with the chart. The row context ref, `title`
+    and `aria-label` carry `chart · <label> · YYYY-MM-DD HH:MM ET`. Never write UTC for sst or pipeline times.
 11. `aq_num` / `pips` null renders `—`, never `0`.
 
 ## Structure and style
