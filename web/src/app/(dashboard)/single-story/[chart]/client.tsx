@@ -9,6 +9,7 @@ import { PageHead } from '@/components/layout/page-head';
 import { PageShell } from '@/components/page-header';
 import { Segmented } from '@/components/segmented/segmented';
 import { Skeleton } from '@/components/ui/skeleton';
+import { WindowedList } from '@/components/windowed-list';
 import { type ChartId, chartById } from '@/config/charts';
 import { PIPELINE_MAX_LIMIT } from '@/config/paging';
 import { useActiveRange } from '@/hooks/use-active-range';
@@ -31,6 +32,9 @@ import { SingleKpis } from '../_components/single-kpis';
 import { StoryDay } from '../_components/story-day';
 import { buildPipelineView, groupByMc, type PipelineInput, verdictOf } from '../_lib/pipeline-view';
 import { singleStorySearchParams, singleStoryUrlOptions } from '../search-params';
+
+/** First guess of one day block in px; the real height is measured when the block mounts. */
+const STORY_DAY_ESTIMATE = 700;
 
 const LAYOUTS = [
 	{ value: 'table', label: 'Table' },
@@ -153,17 +157,23 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 								onChange={(next) => void setUrl({ layout: next })}
 							/>
 						</div>
-						{days.map((day) => (
-							<StoryDay
-								key={day}
-								chart={chartId}
-								day={day}
-								zone={zone}
-								layout={layout}
-								compact={compact}
-								showHeading={days.length > 1}
-							/>
-						))}
+						<WindowedList
+							items={days}
+							getKey={(day) => day}
+							estimateSize={STORY_DAY_ESTIMATE}
+							noun={days.length === 1 ? 'trading day' : 'trading days'}
+							itemClassName="pb-3"
+							renderItem={(day) => (
+								<StoryDay
+									chart={chartId}
+									day={day}
+									zone={zone}
+									layout={layout}
+									compact={compact}
+									showHeading={days.length > 1}
+								/>
+							)}
+						/>
 					</section>
 					{pipeline.isError || sst.isError ? (
 						<ProblemErrorState

@@ -1,5 +1,6 @@
 'use client';
 
+import { WindowedList } from '@/components/windowed-list';
 import { cn } from '@/lib/utils';
 import { useViewSettings } from '@/stores/view-settings';
 import type { PipelineRow } from '@/types/pipeline';
@@ -10,6 +11,9 @@ import { type McGroup, mcGroupTitle } from '../_lib/pipeline-view';
  * (no cap, the page scrolls). A tag column names carry / tail rows and the grey "not in Prezone yet"
  * rows (grey is a tint plus a text tag, never colour alone). Cells render verbatim.
  */
+/** First guess of one MC card in px; the real height is measured when the card mounts. */
+const MC_CARD_ESTIMATE = 480;
+
 const FOCUSABLE_SCROLL_REGION = { tabIndex: 0 } as const;
 
 function McTable({
@@ -161,9 +165,14 @@ export function McSection({
 					<p className="text-sm font-semibold text-foreground">No data for {chart}</p>
 				</div>
 			) : (
-				groups.map((group) => (
-					<McCard key={group.key} group={group} columns={columns} chart={chart} />
-				))
+				<WindowedList
+					items={groups}
+					getKey={(group) => group.key}
+					estimateSize={MC_CARD_ESTIMATE}
+					noun="MC groups"
+					itemClassName="pb-3"
+					renderItem={(group) => <McCard group={group} columns={columns} chart={chart} />}
+				/>
 			)}
 		</section>
 	);

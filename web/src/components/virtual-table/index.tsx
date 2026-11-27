@@ -3,7 +3,8 @@
 import { useVirtualizer, useWindowVirtualizer, type VirtualItem } from '@tanstack/react-virtual';
 import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from 'lucide-react';
 import type React from 'react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import { useDocumentTop } from '@/hooks/use-document-top';
 import { cn } from '@/lib/utils';
 
 /**
@@ -307,28 +308,6 @@ function BoxTable<TRow>(props: VirtualTableProps<TRow>) {
 			/>
 		</section>
 	);
-}
-
-/** Top of the element in the document; re-measured when the layout above it changes. */
-function useDocumentTop(ref: React.RefObject<HTMLElement | null>): number {
-	const [top, setTop] = useState(0);
-	useLayoutEffect(() => {
-		const measure = () => {
-			const element = ref.current;
-			if (!element) return;
-			const next = Math.round(element.getBoundingClientRect().top + window.scrollY);
-			setTop((current) => (current === next ? current : next));
-		};
-		measure();
-		window.addEventListener('resize', measure);
-		const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
-		observer?.observe(document.body);
-		return () => {
-			window.removeEventListener('resize', measure);
-			observer?.disconnect();
-		};
-	}, [ref]);
-	return top;
 }
 
 function PageTable<TRow>(props: VirtualTableProps<TRow>) {
