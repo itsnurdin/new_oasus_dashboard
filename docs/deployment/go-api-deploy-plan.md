@@ -32,6 +32,13 @@ still shows a decision as open ("PD-n"), this table wins.
 - `api/docker/Dockerfile` has `FROM` lines at 11 (builder) and 59 (production); the plan text that says 57 is wrong (line 40 is the dev stage).
 - Pipeline CSVs are mode 644, last written 27 Nov 12:01 (static between loads), two `*.bak_*` files sit in the same folder.
 
+## Progress log (2026-11-29)
+
+- v0.1.3 (UI swap) deployed and smoke-tested. C0 baseline read-only checks pass (crypto_live Up, load 0.5, 25 connections of 200, `sst` 1143, `log_statement=none`, role absent, no network member named `api`).
+- The Go API reads **25** tables, not 31 (the plan counted the 6 shared quote/pair tables twice): `sst`, 6 quote bases x 3 timezone suffixes, 6 pair-only bases. All 25 exist in the database, none is a view.
+- C0.6: the only `/crypto` and `/forex` callers in the FastAPI log are the old dashboard and local curls; the new web never calls them. FastAPI stays (PD-4), so nothing is blocked.
+- `deploy/scripts/create-db-role.sh` (dry run default, `--apply` commits and writes the API keys into the VM `deploy/.env`, password generated on the VM, never printed). Dry run passed: 25 SELECT grants, 0 other grants, no CREATE on public, rolled back.
+
 ## Still to do before any VM write
 
 1. Repo change v0.1.3: limits, `stop_grace_period`, tmpfs size, base image digests (PD-6, PD-15).
