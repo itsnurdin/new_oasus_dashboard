@@ -1,0 +1,64 @@
+# Edge for oasus-v2 (compose.edge.yaml). Everything variable comes from the environment of the edge container:
+#   OASUS_EDGE_HOST        the one public hostname (required, validated by deploy.sh)
+#   OASUS_EDGE_ACME_CA     ACME directory URL (default in compose = Let's Encrypt STAGING)
+#   OASUS_EDGE_ACME_EMAIL  optional; empty is fine
+#   OASUS_EDGE_ALLOW_CIDR  space-separated CIDRs allowed to connect (default 0.0.0.0/0 ::/0 = open)
+# HSTS is NOT set here: the web app sets it in production. The app only serves GET and the login POST.
+{
+	servers {
+		timeouts {
+			read_body 20s
+			read_header 10s
+			write 60s
+			idle 120s
+		}
+	}
+}
+
+{$OASUS_EDGE_HOST} {
+	tls {$OASUS_EDGE_ACME_EMAIL} {
+		ca {$OASUS_EDGE_ACME_CA}
+	}
+
+	@denied not remote_ip {$OASUS_EDGE_ALLOW_CIDR}
+	respond @denied 403
+
+	request_body {
+		max_size 1MB
+	}
+	header -Server
+	handle_errors {
+		header -Server
+		respond "{http.error.status_code} {http.error.status_text}" {http.error.status_code}
+	}
+
+	# JSON access log on stdout. The query string, cookies, Authorization and Set-Cookie never reach the log.
+	log {
+		output stdout
+		format filter {
+			wrap json
+			request>uri regexp \?.* ""
+			request>headers>Cookie delete
+			request>headers>Authorization delete
+			resp_headers>Set-Cookie delete
+		}
+	}
+
+	reverse_proxy web:3000 {
+		# OVERWRITE any client-supplied value: the app's login rate limiter keys on this header.
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto https
+		header_up Host {host}
+	}
+}
+
+# Any other Host header (the VM IP, another name) is refused. The http -> https redirect of OASUS_EDGE_HOST is Caddy's own.
+:443 {
+	header -Server
+	respond 421
+}
+
+:80 {
+	header -Server
+	respond 421
+}
