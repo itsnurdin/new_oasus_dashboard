@@ -9,7 +9,9 @@ dashboard is never stopped by a rollback of `oasus-v2`. `<checkout>` = `/home/ad
 | Parallel run (P4/P5): v2 misbehaves | any | `./scripts/rollback.sh --stop` - old stack keeps serving :3000 untouched | seconds |
 | Backend flip (P5): Go API wrong | parity mismatch, 5xx | in `deploy/.env` set `FRONTEND_OASUS_API_URL=http://dashboard2-backend:8000/api/v1` and `COMPOSE_FILE=compose.yaml`, then `docker compose -p oasus-v2 up -d web` | seconds |
 | Cutover (P6): v2 on :3000 wrong | any | `OASUS_WEB_PORT=3001` in `deploy/.env`, `docker compose -p oasus-v2 up -d web`, then `docker compose -p dashboard2 start frontend backend` | ~1 min |
-| Public HTTPS edge misbehaves or must close | cert error, abuse, user decision | `OASUS_RELEASE_TAG=$(cat .release-current) docker compose -p oasus-v2 stop edge` stops only the edge (80/443 freed, `oasus-v2-caddy-data` kept, `web` and the old stack keep running). Back to tunnel-only: `COMPOSE_FILE=compose.yaml` + `FRONTEND_ENVIRONMENT=loopback` in `deploy/.env`, `OASUS_RELEASE_TAG=$(cat .release-current) docker compose -p oasus-v2 up -d --remove-orphans web` | seconds |
+| Public HTTPS edge misbehaves or must close | cert error, abuse, user decision | `OASUS_RELEASE_TAG=$(cat .release-current) docker compose -p oasus-v2 stop edge` stops only the edge (port 3000 freed, `oasus-v2-caddy-data` kept, `web` and the old stack keep running). Back to tunnel-only: `COMPOSE_FILE=compose.yaml` + `FRONTEND_ENVIRONMENT=loopback` in `deploy/.env`, `OASUS_RELEASE_TAG=$(cat .release-current) docker compose -p oasus-v2 up -d --remove-orphans web` | seconds |
+| Old dashboard move to `127.0.0.1:3000` must be undone | edge stopped (row above) | in the old compose folder restore the file from the backup (`docker-compose.yml.bak-before-3000-move`), then `docker compose up -d --no-build --no-deps frontend`. Until then the old dashboard is reachable only via `ssh -N -L 13000:127.0.0.1:3000 oasusserver` and `http://127.0.0.1:13000`. Port 3000 is down while neither the edge nor the old dashboard holds it | ~1 min |
+| DuckDNS token exposed | any | rotate at duckdns.org, rerun `deploy/scripts/put-duckdns-token.sh \| ssh ...` (deploy-vm.md Group 3b, step 3), `OASUS_RELEASE_TAG=$(cat .release-current) docker compose -p oasus-v2 restart edge` | seconds |
 | Session incident (cookie or secret leaked) | any | rotate `FRONTEND_SESSION_SECRET` in `deploy/.env`, `docker compose -p oasus-v2 up -d web` (approval, R16). All sessions end | seconds |
 
 ## Rollback of the setup, per group
@@ -21,7 +23,7 @@ Details and commands: [deploy-vm.md](../docs/deployment/deploy-vm.md). Each comm
 | 1 deploy key, host pin, alias | delete the deploy key in GitHub, then remove `~/.ssh/oasus_v2_deploy*`, `ssh-keygen -R github.com`, delete the `Host github-oasus-v2` block |
 | 2 clone | before the first deploy only: `rm -rf ~/oasus-v2`. After a deploy use `--stop` |
 | 3 `.env` | `rm -f ~/oasus-v2/deploy/.env ~/oasus-v2/deploy/.env.new`, rerun `scripts/make-env-local.sh` |
-| 3b DuckDNS, security group, edge | point the DuckDNS record away or delete it (operator, on the Mac); remove the 80/443 inbound rules in AWS; stop the edge as in the matrix above. Keep the volume `oasus-v2-caddy-data` |
+| 3b old-dashboard move, DuckDNS, token, edge | stop the edge as in the matrix above; restore the old dashboard file from its backup (matrix); point the DuckDNS record away or delete it (operator, on the Mac); `rm -f ~/oasus-v2/deploy/secrets/duckdns_token` after the token was rotated or retired. No security group change is needed (3000 was already open). Keep the volume `oasus-v2-caddy-data` |
 | 4 deploy | `./scripts/rollback.sh --stop`; full removal on request: `docker compose -p oasus-v2 down` (no `-v`), `docker image rm oasus-web:<tag>` |
 | 5 tunnel | Ctrl+C. No VM write |
 

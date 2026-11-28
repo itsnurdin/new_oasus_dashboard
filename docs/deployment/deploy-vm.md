@@ -12,8 +12,10 @@ checks (HTTP GET, `docker ps/logs/inspect`, `SELECT`) need no approval. Never `d
 - The old dashboard (project `dashboard2`, `:3000`) stays up and untouched. Both dashboards run side by side. Nothing
   here stops, restarts or rebuilds it.
 - The new web binds `127.0.0.1:3001` only. The operator reaches it through an SSH tunnel (P4), or, with the optional
-  edge overlay (user decision 2026-11-28), over HTTPS on a DuckDNS hostname through a Caddy `edge` container
-  (Groups 3b and 5b). The edge is the only public part of `oasus-v2`; `web` itself never leaves loopback.
+  edge overlay (user decision 2026-11-28), over HTTPS on `https://<host>:3000` (DuckDNS hostname) through a Caddy `edge`
+  container (Groups 3b and 5b). Only port 3000 is open in the AWS security group (ports 80 and 443 are NOT available), so
+  the certificate uses the DNS-01 challenge through the DuckDNS API. The edge is the only public part of `oasus-v2`; `web`
+  itself never leaves loopback. For this the OLD dashboard must first move to `127.0.0.1:3000` (Group 3b, step 1).
 - The VM builds the image from a git tag. It clones over SSH with a dedicated read-only deploy key.
 - The `.env` is created on the Mac and piped to the VM. No secret is typed on the VM.
 - Operator choice for the build (council fix 8): **build on the VM**, in a quiet window, with read-only monitoring.
@@ -36,7 +38,10 @@ With the edge overlay (`COMPOSE_FILE=compose.yaml:compose.edge.yaml`) one more r
 
 | Project | Service | Host port | Upstream |
 |---|---|---|---|
-| `oasus-v2` | `edge` (Caddy, optional) | `0.0.0.0:80` and `0.0.0.0:443` | `web:3000` on `oasus-v2-internal` only (not on `dashboard2-network`) |
+| `oasus-v2` | `edge` (Caddy + DuckDNS plugin, optional) | `0.0.0.0:3000` (or `OASUS_EDGE_BIND:3000`) | `web:3000` on `oasus-v2-internal` only (not on `dashboard2-network`) |
+
+With the edge the old dashboard is no longer public: it listens on `127.0.0.1:3000` and is reached through the tunnel
+`ssh -N -L 13000:127.0.0.1:3000 oasusserver`, then `http://127.0.0.1:13000`.
 
 ## Warnings
 
@@ -49,7 +54,14 @@ With the edge overlay (`COMPOSE_FILE=compose.yaml:compose.edge.yaml`) one more r
   `docker compose -p oasus-v2 up -d web` (an R16 write: needs approval). All sessions end.
 - With the edge overlay `FRONTEND_ENVIRONMENT` MUST be `production` (Secure cookie, HSTS). `loopback` must never face the
   internet. `deploy.sh` fails on `loopback` + edge, on a bad `OASUS_EDGE_HOST`, on `OASUS_WEB_BIND` other than
-  `127.0.0.1`, and when ports 80/443 are bound by something else.
+  `127.0.0.1`, on a missing, unreadable or malformed `deploy/secrets/duckdns_token`, and when host port 3000 is bound by
+  something else (for example the old dashboard still on `0.0.0.0:3000`).
+- **PORT 3000 IS DOWN between the move of the old dashboard and the edge coming up.** The old dashboard stops serving on
+  the public address the moment it moves to `127.0.0.1:3000`, and the edge answers only after `deploy.sh` finished and
+  Caddy obtained its certificate (a few minutes: build, then the DNS-01 wait). Do the move in a quiet window, have the
+  token file and `.env` ready first, and run `deploy.sh` right after. The old dashboard stays reachable through the tunnel.
+- The DuckDNS token is a runtime secret (R4): only in `deploy/secrets/duckdns_token` on the VM (mode 600, git-ignored),
+  never in `.env`, an env var, a build arg, the image, a log or the chat.
 - **Never** remove the volume `oasus-v2-caddy-data` (ACME account and certificates). No script does; never `down -v`.
 - **Never** run `docker compose config` without `--quiet`. It prints the hash and the secret. Use
   `docker compose config --quiet`.
@@ -179,7 +191,7 @@ deploy/scripts/make-env-local.sh | ssh oasusserver "umask 077; cat > /home/admin
   one first (rollback table below).
 - The hash line is single-quoted so compose keeps the `$` signs.
 - Keys: `COMPOSE_FILE=compose.yaml`, `OASUS_WEB_PORT=3001`, `OASUS_WEB_BIND=127.0.0.1`, `FRONTEND_ENVIRONMENT=loopback` (P4 tunnel run only; `production` behind TLS, and always with the edge), `FRONTEND_OASUS_API_URL=http://dashboard2-backend:8000/api/v1`, `OASUS_OLD_STACK_NETWORK=dashboard2-network`, `FRONTEND_OASUS_ACCESS_HASH`, `FRONTEND_SESSION_SECRET`, `FRONTEND_UPSTREAM_TIMEOUT_MS=30000`. No `OASUS_RELEASE_TAG`, no `FRONTEND_AUTH_DISABLED`.
-- With a hostname argument (Group 3b) the body switches to the edge variant (`production`, overlay, `OASUS_EDGE_*`).
+- With a hostname argument (Group 3b) the body switches to the edge variant (`production`, overlay, `OASUS_EDGE_HOST` / `OASUS_EDGE_ACME_CA` / `OASUS_EDGE_ACME_EMAIL`). It never holds the DuckDNS token.
 - Tests: `node --test scripts/make-env-local.test.mjs` and `web/tests/unit/lib/auth/make-env-local.test.ts`. They use a
   test-only hook, `OASUS_MAKE_ENV_TEST=1 OASUS_MAKE_ENV_TEST_PASSWORD_FD=3`, which reads the password from fd 3. The script
   refuses the hook unless `OASUS_MAKE_ENV_TEST=1` is set, and accepts only fd 3. Never use it with a real password.
@@ -197,14 +209,60 @@ Pass when: mode `600`, owner `admin`, names only, and `.env` shows as ignored (`
 |---|---|
 | Wrong or leaked `.env` | `ssh oasusserver 'rm -f ~/oasus-v2/deploy/.env ~/oasus-v2/deploy/.env.new'`, then run the make-env tool again (new password, new hash). Leaked values: also rotate `FRONTEND_SESSION_SECRET` |
 
-## Group 3b: DuckDNS record and AWS security group (optional edge, HTTPS)
+## Group 3b: edge on port 3000 with DNS-01 (optional, HTTPS)
 
-Only for the public HTTPS edge. Needs no DNS token on the VM and no DNS plugin: Caddy proves control of the name over
-TLS-ALPN-01 / HTTP-01, so the VM must be reachable on ports 80 and 443 from the internet.
+Only for the public HTTPS edge at `https://<host>:3000`. The AWS security group already opens 3000 and nothing else is
+needed there (no rule for 80 or 443; ports 80 and 443 are unreachable, so there is no HTTP-01 and no TLS-ALPN-01).
+Caddy proves control of the name by writing a TXT record through the DuckDNS API (DNS-01), using a Caddy build with the
+`caddy-dns/duckdns` plugin (`deploy/Dockerfile.edge`, built by `docker compose build` inside `deploy.sh`).
 
-**1. DuckDNS record, from the operator's Mac.** The token belongs to the operator's DuckDNS account. It is typed on
-the Mac only, never stored on the VM, never in a file, a commit, the chat or the shell history. `printf` is a shell
-builtin, so the token is not in any process argument list; `curl -K -` reads its config (the URL) from stdin.
+**Order of operations (do not reorder):**
+
+1. Move the OLD dashboard to `127.0.0.1:3000` (separate approved step, below). Port 3000 is down from here on.
+2. Write the DuckDNS token to the VM (step 3).
+3. Write `deploy/.env` with the edge variant (step 4).
+4. `./scripts/deploy.sh <tag>` (Group 4). It refuses to run while anything else holds port 3000.
+5. Staging certificate, then production (step 5).
+
+**Warning: between step 1 and the edge coming up, nothing answers on port 3000.** Prepare steps 2 and 3 first, then do
+step 1 and step 4 back to back.
+
+**1. Move the old dashboard to `127.0.0.1:3000` (approved step, run by the user; UNVERIFIED here, no VM access).**
+The old nginx container `dashboard2-frontend` publishes `0.0.0.0:3000` from the old compose file. Back the file up, change
+only the host side of that port mapping to `127.0.0.1:3000:<container port>`, and recreate only that service
+(`<old compose dir>` and the container port come from a read-only look at the old compose file):
+
+```bash
+cd <old compose dir>
+cp -p docker-compose.yml docker-compose.yml.bak-before-3000-move     # the backup is the rollback
+# edit the frontend ports entry: "3000:<container port>" -> "127.0.0.1:3000:<container port>"
+docker compose up -d --no-build --no-deps frontend
+```
+
+Rollback of the move: restore the file from the backup and recreate the service:
+
+```bash
+cd <old compose dir>
+cp -p docker-compose.yml.bak-before-3000-move docker-compose.yml
+docker compose up -d --no-build --no-deps frontend
+```
+
+(Stop the edge first with `docker compose -p oasus-v2 stop edge`, or the restore fails on the busy port.) Reach the old
+dashboard through the tunnel while it sits on loopback:
+
+```bash
+ssh -N -L 13000:127.0.0.1:3000 oasusserver      # then open http://127.0.0.1:13000
+```
+
+**Linux bind conflict.** With the old dashboard on `127.0.0.1:3000`, a bind of `0.0.0.0:3000` by the edge FAILS on Linux
+(a wildcard bind cannot coexist with a bind on `127.0.0.1` for the same port; checked with a socket test in a Linux
+container on 2026-11-28, not on the VM). If `deploy.sh` or `up` reports it, set `OASUS_EDGE_BIND=<VM private address>` in
+`deploy/.env` (the address the security group traffic arrives on, from `ip -4 addr` read-only) so the edge binds only that
+address and the two coexist. Whether the VM needs this is UNVERIFIED until the first run.
+
+**2. DuckDNS record, from the operator's Mac.** The record must point the name to the VM public IP. The token belongs to
+the operator's DuckDNS account. It is typed on the Mac only, never in a file, a commit, the chat or the shell history.
+`printf` is a shell builtin, so the token is not in any process argument list; `curl -K -` reads its config from stdin.
 
 ```bash
 # <sub> = the DuckDNS name without .duckdns.org. The IP is the VM public IP (see the Elastic IP warning below).
@@ -213,49 +271,54 @@ printf 'url = "https://www.duckdns.org/update?domains=%s&token=%s&ip=%s"\n' "<su
 unset DUCKDNS_TOKEN
 ```
 
-Expect `OK` (`KO` = wrong token or name; do not retry in a loop). Do not run it under `set -x`. Check with
-`dig +short <sub>.duckdns.org` (or `nslookup`): it must print the VM public IP before the edge starts. DNS propagation can take a minute.
+Expect `OK` (`KO` = wrong token or name; do not retry in a loop). Check with `dig +short <sub>.duckdns.org`: it must print
+the VM public IP. **Warning: the Elastic IP status of the VM public IP is UNVERIFIED.** If it is an ordinary public IP it
+changes when the instance is stopped and started; rerun this step with the new IP. Port 3001 stays closed (loopback only).
 
-**2. AWS security group inbound rules** (operator, in the AWS console; no VM write):
+**3. The DuckDNS token on the VM (`deploy/secrets/duckdns_token`).** Run on the Mac, in your own terminal. The script
+reads the token with `read -rs` from `/dev/tty`, refuses anything that is not a UUID, and prints it to stdout only. The
+VM side runs only after approval (R16). The file ends mode 600 in a git-ignored folder:
 
-| Type | Port | Source | Note |
-|---|---|---|---|
-| Custom TCP | 80 | `0.0.0.0/0` | ACME HTTP-01 and the http to https redirect. Must stay open for renewals |
-| Custom TCP | 443 | `0.0.0.0/0` | the dashboard and ACME TLS-ALPN-01 |
+```bash
+deploy/scripts/put-duckdns-token.sh | ssh oasusserver "umask 077; mkdir -p /home/admin/oasus-v2/deploy/secrets && cat > /home/admin/oasus-v2/deploy/secrets/duckdns_token.new && chmod 600 /home/admin/oasus-v2/deploy/secrets/duckdns_token.new && mv -f /home/admin/oasus-v2/deploy/secrets/duckdns_token.new /home/admin/oasus-v2/deploy/secrets/duckdns_token"
+```
 
-Restricting 443 to your own address is possible (stricter), but Let's Encrypt validates from many addresses, so keep
-port 80 or 443 open to the world while a certificate is being issued or renewed. Port 3001 stays closed (loopback only).
+The edge container runs non-root and reads the file through a compose file secret (`/run/secrets/duckdns_token`, read by
+Caddy as `{file./run/secrets/duckdns_token}`; never an env var). With every capability dropped, the file must belong to the
+uid the container runs as (`OASUS_EDGE_UID`, default `10001`). The `admin` user is usually uid 1000 (check read-only with
+`ssh oasusserver id -u`): then set `OASUS_EDGE_UID=1000` in `deploy/.env` (step 4). `deploy.sh` checks existence, regular
+file, mode 600, owner uid, not empty, exactly one UUID line, and never prints the content. Read-only check by Claude:
+`ssh oasusserver 'stat -c "%a %u %s" /home/admin/oasus-v2/deploy/secrets/duckdns_token'` (mode, owner, size; no content).
+A volume `oasus-v2-caddy-data` created earlier by a root-run edge would be root-owned; if the edge cannot write `/data`,
+the fix is one approved `chown` of that volume to `OASUS_EDGE_UID` (UNVERIFIED whether such a volume exists).
 
-**Warning: the Elastic IP status of the VM public IP is UNVERIFIED.** The runbook assumes `54.183.150.92`. If that IP is
-an ordinary public IP and not an Elastic IP, it changes when the instance is stopped and started. Then the DuckDNS record
-points nowhere: rerun step 1 with the new IP, and the certificate keeps working (the name is unchanged). Allocate an
-Elastic IP in AWS to avoid this.
+**Token rotation.** The token was exposed in a chat: rotate it at duckdns.org (generate a new token), then re-run the
+`put-duckdns-token.sh | ssh ...` command above (atomic `mv -f`), then `OASUS_RELEASE_TAG=$(cat .release-current) docker compose -p oasus-v2 restart edge`
+(approved). Caddy reads the file at start. The old token stops working at DuckDNS immediately.
 
-**3. `.env`.** Group 3 already wrote a loopback `deploy/.env`, and `mv -n` below keeps an existing file and still exits 0
-(the edge variant would stay in `.env.new`, the next `deploy.sh` would take the tunnel-only branch and nothing would listen
-on 80/443). So first check and remove the old file (exact approval; it only holds values the tool generates, run the tool again):
+**4. `.env`.** Group 3 may already have written a loopback `deploy/.env`, and `mv -n` below keeps an existing file and still
+exits 0. So first check and remove the old file (exact approval; it only holds values the tool generates):
 
 ```bash
 ssh oasusserver 'rm -f ~/oasus-v2/deploy/.env ~/oasus-v2/deploy/.env.new'
 ```
-
-Then pass the hostname to the tool, it sets everything the edge needs (hostname is not a secret). Afterwards confirm
-that `.env.new` is gone and `.env` has `COMPOSE_FILE=compose.yaml:compose.edge.yaml` (names only, see the Group 3 check):
 
 ```bash
 deploy/scripts/make-env-local.sh <sub>.duckdns.org | ssh oasusserver "umask 077; cat > /home/admin/oasus-v2/deploy/.env.new && chmod 600 /home/admin/oasus-v2/deploy/.env.new && mv -n /home/admin/oasus-v2/deploy/.env.new /home/admin/oasus-v2/deploy/.env"
 ```
 
 With a host the body has `COMPOSE_FILE=compose.yaml:compose.edge.yaml`, `FRONTEND_ENVIRONMENT=production`,
-`OASUS_EDGE_HOST=<host>`, `OASUS_EDGE_ACME_CA=` the Let's Encrypt STAGING directory and an empty `OASUS_EDGE_ACME_EMAIL`.
-Without a host the body is the loopback tunnel run, as before. Optional by hand on the VM (approved edit): `OASUS_EDGE_ACME_EMAIL`,
-`OASUS_EDGE_ALLOW_CIDR`. The hostname must match `^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`, hold no scheme and no port, and not be an IP.
+`OASUS_EDGE_HOST=<host>`, `OASUS_EDGE_ACME_CA=` the Let's Encrypt STAGING directory and an empty `OASUS_EDGE_ACME_EMAIL`. It holds
+no token. By hand on the VM (approved edit, names only): `OASUS_EDGE_UID` (owner uid of the token file, if not 10001),
+`OASUS_EDGE_BIND` (only for the Linux bind conflict above), `OASUS_EDGE_ACME_EMAIL`, `OASUS_EDGE_ALLOW_CIDR`. The hostname must
+match `^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`, hold no scheme and no port, and not be an IP.
 
-**4. Staging first, then production certificate.**
+**5. Staging first, then production certificate.**
 
 1. Deploy with the staging CA (the default): `./scripts/deploy.sh <tag>` (Group 4). `deploy.sh` prints a NOTE that the CA is staging.
-2. Verify the staging certificate (read-only): `openssl s_client -connect <host>:443 -servername <host> </dev/null 2>/dev/null | openssl x509 -noout -issuer`
-   must name a Let's Encrypt STAGING issuer. Browsers show a warning for it; that is expected. `curl -k https://<host>/api/health` answers 200.
+   The first start waits at least 30 s (propagation delay) for the TXT record, up to 5 min.
+2. Verify the staging certificate (read-only): `openssl s_client -connect <host>:3000 -servername <host> </dev/null 2>/dev/null | openssl x509 -noout -issuer`
+   must name a Let's Encrypt STAGING issuer. Browsers show a warning for it; that is expected. `curl -k https://<host>:3000/api/health` answers 200.
    The smoke for this phase is `./scripts/smoke.sh --edge <host> --insecure` (adds `-k`; certificate not verified, so it ends
    `RESULT PARTIAL (staging certificate not verified)`, exit 2, with every check `PASS`). A plain `--edge <host>` fails on the staging certificate (curl exit 60).
    Logs: `docker logs oasus-v2-edge-1 2>&1 | grep -i -E 'certificate obtained|error'`.
@@ -349,15 +412,14 @@ No write to the VM. Run from the Mac (or `./scripts/smoke.sh --edge <host>` on t
 
 | Check | Expect |
 |---|---|
-| `curl -sS -i https://<host>/api/health` | 200 `{"status":"ok"}` (staging: add `-k`) |
-| `curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' http://<host>/` | 30x to `https://<host>/` |
-| `curl -sS -o /dev/null -w '%{http_code}\n' https://<host>/api/sst/zones` | 401 (the gate fails closed) |
-| `curl -sS -D - -o /dev/null https://<host>/login` | header `strict-transport-security` present (set by `proxy.ts` in production on page routes; `/api/*` is excluded by its matcher and carries none) |
-| `curl -sk -o /dev/null -w '%{http_code}\n' https://<VM public IP>/` | no reply or 421 (a name other than the host is refused) |
+| `curl -sS -i https://<host>:3000/api/health` | 200 `{"status":"ok"}` (staging: add `-k`) |
+| `curl -sS -o /dev/null -w '%{http_code}\n' https://<host>:3000/api/sst/zones` | 401 (the gate fails closed) |
+| `curl -sS -D - -o /dev/null https://<host>:3000/login` | header `strict-transport-security` present (set by `proxy.ts` in production on page routes; `/api/*` is excluded by its matcher and carries none) |
+| `curl -sk -o /dev/null -w '%{http_code}\n' https://<VM public IP>:3000/` | no reply or 421 (a name other than the host is refused) |
 | `curl -sS -m 5 -o /dev/null -w '%{http_code}\n' http://<VM public IP>:3001/` | fails (3001 is loopback only) |
-| `ssh oasusserver "ss -ltn \| grep -E ':(80\|443\|3001)\b'"` | 80 and 443 on `0.0.0.0` (the edge), 3001 on `127.0.0.1` |
+| `ssh oasusserver "ss -ltn \| grep -E ':(3000\|3001)\b'"` | 3000 on `0.0.0.0` (the edge; nothing on 80 or 443), 3001 on `127.0.0.1` |
 | `docker inspect -f '{{.State.Health.Status}}' oasus-v2-edge-1` | `healthy` |
-| `curl -sS -o /dev/null -w '%{http_code}\n' http://<VM host>:3000/` | 200, old dashboard untouched |
+| `curl -sS -m 5 -o /dev/null -w '%{http_code}\n' http://<VM host>:3000/` | no valid reply (plain http to the TLS port); the old dashboard now answers only through the tunnel `ssh -N -L 13000:127.0.0.1:3000 oasusserver`, `http://127.0.0.1:13000` |
 | Login in a browser at `https://<host>` (production certificate), open 2026-09-08 Zone 1 | 6 charts, 58 records; the cookie is `Secure` |
 | `docker logs oasus-v2-edge-1 2>&1 \| tail -n 20` | JSON access lines without a query string, cookie or Authorization header |
 
@@ -365,11 +427,12 @@ What the edge does: it overwrites `X-Forwarded-For` with the real client address
 limiter), sets `X-Forwarded-Proto: https`, removes the `Server` header, caps request bodies at 1 MB, applies read/write/idle
 timeouts, and answers 421 for any Host other than `OASUS_EDGE_HOST`. It does not set HSTS (the app does).
 
-Local proof (Mac, Docker Desktop, throwaway `tls internal` copy of the Caddyfile, stub upstream, 2026-11-28): spoofed
-`X-Forwarded-For: 6.6.6.6` arrived upstream as the real peer address, `Server` header absent, http redirected 308 to https,
-other Host header and plain http by IP answered 421, a 2 MB body answered 413, `OASUS_EDGE_ALLOW_CIDR=10.0.0.0/8` answered 403,
-and a query string, cookie and Authorization value never appeared in the container log. A real Let's Encrypt issuance was NOT
-tried locally (UNVERIFIED until the staging run on the VM).
+Local proof (Mac, Docker Desktop, throwaway `tls internal` copy of the Caddyfile on port 3000, `node scripts/verify-edge-local.mjs`, 2026-11-28): spoofed
+`X-Forwarded-For: 6.6.6.6` arrived upstream as the real peer address, `Server` header absent, other Host header answered 421,
+a 2 MB body answered 413, `OASUS_EDGE_ALLOW_CIDR=10.0.0.0/8` answered 403,
+and a query string, cookie and Authorization value never appeared in the container log. The edge image was built and run
+non-root with `cap_drop: ALL`, a read-only root and a fresh volume (it listens only on 3000 plus the loopback admin port).
+A real Let's Encrypt DNS-01 issuance through DuckDNS was NOT tried (UNVERIFIED until the staging run on the VM).
 
 ### Public exposure risk statement
 
@@ -383,8 +446,8 @@ Optional hardening, in order of value:
 
 1. **IP allow list.** Set `OASUS_EDGE_ALLOW_CIDR` in `deploy/.env` to space-separated CIDRs (for example `203.0.113.7/32`), then
    `OASUS_RELEASE_TAG=$(cat .release-current) docker compose -p oasus-v2 up -d edge`. The Caddyfile answers 403 to every other address. Default empty = open (`0.0.0.0/0 ::/0`).
-   Do not put the allow list only in the security group: ports 80/443 must stay reachable for ACME.
-2. Restrict the security group source for 443 once the production certificate exists (renewal still needs 80 or 443 from the internet).
+   DNS-01 needs no inbound connection from Let's Encrypt, so the allow list may also be applied in the security group source for port 3000.
+2. Restrict the security group source for port 3000 to your addresses (issuance and renewal use outbound DNS calls only).
 3. Rotate the gate password and `FRONTEND_SESSION_SECRET` on a schedule (re-run the make-env tool; approved write).
 4. Watch the edge log for repeated 401 on `/api/session`.
 
@@ -394,9 +457,10 @@ Stops only the edge. `web`, `api` and the old dashboard keep running; the named 
 
 | Step | Command (approved) |
 |---|---|
-| Stop public access | `OASUS_RELEASE_TAG=$(cat .release-current) docker compose -p oasus-v2 stop edge` (ports 80/443 are freed) |
+| Stop public access | `OASUS_RELEASE_TAG=$(cat .release-current) docker compose -p oasus-v2 stop edge` (port 3000 is freed) |
 | Start again | `OASUS_RELEASE_TAG=$(cat .release-current) docker compose -p oasus-v2 start edge` |
 | Remove the container only | `OASUS_RELEASE_TAG=$(cat .release-current) docker compose -p oasus-v2 rm -f edge` (volume stays) |
+| Give port 3000 back to the old dashboard | stop the edge (first row), then restore the old compose file from `docker-compose.yml.bak-before-3000-move` and `docker compose up -d --no-build --no-deps frontend` in `<old compose dir>` (Group 3b, step 1) |
 | Return to the tunnel-only run | in `deploy/.env` set `COMPOSE_FILE=compose.yaml` and `FRONTEND_ENVIRONMENT=loopback`, then `OASUS_RELEASE_TAG=$(cat .release-current) docker compose -p oasus-v2 up -d --remove-orphans web` (without the tag prefix compose refuses: `OASUS_RELEASE_TAG is missing a value`) |
 
 Never `docker volume rm oasus-v2-caddy-data` and never `down -v`: a lost volume means a new ACME account and new
