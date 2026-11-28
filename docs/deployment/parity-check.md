@@ -12,7 +12,7 @@ node scripts/verify-fixtures.mjs
 - Every fixture validates against `contracts/openapi.yaml`.
 - Sept 2026: per-day list count = data length = grouped Zone 1 sum; grouped = 6 charts in gsheet order;
   total = `snapshot.sstSeptTotal` of `contracts/fixtures/v1/INDEX.json` (a dated snapshot, not an invariant).
-- Baseline counts per trading day D (rows; sum 889, source `snapshot.sstSeptPerDay` in `INDEX.json`): 01:17 02:15 03:12 04:27 05:37 06:36 07:14 08:58 09:55 10:37 11:12 12:47
+- Baseline counts per trading day D (rows; sum 889 at snapshot 2026-11-27, historical only; the fixtures were captured 2026-11-26 and the live `sst` count is to be re-measured; compare old vs new dashboard on the same live API, see [RISKS-AND-BUGS.md](RISKS-AND-BUGS.md) risk 4; source `snapshot.sstSeptPerDay` in `INDEX.json`): 01:17 02:15 03:12 04:27 05:37 06:36 07:14 08:58 09:55 10:37 11:12 12:47
   13:39 14:7 15:23 16:26 17:16 18:16 19:24 20:20 21:37 22:42 23:13 24:42 25:29 26:49 27:53 28:49 29:20 30:17.
 
 ## Level 2: Go API vs fixtures (P5, CI)
