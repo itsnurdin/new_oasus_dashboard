@@ -35,12 +35,26 @@ Tick each item only with a re-runnable PASS. The evidence goes into `../test-rep
 - [ ] The crypto-test table mapping is confirmed.
 - [ ] The Single Story `?tz=` switch is decided (D16 note).
 
-### P4 parallel run on the VM (S4, writes run by the user)
-- [ ] Read-only pre-checks: networks `dashboard2-network` and `postgresdb_postgres` exist; port 3001 is free; disk has room.
-- [ ] `deploy/.env` is filled in on the VM by the user.
-- [ ] The release tag is pushed, with the user's approval.
-- [ ] The user ran `./scripts/deploy.sh <tag>`; `./scripts/smoke.sh` gives `RESULT PASS`.
+### P4 parallel run on the VM (S4, VM writes run only after exact approval, R16)
+Binding decisions: the old dashboard (`:3000`, `dashboard2`) stays up and untouched. The new web binds `127.0.0.1:3001`
+and is reached by an SSH tunnel. The VM builds from a git tag cloned over SSH with a read-only deploy key. Runbook with
+every command and the per-group rollback: [deploy-vm.md](deploy-vm.md).
+- [ ] Group 0: baseline evidence (read-only) saved; old dashboard answers 200; port 3001 is free; disk has room.
+- [ ] Group 1: dedicated ed25519 deploy key, registered in GitHub as read-only (no write access); github.com host key
+  pinned from `api.github.com/meta`; alias `github-oasus-v2` (`IdentitiesOnly`, `StrictHostKeyChecking yes`, no agent forwarding).
+- [ ] Group 2: the release tag is pushed (user approval, R1) and cloned with `--branch <tag>` into `<checkout>` = `/home/admin/oasus-v2`.
+- [ ] Group 3: the user created `deploy/.env` on the Mac with `deploy/scripts/make-env-local.sh` and piped it over ssh
+  (mode 600, hash single-quoted). Nobody ran `docker compose config` without `--quiet`.
+- [ ] Group 4: `./scripts/deploy.sh <tag>` ran in a quiet window with read-only monitoring. Abort thresholds: load above 3.5,
+  available memory under 4 GB, `crypto_live` not healthy. Build on the VM is the operator choice. Afterwards `dashboard2-*` and `crypto_live` have the same `Id` and `StartedAt` as the baseline.
+- [ ] Group 5: tunnel `ssh -N -L 127.0.0.1:13001:127.0.0.1:3001 oasusserver`; health 200, no-session API 401, `:3001` not
+  reachable from outside; `./scripts/smoke.sh` gives `RESULT PASS`; login shows 6 charts and 58 records on 2026-09-08.
 - [ ] One week of day-by-day validation on :3001 shows no issue. Rollback: `./scripts/rollback.sh --stop`.
+- Never `docker compose -p dashboard2 down` while `oasus-v2` uses `dashboard2-network`. `OASUS_WEB_BIND=0.0.0.0` is forbidden.
+- P4 trade-off: `web` joins `dashboard2-network`, so it can also reach `dashboard2-redis`. P5 removes the join.
+- The old dashboard is never stopped during P4 or P5.
+- UX note: the first open of Full Month can take 15-20 s (cold `pipeline/all` 16.6 s; BFF timeout 30 s). Optionally set
+  `FRONTEND_UPSTREAM_TIMEOUT_MS=60000`. Deferred hardening: [RISKS-AND-BUGS.md](RISKS-AND-BUGS.md#5-deferred-hardening-p5p6).
 
 ### P5 Go API (S5)
 - [ ] The parity integration test runs against a seeded throwaway database (its name contains "test").
