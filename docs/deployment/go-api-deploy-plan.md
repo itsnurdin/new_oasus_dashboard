@@ -45,6 +45,9 @@ still shows a decision as open ("PD-n"), this table wins.
 - Latency (40 requests, warm, p50 / p95, FastAPI then Go): `sst/zones` 7.3 / 73.4 vs 2.9 / 17.5 ms; `sst/grouped` (8 Sep) 9.5 / 20.6 vs 5.2 / 12.2 ms; `pipeline/peth` Sept 5000 rows 45.6 / 54.5 vs 83.9 / 102.4 ms. The proposed PD-11 ratio (Go p95 <= FastAPI p95 x 1.25) FAILS for the pipeline pair (1.9x; Go sends 13 columns and about 9 percent more bytes); the absolute figure is far below the 800 ms bound. PD-11 says the measured baselines replace the proposal; the operator decides.
 - Resources after the run: api 59 MiB of 256, OOMKilled false, 0 restarts; crypto_live unchanged (RestartCount 0, same StartedAt, CPU about 0). api WARN lines are only the deliberate error probes of the harness.
 
+- **FLIP DONE 2026-11-28 23:35 UTC** (operator accepted PD-8 items 1-4 and the pipeline latency baseline). `.env` backup `.env.bak-flip-20261128233457`; `FRONTEND_OASUS_API_URL=http://api:8080/api/v1`; `COMPOSE_FILE=compose.yaml:compose.edge.yaml:compose.api.yaml`; only `web` recreated from `oasus-web:v0.1.3` (edge and api container IDs unchanged), healthy, public `/login` 200 with a valid certificate. Rollback = C10.1 (restore the two keys, recreate `web` at `v0.1.2` or `v0.1.3`; FastAPI is still running). Note: `crypto_live` shows a clean restart at 23:21 UTC (exit 0, RestartCount 0) that nobody in this session caused; recorded, not investigated.
+- Old dashboard Pipeline Data page verified in a headless browser through the tunnel (Sept 2026: 1849 / 1699 / 2262 / 1923 / 1819 / 1714). Its default date range is 2025-05-01..10, so it first shows "No data".
+
 ## Still to do before any VM write
 
 1. Repo change v0.1.3: limits, `stop_grace_period`, tmpfs size, base image digests (PD-6, PD-15).
