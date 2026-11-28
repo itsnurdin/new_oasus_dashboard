@@ -218,14 +218,17 @@ Caddy proves control of the name by writing a TXT record through the DuckDNS API
 
 **Order of operations (do not reorder):**
 
-1. Move the OLD dashboard to `127.0.0.1:3000` (separate approved step, below). Port 3000 is down from here on.
-2. Write the DuckDNS token to the VM (step 3).
-3. Write `deploy/.env` with the edge variant (step 4).
-4. `./scripts/deploy.sh <tag>` (Group 4). It refuses to run while anything else holds port 3000.
+1. Write the DuckDNS token to the VM (step 3) and `deploy/.env` with the edge variant (step 4).
+2. **Prebuild, port 3000 still serves the old dashboard:** `./scripts/deploy.sh --build-only <tag>` (quiet window, Group 4
+   thresholds apply). It checks the `.env`, checks out the tag and builds the images, one service at a time (web, then
+   edge), skips the port check, starts nothing and writes no release file.
+3. Move the OLD dashboard to `127.0.0.1:3000` (separate approved step, below). Port 3000 is down from here on.
+4. `./scripts/deploy.sh <tag>` (Group 4). The images are cached, so this only starts them. It refuses to run while anything
+   else holds port 3000.
 5. Staging certificate, then production (step 5).
 
-**Warning: between step 1 and the edge coming up, nothing answers on port 3000.** Prepare steps 2 and 3 first, then do
-step 1 and step 4 back to back.
+**Warning: between step 3 and the edge coming up, nothing answers on port 3000.** Do step 2 first (the long build:
+`xcaddy` compiles Caddy with Go, `next build` compiles web), then do step 3 and step 4 back to back.
 
 **1. Move the old dashboard to `127.0.0.1:3000` (approved step, run by the user; UNVERIFIED here, no VM access).**
 The old nginx container `dashboard2-frontend` publishes `0.0.0.0:3000` from the old compose file. Back the file up, change
@@ -261,7 +264,9 @@ container on 2026-11-28, not on the VM). If `deploy.sh` or `up` reports it, set 
 address and the two coexist. Whether the VM needs this is UNVERIFIED until the first run.
 
 **2. DuckDNS record, from the operator's Mac.** The record must point the name to the VM public IP. The token belongs to
-the operator's DuckDNS account. It is typed on the Mac only, never in a file, a commit, the chat or the shell history.
+the operator's DuckDNS account. **Blast radius:** a DuckDNS token is account-wide. Whoever holds it can repoint every name
+on that account (including this host's A record to their own server) and can pass DNS-01 for a valid production certificate.
+So use a dedicated DuckDNS account that holds only this one subdomain, never an account with other names. It is typed on the Mac only, never in a file, a commit, the chat or the shell history.
 `printf` is a shell builtin, so the token is not in any process argument list; `curl -K -` reads its config from stdin.
 
 ```bash
@@ -292,7 +297,13 @@ file, mode 600, owner uid, not empty, exactly one UUID line, and never prints th
 A volume `oasus-v2-caddy-data` created earlier by a root-run edge would be root-owned; if the edge cannot write `/data`,
 the fix is one approved `chown` of that volume to `OASUS_EDGE_UID` (UNVERIFIED whether such a volume exists).
 
-**Token rotation.** The token was exposed in a chat: rotate it at duckdns.org (generate a new token), then re-run the
+**If the token may be exposed** (chat, log, screen share, a backup of the VM): rotate it first (below), then read the A record
+(`dig +short <sub>.duckdns.org`) and compare it with the VM public IP; rerun the record update (step 2) if it differs. Also
+look for unknown certificates for the name (certificate transparency search, e.g. crt.sh). The token file sits under the same
+uid as the edge container; compose does not expose it, and a Caddy `{file.}` placeholder keeps the placeholder text, not the
+value, in the admin API (checked with a fake token and stock Caddy; the duckdns provider path is UNVERIFIED).
+
+**Token rotation.** If the token was exposed (for example in a chat): rotate it at duckdns.org (generate a new token), then re-run the
 `put-duckdns-token.sh | ssh ...` command above (atomic `mv -f`), then `OASUS_RELEASE_TAG=$(cat .release-current) docker compose -p oasus-v2 restart edge`
 (approved). Caddy reads the file at start. The old token stops working at DuckDNS immediately.
 
@@ -330,7 +341,10 @@ match `^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`, hold 
 ## Group 4: deploy in a quiet window (build on the VM)
 
 The host runs `crypto_live` (live engine) with no swap. A `next build` can spike CPU and memory. `nice` and `ionice`
-lower only the docker client, not BuildKit inside `dockerd`. So build only in a quiet window (outside trading and
+lower only the docker client, not BuildKit inside `dockerd`. The edge image also compiles Caddy with Go (`xcaddy`, run with
+`GOFLAGS=-p=1`); its peak memory is UNVERIFIED, so watch it with the same thresholds as `next build`. `deploy.sh` builds one
+service at a time. With the edge, prebuild with `./scripts/deploy.sh --build-only <tag>` before moving the old dashboard
+(Group 3b). So build only in a quiet window (outside trading and
 rebalance), watch read-only, and abort on a threshold.
 
 1. **Pre-check (read-only):** `ssh oasusserver 'uptime; docker compose ls; docker image ls oasus-web; ss -ltn | grep -c ":3001 "'`.
