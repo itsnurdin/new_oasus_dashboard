@@ -15,44 +15,34 @@ Dashboard lama tetap berjalan, hanya tidak lagi terbuka ke internet.
 
 ## A. Membuka dashboard lama lewat tunnel (langkah demi langkah)
 
-Semua langkah dijalankan di **Mac Anda**, bukan di VM.
+Semua langkah dijalankan di **Mac Anda**, bukan di VM. Tunnel berjalan di latar belakang, jadi terminal boleh ditutup.
 
-1. Pastikan Anda bisa SSH ke server:
+1. Buka tunnel (sekali saja):
    ```bash
-   ssh oasusserver 'echo ok'
+   cd new_oasus_dashboard
+   deploy/scripts/old-dashboard-tunnel.sh start
    ```
-   Harus mencetak `ok`. Jika gagal, periksa `~/.ssh/config` (entri `Host oasusserver`) dan key Anda.
-
-2. Buka tunnel. Perintah ini menahan terminal, biarkan tetap terbuka:
+2. Buka browser ke **`http://127.0.0.1:3000`**. Sengaja `http`, bukan `https`: lalu lintas sudah terenkripsi oleh SSH.
+3. Cek atau tutup:
    ```bash
-   ssh -N -L 13000:127.0.0.1:3000 oasusserver
+   deploy/scripts/old-dashboard-tunnel.sh status
+   deploy/scripts/old-dashboard-tunnel.sh stop
    ```
-   - `-N`: hanya meneruskan port, tidak membuka shell.
-   - `-L 13000:127.0.0.1:3000`: port 13000 di Mac diteruskan ke port 3000 di dalam VM (yaitu dashboard lama).
-   - Bila muncul `Address already in use`, port 13000 sedang dipakai. Ganti angka pertama, misalnya `13001`.
+   (Host SSH lain: tambahkan namanya di akhir perintah.) Tunnel mati bila Mac tidur lama atau jaringan putus; jalankan `start` lagi.
 
-3. Buka browser ke `http://127.0.0.1:13000`. Ini sengaja `http`, bukan `https`: lalu lintas sudah terenkripsi oleh SSH.
+### Kenapa port lokal harus 3000
 
-4. Selesai? Tekan `Ctrl+C` di terminal tunnel.
+Halaman dashboard lama memanggil API langsung ke `http://54.183.150.92:8000` (alamat itu tertanam saat build), bukan lewat port yang sama. Backend lama hanya mengizinkan CORS dari `http://127.0.0.1:3000` dan `http://localhost:3000` (selain alamat server). Bila tunnel dibuka di port lokal lain (mis. 13000), browser memblokir panggilan API dan halaman menampilkan **"Failed to fetch data. Please try again."**
 
-### Tunnel di latar belakang (opsional)
+Port 3000 di Mac harus bebas. Jika sedang dipakai aplikasi lain, skrip berhenti dengan pesan; hentikan aplikasi itu dulu (`lsof -iTCP:3000 -sTCP:LISTEN`).
 
-```bash
-ssh -f -N -L 13000:127.0.0.1:3000 oasusserver     # buka
-pkill -f "13000:127.0.0.1:3000"                    # tutup
-```
-
-### Menjaga tunnel tetap hidup (opsional)
-
-```bash
-ssh -N -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -L 13000:127.0.0.1:3000 oasusserver
-```
 
 ### Jika tidak bisa dibuka
 
 | Gejala | Penyebab umum | Cek |
 | --- | --- | --- |
-| Browser: connection refused | Tunnel belum jalan atau sudah putus | Jalankan ulang langkah 2 |
+| Browser: connection refused | Tunnel belum jalan atau sudah putus | `old-dashboard-tunnel.sh status`, lalu `start` |
+| "Failed to fetch data" | Port lokal bukan 3000 (CORS) atau port 8000 server tertutup | Pakai port 3000; `curl -s -o /dev/null -w "%{http_code}\n" http://54.183.150.92:8000/health` harus 200 |
 | Halaman kosong atau 502 | Kontainer lama mati | `ssh oasusserver 'docker ps --filter name=dashboard2-frontend'` |
 | `curl` di VM gagal | Bind berubah | `ssh oasusserver 'curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3000/'` harus `200` |
 
