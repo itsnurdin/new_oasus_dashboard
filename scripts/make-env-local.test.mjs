@@ -130,6 +130,26 @@ describe('make-env-local.sh', () => {
 			assert.equal(env.OASUS_EDGE_ACME_EMAIL, '');
 		});
 
+		it('the edge body holds no DuckDNS token, no token key and no UUID; it names the token script on stderr', async () => {
+			const r = await run({ args: [HOST] });
+			assert.doesNotMatch(r.stdout, /^\w*(TOKEN|DUCKDNS)\w*=|duckdns_token|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/im);
+			assert.match(r.stderr, /put-duckdns-token\.sh/);
+			assert.match(r.stderr, /3000/);
+			const none = await run();
+			assert.doesNotMatch(none.stderr, /put-duckdns-token/);
+		});
+
+		it('the edge body leaves OASUS_EDGE_UID and OASUS_EDGE_BIND to the operator (defaults apply)', async () => {
+			const env = parse((await run({ args: [HOST] })).stdout);
+			assert.ok(!('OASUS_EDGE_UID' in env) && !('OASUS_EDGE_BIND' in env) && !('OASUS_EDGE_ALLOW_CIDR' in env));
+		});
+
+		it('an OASUS_EDGE_HOST in the environment works like the argument', async () => {
+			const env = parse((await run({ env: { OASUS_EDGE_HOST: HOST } })).stdout);
+			assert.equal(env.OASUS_EDGE_HOST, HOST);
+			assert.equal(env.COMPOSE_FILE, 'compose.yaml:compose.edge.yaml');
+		});
+
 		it('without a host the body keeps loopback and has no edge key', async () => {
 			const env = parse((await run()).stdout);
 			assert.equal(env.FRONTEND_ENVIRONMENT, 'loopback');
