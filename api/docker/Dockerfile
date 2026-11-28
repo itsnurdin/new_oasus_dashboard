@@ -8,7 +8,7 @@
 # builder: compiles oasus-server, oasus-healthcheck and oasus-exportopenapi.
 # The tag equals go.mod's `toolchain go1.27.4`, so GOTOOLCHAIN=local never downloads another compiler.
 # ---------------------------------------------------------------------------
-FROM golang:1.27.4-trixie AS builder
+FROM golang:1.27.4-trixie@sha256:430985542100b871e108ccc00e8dcc5eef08ca14ee5825e98ebf563d8ffec4ee AS builder
 
 # CGO_ENABLED=0 makes static binaries (required by distroless/static); GOFLAGS=-mod=readonly refuses to edit go.mod.
 ENV CGO_ENABLED=0 \
@@ -53,10 +53,10 @@ CMD ["/usr/local/bin/oasus-server"]
 
 # ---------------------------------------------------------------------------
 # production: distroless static, nonroot. No shell, no package manager, no libc; ca-certificates are inherited and
-# zoneinfo is embedded in the binary (time/tzdata). Pin the digest with
-# `docker buildx imagetools inspect gcr.io/distroless/static-debian13:nonroot` before the first VM deploy (TODO).
+# zoneinfo is embedded in the binary (time/tzdata). Digest pinned 2026-11-29 (PD-15); refresh with
+# `docker buildx imagetools inspect gcr.io/distroless/static-debian13:nonroot`.
 # ---------------------------------------------------------------------------
-FROM gcr.io/distroless/static-debian13:nonroot AS production
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS production
 
 COPY --from=builder /out/oasus-server /out/oasus-healthcheck /usr/local/bin/
 
