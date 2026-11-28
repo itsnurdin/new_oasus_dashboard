@@ -107,12 +107,12 @@ describe('TelemetryDesk', () => {
 				.getAllByRole('link', { name: /Chart/ })
 				.map((link) => link.getAttribute('href')),
 		).toEqual([
-			'/single-story/peth',
-			'/single-story/pbtc',
-			'/single-story/fxeth',
-			'/single-story/fxbtc',
-			'/single-story/aeth',
-			'/single-story/abtc',
+			'/tsp-log/peth',
+			'/tsp-log/pbtc',
+			'/tsp-log/fxeth',
+			'/tsp-log/fxbtc',
+			'/tsp-log/aeth',
+			'/tsp-log/abtc',
 		]);
 	});
 

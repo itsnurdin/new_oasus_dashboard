@@ -8,14 +8,16 @@ export const webRoutes = {
 		index: '/set-story',
 		winners: '/set-story/winners',
 	},
-	singleStory: {
-		index: '/single-story',
-		chart: (chart: ChartId) => `/single-story/${chart}`,
+	/** Single Story: the transaction rows of all six charts. */
+	singleStory: '/single-story',
+	/** TSP Log: the pipeline rows of one chart, by Magnetic Cycle (MC). */
+	tspLog: {
+		index: '/tsp-log',
+		chart: (chart: ChartId) => `/tsp-log/${chart}`,
 	},
 	cryptoTest: '/crypto-test',
-	/** Legacy path of the TSP Log page; it redirects to `tspLog`. */
+	/** Legacy path of the Pipeline page; it redirects to `singleStory`. */
 	pipeline: '/pipeline',
-	tspLog: '/tsp-log',
 	chart: '/chart',
 	setting: '/setting',
 	status: '/status',

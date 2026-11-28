@@ -4,7 +4,7 @@ import { isGreyRow, type PrezoneIndex } from '@/lib/prezone-grey';
 import { labelOf, type TradingDay } from '@/lib/trading-day';
 
 /**
- * View model of the Single Story pipeline section: the rows of ONE chart in a trading-day range,
+ * View model of the TSP Log pipeline section: the rows of ONE chart in a trading-day range,
  * each with its MC ownership kind (own / tail / carry), the "not in Prezone yet" grey flag and a
  * context ref; then grouped by Magnetic Cycle (MC). Pure, no cap: every row of the range appears in
  * exactly one group. Clock values are ET, as-is (D19).

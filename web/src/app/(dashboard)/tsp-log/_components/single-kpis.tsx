@@ -18,7 +18,7 @@ export function SingleKpis({
 	return (
 		<dl
 			data-slot="kpi-strip"
-			aria-label="Single Story summary"
+			aria-label="TSP Log summary"
 			className="m-0 grid grid-cols-2 gap-2 lg:grid-cols-4"
 		>
 			<Tile

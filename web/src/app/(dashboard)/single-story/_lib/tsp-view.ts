@@ -4,12 +4,12 @@ import type { PrezoneIndex } from '@/lib/prezone-grey';
 import type { TradingDay } from '@/lib/trading-day';
 import type { PipelineRow } from '@/types/pipeline';
 import { dateSeparatorLabel } from '../../set-story/_lib/view-model';
-import { buildPipelineView, type PipelineInput } from '../../single-story/_lib/pipeline-view';
+import { buildPipelineView, type PipelineInput } from '../../tsp-log/_lib/pipeline-view';
 
 /**
- * View model of the TSP Log: the transaction rows (action, EntryType or ExitType set) of all six
+ * View model of Single Story: the transaction rows (action, EntryType or ExitType set) of all six
  * charts in a trading-day range. MC ownership (own / tail / carry) and the "not in Prezone yet"
- * grey come from the Single Story pipeline view, so both pages agree. Pure and uncapped: every
+ * grey come from the TSP Log pipeline view, so both pages agree. Pure and uncapped: every
  * transaction row of the range is one row here; nothing is merged, dropped or limited. Clock
  * values are ET, as stored (D19).
  */

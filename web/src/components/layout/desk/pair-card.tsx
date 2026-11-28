@@ -82,9 +82,9 @@ export function PairCard({
 				</button>
 			) : (
 				<Link
-					href={routes.web.singleStory.chart(id)}
+					href={routes.web.tspLog.chart(id)}
 					aria-label={`Chart ${id}`}
-					title={`Open ${id} in Single Story`}
+					title={`Open ${id} in TSP Log`}
 					className="flex items-center self-center rounded-full px-2.5 py-1 text-xs text-foreground underline underline-offset-2 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring"
 				>
 					Chart

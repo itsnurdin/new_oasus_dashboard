@@ -101,8 +101,8 @@ describe('architecture standards', () => {
 			'set-story/page.tsx',
 			'set-story/winners/page.tsx',
 			'crypto-test/page.tsx',
-			'tsp-log/page.tsx',
-			'single-story/[chart]/page.tsx',
+			'single-story/page.tsx',
+			'tsp-log/[chart]/page.tsx',
 		];
 		const problems = pages.flatMap((page) => {
 			const file = files.find((entry) => entry.path === `src/app/(dashboard)/${page}`);
