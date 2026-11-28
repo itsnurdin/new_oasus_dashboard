@@ -24,8 +24,8 @@ const HYDRATION = /Minified React error #(418|423|425)|Hydration failed|hydrat/i
 /** `explicit` uses the real nuqs range params (`start`, `end`, trading days). Pages with KPI tiles set `kpi`. */
 export const PAGES = [
 	{ name: 'set-story', path: '/set-story', explicit: '?start=2026-09-08&end=2026-09-08', kpi: true },
-	{ name: 'single-story/peth', path: '/single-story/peth', explicit: '?start=2026-09-02&end=2026-09-02', kpi: true },
-	{ name: 'tsp-log', path: '/tsp-log', explicit: '?start=2026-09-02&end=2026-09-02', kpi: true },
+	{ name: 'tsp-log/peth', path: '/tsp-log/peth', explicit: '?start=2026-09-02&end=2026-09-02', kpi: true },
+	{ name: 'single-story', path: '/single-story', explicit: '?start=2026-09-02&end=2026-09-02', kpi: true },
 	{ name: 'chart', path: '/chart', explicit: '?start=2026-09-02&end=2026-09-02', kpi: false },
 	{ name: 'setting', path: '/setting', explicit: '?start=2026-09-02&end=2026-09-02', kpi: false },
 ];
@@ -42,20 +42,20 @@ const COUNT_CHECKS = {
 		if (anchor !== 3) failures.push(`fxeth 2026-09-08 02:55 sub-rows = ${anchor}, expected 3`);
 		return failures;
 	},
-	async 'tsp-log'(page) {
+	async 'single-story'(page) {
 		const failures = [];
 		const label = await page.getByText('231 rows', { exact: true }).count();
-		if (label < 1) failures.push('TSP Log 2026-09-02: label "231 rows" not shown');
+		if (label < 1) failures.push('Single Story 2026-09-02: label "231 rows" not shown');
 		const rows = await countAcrossWindows(page, 'tr[data-slot="tsp-row"]');
-		if (rows !== 231) failures.push(`TSP Log 2026-09-02 transaction rows = ${rows}, expected 231`);
+		if (rows !== 231) failures.push(`Single Story 2026-09-02 transaction rows = ${rows}, expected 231`);
 		const grey = await countAcrossWindows(page, 'tr[data-slot="tsp-row"][data-grey="true"]');
-		if (grey !== 36) failures.push(`TSP Log 2026-09-02 grey rows = ${grey}, expected 36`);
+		if (grey !== 36) failures.push(`Single Story 2026-09-02 grey rows = ${grey}, expected 36`);
 		return failures;
 	},
-	async 'single-story/peth'(page) {
+	async 'tsp-log/peth'(page) {
 		const failures = [];
 		const grey = await countAcrossWindows(page, '[data-slot="pipeline-row"][data-grey="true"]');
-		if (grey !== 26) failures.push(`Single Story peth 2026-09-02 grey carry rows = ${grey}, expected 26`);
+		if (grey !== 26) failures.push(`TSP Log peth 2026-09-02 grey carry rows = ${grey}, expected 26`);
 		return failures;
 	},
 };

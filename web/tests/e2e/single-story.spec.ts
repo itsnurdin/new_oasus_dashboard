@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
+import { expectFrozenHeader } from './frozen-header';
 
 /**
  * Single Story e2e. Every `/api/**` call is stubbed from `contracts/fixtures/v1` (captured read-only);
@@ -92,7 +93,7 @@ test('lists every transaction of one day with context refs, grey tags and no cap
 	await stubApi(page);
 	await page.goto(day('2026-09-08'));
 	await expect(page.getByText('455 rows', { exact: true })).toBeVisible();
-	await expect(page.getByRole('columnheader', { name: 'Time' })).toBeVisible();
+	await expect(page.getByRole('columnheader', { name: 'Time', exact: true })).toBeVisible();
 	const first = page.locator('tr[data-slot="tsp-row"]').first();
 	await expect(first).toHaveAttribute(
 		'data-ref',
@@ -150,4 +151,48 @@ test('an inverted range in the URL is swapped, not rejected', async ({ page }) =
 	await page.goto('/single-story?start=2026-09-09&end=2026-09-08');
 	await expect(page.getByLabel('Start day')).toHaveValue('2026-09-08');
 	await expect(page.getByLabel('End day')).toHaveValue('2026-09-09');
+});
+
+const SIZES = [
+	{ name: '1440', width: 1440, height: 900 },
+	{ name: '390', width: 390, height: 844 },
+] as const;
+
+for (const size of SIZES) {
+	test(`column headers stay visible while scrolling at ${size.name} px`, async ({ page }) => {
+		await page.setViewportSize({ width: size.width, height: size.height });
+		await stubApi(page);
+		await page.goto(day('2026-09-02'));
+		await expect(page.getByText('231 rows', { exact: true })).toBeVisible();
+		await expectFrozenHeader(
+			page,
+			`single-story-${size.name}`,
+			'section[data-slot="virtual-table"]',
+		);
+	});
+}
+
+test('the Single Story table shows Tag, Chart and the twelve pipeline columns in order', async ({
+	page,
+}) => {
+	await stubApi(page);
+	await page.goto(day('2026-09-08'));
+	await expect(page.getByText('455 rows', { exact: true })).toBeVisible();
+	const labels = await page.locator('[data-slot="column-strip"] th').allTextContents();
+	expect(labels).toEqual([
+		'Tag',
+		'Chart',
+		'Time',
+		'CrossNum',
+		'MR',
+		'MC_id',
+		'EntryType',
+		'ExitType',
+		'AQnum',
+		'AQGTAtype',
+		'Action',
+		'Route',
+		'TpPdLnum',
+		'TpPdLtime',
+	]);
 });

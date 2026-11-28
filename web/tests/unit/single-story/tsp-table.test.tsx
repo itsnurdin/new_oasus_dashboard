@@ -8,6 +8,7 @@ import {
 	groupedItems,
 	groupTspRows,
 } from '@/app/(dashboard)/single-story/_lib/tsp-view';
+import { PIPELINE_LABELS } from '@/lib/pipeline-columns';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
 import type { PipelineRow } from '@/types/pipeline';
 
@@ -67,10 +68,69 @@ describe('TspTable', () => {
 		expect(row.getAttribute('aria-label')).toBe(row.getAttribute('title'));
 		expect(row.dataset.grey).toBe('true');
 		expect(row.textContent).toContain('not in Prezone yet');
-		expect(screen.getByRole('columnheader', { name: 'Time (ET)' })).toBeTruthy();
 		expect(screen.getByRole('columnheader', { name: 'extraCol' })).toBeTruthy();
 		expect(screen.getByText('Tue 8 Sep 2026 ET')).toBeTruthy();
 		expect(screen.getAllByText('—')).toHaveLength(2);
+	});
+
+	it('shows Tag, Chart, the twelve pipeline columns in order, then extras', async () => {
+		renderTable(flatItems(data.rows));
+		await screen.findByText('18:05');
+		const names = screen.getAllByRole('columnheader').map((header) => header.textContent);
+		expect(names).toEqual(['Tag', 'Chart', ...PIPELINE_LABELS, 'extraCol']);
+	});
+
+	it('splits TpPdLnum and TpPdLtime into two verbatim cells', async () => {
+		const withTp: PipelineRow[] = [
+			{
+				id: 'peth#9',
+				cells: {
+					time: '2026-09-08 18:05:00',
+					action: 'x',
+					TpPdLnum: 'C5',
+					TpPdLtime: '2026-09-08 12:28:00',
+				},
+			},
+		];
+		const tp = buildTspData(
+			{ peth: withTp, pbtc: [], fxeth: [], fxbtc: [], aeth: [], abtc: [] },
+			createPrezoneIndex([]),
+			{ from: '2026-09-09', to: '2026-09-09' },
+		);
+		renderTable(flatItems(tp.rows));
+		const row = (await screen.findByText('18:05')).closest('tr') as HTMLElement;
+		const cells = Array.from(row.querySelectorAll('td')).map((td) => td.textContent);
+		expect(cells).toContain('C5');
+		expect(cells).toContain('2026-09-08 12:28:00');
+		expect(cells.join('|')).not.toContain('C5 ·');
+	});
+
+	it('tags a non grey row with its zone (Postzone 01:00-16:59, Prezone 17:00-00:59)', async () => {
+		const mixed: PipelineRow[] = [
+			{ id: 'peth#1', cells: { time: '2026-09-08 03:00:00', action: 'a', MC_id: 'm' } },
+			{ id: 'peth#2', cells: { time: '2026-09-08 17:30:00', action: 'a', MC_id: 'm' } },
+		];
+		const zoned = buildTspData(
+			{ peth: mixed, pbtc: [], fxeth: [], fxbtc: [], aeth: [], abtc: [] },
+			createPrezoneIndex([
+				{ chart: 'peth', timestamp: '2026-09-07T17:00:00Z', detectionZone: 'PreZone' },
+			]),
+			{ from: '2026-09-08', to: '2026-09-08' },
+		);
+		renderTable(flatItems(zoned.rows));
+		const first = (await screen.findByText('03:00')).closest('tr') as HTMLElement;
+		expect(first.textContent).toContain('Postzone');
+		const second = screen.getByText('17:30').closest('tr') as HTMLElement;
+		expect(second.textContent).toContain('Prezone');
+	});
+
+	it('has one sticky column strip outside the sideways scroller', async () => {
+		const { container } = renderTable(flatItems(data.rows));
+		await screen.findByText('18:05');
+		const strip = container.querySelector('[data-slot="column-strip"]') as HTMLElement;
+		expect(strip).not.toBeNull();
+		expect(strip.className).toContain('sticky');
+		expect(strip.closest('.overflow-x-auto')).toBeNull();
 	});
 
 	it('renders group headers that toggle and keep their row count when collapsed', async () => {

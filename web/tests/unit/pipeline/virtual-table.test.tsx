@@ -147,6 +147,27 @@ describe('VirtualTable page scroller', () => {
 		expect(screen.queryByText('r4999')).toBeNull();
 	});
 
+	it('keeps the header strip sticky outside the sideways scroller and the widths shared', async () => {
+		const { container } = renderTable({
+			scroll: 'page',
+			height: undefined,
+			columns: [
+				{ id: 'id', header: 'id', width: 120, cell: (row) => row.id },
+				{ id: 'n', header: 'n', width: 80, cell: (row) => row.n },
+			],
+		});
+		await screen.findByText('r0');
+		const strip = container.querySelector('[data-slot="column-strip"]') as HTMLElement;
+		expect(strip.className).toContain('sticky');
+		expect(strip.closest('.overflow-x-auto')).toBeNull();
+		const widths = (root: Element) =>
+			Array.from(root.querySelectorAll('col')).map((col) => (col as HTMLElement).style.width);
+		const table = screen.getByRole('table', { name: 'Pipeline rows of peth' });
+		expect(widths(strip)).toEqual(['120px', '80px']);
+		expect(widths(table)).toEqual(['120px', '80px']);
+		expect(table.className).toContain('table-fixed');
+	});
+
 	it('applies per-row attributes and renders a full-width row for separators', async () => {
 		renderTable({
 			scroll: 'page',

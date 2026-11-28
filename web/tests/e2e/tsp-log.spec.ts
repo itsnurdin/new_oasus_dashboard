@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
+import { expectFrozenHeader } from './frozen-header';
 import { countAcrossWindows } from './windowed';
 
 /**
@@ -160,4 +161,45 @@ test('an unknown chart renders the not-found page', async ({ page }) => {
 	await stubApi(page);
 	await page.goto('/tsp-log/xbtc');
 	await expect(page.getByText('Page not found')).toBeVisible();
+});
+
+for (const size of [
+	{ name: '1440', width: 1440, height: 900 },
+	{ name: '390', width: 390, height: 844 },
+] as const) {
+	test(`one shared column header stays visible while scrolling at ${size.name} px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: size.width, height: size.height });
+		await stubApi(page);
+		await page.goto('/tsp-log/peth?start=2026-09-01&end=2026-09-15');
+		await expect(page.locator('[data-slot="mc-card"]').first()).toBeVisible();
+		await expectFrozenHeader(
+			page,
+			`tsp-log-${size.name}`,
+			'[data-slot="mc-card"] section[tabindex="0"]',
+		);
+	});
+}
+
+test('the TSP Log header lists Tag and the twelve pipeline columns in order', async ({ page }) => {
+	await stubApi(page);
+	await page.goto('/tsp-log/peth?start=2026-09-08&end=2026-09-08');
+	await expect(page.locator('[data-slot="mc-card"]').first()).toBeVisible();
+	const labels = await page.locator('[data-slot="column-strip"] th').allTextContents();
+	expect(labels).toEqual([
+		'Tag',
+		'Time',
+		'CrossNum',
+		'MR',
+		'MC_id',
+		'EntryType',
+		'ExitType',
+		'AQnum',
+		'AQGTAtype',
+		'Action',
+		'Route',
+		'TpPdLnum',
+		'TpPdLtime',
+	]);
 });

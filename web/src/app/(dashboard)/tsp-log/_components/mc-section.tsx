@@ -1,53 +1,89 @@
 'use client';
 
+import { useMemo } from 'react';
+import {
+	ColGroup,
+	ColumnStrip,
+	FIXED_TABLE_CLASS,
+	ScreenReaderHead,
+	type StripColumn,
+	useSyncedScrollX,
+	widthOf,
+} from '@/components/column-strip';
 import { WindowedList } from '@/components/windowed-list';
+import { clockHhmm, pipelineColumnsOf, pipelineTag, TAG_WIDTH } from '@/lib/pipeline-columns';
 import { cn } from '@/lib/utils';
 import { useViewSettings } from '@/stores/view-settings';
 import type { PipelineRow } from '@/types/pipeline';
-import { type McGroup, mcGroupTitle } from '../_lib/pipeline-view';
+import { type McGroup, mcGroupTitle, type PipelineViewRow } from '../_lib/pipeline-view';
 
 /**
  * Pipeline of one chart by Magnetic Cycle (MC): one card per MC, every row of the range inside it
- * (no cap, the page scrolls). A tag column names carry / tail rows and the grey "not in Prezone yet"
- * rows (grey is a tint plus a text tag, never colour alone). Cells render verbatim.
+ * (no cap, the page scrolls). A tag column names carry / tail rows, the grey "not in Prezone yet"
+ * rows and the clock zone of every other row (grey is a tint plus a text tag, never colour alone).
+ * One sticky header strip above the list serves every card (see components/column-strip).
+ * Cells render verbatim; Time shows HH:MM.
  */
 /** First guess of one MC card in px; the real height is measured when the card mounts. */
 const MC_CARD_ESTIMATE = 480;
 
 const FOCUSABLE_SCROLL_REGION = { tabIndex: 0 } as const;
 
+/** Tag first, then the twelve pipeline columns in the fixed order, then any extra served column. */
+function stripColumnsOf(served: readonly string[]): StripColumn[] {
+	return [
+		{ id: 'tag', label: 'Tag', width: TAG_WIDTH },
+		...pipelineColumnsOf(served).map((column) => ({
+			id: column.key,
+			label: column.label,
+			width: column.width,
+		})),
+	];
+}
+
+const CELL_CLASS =
+	'overflow-hidden px-3 py-1.5 font-mono text-ellipsis whitespace-nowrap tabular-nums first:pl-4 last:pr-4';
+
+function PipelineCell({ entry, column }: { entry: PipelineViewRow<PipelineRow>; column: string }) {
+	const value = entry.row.cells[column] ?? '';
+	if (column === 'time')
+		return (
+			<time dateTime={value.replace(' ', 'T')} className="font-semibold">
+				{clockHhmm(value)}
+			</time>
+		);
+	if (column === 'AQnum') return value === '' ? '—' : value;
+	return value;
+}
+
 function McTable({
 	group,
 	columns,
 	chart,
+	scrollRef,
+	onScroll,
 }: {
 	group: McGroup<PipelineRow>;
-	columns: readonly string[];
+	columns: readonly StripColumn[];
 	chart: string;
+	scrollRef: React.Ref<HTMLElement>;
+	onScroll: React.UIEventHandler<HTMLElement>;
 }) {
 	const greyTint = useViewSettings((state) => state.greyNotInPrezone);
 	return (
 		<section
+			ref={scrollRef}
+			onScroll={onScroll}
 			aria-label={`${mcGroupTitle(group)} rows of ${chart}, scrollable`}
 			{...FOCUSABLE_SCROLL_REGION}
 			className="w-full overflow-x-auto focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 		>
-			<table className="w-full border-collapse text-xs">
+			<table className={FIXED_TABLE_CLASS} style={{ minWidth: widthOf(columns) }}>
 				<caption className="sr-only">
 					{mcGroupTitle(group)} pipeline rows of {chart}, times in ET
 				</caption>
-				<thead>
-					<tr className="bg-raised text-left text-[10px] font-semibold tracking-wider text-muted-foreground">
-						<th scope="col" className="px-3 py-2 first:pl-4">
-							Tag
-						</th>
-						{columns.map((column) => (
-							<th key={column} scope="col" className="px-3 py-2 whitespace-nowrap">
-								{column}
-							</th>
-						))}
-					</tr>
-				</thead>
+				<ColGroup columns={columns} />
+				<ScreenReaderHead columns={columns} />
 				<tbody>
 					{group.rows.map((entry) => (
 						<tr
@@ -64,18 +100,12 @@ function McTable({
 								entry.grey && greyTint && 'bg-not-in-prezone/6',
 							)}
 						>
-							<td className="px-3 py-1.5 pl-4 font-mono whitespace-nowrap">
-								{entry.kind !== '' ? (
-									<span className="mr-1">{entry.kind}</span>
-								) : null}
-								{entry.grey ? <span>not in Prezone yet</span> : null}
+							<td className={CELL_CLASS}>
+								{pipelineTag(entry.kind, entry.grey, entry.input.time)}
 							</td>
-							{columns.map((column) => (
-								<td
-									key={column}
-									className="px-3 py-1.5 font-mono whitespace-nowrap tabular-nums"
-								>
-									{entry.row.cells[column] ?? ''}
+							{columns.slice(1).map((column) => (
+								<td key={column.id} className={CELL_CLASS}>
+									<PipelineCell entry={entry} column={column.id} />
 								</td>
 							))}
 						</tr>
@@ -90,10 +120,14 @@ function McCard({
 	group,
 	columns,
 	chart,
+	scrollRef,
+	onScroll,
 }: {
 	group: McGroup<PipelineRow>;
-	columns: readonly string[];
+	columns: readonly StripColumn[];
 	chart: string;
+	scrollRef: React.Ref<HTMLElement>;
+	onScroll: React.UIEventHandler<HTMLElement>;
 }) {
 	const title = mcGroupTitle(group);
 	return (
@@ -132,7 +166,13 @@ function McCard({
 				) : null}
 			</summary>
 			<div className="border-t border-border/60">
-				<McTable group={group} columns={columns} chart={chart} />
+				<McTable
+					group={group}
+					columns={columns}
+					chart={chart}
+					scrollRef={scrollRef}
+					onScroll={onScroll}
+				/>
 			</div>
 		</details>
 	);
@@ -149,6 +189,8 @@ export function McSection({
 	columns: readonly string[];
 	rowCount: number;
 }) {
+	const stripColumns = useMemo(() => stripColumnsOf(columns), [columns]);
+	const { stripRef, bodyRef, onBodyScroll } = useSyncedScrollX();
 	return (
 		<section
 			aria-label={`Pipeline by Magnetic Cycle (MC) of ${chart}`}
@@ -165,14 +207,25 @@ export function McSection({
 					<p className="text-sm font-semibold text-foreground">No data for {chart}</p>
 				</div>
 			) : (
-				<WindowedList
-					items={groups}
-					getKey={(group) => group.key}
-					estimateSize={MC_CARD_ESTIMATE}
-					noun="MC groups"
-					itemClassName="pb-3"
-					renderItem={(group) => <McCard group={group} columns={columns} chart={chart} />}
-				/>
+				<>
+					<ColumnStrip columns={stripColumns} stripRef={stripRef} className="mx-px" />
+					<WindowedList
+						items={groups}
+						getKey={(group) => group.key}
+						estimateSize={MC_CARD_ESTIMATE}
+						noun="MC groups"
+						itemClassName="pb-3"
+						renderItem={(group) => (
+							<McCard
+								group={group}
+								columns={stripColumns}
+								chart={chart}
+								scrollRef={bodyRef}
+								onScroll={onBodyScroll}
+							/>
+						)}
+					/>
+				</>
 			)}
 		</section>
 	);

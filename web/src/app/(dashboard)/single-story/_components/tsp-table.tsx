@@ -5,6 +5,12 @@ import { useCallback, useMemo } from 'react';
 import { PAIR_STRIPE_CLASS, PAIR_TINT_CLASS } from '@/components/pair-filter/pair-style';
 import { type RowAttributes, type VirtualColumn, VirtualTable } from '@/components/virtual-table';
 import { chartById } from '@/config/charts';
+import {
+	type PipelineColumn,
+	pipelineColumnsOf,
+	pipelineTag,
+	TAG_WIDTH,
+} from '@/lib/pipeline-columns';
 import { cn } from '@/lib/utils';
 import { useViewSettings } from '@/stores/view-settings';
 import { PairChip } from '../../set-story/_components/pair-chip';
@@ -16,28 +22,8 @@ import type { TspItem, TspRow } from '../_lib/tsp-view';
  * group is reachable. Time shows HH:MM; chart, trading day and full ET date + time live in the
  * row's title, aria-label and data-ref. Cells render verbatim.
  */
-const KNOWN_COLUMNS = [
-	'time',
-	'MC_id',
-	'MR',
-	'crossnum',
-	'EntryType',
-	'ExitType',
-	'AQnum',
-	'AQGTAtype',
-	'TpPdLnum',
-	'TpPdLtime',
-	'action',
-	'route',
-] as const;
-
-const KNOWN = new Set<string>(KNOWN_COLUMNS);
-
 const cell = (row: TspRow, column: string) => row.source.cells[column] ?? '';
-
-function tagOf(row: TspRow): string {
-	return [row.kind, row.grey ? 'not in Prezone yet' : ''].filter(Boolean).join(' · ');
-}
+const tagOf = (row: TspRow): string => pipelineTag(row.kind, row.grey, row.time);
 
 function rowClass(row: TspRow, greyTint: boolean): string {
 	const stripe = PAIR_STRIPE_CLASS[row.chart];
@@ -69,77 +55,54 @@ function itemRowProps(item: TspItem, greyTint: boolean): RowAttributes {
 	};
 }
 
-function columnsOf(extra: readonly string[]): VirtualColumn<TspItem>[] {
-	const on =
-		(read: (row: TspRow) => React.ReactNode) =>
-		(item: TspItem): React.ReactNode =>
-			item.type === 'row' ? read(item.row) : null;
-	const mono = (column: string) =>
-		on((row) => <span className="font-mono">{cell(row, column)}</span>);
-	return [
-		{
-			id: 'time',
-			header: 'Time (ET)',
-			minWidth: 72,
-			sortable: false,
-			cell: on((row) => (
+function cellOf(row: TspRow, column: PipelineColumn): React.ReactNode {
+	switch (column.key) {
+		case 'time':
+			return (
 				<time
 					className="font-mono font-semibold tabular-nums"
 					dateTime={row.clock ? row.clock.replace(' ', 'T') : undefined}
 				>
 					{row.hhmm}
 				</time>
-			)),
-		},
-		{
-			id: 'chart',
-			header: 'Chart',
-			sortable: false,
-			cell: on((row) => <PairChip chart={chartById(row.chart)} label={row.chart} />),
-		},
+			);
+		case 'AQnum':
+			return <span className="font-mono">{cell(row, 'AQnum') || '—'}</span>;
+		default:
+			return <span className="font-mono">{cell(row, column.key)}</span>;
+	}
+}
+
+/** Tag, Chart, the twelve pipeline columns in the fixed order, then any extra served column. */
+function columnsOf(served: readonly string[]): VirtualColumn<TspItem>[] {
+	const on =
+		(read: (row: TspRow) => React.ReactNode) =>
+		(item: TspItem): React.ReactNode =>
+			item.type === 'row' ? read(item.row) : null;
+	return [
 		{
 			id: 'tag',
 			header: 'Tag',
+			width: TAG_WIDTH,
 			sortable: false,
 			cell: on((row) => (
 				<span className="font-mono text-muted-foreground">{tagOf(row)}</span>
 			)),
 		},
-		{ id: 'mc', header: 'MC', sortable: false, cell: mono('MC_id') },
-		{ id: 'mr', header: 'MR', sortable: false, cell: mono('MR') },
-		{ id: 'cross', header: 'Cross', sortable: false, cell: mono('crossnum') },
-		{ id: 'entry', header: 'Entry', sortable: false, cell: mono('EntryType') },
-		{ id: 'exit', header: 'Exit', sortable: false, cell: mono('ExitType') },
 		{
-			id: 'aq',
-			header: 'AQ',
-			align: 'end',
+			id: 'chart',
+			header: 'Chart',
+			width: 96,
 			sortable: false,
-			cell: on((row) => cell(row, 'AQnum') || '—'),
+			cell: on((row) => <PairChip chart={chartById(row.chart)} label={row.chart} />),
 		},
-		{ id: 'aqgta', header: 'AQ GTA', sortable: false, cell: mono('AQGTAtype') },
-		{
-			id: 'tppdl',
-			header: 'TpPdL',
-			sortable: false,
-			cell: on((row) => {
-				const time = cell(row, 'TpPdLtime');
-				return (
-					<span className="font-mono" title={time || undefined}>
-						{cell(row, 'TpPdLnum')}
-						{time ? ` · ${time.slice(11, 16) || time}` : ''}
-					</span>
-				);
-			}),
-		},
-		{ id: 'action', header: 'Action', sortable: false, cell: mono('action') },
-		{ id: 'route', header: 'Route', sortable: false, cell: mono('route') },
-		...extra.map(
+		...pipelineColumnsOf(served).map(
 			(column): VirtualColumn<TspItem> => ({
-				id: `x:${column}`,
-				header: column,
+				id: column.key,
+				header: column.label,
+				width: column.width,
 				sortable: false,
-				cell: mono(column),
+				cell: on((row) => cellOf(row, column)),
 			}),
 		),
 	];
@@ -154,7 +117,7 @@ export function TspTable({
 	empty,
 }: {
 	items: readonly TspItem[];
-	/** Every CSV column as served; unknown ones are appended so nothing is hidden. */
+	/** Every CSV column as served; the twelve known ones always show, extras follow them. */
 	columns: readonly string[];
 	rowHeight: number;
 	label: string;
@@ -163,10 +126,7 @@ export function TspTable({
 }) {
 	const greyTint = useViewSettings((state) => state.greyNotInPrezone);
 	const rowProps = useCallback((item: TspItem) => itemRowProps(item, greyTint), [greyTint]);
-	const tableColumns = useMemo(
-		() => columnsOf(columns.filter((column) => !KNOWN.has(column))),
-		[columns],
-	);
+	const tableColumns = useMemo(() => columnsOf(columns), [columns]);
 	return (
 		<div className="rounded-2xl border border-border/80 bg-card">
 			<VirtualTable<TspItem>

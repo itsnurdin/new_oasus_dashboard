@@ -16,8 +16,8 @@ const MOBILE = { width: 390, height: 844 };
 
 export const PAGES = [
 	{ name: 'set-story', path: '/set-story?day=2026-09-08', viewports: { desktop: DESKTOP, mobile: MOBILE } },
-	{ name: 'single-story-pbtc', path: '/single-story/pbtc', viewports: { desktop: DESKTOP } },
-	{ name: 'tsp-log', path: '/tsp-log', viewports: { desktop: DESKTOP } },
+	{ name: 'tsp-log-pbtc', path: '/tsp-log/pbtc', viewports: { desktop: DESKTOP } },
+	{ name: 'single-story', path: '/single-story', viewports: { desktop: DESKTOP } },
 	{ name: 'chart', path: '/chart', viewports: { desktop: DESKTOP } },
 	{ name: 'setting', path: '/setting', viewports: { desktop: DESKTOP } },
 	{ name: 'crypto-test-newyork-pbtc', path: '/crypto-test?tz=newyork&chart=pbtc', viewports: { desktop: DESKTOP } },

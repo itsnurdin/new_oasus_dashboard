@@ -11,6 +11,7 @@ import {
 	type PipelineInput,
 	verdictOf,
 } from '@/app/(dashboard)/tsp-log/_lib/pipeline-view';
+import { PIPELINE_LABELS } from '@/lib/pipeline-columns';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
 import type { PipelineRow } from '@/types/pipeline';
 
@@ -95,6 +96,49 @@ describe('McSection', () => {
 		expect(container.querySelector('[data-kind="carry"]')).not.toBeNull();
 		expect(container.querySelector('[data-grey="true"]')).not.toBeNull();
 		expect(container.innerHTML).not.toMatch(/Mother/i);
+	});
+
+	it('shows ONE shared sticky header strip with the twelve columns in order', () => {
+		const { container } = render(
+			<McSection chart="peth" groups={groups} columns={COLUMNS} rowCount={view.length} />,
+		);
+		const strips = container.querySelectorAll('[data-slot="column-strip"]');
+		expect(strips).toHaveLength(1);
+		const strip = strips[0] as HTMLElement;
+		expect(strip.className).toContain('sticky');
+		expect(strip.closest('.overflow-x-auto')).toBeNull();
+		expect(Array.from(strip.querySelectorAll('th')).map((th) => th.textContent)).toEqual([
+			'Tag',
+			...PIPELINE_LABELS,
+		]);
+	});
+
+	it('gives every card table the same fixed column widths as the strip', () => {
+		const { container } = render(
+			<McSection chart="peth" groups={groups} columns={COLUMNS} rowCount={view.length} />,
+		);
+		const widths = (table: Element) =>
+			Array.from(table.querySelectorAll('col')).map(
+				(col) => (col as HTMLElement).style.width,
+			);
+		const strip = widths(
+			container.querySelector('[data-slot="column-strip"] table') as Element,
+		);
+		expect(strip.length).toBe(13);
+		for (const table of container.querySelectorAll('[data-slot="mc-card"] table')) {
+			expect(table.className).toContain('table-fixed');
+			expect(widths(table)).toEqual(strip);
+		}
+	});
+
+	it('tags rows: grey rows by kind, every other row with its zone', () => {
+		const { container } = render(
+			<McSection chart="peth" groups={groups} columns={COLUMNS} rowCount={view.length} />,
+		);
+		const tags = Array.from(container.querySelectorAll('[data-slot="pipeline-row"]')).map(
+			(row) => (row.querySelector('td') as HTMLElement).textContent,
+		);
+		expect(tags.sort()).toEqual(['Postzone', 'carry · Postzone', 'not in Prezone yet']);
 	});
 
 	it('says No data when the chart has no rows', () => {
