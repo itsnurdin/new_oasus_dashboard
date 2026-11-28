@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { makeSandbox } from './deploy-test-kit.mjs';
+import { FAKE_TOKEN, makeSandbox } from './deploy-test-kit.mjs';
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'deploy', 'scripts', 'make-env-local.sh');
 // Contains characters a shell and sed would mangle, so a leak through argv or env is easy to spot.
@@ -146,7 +146,8 @@ describe('make-env-local.sh', () => {
 			sb.write('.env', r.stdout);
 			const { chmodSync } = await import('node:fs');
 			chmodSync(join(sb.dir, '.env'), 0o600);
-			const d = await sb.run('deploy.sh', ['v0.1.0'], { FAKE_PS_OUT: 'oasus-v2-web-1 healthy\noasus-v2-edge-1 healthy\n' });
+			sb.secret(`${FAKE_TOKEN}\n`);
+			const d = await sb.run('deploy.sh', ['v0.1.0'], { FAKE_PS_OUT: 'oasus-v2-web-1 healthy\noasus-v2-edge-1 healthy\n', OASUS_EDGE_UID: String(process.getuid()) });
 			assert.equal(d.code, 0, d.out);
 			assert.match(d.out, /NOTE.*STAGING/);
 			assert.ok(sb.log().includes('git fetch'));

@@ -7,7 +7,9 @@
 # Run it in a quiet window (outside trading and rebalance) and watch load, memory and crypto_live read-only; abort at load
 # above 3.5, available memory under 4 GB or crypto_live not healthy (docs/deployment/deploy-vm.md, Group 4).
 # With compose.edge.yaml in COMPOSE_FILE it also checks the public edge: valid OASUS_EDGE_HOST, FRONTEND_ENVIRONMENT=production,
-# OASUS_WEB_BIND=127.0.0.1 and free host ports 80/443 (unless the edge already runs). Helpers: scripts/edge-lib.sh.
+# OASUS_WEB_BIND=127.0.0.1, the DuckDNS token file deploy/secrets/duckdns_token (regular file, mode 600, owned by
+# OASUS_EDGE_UID, one UUID line; never printed) and host port 3000 free (unless the edge already runs). The old dashboard must
+# have been moved to 127.0.0.1:3000 first. The edge image is built by `compose build`. Helpers: scripts/edge-lib.sh.
 # It never removes volumes, never prunes, never touches the old project dashboard2, never touches any database.
 # .release-current / .release-previous change only after the new tag is healthy (first deploy: no .release-previous).
 #
@@ -59,7 +61,7 @@ if [[ "$compose_files" == *compose.edge.yaml* ]]; then
 	[ "$environment_value" = "production" ] \
 		|| die "the edge overlay is public: FRONTEND_ENVIRONMENT must be production (loopback has no Secure cookie and no HSTS and must never face the internet), got '${environment_value:-empty}'"
 	[ -z "$bind_value" ] || [ "$bind_value" = "127.0.0.1" ] \
-		|| die "with the edge overlay OASUS_WEB_BIND must stay 127.0.0.1 (got '$bind_value'); only the edge publishes ports 80 and 443"
+		|| die "with the edge overlay OASUS_WEB_BIND must stay 127.0.0.1 (got '$bind_value'); only the edge publishes a public port (3000)"
 	edge_ca="$(env_value OASUS_EDGE_ACME_CA)"
 	[ -z "$edge_ca" ] || [[ "$edge_ca" =~ $EDGE_CA_RE ]] || die "OASUS_EDGE_ACME_CA in deploy/.env must be an https URL"
 	edge_email="$(env_value OASUS_EDGE_ACME_EMAIL)"
@@ -69,12 +71,33 @@ if [[ "$compose_files" == *compose.edge.yaml* ]]; then
 	if [ -z "$edge_ca" ] || [ "$edge_ca" = "$EDGE_STAGING_CA" ]; then
 		echo "deploy: NOTE the ACME CA is the Let's Encrypt STAGING directory: browsers will not trust the certificate. After it worked set OASUS_EDGE_ACME_CA=https://acme-v02.api.letsencrypt.org/directory" >&2
 	fi
-	# Ports 80/443 must be free unless the edge container already holds them (redeploy).
+	# The DuckDNS token (DNS-01) and the uid the edge runs as. The token content is never printed.
+	edge_uid="${OASUS_EDGE_UID:-$(env_value OASUS_EDGE_UID)}"
+	edge_uid="${edge_uid:-10001}"
+	[[ "$edge_uid" =~ $EDGE_UID_RE ]] || die "OASUS_EDGE_UID must be a positive number, never 0/root (got '$edge_uid')"
+	secret_problem="$(edge_secret_check "$EDGE_SECRET_FILE" "$edge_uid" 2>&1)" || die "$secret_problem; nothing was built"
+	export OASUS_EDGE_UID="$edge_uid"
+	edge_bind="$(env_value OASUS_EDGE_BIND)"
+	[ -z "$edge_bind" ] || edge_bind_valid "$edge_bind" || die "OASUS_EDGE_BIND in deploy/.env must be one IPv4 address (the VM private address), got '$edge_bind'"
+	# Host port 3000 must be free unless the edge container already holds it (redeploy). The old dashboard (nginx container
+	# dashboard2-frontend) publishes 0.0.0.0:3000 today and has to be moved to 127.0.0.1:3000 first (approved step).
 	edge_running="$(docker ps --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=edge" --filter status=running --format '{{.Names}}' || true)"
 	if [ -z "$edge_running" ]; then
-		command -v ss >/dev/null || die "ss not found; cannot check that ports 80 and 443 are free"
-		busy="$(ss -ltn | awk 'NR > 1 && $4 ~ /:(80|443)$/ {print $4}')"
-		[ -z "$busy" ] || die "ports 80/443 are already bound on the host ($(printf '%s' "$busy" | tr '\n' ' ')); stop what holds them or pick another host"
+		command -v ss >/dev/null || die "ss not found; cannot check that port $EDGE_PORT is free"
+		listeners="$(ss -ltn | awk -v p=":$EDGE_PORT" 'NR > 1 && substr($4, length($4) - length(p) + 1) == p {print $4}')"
+		busy=""
+		if [ -z "$edge_bind" ]; then
+			busy="$listeners"
+		else
+			busy="$(printf '%s\n' "$listeners" | grep -E "^(0\.0\.0\.0|\*|\[::\]|$(printf '%s' "$edge_bind" | sed 's/\./\\./g')):$EDGE_PORT$" || true)"
+		fi
+		if [ -n "$busy" ]; then
+			wildcard="$(printf '%s\n' "$busy" | grep -E '^(0\.0\.0\.0|\*|\[::\]):' || true)"
+			if [ -n "$wildcard" ] || [ -n "$edge_bind" ]; then
+				die "port $EDGE_PORT is already bound on the host ($(printf '%s' "$busy" | tr '\n' ' ')). If this is the old dashboard (dashboard2-frontend on 0.0.0.0:3000), run the approved step first: move the old dashboard to 127.0.0.1:3000 (docs/deployment/deploy-vm.md). Nothing was built"
+			fi
+			die "port $EDGE_PORT is held on $(printf '%s' "$busy" | tr '\n' ' '): on Linux a wildcard bind (0.0.0.0:$EDGE_PORT) fails next to a bind on 127.0.0.1:$EDGE_PORT. Set OASUS_EDGE_BIND=<VM private address> in deploy/.env so the edge binds only that address (docs/deployment/deploy-vm.md). Nothing was built"
+		fi
 	fi
 else
 	case "$environment_value" in

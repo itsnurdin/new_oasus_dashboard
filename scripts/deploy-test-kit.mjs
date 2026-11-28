@@ -12,6 +12,8 @@ const REAL_CURL = spawnSync('bash', ['-c', 'command -v curl'], { encoding: 'utf8
 
 export const HASH = 'scrypt$c2FsdA$aGFzaA';
 export const SECRET = 's'.repeat(40);
+/** The only token-like value tests may hold: an obviously fake UUID. */
+export const FAKE_TOKEN = '00000000-0000-0000-0000-000000000000';
 
 const FAKE_DOCKER = `#!/usr/bin/env bash
 echo "OASUS_RELEASE_TAG=\${OASUS_RELEASE_TAG-<unset>} :: $*" >> "$FAKE_LOG"
@@ -61,6 +63,7 @@ export function makeSandbox() {
 	for (const d of [bin, tmp]) mkdirSync(d);
 	cpSync(DEPLOY_SRC, dir, { recursive: true });
 	for (const f of ['.release-current', '.release-previous', '.env']) rmSync(join(dir, f), { force: true });
+	rmSync(join(dir, 'secrets'), { recursive: true, force: true });
 	writeExec(join(bin, 'docker'), FAKE_DOCKER);
 	writeExec(join(bin, 'git'), FAKE_GIT);
 	writeExec(join(bin, 'ss'), FAKE_SS);
@@ -83,6 +86,13 @@ export function makeSandbox() {
 			}
 		},
 		write: (name, text) => writeFileSync(join(dir, name), text),
+		/** deploy/secrets/duckdns_token (fake content only). Mode defaults to 600; the owner is the test user. */
+		secret: (text, { mode = 0o600 } = {}) => {
+			mkdirSync(join(dir, 'secrets'), { recursive: true });
+			writeFileSync(join(dir, 'secrets', 'duckdns_token'), text);
+			chmodSync(join(dir, 'secrets', 'duckdns_token'), mode);
+		},
+		secretPath: () => join(dir, 'secrets', 'duckdns_token'),
 		env: (lines, { mode = 0o600, crlf = false } = {}) => {
 			const body = lines.join(crlf ? '\r\n' : '\n') + (crlf ? '\r\n' : '\n');
 			writeFileSync(join(dir, '.env'), body);
