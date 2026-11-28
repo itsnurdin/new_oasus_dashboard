@@ -4,8 +4,12 @@
 # =====================================================================================================================
 # Builds the body of deploy/.env and prints it to STDOUT only. Nothing is written to disk. Prompts and messages go to
 # stderr. Pipe it to the VM (docs/deployment/deploy-vm.md, Group 3):
-#   deploy/scripts/make-env-local.sh | ssh oasusserver "umask 077; cat > <checkout>/deploy/.env.new && ..."
+#   deploy/scripts/make-env-local.sh [<edge-host>] | ssh oasusserver "umask 077; cat > <checkout>/deploy/.env.new && ..."
 #
+# - Optional argument <edge-host> (or OASUS_EDGE_HOST in the environment; on a terminal it is asked after the tty check,
+#   empty answer = no edge): a DuckDNS hostname such as name.duckdns.org. With it the body enables compose.edge.yaml, sets
+#   FRONTEND_ENVIRONMENT=production and adds OASUS_EDGE_HOST / OASUS_EDGE_ACME_CA (Let's Encrypt STAGING) / OASUS_EDGE_ACME_EMAIL.
+#   Without it the body is the loopback tunnel run, unchanged. The hostname is not a secret; no DNS token is ever used.
 # - Asks for the gate password twice (read -rs from /dev/tty), minimum 20 characters.
 # - Hashes it with web/scripts/hash-password.mjs, which reads the password from stdin (never argv).
 # - Draws FRONTEND_SESSION_SECRET with `openssl rand -base64 48` (url-safe, 64 characters).
@@ -23,7 +27,16 @@ SECRET_MIN_LENGTH=32
 
 die() { echo "make-env-local: $*" >&2; exit 1; }
 
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=edge-lib.sh
+. "$SCRIPT_DIR/edge-lib.sh"
+
+[ "$#" -le 1 ] || die "usage: $0 [<edge-host>]"
+edge_host="${1-${OASUS_EDGE_HOST:-}}"
+[ -z "$edge_host" ] || edge_host_valid "$edge_host" \
+	|| die "OASUS_EDGE_HOST must be a lowercase hostname such as name.duckdns.org (no scheme, no port, not an IP)"
+
+ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 HASH_SCRIPT="$ROOT/web/scripts/hash-password.mjs"
 [ -f "$HASH_SCRIPT" ] || die "web/scripts/hash-password.mjs not found; run from a complete checkout"
 command -v node >/dev/null || die "node not found"
@@ -38,6 +51,11 @@ if [ -n "${OASUS_MAKE_ENV_TEST_PASSWORD_FD:-}" ]; then
 else
 	[ ! -t 1 ] || die "stdout is a terminal; pipe the output (it holds the hash and the session secret)"
 	exec 4</dev/tty || die "no terminal for the password prompt"
+	if [ -z "$edge_host" ]; then
+		printf 'Public DuckDNS hostname for the HTTPS edge (empty = no edge, tunnel run only): ' >&2
+		read -r edge_host <&4 || true
+	fi
+	[ -z "$edge_host" ] || edge_host_valid "$edge_host" || die "OASUS_EDGE_HOST must be a lowercase hostname such as name.duckdns.org (no scheme, no port, not an IP)"
 	printf 'Gate password (min %s characters, hidden): ' "$MIN_LENGTH" >&2
 	read -rs password <&4 || true
 	printf '\nRepeat the password: ' >&2
@@ -57,14 +75,27 @@ unset password confirm
 secret="$(openssl rand -base64 48 | tr '+/' '-_' | tr -d '=\n')" || die "openssl failed"
 [ "${#secret}" -ge "$SECRET_MIN_LENGTH" ] || die "session secret shorter than $SECRET_MIN_LENGTH characters"
 
+if [ -n "$edge_host" ]; then
+	compose_file='compose.yaml:compose.edge.yaml'
+	environment='production'
+else
+	compose_file='compose.yaml'
+	environment='loopback'
+fi
 printf '%s\n' \
-	'COMPOSE_FILE=compose.yaml' \
+	"COMPOSE_FILE=$compose_file" \
 	'OASUS_WEB_PORT=3001' \
 	'OASUS_WEB_BIND=127.0.0.1' \
-	'FRONTEND_ENVIRONMENT=loopback' \
+	"FRONTEND_ENVIRONMENT=$environment" \
 	'FRONTEND_OASUS_API_URL=http://dashboard2-backend:8000/api/v1' \
 	'OASUS_OLD_STACK_NETWORK=dashboard2-network' \
 	"FRONTEND_OASUS_ACCESS_HASH='$hash'" \
 	"FRONTEND_SESSION_SECRET=$secret" \
 	'FRONTEND_UPSTREAM_TIMEOUT_MS=30000'
+if [ -n "$edge_host" ]; then
+	printf '%s\n' \
+		"OASUS_EDGE_HOST=$edge_host" \
+		"OASUS_EDGE_ACME_CA=$EDGE_STAGING_CA" \
+		'OASUS_EDGE_ACME_EMAIL='
+fi
 echo "make-env-local: env body written to stdout (hash and session secret not shown here)" >&2
