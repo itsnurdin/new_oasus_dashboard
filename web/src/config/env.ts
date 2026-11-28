@@ -13,7 +13,7 @@ import { authConfigIssues, MIN_SESSION_SECRET_LENGTH } from './auth-config';
 const FRONTEND_PREFIX = 'FRONTEND_';
 const BUILD_PHASE = 'phase-production-build';
 
-export const frontendEnvironments = ['development', 'staging', 'production'] as const;
+export const frontendEnvironments = ['development', 'staging', 'production', 'loopback'] as const;
 export type FrontendEnvironment = (typeof frontendEnvironments)[number];
 
 const accessHash = z
