@@ -9,6 +9,17 @@ Every step runs on the VM by the user (R16). None of them removes data, volumes 
 | Backend flip (P5): Go API wrong | parity mismatch, 5xx | in `deploy/.env` set `FRONTEND_OASUS_API_URL=http://dashboard2-backend:8000/api/v1` and `COMPOSE_FILE=compose.yaml`, then `docker compose -p oasus-v2 up -d web` | seconds |
 | Cutover (P6): v2 on :3000 wrong | any | `OASUS_WEB_PORT=3001` in `deploy/.env`, `docker compose -p oasus-v2 up -d web`, then `docker compose -p dashboard2 start frontend backend` | ~1 min |
 
+## Compose by hand
+
+`compose.yaml` requires `OASUS_RELEASE_TAG`, and `deploy/.env` does not hold it. The scripts export it from
+`.release-current`. For a manual command use the same pattern:
+
+```bash
+OASUS_RELEASE_TAG=$(cat .release-current) docker compose -p oasus-v2 ps
+```
+
+`./scripts/rollback.sh --stop` and `--start` do this for you. A first deploy has no `.release-previous`: use `--stop`.
+
 ## Rules
 
 - Keep the old project `dashboard2` (containers stopped, images and compose folder kept) for 30 days after cutover.
