@@ -43,6 +43,18 @@ secret_value="$(env_value FRONTEND_SESSION_SECRET)"
 unset secret_value
 [ "$(env_value FRONTEND_AUTH_DISABLED)" != "true" ] || die "FRONTEND_AUTH_DISABLED=true is for local development only; remove it from deploy/.env"
 bind_value="$(env_value OASUS_WEB_BIND)"
+environment_value="$(env_value FRONTEND_ENVIRONMENT)"
+case "$environment_value" in
+	loopback)
+		# loopback turns off Secure cookies and HSTS (plain-http tunnel). It is safe only on 127.0.0.1.
+		[ -z "$bind_value" ] || [ "$bind_value" = "127.0.0.1" ] \
+			|| die "FRONTEND_ENVIRONMENT=loopback needs OASUS_WEB_BIND=127.0.0.1 (got '$bind_value'); it has no Secure cookie and no HSTS"
+		;;
+	production)
+		echo "deploy: WARNING FRONTEND_ENVIRONMENT=production sets Secure cookies and HSTS; over a plain-http SSH tunnel login fails. Use it only behind TLS (cutover); the P4 tunnel run uses loopback" >&2
+		;;
+	*) die "FRONTEND_ENVIRONMENT in deploy/.env must be loopback (P4 tunnel run) or production (behind TLS), got '${environment_value:-empty}'" ;;
+esac
 if [ -n "$bind_value" ] && [ "$bind_value" != "127.0.0.1" ]; then
 	echo "deploy: WARNING OASUS_WEB_BIND is '$bind_value', not 127.0.0.1; the login limiter trusts X-Forwarded-For" >&2
 fi

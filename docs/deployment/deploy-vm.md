@@ -154,7 +154,7 @@ session secret with `openssl`, and pipes the file to the VM:
 
 - `umask 077`, write `.env.new`, `chmod 600`, `mv -n` to `.env`. It aborts if `.env` already exists.
 - The hash line is single-quoted so compose keeps the `$` signs.
-- `FRONTEND_OASUS_API_URL=http://dashboard2-backend:8000/api/v1`, `OASUS_WEB_BIND=127.0.0.1`, `OASUS_WEB_PORT=3001`.
+- `FRONTEND_ENVIRONMENT=loopback` (P4 tunnel run only; `production` behind TLS at cutover), `FRONTEND_OASUS_API_URL=http://dashboard2-backend:8000/api/v1`, `OASUS_WEB_BIND=127.0.0.1`, `OASUS_WEB_PORT=3001`.
 
 Claude may verify names only (never values):
 
@@ -227,7 +227,10 @@ Then check:
 | `curl -sS -o /dev/null -w '%{http_code}\n' http://<VM host>:3000/` | 200 and baseline identical |
 
 Record `docker stats --no-stream oasus-v2-web-1` to calibrate the memory limit. The login over `http://` through the
-tunnel depends on the cookie and CSP behaviour in production mode (open decision F6, UNVERIFIED until tested locally).
+tunnel needs `FRONTEND_ENVIRONMENT=loopback` (decision F6, council fix 6). In `production` the cookie is `Secure`, HSTS is on and the
+CSP carries `upgrade-insecure-requests`, so the browser drops the cookie and upgrades subresources to https and the page breaks over http.
+`loopback` equals production minus those three settings; the password gate stays required and `FRONTEND_AUTH_DISABLED` is rejected.
+`deploy.sh` fails when `loopback` is combined with `OASUS_WEB_BIND` other than `127.0.0.1`. At cutover, behind TLS, set `production`.
 
 | Rollback of the setup (Group 5) | Command |
 |---|---|

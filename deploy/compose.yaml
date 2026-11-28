@@ -25,7 +25,10 @@ services:
       # OASUS_WEB_BIND=0.0.0.0 is forbidden (the rate limiter trusts X-Forwarded-For; docs/deployment/deploy-vm.md).
       - "${OASUS_WEB_BIND:-127.0.0.1}:${OASUS_WEB_PORT:?set OASUS_WEB_PORT (3001 during the parallel run, 3000 after cutover)}:3000"
     environment:
-      FRONTEND_ENVIRONMENT: production
+      # LOUD: `loopback` is ONLY for the P4 parallel run over the SSH tunnel on plain http://127.0.0.1 (no Secure cookie,
+      # no HSTS, no upgrade-insecure-requests; the password gate stays required). At cutover, behind TLS, it MUST be
+      # `production`. No default: deploy/.env states the choice (deploy.sh checks it).
+      FRONTEND_ENVIRONMENT: ${FRONTEND_ENVIRONMENT:?set FRONTEND_ENVIRONMENT (loopback for the P4 tunnel run, production behind TLS)}
       FRONTEND_OASUS_API_URL: ${FRONTEND_OASUS_API_URL:?set FRONTEND_OASUS_API_URL (P4 http://dashboard2-backend:8000/api/v1, P5 http://api:8080/api/v1)}
       # Fail-closed gate (D6): the app refuses to start without both, so compose refuses first.
       FRONTEND_OASUS_ACCESS_HASH: ${FRONTEND_OASUS_ACCESS_HASH:?set FRONTEND_OASUS_ACCESS_HASH (bun run hash:password)}
