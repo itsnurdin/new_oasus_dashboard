@@ -11,9 +11,9 @@ const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'deploy', 'sc
 const PASSWORD = 'correct horse $battery staple 9!';
 
 /** Runs the real script with the password on fd 3. Returns stdout, stderr and the argv the script was started with. */
-function run({ password = PASSWORD, env = {}, hook = true } = {}) {
+function run({ password = PASSWORD, env = {}, hook = true, args = [] } = {}) {
 	return new Promise((resolve) => {
-		const argv = [SCRIPT];
+		const argv = [SCRIPT, ...args];
 		const child = spawn('bash', argv, {
 			env: {
 				PATH: process.env.PATH,
@@ -107,5 +107,69 @@ describe('make-env-local.sh', () => {
 		const r = await run({ env: { OASUS_MAKE_ENV_TEST_PASSWORD_FD: '4' } });
 		assert.equal(r.code, 1);
 		assert.match(r.stderr, /only fd 3/);
+	});
+
+	describe('edge host (public HTTPS)', () => {
+		const HOST = 'dash.example.duckdns.org';
+		const STAGING = 'https://acme-staging-v02.api.letsencrypt.org/directory';
+
+		it('with a host argument: overlay, production, host, staging CA, empty e-mail', async () => {
+			const r = await run({ args: [HOST] });
+			assert.equal(r.code, 0, r.stderr);
+			const env = parse(r.stdout);
+			assert.deepEqual(Object.keys(env), [
+				'COMPOSE_FILE', 'OASUS_WEB_PORT', 'OASUS_WEB_BIND', 'FRONTEND_ENVIRONMENT', 'FRONTEND_OASUS_API_URL',
+				'OASUS_OLD_STACK_NETWORK', 'FRONTEND_OASUS_ACCESS_HASH', 'FRONTEND_SESSION_SECRET', 'FRONTEND_UPSTREAM_TIMEOUT_MS',
+				'OASUS_EDGE_HOST', 'OASUS_EDGE_ACME_CA', 'OASUS_EDGE_ACME_EMAIL',
+			]);
+			assert.equal(env.COMPOSE_FILE, 'compose.yaml:compose.edge.yaml');
+			assert.equal(env.FRONTEND_ENVIRONMENT, 'production');
+			assert.equal(env.OASUS_WEB_BIND, '127.0.0.1');
+			assert.equal(env.OASUS_EDGE_HOST, HOST);
+			assert.equal(env.OASUS_EDGE_ACME_CA, STAGING);
+			assert.equal(env.OASUS_EDGE_ACME_EMAIL, '');
+		});
+
+		it('without a host the body keeps loopback and has no edge key', async () => {
+			const env = parse((await run()).stdout);
+			assert.equal(env.FRONTEND_ENVIRONMENT, 'loopback');
+			assert.equal(env.COMPOSE_FILE, 'compose.yaml');
+			assert.ok(!Object.keys(env).some((k) => k.startsWith('OASUS_EDGE_')));
+		});
+
+		it('an empty host argument means no edge', async () => {
+			assert.equal(parse((await run({ args: [''] })).stdout).FRONTEND_ENVIRONMENT, 'loopback');
+		});
+
+		it('the edge body is accepted by the real deploy.sh pre-check (ports free, fakes)', async () => {
+			const r = await run({ args: [HOST] });
+			sb.write('.env', r.stdout);
+			const { chmodSync } = await import('node:fs');
+			chmodSync(join(sb.dir, '.env'), 0o600);
+			const d = await sb.run('deploy.sh', ['v0.1.0'], { FAKE_PS_OUT: 'oasus-v2-web-1 healthy\noasus-v2-edge-1 healthy\n' });
+			assert.equal(d.code, 0, d.out);
+			assert.match(d.out, /NOTE.*STAGING/);
+			assert.ok(sb.log().includes('git fetch'));
+		});
+
+		for (const bad of ['54.183.150.92', 'https://dash.duckdns.org', 'dash.duckdns.org:443', 'Dash.duckdns.org', 'dashboard', 'a b.duckdns.org']) {
+			it(`refuses host '${bad}' before reading the password; stdout stays empty`, async () => {
+				const r = await run({ args: [bad] });
+				assert.equal(r.code, 1);
+				assert.match(r.stderr, /OASUS_EDGE_HOST|hostname/);
+				assert.equal(r.stdout, '');
+			});
+		}
+
+		it('never leaks the password with an edge host', async () => {
+			const r = await run({ args: [HOST] });
+			assert.ok(!r.stdout.includes(PASSWORD) && !r.stderr.includes(PASSWORD));
+		});
+
+		it('refuses more than one argument', async () => {
+			const r = await run({ args: [HOST, 'extra'] });
+			assert.equal(r.code, 1);
+			assert.match(r.stderr, /usage/);
+		});
 	});
 });
