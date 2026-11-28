@@ -117,8 +117,8 @@ Catatan:
 - `next/font/google` butuh HTTPS keluar saat build image.
 - Mock dengan `MOCK_API_HOST=0.0.0.0` terbuka bagi jaringan lokal Anda; hentikan setelah selesai.
 - Screenshot: `cd web && SCREENSHOT_BASE_URL=http://127.0.0.1:3100 bun run screenshots`.
-- Rute yang dicek 200 (nav atas): `/set-story`, `/single-story/peth`, `/tsp-log`, `/chart`, `/setting`; juga `/api/health`
-  dan BFF `/api/sst/zones`. `/crypto-test`, `/pipeline` (redirect ke `/tsp-log`), `/status` tetap ada, di menu More.
+- Rute yang dicek 200 (nav atas): `/set-story`, `/single-story`, `/tsp-log/peth`, `/chart`, `/setting`; juga `/api/health`
+  dan BFF `/api/sst/zones`. `/crypto-test`, `/pipeline` (redirect ke `/single-story`), `/status` tetap ada, di menu More.
 - Mock di port lain (mis. 8798) dan container: `FRONTEND_OASUS_API_URL=http://host.docker.internal:8798/api/v1`.
 - Verifikasi browser stack lokal: `node scripts/verify-local-stack.mjs` (env `VERIFY_BASE_URL`, default `http://127.0.0.1:3100`).
   Exit 0 = lulus. Periksa 5 halaman x light/dark x range default/eksplisit pada 1440 dan 390 px (lihat

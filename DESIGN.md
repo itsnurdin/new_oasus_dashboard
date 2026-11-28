@@ -147,6 +147,12 @@ grey) and is reviewed by eye.
   control and on `summary`.
 - Page shell `flex flex-1 flex-col gap-6 p-6`, `p-4` under 640 px (16 px phone gutter). No horizontal page scroll; wide
   tables scroll inside their card.
+- Frozen column headers (Single Story, TSP Log, Chart marker table): an `overflow-x` box breaks `position: sticky`, so the
+  header is one `components/column-strip` strip above the rows, `sticky top-[var(--app-header-h)]` (the top bar publishes
+  its height; it wraps on phones), with the same fixed column widths (`table-layout: fixed` + `colgroup`) as every table
+  under it. A body that scrolls sideways drives the strip and its sibling cards (`useSyncedScrollX`). The strip is
+  `aria-hidden`; each table keeps a visually hidden `<thead>`. Pipeline column order, labels and widths:
+  `src/lib/pipeline-columns.ts`.
 - Touch targets 44 px under `pointer: coarse`.
 
 ## 5. Components
