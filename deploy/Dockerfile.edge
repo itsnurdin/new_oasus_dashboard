@@ -12,6 +12,8 @@
 # github.com/caddy-dns/duckdns v0.5.0 (latest tag, 2025-04-19, commit 4ec390a) requires Caddy v2.10.0 and libdns beta.1;
 # Go's minimal version selection raises both to what Caddy v2.11.9 needs.
 FROM caddy:2-builder-alpine@sha256:86e132d1d6db8850352b2dbc15f82a4cb25363ac305ee41e11405873e5931f37 AS builder
+# One Go compile job at a time: the build host runs the live engine with no swap, so peak memory must stay low.
+ENV GOFLAGS=-p=1
 # xcaddy sets the file capability cap_net_bind_service on the binary, and COPY keeps it. With `cap_drop: ALL` plus
 # no-new-privileges the kernel then refuses to exec the file ("operation not permitted"), so the capability is removed.
 RUN xcaddy build v2.11.9 \
