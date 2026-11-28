@@ -20,7 +20,8 @@ case " $* " in
 	*" config "*) [ -z "\${FAKE_CONFIG_FAIL:-}" ] || exit 1 ;;
 	*" up "*) [ -z "\${FAKE_UP_FAIL:-}" ] || exit 1 ;;
 	*" ps "*)
-		if [[ " $* " == *" --services "* ]]; then printf '%b' "\${FAKE_SERVICES:-}"
+		if [[ " $* " == *" --filter "* ]]; then printf '%b' "\${FAKE_EDGE_RUNNING:-}"
+		elif [[ " $* " == *" --services "* ]]; then printf '%b' "\${FAKE_SERVICES:-}"
 		elif [[ " $* " == *" api "* ]]; then echo "\${FAKE_API_HEALTH:-healthy}"
 		else printf '%b' "\${FAKE_PS_OUT:-}"; fi ;;
 esac
@@ -32,6 +33,12 @@ case "$1" in
 	status) [ -z "\${FAKE_GIT_DIRTY:-}" ] || echo " M deploy/compose.yaml" ;;
 	rev-parse) [ -z "\${FAKE_GIT_NOTAG:-}" ] || exit 1 ;;
 esac
+exit 0
+`;
+const FAKE_SS = `#!/usr/bin/env bash
+echo "ss $*" >> "$FAKE_LOG"
+echo "State Recv-Q Send-Q Local Address:Port Peer Address:Port"
+printf '%b' "\${FAKE_SS_OUT:-}"
 exit 0
 `;
 const FAKE_SLEEP = '#!/usr/bin/env bash\nexec /bin/sleep 0.05\n';
@@ -56,6 +63,7 @@ export function makeSandbox() {
 	for (const f of ['.release-current', '.release-previous', '.env']) rmSync(join(dir, f), { force: true });
 	writeExec(join(bin, 'docker'), FAKE_DOCKER);
 	writeExec(join(bin, 'git'), FAKE_GIT);
+	writeExec(join(bin, 'ss'), FAKE_SS);
 	writeExec(join(bin, 'sleep'), FAKE_SLEEP);
 	writeExec(join(bin, 'curl'), FAKE_CURL);
 	const log = join(root, 'fake.log');

@@ -6,6 +6,8 @@
 #   checks -> git fetch --tags -> git checkout --detach <tag> -> compose config -> build -> up -d -> wait healthy.
 # Run it in a quiet window (outside trading and rebalance) and watch load, memory and crypto_live read-only; abort at load
 # above 3.5, available memory under 4 GB or crypto_live not healthy (docs/deployment/deploy-vm.md, Group 4).
+# With compose.edge.yaml in COMPOSE_FILE it also checks the public edge: valid OASUS_EDGE_HOST, FRONTEND_ENVIRONMENT=production,
+# OASUS_WEB_BIND=127.0.0.1 and free host ports 80/443 (unless the edge already runs). Helpers: scripts/edge-lib.sh.
 # It never removes volumes, never prunes, never touches the old project dashboard2, never touches any database.
 # .release-current / .release-previous change only after the new tag is healthy (first deploy: no .release-previous).
 #
@@ -22,10 +24,13 @@ TAG="$1"
 TAG_RE='^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'
 [[ "$TAG" =~ $TAG_RE ]] || die "tag must look like v1.2.3 (got '$TAG')"
 
-cd "$(dirname "$0")/.."
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$SCRIPT_DIR/.."
 [ -f compose.yaml ] || die "run from the repo's deploy/ folder"
 [ -f .env ] || die "deploy/.env is missing (copy env.example and fill it on the VM)"
 command -v docker >/dev/null || die "docker not found"
+# shellcheck source=edge-lib.sh
+. "$SCRIPT_DIR/edge-lib.sh"
 
 # Fail-closed gate pre-check (decision D6). Reads only whether the values exist, their shape and the secret length; it
 # never prints a value. The web app repeats these rules at start and refuses to run without them.
@@ -44,19 +49,48 @@ unset secret_value
 [ "$(env_value FRONTEND_AUTH_DISABLED)" != "true" ] || die "FRONTEND_AUTH_DISABLED=true is for local development only; remove it from deploy/.env"
 bind_value="$(env_value OASUS_WEB_BIND)"
 environment_value="$(env_value FRONTEND_ENVIRONMENT)"
-case "$environment_value" in
-	loopback)
-		# loopback turns off Secure cookies and HSTS (plain-http tunnel). It is safe only on 127.0.0.1.
-		[ -z "$bind_value" ] || [ "$bind_value" = "127.0.0.1" ] \
-			|| die "FRONTEND_ENVIRONMENT=loopback needs OASUS_WEB_BIND=127.0.0.1 (got '$bind_value'); it has no Secure cookie and no HSTS"
-		;;
-	production)
-		echo "deploy: WARNING FRONTEND_ENVIRONMENT=production sets Secure cookies and HSTS; over a plain-http SSH tunnel login fails. Use it only behind TLS (cutover); the P4 tunnel run uses loopback" >&2
-		;;
-	*) die "FRONTEND_ENVIRONMENT in deploy/.env must be loopback (P4 tunnel run) or production (behind TLS), got '${environment_value:-empty}'" ;;
-esac
-if [ -n "$bind_value" ] && [ "$bind_value" != "127.0.0.1" ]; then
-	echo "deploy: WARNING OASUS_WEB_BIND is '$bind_value', not 127.0.0.1; the login limiter trusts X-Forwarded-For" >&2
+# The edge overlay (compose.edge.yaml) makes the dashboard public over HTTPS. COMPOSE_FILE from the caller wins over
+# deploy/.env, as it does for compose itself.
+compose_files="${COMPOSE_FILE:-$(env_value COMPOSE_FILE)}"
+if [[ "$compose_files" == *compose.edge.yaml* ]]; then
+	edge_host="$(env_value OASUS_EDGE_HOST)"
+	edge_host_valid "$edge_host" \
+		|| die "OASUS_EDGE_HOST in deploy/.env must be a lowercase hostname such as name.duckdns.org (no scheme, no port, not an IP), got '${edge_host:-empty}'"
+	[ "$environment_value" = "production" ] \
+		|| die "the edge overlay is public: FRONTEND_ENVIRONMENT must be production (loopback has no Secure cookie and no HSTS and must never face the internet), got '${environment_value:-empty}'"
+	[ -z "$bind_value" ] || [ "$bind_value" = "127.0.0.1" ] \
+		|| die "with the edge overlay OASUS_WEB_BIND must stay 127.0.0.1 (got '$bind_value'); only the edge publishes ports 80 and 443"
+	edge_ca="$(env_value OASUS_EDGE_ACME_CA)"
+	[ -z "$edge_ca" ] || [[ "$edge_ca" =~ $EDGE_CA_RE ]] || die "OASUS_EDGE_ACME_CA in deploy/.env must be an https URL"
+	edge_email="$(env_value OASUS_EDGE_ACME_EMAIL)"
+	[ -z "$edge_email" ] || [[ "$edge_email" =~ $EDGE_EMAIL_RE ]] || die "OASUS_EDGE_ACME_EMAIL in deploy/.env is not a valid e-mail address"
+	edge_cidr="$(env_value OASUS_EDGE_ALLOW_CIDR)"
+	[ -z "$edge_cidr" ] || [[ "$edge_cidr" =~ $EDGE_CIDR_RE ]] || die "OASUS_EDGE_ALLOW_CIDR in deploy/.env must hold only space-separated CIDRs"
+	if [ -z "$edge_ca" ] || [ "$edge_ca" = "$EDGE_STAGING_CA" ]; then
+		echo "deploy: NOTE the ACME CA is the Let's Encrypt STAGING directory: browsers will not trust the certificate. After it worked set OASUS_EDGE_ACME_CA=https://acme-v02.api.letsencrypt.org/directory" >&2
+	fi
+	# Ports 80/443 must be free unless the edge container already holds them (redeploy).
+	edge_running="$(docker ps --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=edge" --filter status=running --format '{{.Names}}' || true)"
+	if [ -z "$edge_running" ]; then
+		command -v ss >/dev/null || die "ss not found; cannot check that ports 80 and 443 are free"
+		busy="$(ss -ltn | awk 'NR > 1 && $4 ~ /:(80|443)$/ {print $4}')"
+		[ -z "$busy" ] || die "ports 80/443 are already bound on the host ($(printf '%s' "$busy" | tr '\n' ' ')); stop what holds them or pick another host"
+	fi
+else
+	case "$environment_value" in
+		loopback)
+			# loopback turns off Secure cookies and HSTS (plain-http tunnel). It is safe only on 127.0.0.1.
+			[ -z "$bind_value" ] || [ "$bind_value" = "127.0.0.1" ] \
+				|| die "FRONTEND_ENVIRONMENT=loopback needs OASUS_WEB_BIND=127.0.0.1 (got '$bind_value'); it has no Secure cookie and no HSTS"
+			;;
+		production)
+			echo "deploy: WARNING FRONTEND_ENVIRONMENT=production sets Secure cookies and HSTS; over a plain-http SSH tunnel login fails. Use it only behind TLS (cutover); the P4 tunnel run uses loopback" >&2
+			;;
+		*) die "FRONTEND_ENVIRONMENT in deploy/.env must be loopback (P4 tunnel run) or production (behind TLS), got '${environment_value:-empty}'" ;;
+	esac
+	if [ -n "$bind_value" ] && [ "$bind_value" != "127.0.0.1" ]; then
+		echo "deploy: WARNING OASUS_WEB_BIND is '$bind_value', not 127.0.0.1; the login limiter trusts X-Forwarded-For" >&2
+	fi
 fi
 
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
