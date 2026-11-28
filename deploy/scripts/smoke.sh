@@ -8,13 +8,26 @@
 # attempt, no retry (the limiter allows 10 per minute). Without a tty the authenticated checks are skipped.
 #
 # Usage: ./scripts/smoke.sh [base-url]     (default http://127.0.0.1:${OASUS_WEB_PORT:-3001})
+#        ./scripts/smoke.sh --edge <host>  (public HTTPS edge, compose.edge.yaml; unauthenticated GETs only, no password:
+#                                           https /api/health 200, http redirects to https, https /api/sst/zones 401,
+#                                           Strict-Transport-Security present, edge container healthy when listed)
 # Exit: 0 RESULT PASS (nothing failed, nothing skipped), 1 RESULT FAIL, 2 RESULT PARTIAL.
 # SMOKE_UPSTREAM_BASE: where the data upstream answers (default http://127.0.0.1:8000, the dashboard2 backend on the
 # VM); set it empty to skip that check. SMOKE_TTY_DEVICE: the terminal to read the password from (default /dev/tty).
 set -euo pipefail
 
 PROJECT="oasus-v2"
-cd "$(dirname "$0")/.."
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$SCRIPT_DIR/.."
+# shellcheck source=edge-lib.sh
+. "$SCRIPT_DIR/edge-lib.sh"
+EDGE_HOST=""
+if [ "${1:-}" = "--edge" ]; then
+	[ "$#" -eq 2 ] || { echo "smoke: usage: $0 --edge <host>" >&2; exit 1; }
+	edge_host_valid "$2" || { echo "smoke: --edge needs a lowercase hostname such as name.duckdns.org (no scheme, no port, not an IP)" >&2; exit 1; }
+	EDGE_HOST="$2"
+	shift 2
+fi
 if [ -z "${OASUS_WEB_PORT:-}" ] && [ -f .env ]; then
 	OASUS_WEB_PORT="$(grep -E '^OASUS_WEB_PORT=' .env | tail -n1 | cut -d= -f2- || true)"
 fi
@@ -56,6 +69,42 @@ check_redirect_to_login() {
 		fail "GET / redirects to /login (got '$out')"
 	fi
 }
+
+check_edge() {
+	local host="$1" out code target headers status
+	check "edge health" "https://$host/api/health" 200 '"status": *"ok"'
+	out="$(curl -sS --max-time 60 -o /dev/null -w '%{http_code} %{redirect_url}' "http://$host/" || true)"
+	code="${out%% *}"
+	target="${out#* }"
+	if [[ "$code" =~ ^30[1278]$ ]] && [[ "$target" == "https://$host"* ]]; then
+		pass "http redirects to https ($code)"
+	else
+		fail "http redirects to https (got '$out')"
+	fi
+	headers="$(curl -sS --max-time 60 -D - -o /dev/null "https://$host/api/sst/zones" || true)"
+	status="$(printf '%s' "$headers" | head -n1 | awk '{print $2}' | tr -d '\r')"
+	if [ "$status" = "401" ]; then
+		pass "unauthenticated /api/sst/zones over https (401)"
+	else
+		fail "unauthenticated /api/sst/zones over https (HTTP ${status:-none}, expected 401)"
+	fi
+	if printf '%s' "$headers" | grep -qi '^strict-transport-security:'; then
+		pass "Strict-Transport-Security present"
+	else
+		fail "Strict-Transport-Security missing (FRONTEND_ENVIRONMENT must be production behind the edge)"
+	fi
+	if docker compose -p "$PROJECT" ps --services 2>/dev/null | grep -qx edge; then
+		state="$(docker compose -p "$PROJECT" ps edge --format '{{.Health}}')"
+		if [ "$state" = "healthy" ]; then pass "edge container healthy"; else fail "edge container: $state"; fi
+	fi
+}
+
+if [ -n "$EDGE_HOST" ]; then
+	check_edge "$EDGE_HOST"
+	if [ "$fails" -gt 0 ]; then echo "RESULT FAIL ($fails)"; exit 1; fi
+	echo "RESULT PASS"
+	exit 0
+fi
 
 check "web health"                     "$BASE/api/health"     200 '"status": *"ok"'
 check "unauthenticated /api/sst/zones" "$BASE/api/sst/zones"  401 ''
