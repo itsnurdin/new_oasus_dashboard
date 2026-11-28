@@ -9,6 +9,7 @@ Neither is copied here. The session prompt is [../prompt/PROMPT-NEW-DASHBOARD-DE
 | [MIGRATION-BLUEPRINT.md](MIGRATION-BLUEPRINT.md) | The plan: current-state assessment, feature parity matrix (pages + endpoints, keep/fix/drop), target architecture summary, roadmap P0-P7 with exit gates, cutover plan, what stays unchanged |
 | [RISKS-AND-BUGS.md](RISKS-AND-BUGS.md) | Bug register B1-B14 of the old dashboard, risk register R1-R14, incident `DASH-INC-001` (security exposure, D13) with its closing checks |
 | [deploy-vm.md](deploy-vm.md) | User-run VM procedure: parallel run on :3001, git-tag deploy (D11), smoke, rollback, cutover |
+| [panduan-tunnel-dashboard-lama.md](panduan-tunnel-dashboard-lama.md) | Panduan Indonesia: akses dashboard lama lewat SSH tunnel, ganti password dan token DuckDNS. |
 | [parity-check.md](parity-check.md) | Parity levels: fixtures, Go vs fixtures, live FastAPI vs Go dual run, UI sub-row counts |
 | [../reports/2026-11-27-p0-vm-facts.md](../reports/2026-11-27-p0-vm-facts.md) | Read-only VM facts: PG 18, `public.sst`, docker networks, exposed ports, drift, market time basis (F-080) |
 | [../../deploy/](../../deploy/README.md) | Compose project `oasus-v2`, `env.example`, `scripts/{deploy,smoke,rollback}.sh`, `ROLLBACK.md` |
