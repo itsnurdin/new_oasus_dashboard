@@ -1,7 +1,9 @@
-# VM compose project `oasus-v2` (decision D11, runbook docs/deployment/deploy-vm.md). USER-RUN ONLY on the VM (R16).
+# VM compose project `oasus-v2` (decision D11, runbook docs/deployment/deploy-vm.md). Run on the VM only after the exact
+# command was approved (R16). The old project `dashboard2` stays untouched and is never stopped.
 #
 # Files:
-#   compose.yaml      web (P4 parallel run on 127.0.0.1:3001 behind a TLS reverse proxy, upstream = old FastAPI over the old stack network)
+#   compose.yaml      web (P4 parallel run on 127.0.0.1:3001, reached through an SSH tunnel; upstream = old FastAPI over
+#                     the old stack network). No TLS proxy exists in P4.
 #   compose.api.yaml  api overlay (P5: Go API on the internal network, never host-published)
 # Pick them with COMPOSE_FILE in deploy/.env: "compose.yaml" (P4) or "compose.yaml:compose.api.yaml" (P5).
 # The api lives in an overlay, not in a profile, because compose interpolates every service: its `:?` guards would
@@ -19,8 +21,8 @@ services:
     image: oasus-web:${OASUS_RELEASE_TAG:?set OASUS_RELEASE_TAG (deploy.sh sets it from the git tag)}
     restart: unless-stopped
     ports:
-      # Loopback by default: the target is a TLS reverse proxy on the VM. Set OASUS_WEB_BIND=0.0.0.0 only when the
-      # host firewall restricts the port (decision D6 note, docs/deployment/deploy-vm.md).
+      # Loopback only: the operator reaches it through `ssh -N -L 127.0.0.1:13001:127.0.0.1:3001 oasusserver`.
+      # OASUS_WEB_BIND=0.0.0.0 is forbidden (the rate limiter trusts X-Forwarded-For; docs/deployment/deploy-vm.md).
       - "${OASUS_WEB_BIND:-127.0.0.1}:${OASUS_WEB_PORT:?set OASUS_WEB_PORT (3001 during the parallel run, 3000 after cutover)}:3000"
     environment:
       FRONTEND_ENVIRONMENT: production
@@ -30,16 +32,26 @@ services:
       FRONTEND_SESSION_SECRET: ${FRONTEND_SESSION_SECRET:?set FRONTEND_SESSION_SECRET (at least 32 characters)}
       FRONTEND_UPSTREAM_TIMEOUT_MS: ${FRONTEND_UPSTREAM_TIMEOUT_MS:-30000}
     # Healthcheck comes from the image (HEALTHCHECK on /api/health).
+    # The host also runs the live engine and has no swap, so cap the web container (council fix 7).
+    mem_limit: 768m
+    memswap_limit: 768m
+    cpus: 1.0
+    pids_limit: 128
+    oom_score_adj: 500
     read_only: true
+    # No noexec: not proven with Next standalone on a read-only root (no docker build possible to test it). Revisit in P5.
     tmpfs:
-      - /tmp
+      - /tmp:rw,nosuid,size=64m
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
     networks:
-      - internal
-      - oldstack
+      internal: {}
+      # P4 trade-off: joining dashboard2-network also makes dashboard2-redis reachable from web. The alias is unique.
+      oldstack:
+        aliases:
+          - oasus-v2-web
     logging:
       driver: json-file
       options:
