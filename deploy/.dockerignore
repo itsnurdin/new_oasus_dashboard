@@ -1,0 +1,4 @@
+# The edge image builds with deploy/ as context. Nothing but Dockerfile.edge is needed: keep .env and secrets/ (the
+# DuckDNS token) out of the build context (R4).
+*
+!Dockerfile.edge

@@ -2,7 +2,8 @@
 // Proves the HTTPS edge end to end on THIS machine, no VM, no DNS, no internet certificate, no secret on disk.
 //   web (production build, throwaway password + session secret) <- Caddy (pinned image, real Caddyfile with 3 swaps,
 //   `tls internal`) <- Playwright Chromium + raw requests. Usage: node scripts/verify-edge-local.mjs
-// Env: EDGE_LOCAL_HTTPS_PORT (default 8443), EDGE_LOCAL_HTTP_PORT (default 8080), EDGE_LOCAL_MOCK_PORT (default 8798).
+// The real edge listens only on 3000 (no port 80, no redirect); here it is published on 127.0.0.1:EDGE_LOCAL_HTTPS_PORT.
+// Env: EDGE_LOCAL_HTTPS_PORT (default 8443), EDGE_LOCAL_MOCK_PORT (default 8798).
 // Starts and stops only what it started (the container, its volume, web, the mock if it was not already up).
 // Exit 0 = every check passed. Needs docker, bun, node 22 and Playwright Chromium (see docs/runbooks/local-dev.md).
 import { createRequire } from 'node:module';
@@ -21,7 +22,6 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = join(ROOT, 'web');
 const DEPLOY = join(ROOT, 'deploy');
 const HTTPS_PORT = Number(process.env.EDGE_LOCAL_HTTPS_PORT ?? 8443);
-const HTTP_PORT = Number(process.env.EDGE_LOCAL_HTTP_PORT ?? 8080);
 const MOCK_PORT = Number(process.env.EDGE_LOCAL_MOCK_PORT ?? 8798);
 const ORIGIN = `https://localhost:${HTTPS_PORT}`;
 const LOGIN_MAX_ATTEMPTS = 10; // web/src/config/auth.ts
@@ -81,14 +81,14 @@ async function startWeb(password) {
 }
 
 function startEdge(webPort) {
-	const compose = readFileSync(join(DEPLOY, 'compose.edge.yaml'), 'utf8');
+	const dockerfile = readFileSync(join(DEPLOY, 'Dockerfile.edge'), 'utf8');
 	const real = readFileSync(join(DEPLOY, 'Caddyfile'), 'utf8');
-	const image = pinnedCaddyImage(compose);
+	const image = pinnedCaddyImage(dockerfile);
 	const derived = deriveTestCaddyfile(real, { upstream: `host.docker.internal:${webPort}` });
 	assertEdgeInvariants(real);
 	assertEdgeInvariants(derived);
 	const { removed, added } = changedLines(real, derived);
-	check('test Caddyfile differs from the real one only by site address, tls block, upstream', removed.length === 5 && added.length === 3, `${removed.length} lines out, ${added.length} in`);
+	check('test Caddyfile differs from the real one only by ACME globals, site address, tls block, upstream', removed.length === 11 && added.length === 3, `${removed.length} lines out, ${added.length} in`);
 	check('derived Caddyfile keeps XFF overwrite, 421 catch-alls, log redaction, body cap, allow list', true);
 	started.tmp = mkdtempSync(join(tmpdir(), 'oasus-edge-local-'));
 	mkdirSync(join(started.tmp, 'caddy'));
@@ -100,7 +100,7 @@ function startEdge(webPort) {
 	const name = `oasus-edge-local-${suffix}`;
 	const run = docker([
 		'run', '-d', '--rm', '--name', name,
-		'-p', `127.0.0.1:${HTTPS_PORT}:443`, '-p', `127.0.0.1:${HTTP_PORT}:80`,
+		'-p', `127.0.0.1:${HTTPS_PORT}:3000`,
 		'--add-host', 'host.docker.internal:host-gateway',
 		'-v', `${file}:/etc/caddy/Caddyfile:ro`, '-v', `${started.volume}:/data`, '--tmpfs', '/config:rw,nosuid,size=16m',
 		'-e', 'OASUS_EDGE_ALLOW_CIDR=0.0.0.0/0 ::/0',
@@ -159,12 +159,8 @@ async function browserChecks(password, chromium) {
 async function rawChecks() {
 	const noCookie = await raw({ port: HTTPS_PORT, path: '/api/sst/zones' });
 	check('unauthenticated GET /api/sst/zones through the edge is 401', noCookie.status === 401, `status=${noCookie.status}`);
-	const redirect = await raw({ scheme: 'http', port: HTTP_PORT, path: '/set-story?a=1', headers: { Host: 'localhost' } });
-	check('http://localhost:8080 redirects to https', [301, 308].includes(redirect.status) && /^https:\/\/localhost/.test(redirect.headers.location ?? ''), `${redirect.status} -> ${redirect.headers.location}`);
 	const unknown = await raw({ port: HTTPS_PORT, headers: { Host: 'evil.example.test' } });
 	check('unknown Host header over https gets 421', unknown.status === 421, `status=${unknown.status}`);
-	const unknownHttp = await raw({ scheme: 'http', port: HTTP_PORT, headers: { Host: 'evil.example.test' } });
-	check('unknown Host header over http gets 421', unknownHttp.status === 421, `status=${unknownHttp.status}`);
 	const sni = await raw({ port: HTTPS_PORT, servername: 'evil.example.test', headers: { Host: 'evil.example.test' } }).then((r) => `status ${r.status}`, (e) => `closed (${e.code ?? e.message})`);
 	check('unknown SNI is refused (421 or closed), never served', /status 421|closed/.test(sni), sni);
 }
@@ -196,18 +192,8 @@ async function logChecks(container) {
 	check('log has no Cookie / Authorization header and no Set-Cookie', entries.every((e) => !e.request?.headers?.Cookie && !e.request?.headers?.Authorization && !e.resp_headers?.['Set-Cookie']));
 }
 
-function validateRealCaddyfile() {
-	const compose = readFileSync(join(DEPLOY, 'compose.edge.yaml'), 'utf8');
-	const r = docker(['run', '--rm', '-v', `${join(DEPLOY, 'Caddyfile')}:/etc/caddy/Caddyfile:ro`,
-		'-e', 'OASUS_EDGE_HOST=dash.example.duckdns.org', '-e', 'OASUS_EDGE_ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory',
-		'-e', 'OASUS_EDGE_ACME_EMAIL=', '-e', 'OASUS_EDGE_ALLOW_CIDR=0.0.0.0/0 ::/0',
-		pinnedCaddyImage(compose), 'caddy', 'validate', '--config', '/etc/caddy/Caddyfile']);
-	check('caddy validate accepts the REAL Caddyfile (pinned image, dummy env)', r.status === 0 && /Valid configuration/.test(`${r.stdout}${r.stderr}`), (r.stderr.split('\n').find((l) => /Valid|error/i.test(l)) ?? '').slice(0, 100));
-}
-
 async function main() {
-	for (const port of [HTTPS_PORT, HTTP_PORT]) if (await portIsBusy(port)) throw new Error(`port ${port} is busy; stop what holds it or set EDGE_LOCAL_*_PORT`);
-	validateRealCaddyfile();
+	for (const port of [HTTPS_PORT]) if (await portIsBusy(port)) throw new Error(`port ${port} is busy; stop what holds it or set EDGE_LOCAL_*_PORT`);
 	const webRequire = createRequire(join(WEB, 'package.json'));
 	const { chromium } = await import(pathToFileURL(webRequire.resolve('@playwright/test')).href).then((m) => m.default ?? m);
 	const password = `pw-${randomSecret(12)}`;

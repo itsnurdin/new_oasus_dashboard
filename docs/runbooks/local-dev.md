@@ -169,11 +169,12 @@ of what changed.
 
 `node scripts/verify-edge-local.mjs` membuktikan edge HTTPS end to end di mesin ini tanpa VM, DNS, sertifikat internet
 maupun secret di disk: web produksi (password dan session secret acak, hanya di memori), Caddy dari image yang dipin di
-`deploy/compose.edge.yaml` dengan `deploy/Caddyfile` asli yang hanya ditukar di tiga tempat (alamat situs `localhost`,
-`tls internal`, upstream `host.docker.internal:<port web>`; divergensi lain membuat script gagal), lalu Playwright Chromium
+`deploy/Dockerfile.edge` (tahap runtime) dengan `deploy/Caddyfile` asli yang hanya ditukar di empat tempat (dua baris
+global ACME `acme_ca` dan `acme_dns` dibuang karena plugin DuckDNS tidak ada di image bawaan, alamat situs
+`localhost:3000`, `tls internal`, upstream `host.docker.internal:<port web>`; divergensi lain membuat script gagal), lalu Playwright Chromium
 dan request mentah. Mengecek login, cookie Secure/HttpOnly/SameSite, HSTS, CSP `upgrade-insecure-requests`, 58 record
-Set Story, 401 tanpa sesi, redirect 80 ke 443, 421 untuk Host asing, XFF palsu tidak melewati limiter, dan log akses JSON
-tanpa query/cookie. Port 8443 (https) dan 8080 (http) di loopback harus kosong; `EDGE_LOCAL_HTTPS_PORT`,
-`EDGE_LOCAL_HTTP_PORT`, `EDGE_LOCAL_MOCK_PORT` (default 8798) bisa diganti. Hanya yang dijalankannya yang dihentikan
+Set Story, 401 tanpa sesi, 421 untuk Host asing, XFF palsu tidak melewati limiter, dan log akses JSON
+tanpa query/cookie. Edge asli hanya mendengar di port 3000 (tidak ada port 80, tidak ada redirect); di sini ia dipublikasikan ke
+127.0.0.1:8443 yang harus kosong; `EDGE_LOCAL_HTTPS_PORT` dan `EDGE_LOCAL_MOCK_PORT` (default 8798) bisa diganti. Hanya yang dijalankannya yang dihentikan
 (container `--rm`, volume sementara, web, mock bila ia yang menyalakan). Exit 0 = lulus. Tes unit helper:
 `node --test scripts/lib/edge-local.test.mjs`.
