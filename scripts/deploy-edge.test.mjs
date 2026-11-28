@@ -1,15 +1,17 @@
 // deploy.sh pre-checks for the edge overlay (compose.edge.yaml). Real script, fake docker / git / ss.
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { HASH, SECRET, makeSandbox, validEnv } from './deploy-test-kit.mjs';
+import { FAKE_TOKEN, HASH, SECRET, makeSandbox, validEnv } from './deploy-test-kit.mjs';
 
 const HOST = 'dash.example.duckdns.org';
 const HEALTHY = 'oasus-v2-web-1 healthy\noasus-v2-edge-1 healthy\n';
 const STAGING = 'https://acme-staging-v02.api.letsencrypt.org/directory';
 const PROD_CA = 'https://acme-v02.api.letsencrypt.org/directory';
 let sb;
+const UID = String(process.getuid());
 beforeEach(() => {
 	sb = makeSandbox();
+	sb.secret(`${FAKE_TOKEN}\n`);
 });
 afterEach(() => sb.cleanup());
 
@@ -21,6 +23,7 @@ function edgeEnv(over = {}) {
 		FRONTEND_ENVIRONMENT: 'production',
 		OASUS_WEB_BIND: '127.0.0.1',
 		OASUS_EDGE_HOST: HOST,
+		OASUS_EDGE_UID: UID,
 		...over,
 	};
 	sb.env([...base, ...Object.entries(all).filter(([, v]) => v !== null).map(([k, v]) => `${k}=${v}`)]);
@@ -146,28 +149,69 @@ describe('deploy.sh edge pre-checks: refused before any docker call', () => {
 	}
 });
 
-describe('deploy.sh edge port check', () => {
-	it('FAILS when 443 is already bound and the edge is not running; never builds', async () => {
+describe('deploy.sh edge port check (3000)', () => {
+	const OLD = 'LISTEN 0 4096 0.0.0.0:3000 0.0.0.0:*\\n';
+	it('FAILS with a clear message when the old dashboard still publishes 0.0.0.0:3000; never builds', async () => {
 		edgeEnv();
-		const r = await deploy({ FAKE_SS_OUT: 'LISTEN 0 4096 0.0.0.0:443 0.0.0.0:*\\n' });
+		const r = await deploy({ FAKE_SS_OUT: OLD });
 		assert.equal(r.code, 1);
-		assert.match(r.out, /ports? 80\/443.*already bound|already bound.*80\/443/i);
+		assert.match(r.out, /port 3000 is already bound/i);
+		assert.match(r.out, /move the old dashboard/i);
+		assert.match(r.out, /127\.0\.0\.1:3000/);
 		assert.equal(buildCalls().length, 0);
 	});
-	it('FAILS when 80 is bound on IPv6', async () => {
+	for (const [name, line] of [['IPv6 wildcard', 'LISTEN 0 4096 [::]:3000 [::]:*\\n'], ['star', 'LISTEN 0 4096 *:3000 *:*\\n']]) {
+		it(`FAILS when 3000 is bound on the ${name}`, async () => {
+			edgeEnv();
+			const r = await deploy({ FAKE_SS_OUT: line });
+			assert.equal(r.code, 1);
+			assert.match(r.out, /port 3000 is already bound/i);
+			assert.equal(buildCalls().length, 0);
+		});
+	}
+	it('FAILS with the Linux wildcard-conflict hint when only 127.0.0.1:3000 is bound (old dashboard already moved)', async () => {
 		edgeEnv();
-		const r = await deploy({ FAKE_SS_OUT: 'LISTEN 0 4096 [::]:80 [::]:*\\n' });
+		const r = await deploy({ FAKE_SS_OUT: 'LISTEN 0 4096 127.0.0.1:3000 0.0.0.0:*\\n' });
 		assert.equal(r.code, 1);
+		assert.match(r.out, /127\.0\.0\.1:3000/);
+		assert.match(r.out, /OASUS_EDGE_BIND/);
 		assert.equal(buildCalls().length, 0);
 	});
-	it('ignores other ports and ports that merely end in 80 or 443', async () => {
+	it('accepts OASUS_EDGE_BIND=<address> next to the old dashboard on 127.0.0.1:3000', async () => {
+		edgeEnv({ OASUS_EDGE_BIND: '172.31.5.10' });
+		const r = await deploy({ FAKE_SS_OUT: 'LISTEN 0 4096 127.0.0.1:3000 0.0.0.0:*\\n' });
+		assert.equal(r.code, 0, r.out);
+	});
+	it('FAILS with OASUS_EDGE_BIND=<address> when that address or a wildcard holds 3000', async () => {
+		edgeEnv({ OASUS_EDGE_BIND: '172.31.5.10' });
+		for (const line of ['LISTEN 0 4096 172.31.5.10:3000 0.0.0.0:*\\n', OLD]) {
+			const r = await deploy({ FAKE_SS_OUT: line });
+			assert.equal(r.code, 1, line);
+			assert.match(r.out, /port 3000 is already bound/i);
+		}
+	});
+	for (const bind of ['localhost', '1.2.3', '999.1.1.1', '10.0.0.1:3000', '0.0.0.0/0']) {
+		it(`FAILS on OASUS_EDGE_BIND=${bind}`, async () => {
+			edgeEnv({ OASUS_EDGE_BIND: bind });
+			const r = await deploy();
+			assert.equal(r.code, 1);
+			assert.match(r.out, /OASUS_EDGE_BIND/);
+			assert.equal(dockerCalls().length, 0);
+		});
+	}
+	it('ignores other ports and ports that merely end in 3000', async () => {
 		edgeEnv();
-		const out = 'LISTEN 0 4096 127.0.0.1:3001 0.0.0.0:*\\nLISTEN 0 4096 0.0.0.0:8080 0.0.0.0:*\\nLISTEN 0 4096 0.0.0.0:3000 0.0.0.0:*\\nLISTEN 0 4096 0.0.0.0:5443 0.0.0.0:*\\n';
+		const out = 'LISTEN 0 4096 127.0.0.1:3001 0.0.0.0:*\\nLISTEN 0 4096 0.0.0.0:8080 0.0.0.0:*\\nLISTEN 0 4096 0.0.0.0:443 0.0.0.0:*\\nLISTEN 0 4096 0.0.0.0:13000 0.0.0.0:*\\nLISTEN 0 4096 0.0.0.0:80 0.0.0.0:*\\n';
 		assert.equal((await deploy({ FAKE_SS_OUT: out })).code, 0);
 	});
-	it('passes when the ports are bound by the running edge container (redeploy)', async () => {
+	it('does not care about ports 80 and 443 any more', async () => {
 		edgeEnv();
-		const r = await deploy({ FAKE_SS_OUT: 'LISTEN 0 4096 0.0.0.0:443 0.0.0.0:*\\nLISTEN 0 4096 0.0.0.0:80 0.0.0.0:*\\n', FAKE_EDGE_RUNNING: 'oasus-v2-edge-1\\n' });
+		const r = await deploy({ FAKE_SS_OUT: 'LISTEN 0 4096 0.0.0.0:443 0.0.0.0:*\\nLISTEN 0 4096 [::]:80 [::]:*\\n' });
+		assert.equal(r.code, 0, r.out);
+	});
+	it('passes when 3000 is held by the running edge container (redeploy)', async () => {
+		edgeEnv();
+		const r = await deploy({ FAKE_SS_OUT: OLD, FAKE_EDGE_RUNNING: 'oasus-v2-edge-1\\n' });
 		assert.equal(r.code, 0, r.out);
 	});
 	it('looks for the edge by compose labels and runs ss -ltn', async () => {
@@ -178,7 +222,7 @@ describe('deploy.sh edge port check', () => {
 	});
 	it('does not run ss or look for the edge without the overlay', async () => {
 		sb.env(validEnv());
-		const r = await deploy({ FAKE_SS_OUT: 'LISTEN 0 4096 0.0.0.0:443 0.0.0.0:*\\n' });
+		const r = await deploy({ FAKE_SS_OUT: OLD });
 		assert.equal(r.code, 0, r.out);
 		assert.doesNotMatch(sb.log(), /^ss /m);
 		assert.doesNotMatch(sb.log(), /--filter/);
@@ -186,5 +230,115 @@ describe('deploy.sh edge port check', () => {
 	it('ignores OASUS_EDGE_* values without the overlay', async () => {
 		sb.env(validEnv(['OASUS_EDGE_HOST=54.183.150.92']));
 		assert.equal((await deploy()).code, 0);
+	});
+});
+
+describe('deploy.sh DuckDNS token pre-check (never prints the content)', () => {
+	const refused = async (extra = {}) => {
+		const r = await deploy(extra);
+		assert.equal(r.code, 1, r.out);
+		assert.equal(dockerCalls().length, 0, 'no docker call before the token check passes');
+		assert.ok(!r.out.includes(FAKE_TOKEN), 'the token content must never be printed');
+		return r;
+	};
+	it('accepts one UUID line, mode 600, regular file, owned by the edge uid; prints no content', async () => {
+		edgeEnv();
+		const r = await deploy();
+		assert.equal(r.code, 0, r.out);
+		assert.ok(!r.out.includes(FAKE_TOKEN));
+		assert.ok(!sb.log().includes(FAKE_TOKEN));
+	});
+	it('accepts the token without a trailing newline and in upper case', async () => {
+		edgeEnv();
+		sb.secret(FAKE_TOKEN.toUpperCase().replaceAll('0', 'A'));
+		assert.equal((await deploy()).code, 0);
+	});
+	it('FAILS when the file is missing and points to put-duckdns-token.sh', async () => {
+		edgeEnv();
+		const { rmSync } = await import('node:fs');
+		rmSync(sb.secretPath());
+		const r = await refused();
+		assert.match(r.out, /secrets\/duckdns_token/);
+		assert.match(r.out, /put-duckdns-token\.sh/);
+	});
+	it('FAILS when it is a directory or a symlink', async () => {
+		edgeEnv();
+		const { mkdirSync, rmSync, symlinkSync, writeFileSync } = await import('node:fs');
+		rmSync(sb.secretPath());
+		mkdirSync(sb.secretPath());
+		assert.match((await refused()).out, /regular file/);
+		rmSync(sb.secretPath(), { recursive: true });
+		writeFileSync(`${sb.secretPath()}.real`, `${FAKE_TOKEN}\n`);
+		symlinkSync(`${sb.secretPath()}.real`, sb.secretPath());
+		assert.match((await refused()).out, /regular file/);
+	});
+	for (const mode of [0o644, 0o640, 0o660, 0o400, 0o700]) {
+		it(`FAILS on mode ${mode.toString(8)} (must be exactly 600)`, async () => {
+			edgeEnv();
+			sb.secret(`${FAKE_TOKEN}\n`, { mode });
+			assert.match((await refused()).out, /mode 600/);
+		});
+	}
+	it('FAILS when the file is empty', async () => {
+		edgeEnv();
+		sb.secret('');
+		assert.match((await refused()).out, /empty/);
+	});
+	for (const [name, body] of [
+		['two lines', `${FAKE_TOKEN}\n${FAKE_TOKEN}\n`],
+		['a blank second line', `${FAKE_TOKEN}\n\n`],
+		['a comment line before it', `# token\n${FAKE_TOKEN}\n`],
+		['CRLF', `${FAKE_TOKEN}\r\n`],
+		['trailing space', `${FAKE_TOKEN} \n`],
+		['a prefix', `token=${FAKE_TOKEN}\n`],
+		['quotes', `"${FAKE_TOKEN}"\n`],
+		['a short UUID', '0000000-0000-0000-0000-000000000000\n'],
+		['a non-hex UUID', 'zzzzzzzz-0000-0000-0000-000000000000\n'],
+		['a plain word', 'not-a-token\n'],
+	]) {
+		it(`FAILS on ${name}, without echoing the content`, async () => {
+			edgeEnv();
+			sb.secret(body);
+			const r = await refused();
+			assert.match(r.out, /exactly one line.*UUID|UUID/i);
+			assert.ok(!r.out.includes('not-a-token') && !r.out.includes('zzzzzzzz'));
+		});
+	}
+	it('FAILS when the file owner is not the edge uid, and says which variable fixes it', async () => {
+		edgeEnv({ OASUS_EDGE_UID: String(process.getuid() + 7) });
+		const r = await refused();
+		assert.match(r.out, /owner/i);
+		assert.match(r.out, /OASUS_EDGE_UID/);
+	});
+	it('FAILS on the default uid 10001 when the file belongs to someone else', async () => {
+		edgeEnv({ OASUS_EDGE_UID: null });
+		if (process.getuid() === 10001) return;
+		const r = await refused();
+		assert.match(r.out, /10001/);
+	});
+	it('takes OASUS_EDGE_UID from the caller environment too', async () => {
+		edgeEnv({ OASUS_EDGE_UID: '4242' });
+		const r = await deploy({ OASUS_EDGE_UID: UID });
+		assert.equal(r.code, 0, r.out);
+	});
+	for (const bad of ['0', 'root', '-1', '10 01', '1e3', '12345678901']) {
+		it(`FAILS on OASUS_EDGE_UID=${bad} (never root, numeric only)`, async () => {
+			edgeEnv({ OASUS_EDGE_UID: bad });
+			const r = await refused();
+			assert.match(r.out, /OASUS_EDGE_UID/);
+		});
+	}
+	it('does not check the token without the overlay', async () => {
+		sb.env(validEnv());
+		const { rmSync } = await import('node:fs');
+		rmSync(sb.secretPath());
+		assert.equal((await deploy()).code, 0);
+	});
+	it('the script source never prints, copies or greps the token into output', async () => {
+		const { readFileSync } = await import('node:fs');
+		const src = readFileSync(`${sb.dir}/scripts/deploy.sh`, 'utf8');
+		const code = src.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
+		assert.doesNotMatch(code, /cat[^\n]*duckdns_token|\$\(<[^\n]*duckdns_token|<\s*"?\$secret_file"?\s*\)|set -x/);
+		assert.doesNotMatch(code, /(echo|printf)[^\n]*\$\(?(cat|head|tail|<)[^\n]*secret/);
 	});
 });

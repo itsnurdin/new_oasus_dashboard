@@ -35,7 +35,9 @@ services:
         condition: service_healthy
     ports:
       # The only public port of oasus-v2. 0.0.0.0 on purpose; web itself stays on 127.0.0.1:3001.
-      - "0.0.0.0:3000:3000"
+      # OASUS_EDGE_BIND=<VM private address> narrows it. On Linux a bind on 0.0.0.0:3000 FAILS while the old dashboard sits on
+      # 127.0.0.1:3000 (tunnel-only), so then name the private address; deploy.sh explains this when it finds the conflict.
+      - "${OASUS_EDGE_BIND:-0.0.0.0}:3000:3000"
     environment:
       OASUS_EDGE_HOST: ${OASUS_EDGE_HOST:?set OASUS_EDGE_HOST (DuckDNS hostname such as name.duckdns.org, no scheme, no port, not an IP)}
       # Staging first: its certificate is not trusted by browsers but it cannot burn the production rate limit.

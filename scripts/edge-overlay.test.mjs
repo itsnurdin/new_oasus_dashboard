@@ -65,9 +65,9 @@ describe('compose.edge.yaml', () => {
 		assert.match(compose, /image: oasus-edge:\$\{OASUS_RELEASE_TAG:\?[^}]+\}/);
 		assert.doesNotMatch(compose, /image: caddy/);
 	});
-	it('publishes only 3000 on 0.0.0.0, never 80 or 443', () => {
+	it('publishes only 3000 (on 0.0.0.0 unless OASUS_EDGE_BIND names an address), never 80 or 443', () => {
 		const ports = [...compose.matchAll(/^\s+- "([^"]+:\d+:\d+)"/gm)].map((m) => m[1]);
-		assert.deepEqual(ports, ['0.0.0.0:3000:3000']);
+		assert.deepEqual(ports, ['${OASUS_EDGE_BIND:-0.0.0.0}:3000:3000']);
 		assert.doesNotMatch(code(compose), /\b(80|443)\b/);
 	});
 	it('joins only the internal network, never oldstack', () => {
@@ -206,6 +206,7 @@ describe('with docker', { skip: !hasDocker && 'docker not available' }, () => {
 		const r = composeConfig({ OASUS_EDGE_HOST: 'dash.example.duckdns.org' }, []);
 		assert.equal(r.status, 0, r.stderr);
 		const edge = r.stdout.slice(r.stdout.indexOf('\n  edge:'), r.stdout.indexOf('\n  web:'));
+		assert.match(edge, /host_ip: 0\.0\.0\.0/);
 		assert.match(edge, /published: "3000"/);
 		assert.doesNotMatch(edge, /published: "(80|443)"/);
 		assert.match(edge, /secrets:\n\s+- source: duckdns_token/);
