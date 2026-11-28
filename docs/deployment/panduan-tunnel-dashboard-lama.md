@@ -76,7 +76,7 @@ Password disimpan di server hanya sebagai hash scrypt (`FRONTEND_OASUS_ACCESS_HA
    deploy/scripts/change-password.sh
    ```
    (Jika host SSH Anda bukan `oasusserver`: `deploy/scripts/change-password.sh namahost`.)
-2. Ketik password baru (minimal 20 karakter, tidak terlihat di layar), ulangi sekali.
+2. Ketik password baru (panjang dan karakter bebas, tidak terlihat di layar; server menerima 1 sampai 256 karakter), ulangi sekali.
 3. Skrip mencetak `remote: web recreated and healthy (backup .env.bak-...)`.
 4. Buka `https://oasus-infra.duckdns.org:3000` dan login dengan password baru.
 

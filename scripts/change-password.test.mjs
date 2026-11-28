@@ -39,13 +39,15 @@ describe('change-password.sh', () => {
 		} finally { rmSync(dir, { recursive: true, force: true }); }
 	});
 
-	it('refuses a short password and does not call ssh', () => {
-		const { r, dir } = runWithFd3('too-short');
+	it('accepts a short password but refuses an empty one', () => {
+		const ok = runWithFd3('short1');
+		const empty = runWithFd3('');
 		try {
-			assert.notEqual(r.status, 0);
-			assert.match(r.stderr, /at least 20/);
-			assert.throws(() => readFileSync(join(dir, 'argv')));
-		} finally { rmSync(dir, { recursive: true, force: true }); }
+			assert.equal(ok.r.status, 0, ok.r.stderr);
+			assert.notEqual(empty.r.status, 0);
+			assert.match(empty.r.stderr, /cannot be empty/);
+			assert.throws(() => readFileSync(join(empty.dir, 'argv')));
+		} finally { rmSync(ok.dir, { recursive: true, force: true }); rmSync(empty.dir, { recursive: true, force: true }); }
 	});
 
 	it('refuses the fd hook without OASUS_CHANGE_PW_TEST=1 and a bad host name', () => {
