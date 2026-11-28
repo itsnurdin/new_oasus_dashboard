@@ -6,8 +6,8 @@ import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { ChartClient } from '@/app/(dashboard)/chart/client';
 import { SetStoryClient } from '@/app/(dashboard)/set-story/client';
-import { SingleStoryClient } from '@/app/(dashboard)/single-story/[chart]/client';
-import { PipelineClient } from '@/app/(dashboard)/tsp-log/client';
+import { SingleStoryClient } from '@/app/(dashboard)/single-story/client';
+import { TspLogChartClient } from '@/app/(dashboard)/tsp-log/[chart]/client';
 import { DeskPanel } from '@/components/layout/desk/desk-panel';
 import { pipelineQueryKeys } from '@/services/pipeline/query-keys';
 import { sstQueryKeys } from '@/services/sst/query-keys';
@@ -66,21 +66,21 @@ function html(client: QueryClient, search: string, ui: ReactElement): string {
 const CASES: [string, string, () => ReactElement][] = [
 	['Set Story, default range', '', () => <SetStoryClient />],
 	['Set Story, explicit day', `?start=${DAY}&end=${DAY}`, () => <SetStoryClient />],
-	['Single Story, default range', '', () => <SingleStoryClient chartId="peth" />],
+	['TSP Log, default range', '', () => <TspLogChartClient chartId="peth" />],
 	[
-		'Single Story, explicit day',
+		'TSP Log, explicit day',
 		`?start=${DAY}&end=${DAY}`,
-		() => <SingleStoryClient chartId="peth" />,
+		() => <TspLogChartClient chartId="peth" />,
 	],
-	['TSP Log, default range', '', () => <PipelineClient />],
-	['TSP Log, explicit day', `?start=${DAY}&end=${DAY}`, () => <PipelineClient />],
+	['Single Story, default range', '', () => <SingleStoryClient />],
+	['Single Story, explicit day', `?start=${DAY}&end=${DAY}`, () => <SingleStoryClient />],
 	['Chart, default range', '', () => <ChartClient />],
 	['Chart, explicit day', `?start=${DAY}&end=${DAY}`, () => <ChartClient />],
 	['TelemetryDesk panel', `?start=${DAY}&end=${DAY}`, () => <DeskPanel />],
 ];
 
 const PREFETCHED: [string, string, () => ReactElement][] = [
-	['TSP Log, prefetched pipeline', `?start=${DAY}&end=${DAY}`, () => <PipelineClient />],
+	['Single Story, prefetched pipeline', `?start=${DAY}&end=${DAY}`, () => <SingleStoryClient />],
 	['Chart, prefetched pipeline', `?start=${DAY}&end=${DAY}`, () => <ChartClient />],
 ];
 

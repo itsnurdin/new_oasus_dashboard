@@ -5,7 +5,7 @@ import {
 	mcGroupTitle,
 	type PipelineInput,
 	verdictOf,
-} from '@/app/(dashboard)/single-story/_lib/pipeline-view';
+} from '@/app/(dashboard)/tsp-log/_lib/pipeline-view';
 import { CHART_IDS, type ChartId } from '@/config/charts';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
 import { chartOfSstPair, hasFixtures, pipelineRows, septSstRows } from '../lib/oracle-fixtures';

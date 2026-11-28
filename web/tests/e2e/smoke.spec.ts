@@ -85,12 +85,12 @@ test('the TelemetryDesk hides from its own button and the choice survives a relo
 	await expect(page.getByRole('complementary', { name: 'TelemetryDesk' })).toBeVisible();
 });
 
-test('/pipeline redirects to /tsp-log; Chart and Setting render their page head', async ({
+test('/pipeline redirects to /single-story; Chart and Setting render their page head', async ({
 	page,
 }) => {
 	await stubApi(page);
 	await page.goto('/pipeline');
-	await expect(page).toHaveURL(/\/tsp-log$/);
+	await expect(page).toHaveURL(/\/single-story$/);
 	await page.goto('/chart');
 	await expect(page.getByRole('heading', { level: 1, name: 'Chart' })).toBeVisible();
 	await page.goto('/setting');

@@ -2,7 +2,7 @@
 
 import { useQueryStates } from 'nuqs';
 import { useEffect, useMemo, useState } from 'react';
-import { PipelineNotices } from '@/app/(dashboard)/tsp-log/_components/pipeline-notices';
+import { PipelineNotices } from '@/app/(dashboard)/single-story/_components/pipeline-notices';
 import {
 	ChartCanvas,
 	type ChartIndicators,
@@ -27,7 +27,7 @@ import { useSstRange } from '@/services/sst/get-sst-range';
 import { useSstZones } from '@/services/sst/get-sst-zones';
 import { defaultZoneOf } from '@/services/sst/mappers';
 import { useViewSettings } from '@/stores/view-settings';
-import { buildTspData } from '../tsp-log/_lib/tsp-view';
+import { buildTspData } from '../single-story/_lib/tsp-view';
 import { ChartControls, DrawBar } from './_components/chart-controls';
 import { ChartTabs } from './_components/chart-tabs';
 import { MarkerTable } from './_components/marker-table';

@@ -16,7 +16,7 @@ export function ChartSwitcher({ active, search }: { active: ChartId; search: str
 				return (
 					<Link
 						key={chart.id}
-						href={`${routes.web.singleStory.chart(chart.id)}${search}`}
+						href={`${routes.web.tspLog.chart(chart.id)}${search}`}
 						aria-current={isActive ? 'page' : undefined}
 						className={cn(
 							buttonVariants({

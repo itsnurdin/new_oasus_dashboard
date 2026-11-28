@@ -12,10 +12,10 @@ describe('nav config', () => {
 		]);
 	});
 
-	it('marks one active item, with prefix matching for single-story charts', () => {
+	it('marks one active item, with prefix matching for tsp-log charts', () => {
 		expect(activeNavItem('/set-story')?.title).toBe('Set Story');
-		expect(activeNavItem('/single-story/fxeth')?.title).toBe('Single Story');
-		expect(activeNavItem('/tsp-log')?.title).toBe('TSP Log');
+		expect(activeNavItem('/tsp-log/fxeth')?.title).toBe('TSP Log');
+		expect(activeNavItem('/single-story')?.title).toBe('Single Story');
 		expect(activeNavItem('/setting')?.title).toBe('Setting');
 		expect(activeNavItem('/status')).toBeUndefined();
 	});

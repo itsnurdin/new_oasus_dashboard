@@ -2,7 +2,7 @@ import type { ChartId } from '@/config/charts';
 import type { ChartMarker, MarkerKind } from '@/lib/chart-view/markers';
 import { clockMs } from '@/lib/chart-view/time-axis';
 import { labelOf, tradingDayOf } from '@/lib/trading-day';
-import type { TspRow } from '../../tsp-log/_lib/tsp-view';
+import type { TspRow } from '../../single-story/_lib/tsp-view';
 
 /**
  * Builds the chart markers of one chart from the story data the other pages already load: every sst
@@ -43,7 +43,7 @@ export function sstMarkersOf(chart: ChartId, records: readonly SstMarkerSource[]
 	});
 }
 
-/** PIPE markers of `chart` from the TSP Log rows (transaction rows with MC ownership and grey applied). */
+/** PIPE markers of `chart` from the Single Story rows (transaction rows with MC ownership and grey applied). */
 export function pipeMarkersOf(chart: ChartId, rows: readonly TspRow[]): ChartMarker[] {
 	return rows
 		.filter((row) => row.chart === chart)
