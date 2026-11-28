@@ -39,3 +39,6 @@ Thumbs.db
 # deploy state written on the VM by deploy/scripts/deploy.sh
 deploy/.release-previous
 deploy/.release-current
+
+# DuckDNS token for the edge (R4): a file on the VM only, written by deploy/scripts/put-duckdns-token.sh
+deploy/secrets/
