@@ -56,6 +56,19 @@ every command and the per-group rollback: [deploy-vm.md](deploy-vm.md).
 - UX note: the first open of Full Month can take 15-20 s (cold `pipeline/all` 16.6 s; BFF timeout 30 s). Optionally set
   `FRONTEND_UPSTREAM_TIMEOUT_MS=60000`. Deferred hardening: [RISKS-AND-BUGS.md](RISKS-AND-BUGS.md#5-deferred-hardening-p5p6).
 
+### Optional public HTTPS edge on port 3000 (user decision 2026-11-28, VM writes run only after exact approval, R16)
+Only port 3000 is open in the AWS security group; 80 and 443 are not available. The new dashboard is public at
+`https://<OASUS_EDGE_HOST>:3000`, certificate by DNS-01 through DuckDNS (token in `deploy/secrets/duckdns_token` on the VM,
+file secret, never an env var). Order: (1) move the old dashboard to `127.0.0.1:3000` (approved step; tunnel
+`ssh -N -L 13000:127.0.0.1:3000 oasusserver`, `http://127.0.0.1:13000`), (2) DuckDNS record, (3) token with
+`deploy/scripts/put-duckdns-token.sh | ssh ...`, (4) edge `.env`, (5) `deploy.sh`, (6) Let's Encrypt staging then production.
+Port 3000 is down between step 1 and the edge coming up. Runbook, rollback of the move and token rotation:
+[deploy-vm.md](deploy-vm.md) Group 3b.
+- [ ] Old dashboard moved to `127.0.0.1:3000`; backup of its compose file kept; tunnel to it works.
+- [ ] `deploy/secrets/duckdns_token` written (mode 600, owner = `OASUS_EDGE_UID`); the token exposed in chat was rotated.
+- [ ] `./scripts/deploy.sh <tag>` passed the token and port 3000 checks; staging certificate verified with `smoke.sh --edge <host> --insecure`.
+- [ ] Production CA set; `smoke.sh --edge <host>` ends `RESULT PASS`.
+
 ### P5 Go API (S5)
 - [ ] The parity integration test runs against a seeded throwaway database (its name contains "test").
 - [ ] Live dual-run diff is 0 on every endpoint and date.
