@@ -167,14 +167,24 @@ of what changed.
 
 ## Edge HTTPS lokal (Caddy, CA sementara)
 
-`node scripts/verify-edge-local.mjs` membuktikan edge HTTPS end to end di mesin ini tanpa VM, DNS, sertifikat internet
-maupun secret di disk: web produksi (password dan session secret acak, hanya di memori), Caddy dari image yang dipin di
-`deploy/Dockerfile.edge` (tahap runtime) dengan `deploy/Caddyfile` asli yang hanya ditukar di empat tempat (dua baris
-global ACME `acme_ca` dan `acme_dns` dibuang karena plugin DuckDNS tidak ada di image bawaan, alamat situs
-`localhost:3000`, `tls internal`, upstream `host.docker.internal:<port web>`; divergensi lain membuat script gagal), lalu Playwright Chromium
-dan request mentah. Mengecek login, cookie Secure/HttpOnly/SameSite, HSTS, CSP `upgrade-insecure-requests`, 58 record
-Set Story, 401 tanpa sesi, 421 untuk Host asing, XFF palsu tidak melewati limiter, dan log akses JSON
-tanpa query/cookie. Edge asli hanya mendengar di port 3000 (tidak ada port 80, tidak ada redirect); di sini ia dipublikasikan ke
-127.0.0.1:8443 yang harus kosong; `EDGE_LOCAL_HTTPS_PORT` dan `EDGE_LOCAL_MOCK_PORT` (default 8798) bisa diganti. Hanya yang dijalankannya yang dihentikan
-(container `--rm`, volume sementara, web, mock bila ia yang menyalakan). Exit 0 = lulus. Tes unit helper:
-`node --test scripts/lib/edge-local.test.mjs`.
+`node scripts/verify-edge-local.mjs` membuktikan edge HTTPS end to end di mesin ini tanpa VM, DNS, token DuckDNS, sertifikat
+internet maupun secret di disk: web produksi (password dan session secret acak, hanya di memori), lalu image edge yang
+DIBANGUN dari `deploy/Dockerfile.edge` (xcaddy + plugin DuckDNS; tag sementara `oasus-edge:local-verify`, dibuang lagi bila
+script yang membuatnya; `EDGE_LOCAL_IMAGE` memakai image siap pakai) dijalankan dengan hardening yang sama dengan
+`compose.edge.yaml` (uid 10001, root read-only, `cap_drop ALL` tanpa `cap_add`, `no-new-privileges`, batas memori/cpu/pid, volume
+`/data` dan `/config`). `deploy/Caddyfile` asli hanya ditukar di bagian ACME: `acme_ca`, `acme_dns` dan blok `tls` (DNS-01)
+diganti `tls internal`; ditambah alamat situs `localhost:3000` (port 3000 di dalam container, sama dengan edge asli supaya
+catch-all `:3000` berbagi listener yang sama) dan upstream `host.docker.internal:<port web>`; divergensi lain membuat script gagal.
+Script mengecek versi Caddy dan plugin sama dengan pin, `dns.providers.duckdns` ada, hardening container (`docker inspect`),
+proses berjalan sebagai non-root, tidak ada listener di 80/443 (hanya 3000 dan admin 2019 di loopback), root read-only, lalu
+Playwright Chromium dan request mentah: login, cookie Secure/HttpOnly/SameSite, HSTS, CSP `upgrade-insecure-requests`, 58 record
+Set Story, 401 tanpa sesi, 421 untuk Host asing, XFF palsu tidak melewati limiter, dan log akses JSON tanpa query/cookie.
+Edge asli hanya mendengar di port 3000; di sini ia dipublikasikan ke 127.0.0.1:8443 yang harus kosong; `EDGE_LOCAL_HTTPS_PORT`
+dan `EDGE_LOCAL_MOCK_PORT` (default 8798) bisa diganti. Hanya yang dijalankannya yang dihentikan (container `--rm`, dua volume
+sementara, web, mock bila ia yang menyalakan). Exit 0 = lulus. Tes unit helper: `node --test scripts/lib/edge-local.test.mjs`.
+
+Jalur galat DNS-01 (token palsu, tanpa DuckDNS) dicoba dengan tangan, bukan oleh script: jalankan image dengan `deploy/Caddyfile`
+asli, file token palsu (semua angka nol) di `/run/secrets/duckdns_token`, `--add-host www.duckdns.org:127.0.0.1` dan CA staging.
+Hasil yang diharapkan: galat `presenting for challenge ... DuckDNS unable to make request`, satu percobaan lalu `will retry`
+(60 detik), container tetap berjalan tanpa restart, dan log tidak memuat token. Plugin DuckDNS menaruh URL permintaan lengkap
+(`token=<nilai>`) di teks galatnya; `log` global di Caddyfile menutupnya jadi `token=REDACTED`.

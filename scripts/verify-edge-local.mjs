@@ -1,17 +1,22 @@
 #!/usr/bin/env node
 // Proves the HTTPS edge end to end on THIS machine, no VM, no DNS, no internet certificate, no secret on disk.
-//   web (production build, throwaway password + session secret) <- Caddy (pinned image, real Caddyfile with 3 swaps,
-//   `tls internal`) <- Playwright Chromium + raw requests. Usage: node scripts/verify-edge-local.mjs
+//   web (production build, throwaway password + session secret) <- the BUILT edge image (deploy/Dockerfile.edge: xcaddy +
+//   DuckDNS plugin, run non-root, read-only rootfs, cap_drop ALL like compose.edge.yaml) with the real Caddyfile whose ONLY
+//   change is the ACME part (acme_ca, acme_dns, tls block -> `tls internal`; plus the site address and the upstream)
+//   <- Playwright Chromium + raw requests. Usage: node scripts/verify-edge-local.mjs
 // The real edge listens only on 3000 (no port 80, no redirect); here it is published on 127.0.0.1:EDGE_LOCAL_HTTPS_PORT.
-// Env: EDGE_LOCAL_HTTPS_PORT (default 8443), EDGE_LOCAL_MOCK_PORT (default 8798).
-// Starts and stops only what it started (the container, its volume, web, the mock if it was not already up).
+// No DuckDNS token, no ACME, no DNS: the dummy-token and ACME error path is shown by hand (docs/runbooks/local-dev.md).
+// Env: EDGE_LOCAL_HTTPS_PORT (default 8443), EDGE_LOCAL_MOCK_PORT (default 8798), EDGE_LOCAL_IMAGE (use this prebuilt
+// image instead of building oasus-edge:local-verify).
+// Starts and stops only what it started (the container, its volumes, web, the mock if it was not already up, the image
+// tag it built; a tag that existed before the run is never removed).
 // Exit 0 = every check passed. Needs docker, bun, node 22 and Playwright Chromium (see docs/runbooks/local-dev.md).
 import { createRequire } from 'node:module';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { assertEdgeInvariants, changedLines, deriveTestCaddyfile, pinnedCaddyImage } from './lib/edge-local.mjs';
+import { assertEdgeInvariants, changedLines, deriveTestCaddyfile, edgeBuildPins, hardeningProblems, listeningPorts } from './lib/edge-local.mjs';
 import { JSON_HEADERS, loginBody, raw } from './lib/edge-local-http.mjs';
 import {
 	buildIsStale, docker, freePort, hashPassword, httpStatus, portIsBusy, randomSecret, sleep, startProcess, waitFor,
@@ -26,6 +31,8 @@ const MOCK_PORT = Number(process.env.EDGE_LOCAL_MOCK_PORT ?? 8798);
 const ORIGIN = `https://localhost:${HTTPS_PORT}`;
 const LOGIN_MAX_ATTEMPTS = 10; // web/src/config/auth.ts
 const FORGED = (n) => `1.2.3.${n}`;
+const IMAGE_TAG = 'oasus-edge:local-verify';
+const EDGE_UID = 10001; // Dockerfile.edge default and compose.edge.yaml default
 
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -33,14 +40,15 @@ const check = (name, ok, detail = '') => {
 	console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  [${detail}]` : ''}`);
 };
 
-const started = { procs: [], container: null, volume: null, tmp: null };
+const started = { procs: [], container: null, volumes: [], image: null, tmp: null };
 
 function teardown() {
 	if (started.container) docker(['stop', '-t', '3', started.container]);
-	if (started.volume) docker(['volume', 'rm', '-f', started.volume]);
+	for (const volume of started.volumes) docker(['volume', 'rm', '-f', volume]);
+	if (started.image) docker(['rmi', started.image]);
 	for (const proc of started.procs) proc.stop();
 	if (started.tmp?.startsWith(tmpdir())) rmSync(started.tmp, { recursive: true, force: true });
-	console.log(`teardown: container=${started.container ?? '-'} volume=${started.volume ?? '-'} processes=${started.procs.length} tmp=${started.tmp ? 'removed' : '-'}`);
+	console.log(`teardown: container=${started.container ?? '-'} volumes=${started.volumes.length} image=${started.image ?? '-'} processes=${started.procs.length} tmp=${started.tmp ? 'removed' : '-'}`);
 }
 
 async function ensureBuild() {
@@ -80,37 +88,78 @@ async function startWeb(password) {
 	return port;
 }
 
-function startEdge(webPort) {
-	const dockerfile = readFileSync(join(DEPLOY, 'Dockerfile.edge'), 'utf8');
+function ensureImage(dockerfile) {
+	const pins = edgeBuildPins(dockerfile);
+	if (process.env.EDGE_LOCAL_IMAGE) {
+		console.log(`image: using prebuilt ${process.env.EDGE_LOCAL_IMAGE}`);
+		return { tag: process.env.EDGE_LOCAL_IMAGE, pins };
+	}
+	const existed = docker(['image', 'inspect', IMAGE_TAG]).status === 0;
+	const build = docker(['build', '-q', '-f', join(DEPLOY, 'Dockerfile.edge'), '-t', IMAGE_TAG, DEPLOY]);
+	if (build.status !== 0) throw new Error(`docker build failed:\n${`${build.stdout}${build.stderr}`.slice(-2000)}`);
+	if (!existed) started.image = IMAGE_TAG;
+	console.log(`image: built ${IMAGE_TAG} from deploy/Dockerfile.edge${existed ? ' (tag existed, kept afterwards)' : ''}`);
+	return { tag: IMAGE_TAG, pins };
+}
+
+function imageChecks({ tag, pins }) {
+	const version = docker(['run', '--rm', '--entrypoint', 'caddy', tag, 'version']).stdout.trim();
+	check(`built caddy version equals the pin ${pins.caddyVersion}`, version.startsWith(`${pins.caddyVersion} `), version.split(' ')[0]);
+	const modules = docker(['run', '--rm', '--entrypoint', 'caddy', tag, 'list-modules']).stdout.split('\n').map((l) => l.trim());
+	check('built caddy has dns.providers.duckdns', modules.includes('dns.providers.duckdns'));
+	const info = docker(['run', '--rm', '--entrypoint', 'caddy', tag, 'build-info']).stdout;
+	check(`built caddy carries ${pins.plugin} ${pins.pluginVersion}`, new RegExp(`dep\\s+${pins.plugin.replace(/\./g, '\\.')}\\s+${pins.pluginVersion}\\b`).test(info));
+}
+
+function startEdge(webPort, image) {
 	const real = readFileSync(join(DEPLOY, 'Caddyfile'), 'utf8');
-	const image = pinnedCaddyImage(dockerfile);
 	const derived = deriveTestCaddyfile(real, { upstream: `host.docker.internal:${webPort}` });
 	assertEdgeInvariants(real);
 	assertEdgeInvariants(derived);
 	const { removed, added } = changedLines(real, derived);
 	check('test Caddyfile differs from the real one only by ACME globals, site address, tls block, upstream', removed.length === 11 && added.length === 3, `${removed.length} lines out, ${added.length} in`);
-	check('derived Caddyfile keeps XFF overwrite, 421 catch-alls, log redaction, body cap, allow list', true);
+	check('derived Caddyfile has no acme_ca, no acme_dns, no DuckDNS token path, and uses tls internal', !/acme_ca|acme_dns|duckdns|propagation_/i.test(derived.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n')) && /^\ttls internal$/m.test(derived));
+	check('derived Caddyfile keeps XFF overwrite, 421 catch-alls, log redaction, body cap, allow list, https_port 3000', true);
 	started.tmp = mkdtempSync(join(tmpdir(), 'oasus-edge-local-'));
 	mkdirSync(join(started.tmp, 'caddy'));
 	const file = join(started.tmp, 'caddy', 'Caddyfile');
 	writeFileSync(file, derived);
 	const suffix = randomSecret(4).toLowerCase().replace(/[^a-z0-9]/g, 'x');
-	started.volume = `oasus-edge-local-${suffix}`;
-	docker(['volume', 'create', started.volume]);
+	const data = `oasus-edge-local-data-${suffix}`;
+	const config = `oasus-edge-local-config-${suffix}`;
+	for (const volume of [data, config]) {
+		docker(['volume', 'create', volume]);
+		started.volumes.push(volume);
+	}
 	const name = `oasus-edge-local-${suffix}`;
+	// Same hardening as compose.edge.yaml: uid, read-only root, tmpfs /tmp, cap_drop ALL and NO cap_add, no-new-privileges,
+	// limits, named volumes for /data and /config (a new volume inherits the owner from the image).
 	const run = docker([
-		'run', '-d', '--rm', '--name', name,
+		'run', '-d', '--rm', '--name', name, '--user', `${EDGE_UID}:${EDGE_UID}`,
 		'-p', `127.0.0.1:${HTTPS_PORT}:3000`,
 		'--add-host', 'host.docker.internal:host-gateway',
-		'-v', `${file}:/etc/caddy/Caddyfile:ro`, '-v', `${started.volume}:/data`, '--tmpfs', '/config:rw,nosuid,size=16m',
+		'-v', `${file}:/etc/caddy/Caddyfile:ro`, '-v', `${data}:/data`, '-v', `${config}:/config`,
 		'-e', 'OASUS_EDGE_ALLOW_CIDR=0.0.0.0/0 ::/0',
-		'--read-only', '--tmpfs', '/tmp:rw,nosuid,size=16m', '--cap-drop', 'ALL', '--cap-add', 'NET_BIND_SERVICE',
-		'--security-opt', 'no-new-privileges:true', image,
+		'--read-only', '--tmpfs', '/tmp:rw,nosuid,size=16m', '--cap-drop', 'ALL',
+		'--security-opt', 'no-new-privileges:true',
+		'--memory', '192m', '--memory-swap', '192m', '--cpus', '0.5', '--pids-limit', '64', image,
 	]);
 	if (run.status !== 0) throw new Error(`docker run failed: ${run.stderr}`);
 	started.container = name;
-	console.log(`edge: ${image.slice(0, 19)}... as ${name}`);
+	console.log(`edge: ${image} as ${name}`);
 	return name;
+}
+
+function hardeningChecks(container) {
+	const inspect = JSON.parse(docker(['inspect', container]).stdout)[0];
+	const problems = hardeningProblems(inspect);
+	check('container hardening equals compose.edge.yaml (non-root, read-only, cap_drop ALL, no cap_add, no-new-privileges)', problems.length === 0, problems.join('; '));
+	const uid = docker(['exec', container, 'id', '-u']).stdout.trim();
+	check(`caddy process runs as uid ${EDGE_UID}, not root`, uid === String(EDGE_UID), `uid=${uid}`);
+	const ports = listeningPorts(docker(['exec', container, 'netstat', '-tln']).stdout);
+	check('no listener on 80 or 443; only 3000 plus the loopback admin port 2019', ports.every((p) => p !== 80 && p !== 443) && ports.includes(3000) && ports.every((p) => [2019, 3000].includes(p)), `ports=${ports.join(',')}`);
+	const write = docker(['exec', container, 'sh', '-c', 'touch /etc/probe 2>&1; echo rc=$?']);
+	check('root filesystem is read-only in practice', /rc=[1-9]/.test(write.stdout), write.stdout.trim().slice(0, 80));
 }
 
 const cookieAttrs = (header) => (Array.isArray(header) ? header.join('; ') : String(header ?? ''));
@@ -197,10 +246,12 @@ async function main() {
 	const webRequire = createRequire(join(WEB, 'package.json'));
 	const { chromium } = await import(pathToFileURL(webRequire.resolve('@playwright/test')).href).then((m) => m.default ?? m);
 	const password = `pw-${randomSecret(12)}`;
+	const image = ensureImage(readFileSync(join(DEPLOY, 'Dockerfile.edge'), 'utf8'));
+	imageChecks(image);
 	await ensureBuild();
 	await ensureMock();
 	const webPort = await startWeb(password);
-	const container = startEdge(webPort);
+	const container = startEdge(webPort, image.tag);
 	try {
 		await waitFor(async () => (await raw({ port: HTTPS_PORT, path: '/api/health' }).catch(() => ({ status: 0 }))).status === 200, 'edge to serve /api/health', 30_000);
 	} catch (error) {
@@ -208,6 +259,7 @@ async function main() {
 		throw new Error(`${error.message}\n${logs.stdout}${logs.stderr}`.slice(0, 3000));
 	}
 	console.log('edge: serving /api/health over https (local CA)');
+	hardeningChecks(container);
 	await browserChecks(password, chromium);
 	await rawChecks();
 	await limiterChecks(webPort);
