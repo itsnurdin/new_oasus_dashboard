@@ -32,16 +32,29 @@ const DEPLOYED: Behaviour = {
 	devtools: false,
 };
 
+/**
+ * `loopback` is only for the P4 parallel run reached over an SSH tunnel on http://127.0.0.1. It equals
+ * DEPLOYED, minus the three settings a plain-http origin breaks: Secure cookies (the browser drops
+ * them), HSTS and `upgrade-insecure-requests` (both force https). The password gate stays required.
+ * At cutover behind TLS the environment must be `production`.
+ */
+const LOOPBACK: Behaviour = {
+	...DEPLOYED,
+	secureCookies: false,
+	hsts: false,
+};
+
 const BEHAVIOUR_BY_ENVIRONMENT: Record<string, Behaviour> = {
 	development: LOCAL,
 	staging: DEPLOYED,
 	production: DEPLOYED,
+	loopback: LOOPBACK,
 };
 
 export function deriveBehaviour(environment: string | undefined): Behaviour {
 	if (environment === undefined || !Object.hasOwn(BEHAVIOUR_BY_ENVIRONMENT, environment)) {
 		throw new Error(
-			`FRONTEND_ENVIRONMENT must be development, staging or production, got ${String(environment)}`,
+			`FRONTEND_ENVIRONMENT must be development, staging, production or loopback, got ${String(environment)}`,
 		);
 	}
 	return BEHAVIOUR_BY_ENVIRONMENT[environment];
