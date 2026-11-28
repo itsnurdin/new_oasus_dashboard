@@ -231,7 +231,16 @@ an ordinary public IP and not an Elastic IP, it changes when the instance is sto
 points nowhere: rerun step 1 with the new IP, and the certificate keeps working (the name is unchanged). Allocate an
 Elastic IP in AWS to avoid this.
 
-**3. `.env`.** Pass the hostname to the tool, it sets everything the edge needs (hostname is not a secret):
+**3. `.env`.** Group 3 already wrote a loopback `deploy/.env`, and `mv -n` below keeps an existing file and still exits 0
+(the edge variant would stay in `.env.new`, the next `deploy.sh` would take the tunnel-only branch and nothing would listen
+on 80/443). So first check and remove the old file (exact approval; it only holds values the tool generates, run the tool again):
+
+```bash
+ssh oasusserver 'rm -f ~/oasus-v2/deploy/.env ~/oasus-v2/deploy/.env.new'
+```
+
+Then pass the hostname to the tool, it sets everything the edge needs (hostname is not a secret). Afterwards confirm
+that `.env.new` is gone and `.env` has `COMPOSE_FILE=compose.yaml:compose.edge.yaml` (names only, see the Group 3 check):
 
 ```bash
 deploy/scripts/make-env-local.sh <sub>.duckdns.org | ssh oasusserver "umask 077; cat > /home/admin/oasus-v2/deploy/.env.new && chmod 600 /home/admin/oasus-v2/deploy/.env.new && mv -n /home/admin/oasus-v2/deploy/.env.new /home/admin/oasus-v2/deploy/.env"
@@ -247,10 +256,12 @@ Without a host the body is the loopback tunnel run, as before. Optional by hand 
 1. Deploy with the staging CA (the default): `./scripts/deploy.sh <tag>` (Group 4). `deploy.sh` prints a NOTE that the CA is staging.
 2. Verify the staging certificate (read-only): `openssl s_client -connect <host>:443 -servername <host> </dev/null 2>/dev/null | openssl x509 -noout -issuer`
    must name a Let's Encrypt STAGING issuer. Browsers show a warning for it; that is expected. `curl -k https://<host>/api/health` answers 200.
+   The smoke for this phase is `./scripts/smoke.sh --edge <host> --insecure` (adds `-k`; certificate not verified, so it ends
+   `RESULT PARTIAL (staging certificate not verified)`, exit 2, with every check `PASS`). A plain `--edge <host>` fails on the staging certificate (curl exit 60).
    Logs: `docker logs oasus-v2-edge-1 2>&1 | grep -i -E 'certificate obtained|error'`.
 3. Only after the staging certificate worked, switch (approved edit of `deploy/.env`): `OASUS_EDGE_ACME_CA=https://acme-v02.api.letsencrypt.org/directory`, then
    `OASUS_RELEASE_TAG=$(cat .release-current) docker compose -p oasus-v2 up -d edge`. Caddy stores certificates per CA, so it requests a fresh production certificate; the staging one stays in the volume.
-4. Verify the production issuer is not STAGING and the browser shows a normal lock.
+4. Verify the production issuer is not STAGING and the browser shows a normal lock. Then `./scripts/smoke.sh --edge <host>` (no `--insecure`) must end `RESULT PASS`.
 5. If issuance fails, read the log first. Do not loop restarts: production Let's Encrypt allows a handful of failures per hour per name.
 
 ## Group 4: deploy in a quiet window (build on the VM)
@@ -334,14 +345,14 @@ Known gap, not caused by `loopback`: `POST /api/session` answers 403 when a clie
 
 ## Group 5b: verify the public HTTPS edge (optional)
 
-No write to the VM. Run from the Mac (or `./scripts/smoke.sh --edge <host>` on the VM, exact approval):
+No write to the VM. Run from the Mac (or `./scripts/smoke.sh --edge <host>` on the VM, exact approval; add `--insecure` while the certificate is the staging one):
 
 | Check | Expect |
 |---|---|
 | `curl -sS -i https://<host>/api/health` | 200 `{"status":"ok"}` (staging: add `-k`) |
 | `curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' http://<host>/` | 30x to `https://<host>/` |
 | `curl -sS -o /dev/null -w '%{http_code}\n' https://<host>/api/sst/zones` | 401 (the gate fails closed) |
-| `curl -sS -D - -o /dev/null https://<host>/api/sst/zones` | header `strict-transport-security` present (set by the app in production) |
+| `curl -sS -D - -o /dev/null https://<host>/login` | header `strict-transport-security` present (set by `proxy.ts` in production on page routes; `/api/*` is excluded by its matcher and carries none) |
 | `curl -sk -o /dev/null -w '%{http_code}\n' https://<VM public IP>/` | no reply or 421 (a name other than the host is refused) |
 | `curl -sS -m 5 -o /dev/null -w '%{http_code}\n' http://<VM public IP>:3001/` | fails (3001 is loopback only) |
 | `ssh oasusserver "ss -ltn \| grep -E ':(80\|443\|3001)\b'"` | 80 and 443 on `0.0.0.0` (the edge), 3001 on `127.0.0.1` |
@@ -364,7 +375,7 @@ tried locally (UNVERIFIED until the staging run on the VM).
 
 Once the edge is up, the dashboard is reachable by anyone on the internet who knows the name. The password gate is the only
 app-level protection. Keep it strong: a random password of at least 20 characters (the tool enforces the minimum), the app
-limiter of 10 login attempts per minute per client address, and scrypt N=16384 hashing. The data shown (the Set Story, pipeline
+limiter of 10 login attempts per minute per client address (an IPv6 client is counted by its /64; the table holds at most 10,000 keys), and scrypt N=16384 hashing. The data shown (the Set Story, pipeline
 rows) is trading analytics. There is no per-user account, no second factor and no audit trail beyond the edge log.
 The certificate name appears in public Certificate Transparency logs, so the hostname is discoverable.
 
@@ -386,7 +397,7 @@ Stops only the edge. `web`, `api` and the old dashboard keep running; the named 
 | Stop public access | `OASUS_RELEASE_TAG=$(cat .release-current) docker compose -p oasus-v2 stop edge` (ports 80/443 are freed) |
 | Start again | `OASUS_RELEASE_TAG=$(cat .release-current) docker compose -p oasus-v2 start edge` |
 | Remove the container only | `OASUS_RELEASE_TAG=$(cat .release-current) docker compose -p oasus-v2 rm -f edge` (volume stays) |
-| Return to the tunnel-only run | in `deploy/.env` set `COMPOSE_FILE=compose.yaml` and `FRONTEND_ENVIRONMENT=loopback`, `docker compose -p oasus-v2 up -d --remove-orphans web` |
+| Return to the tunnel-only run | in `deploy/.env` set `COMPOSE_FILE=compose.yaml` and `FRONTEND_ENVIRONMENT=loopback`, then `OASUS_RELEASE_TAG=$(cat .release-current) docker compose -p oasus-v2 up -d --remove-orphans web` (without the tag prefix compose refuses: `OASUS_RELEASE_TAG is missing a value`) |
 
 Never `docker volume rm oasus-v2-caddy-data` and never `down -v`: a lost volume means a new ACME account and new
 certificates, which can hit the Let's Encrypt rate limits (5 duplicate certificates per week per name).

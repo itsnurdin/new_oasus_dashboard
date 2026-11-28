@@ -16,7 +16,7 @@ The old dashboard (`dashboard2`, `:3000`) is never stopped. The new web binds `1
 | `env.example` | Variable NAMES for `deploy/.env` (the real file lives only on the VM, created from the Mac by `scripts/make-env-local.sh`) |
 | `scripts/deploy.sh` | Approved-run: checkout a git tag, compose build + up, wait healthy; with the edge overlay also checks host, `production`, bind and free ports 80/443 |
 | `scripts/edge-lib.sh` | Sourced helpers: hostname validator and edge patterns |
-| `scripts/smoke.sh` | Read-only smoke test (GETs + compose health), prints `RESULT PASS/FAIL`; `--edge <host>` checks the public HTTPS edge |
+| `scripts/smoke.sh` | Read-only smoke test (GETs + compose health), prints `RESULT PASS/FAIL`; `--edge <host> [--insecure]` checks the public HTTPS edge (`--insecure` for the staging certificate, ends PARTIAL) |
 | `scripts/rollback.sh` | Approved-run: redeploy the previous tag, or `--stop` the project |
 | `ROLLBACK.md` | Rollback matrix per phase |
 

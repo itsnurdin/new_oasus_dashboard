@@ -9,7 +9,7 @@ dashboard is never stopped by a rollback of `oasus-v2`. `<checkout>` = `/home/ad
 | Parallel run (P4/P5): v2 misbehaves | any | `./scripts/rollback.sh --stop` - old stack keeps serving :3000 untouched | seconds |
 | Backend flip (P5): Go API wrong | parity mismatch, 5xx | in `deploy/.env` set `FRONTEND_OASUS_API_URL=http://dashboard2-backend:8000/api/v1` and `COMPOSE_FILE=compose.yaml`, then `docker compose -p oasus-v2 up -d web` | seconds |
 | Cutover (P6): v2 on :3000 wrong | any | `OASUS_WEB_PORT=3001` in `deploy/.env`, `docker compose -p oasus-v2 up -d web`, then `docker compose -p dashboard2 start frontend backend` | ~1 min |
-| Public HTTPS edge misbehaves or must close | cert error, abuse, user decision | `OASUS_RELEASE_TAG=$(cat .release-current) docker compose -p oasus-v2 stop edge` stops only the edge (80/443 freed, `oasus-v2-caddy-data` kept, `web` and the old stack keep running). Back to tunnel-only: `COMPOSE_FILE=compose.yaml` + `FRONTEND_ENVIRONMENT=loopback` in `deploy/.env`, `docker compose -p oasus-v2 up -d --remove-orphans web` | seconds |
+| Public HTTPS edge misbehaves or must close | cert error, abuse, user decision | `OASUS_RELEASE_TAG=$(cat .release-current) docker compose -p oasus-v2 stop edge` stops only the edge (80/443 freed, `oasus-v2-caddy-data` kept, `web` and the old stack keep running). Back to tunnel-only: `COMPOSE_FILE=compose.yaml` + `FRONTEND_ENVIRONMENT=loopback` in `deploy/.env`, `OASUS_RELEASE_TAG=$(cat .release-current) docker compose -p oasus-v2 up -d --remove-orphans web` | seconds |
 | Session incident (cookie or secret leaked) | any | rotate `FRONTEND_SESSION_SECRET` in `deploy/.env`, `docker compose -p oasus-v2 up -d web` (approval, R16). All sessions end | seconds |
 
 ## Rollback of the setup, per group
