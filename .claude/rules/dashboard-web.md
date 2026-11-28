@@ -14,7 +14,7 @@ Applies to every file under `web/`. Architecture: [ARCHITECTURE.md](../../ARCHIT
    `src/types/<domain>/` by `mappers.ts`. v1 `success:false` becomes a thrown `ProblemError`.
 4. `src/config/env.ts` is the only env reader. `src/config/behaviour.ts` holds flags. Never branch on `NODE_ENV`.
 5. Path literals live only in `src/routes/`. TTLs live in `src/config/cache.ts`.
-6. Query defaults live in `src/lib/query/defaults.ts`. Live pages (`/crypto-test`, `/single-story`) refetch every 30 s;
+6. Query defaults live in `src/lib/query/defaults.ts`. Live pages (`/crypto-test`) refetch every 30 s;
    no other page polls.
 
 ## Domain
