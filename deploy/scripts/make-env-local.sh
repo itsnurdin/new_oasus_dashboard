@@ -9,7 +9,9 @@
 # - Optional argument <edge-host> (or OASUS_EDGE_HOST in the environment; on a terminal it is asked after the tty check,
 #   empty answer = no edge): a DuckDNS hostname such as name.duckdns.org. With it the body enables compose.edge.yaml, sets
 #   FRONTEND_ENVIRONMENT=production and adds OASUS_EDGE_HOST / OASUS_EDGE_ACME_CA (Let's Encrypt STAGING) / OASUS_EDGE_ACME_EMAIL.
-#   Without it the body is the loopback tunnel run, unchanged. The hostname is not a secret; no DNS token is ever used.
+#   Without it the body is the loopback tunnel run, unchanged. The hostname is not a secret. The DuckDNS token (DNS-01, the
+#   edge listens on 3000 only) is NEVER part of this body: it goes to deploy/secrets/duckdns_token with put-duckdns-token.sh.
+#   OASUS_EDGE_UID (owner of that file, default 10001) and OASUS_EDGE_BIND are left out; the operator sets them if needed.
 # - Asks for the gate password twice (read -rs from /dev/tty), minimum 20 characters.
 # - Hashes it with web/scripts/hash-password.mjs, which reads the password from stdin (never argv).
 # - Draws FRONTEND_SESSION_SECRET with `openssl rand -base64 48` (url-safe, 64 characters).
@@ -99,3 +101,6 @@ if [ -n "$edge_host" ]; then
 		'OASUS_EDGE_ACME_EMAIL='
 fi
 echo "make-env-local: env body written to stdout (hash and session secret not shown here)" >&2
+if [ -n "$edge_host" ]; then
+	echo "make-env-local: the edge (https://$edge_host:3000) also needs the DuckDNS token in deploy/secrets/duckdns_token on the VM: run deploy/scripts/put-duckdns-token.sh | ssh ... (docs/deployment/deploy-vm.md)" >&2
+fi
