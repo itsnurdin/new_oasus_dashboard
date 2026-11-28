@@ -17,7 +17,7 @@ import { PairChip } from '../../set-story/_components/pair-chip';
 import type { TspItem, TspRow } from '../_lib/tsp-view';
 
 /**
- * The Single Story table: ONE virtualized table (page is the scroller) for both modes. A separator, a
+ * The TSP Log table: ONE virtualized table (page is the scroller) for both modes. A separator, a
  * group header and a transaction row are all items of the same list, so every row and every MC
  * group is reachable. Time shows HH:MM; chart, trading day and full ET date + time live in the
  * row's title, aria-label and data-ref. Cells render verbatim.

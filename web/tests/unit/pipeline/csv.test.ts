@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { csvCell, csvFileName, toCsv } from '@/app/(dashboard)/single-story/_lib/csv';
+import { csvCell, csvFileName, toCsv } from '@/app/(dashboard)/tsp-log/_lib/csv';
 
 describe('pipeline CSV export', () => {
 	it('quotes separators and quotes, keeps domain +/- tokens verbatim', () => {

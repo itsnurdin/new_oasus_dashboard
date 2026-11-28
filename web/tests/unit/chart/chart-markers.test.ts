@@ -4,7 +4,7 @@ import {
 	pipeMarkersOf,
 	sstMarkersOf,
 } from '@/app/(dashboard)/chart/_lib/chart-markers';
-import { buildTspData } from '@/app/(dashboard)/single-story/_lib/tsp-view';
+import { buildTspData } from '@/app/(dashboard)/tsp-log/_lib/tsp-view';
 import { CHART_IDS, type ChartId } from '@/config/charts';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
 import type { PipelineRow } from '@/types/pipeline';

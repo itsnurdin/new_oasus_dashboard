@@ -1,16 +1,16 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ChartSwitcher } from '@/app/(dashboard)/tsp-log/_components/chart-switcher';
-import { LogicCard } from '@/app/(dashboard)/tsp-log/_components/logic-card';
-import { McSection } from '@/app/(dashboard)/tsp-log/_components/mc-section';
-import { SingleKpis } from '@/app/(dashboard)/tsp-log/_components/single-kpis';
+import { ChartSwitcher } from '@/app/(dashboard)/single-story/_components/chart-switcher';
+import { LogicCard } from '@/app/(dashboard)/single-story/_components/logic-card';
+import { McSection } from '@/app/(dashboard)/single-story/_components/mc-section';
+import { SingleKpis } from '@/app/(dashboard)/single-story/_components/single-kpis';
 import {
 	buildPipelineView,
 	groupByMc,
 	type PipelineInput,
 	verdictOf,
-} from '@/app/(dashboard)/tsp-log/_lib/pipeline-view';
+} from '@/app/(dashboard)/single-story/_lib/pipeline-view';
 import { PIPELINE_LABELS } from '@/lib/pipeline-columns';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
 import type { PipelineRow } from '@/types/pipeline';
@@ -53,7 +53,9 @@ describe('ChartSwitcher', () => {
 		expect(screen.queryByRole('tablist')).toBeNull();
 		const active = screen.getByRole('link', { name: 'fxeth' });
 		expect(active.getAttribute('aria-current')).toBe('page');
-		expect(active.getAttribute('href')).toBe('/tsp-log/fxeth?start=2026-09-08&end=2026-09-08');
+		expect(active.getAttribute('href')).toBe(
+			'/single-story/fxeth?start=2026-09-08&end=2026-09-08',
+		);
 	});
 });
 

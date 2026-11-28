@@ -17,7 +17,7 @@ interface TelemetryDeskProps {
 	summaries: readonly PairSummary[];
 	activity: readonly ActivityRow[];
 	loading: boolean;
-	/** On the Chart page: the selected chart; a card then selects it instead of linking to TSP Log. */
+	/** On the Chart page: the selected chart; a card then selects it instead of linking to Single Story. */
 	selection?: { chart: ChartId; onSelect: (id: ChartId) => void };
 }
 

@@ -34,18 +34,18 @@ import {
 	sortTspRows,
 	tspKpis,
 } from './_lib/tsp-view';
-import { singleStorySearchParams, singleStoryUrlOptions } from './search-params';
+import { pipelineSearchParams, pipelineUrlOptions } from './search-params';
 
 const ROW_HEIGHT = { comfortable: 36, compact: 28 } as const;
 const fmt = (value: number) => value.toLocaleString('en-US');
 
 /**
- * Single Story: the transaction rows (entry, exit, action) of the six charts over the shared
+ * TSP Log: the transaction rows (entry, exit, action) of the six charts over the shared
  * trading-day range. Flat Chronological or Grouped by Magnetic Cycle; every row and every MC group
  * is in one virtualized table that the page scrolls. Clock values are ET, as stored (D19).
  */
-export function SingleStoryClient() {
-	const [url, setUrl] = useQueryStates(singleStorySearchParams, singleStoryUrlOptions);
+export function PipelineClient() {
+	const [url, setUrl] = useQueryStates(pipelineSearchParams, pipelineUrlOptions);
 	const { range, isError: datesError, isPending: datesPending } = useActiveRange();
 	const zones = useSstZones();
 	// The lookup can sit in the client cache while the server HTML was built without it (see use-active-range).
@@ -147,7 +147,7 @@ export function SingleStoryClient() {
 	return (
 		<PageShell>
 			<PageHead
-				title="Single Story"
+				title="TSP Log"
 				info={
 					range
 						? `${rangeLabel(range)} · trading day starts 17:00 ET · times are ET`

@@ -24,14 +24,14 @@ import { useViewSettings } from '@/stores/view-settings';
 import type { PipelineRow } from '@/types/pipeline';
 import { computeKpis } from '../../set-story/_lib/stats';
 import type { ViewLayout } from '../../set-story/_lib/view-model';
-import { PipelineNotices } from '../../single-story/_components/pipeline-notices';
+import { PipelineNotices } from '../../tsp-log/_components/pipeline-notices';
 import { ChartSwitcher } from '../_components/chart-switcher';
 import { LogicCard } from '../_components/logic-card';
 import { McSection } from '../_components/mc-section';
 import { SingleKpis } from '../_components/single-kpis';
 import { StoryDay } from '../_components/story-day';
 import { buildPipelineView, groupByMc, type PipelineInput, verdictOf } from '../_lib/pipeline-view';
-import { tspLogSearchParams, tspLogUrlOptions } from '../search-params';
+import { singleStorySearchParams, singleStoryUrlOptions } from '../search-params';
 
 /** First guess of one day block in px; the real height is measured when the block mounts. */
 const STORY_DAY_ESTIMATE = 700;
@@ -53,13 +53,13 @@ function inputOf(row: PipelineRow): PipelineInput {
 }
 
 /**
- * TSP Log of one chart over the shared trading-day range: KPI strip, the trading-day verdict,
+ * Single Story of one chart over the shared trading-day range: KPI strip, the trading-day verdict,
  * the Set Story records (same row component as /set-story) and the pipeline by Magnetic Cycle (MC).
  * Clock values are ET as stored (D19). Nothing is capped: the page scrolls.
  */
-export function TspLogChartClient({ chartId }: { chartId: ChartId }) {
+export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 	const chart = chartById(chartId);
-	const [url, setUrl] = useQueryStates(tspLogSearchParams, tspLogUrlOptions);
+	const [url, setUrl] = useQueryStates(singleStorySearchParams, singleStoryUrlOptions);
 	const search = useSearchParams().toString();
 	const { range, isError: datesError, isPending: datesPending } = useActiveRange();
 	const zones = useSstZones();
@@ -119,7 +119,7 @@ export function TspLogChartClient({ chartId }: { chartId: ChartId }) {
 	return (
 		<PageShell>
 			<PageHead
-				title={`TSP Log · ${chart.label}`}
+				title={`Single Story · ${chart.label}`}
 				info={
 					range
 						? `${chart.venue} ${chart.asset} · ${rangeLabel(range)} · trading day starts 17:00 ET · times are ET`

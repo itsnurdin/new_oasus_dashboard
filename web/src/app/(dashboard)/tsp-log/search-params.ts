@@ -1,16 +1,21 @@
 import { createLoader, parseAsStringLiteral } from 'nuqs/server';
+import { parseAsSearch } from '@/lib/nuqs/parsers';
 import { rangeSearchParams } from '@/lib/nuqs/range-params';
 
 /**
- * URL state of /tsp-log/[chart]: the shared trading-day range `?start&end` of the page head
- * plus `layout` (table | cards; absent = the default of the Setting page). Parsers come from
- * `nuqs/server` so the server loader and the client hook share one map.
+ * URL state of /tsp-log: `?start=2026-09-07&end=2026-09-08&mode=flat&kind=all&order=asc&q=`. The
+ * trading-day range is the shared page-head range; the upstream is asked for the calendar dates
+ * it touches (start - 1 day .. end). Default range = the latest trading day (resolved on the
+ * client). Hidden charts live in the shared pair filter, not in the URL.
  */
-export const tspLogSearchParams = {
+export const pipelineSearchParams = {
 	...rangeSearchParams,
-	layout: parseAsStringLiteral(['table', 'cards'] as const),
+	mode: parseAsStringLiteral(['flat', 'mc'] as const).withDefault('flat'),
+	kind: parseAsStringLiteral(['all', 'entry', 'exit', 'action'] as const).withDefault('all'),
+	order: parseAsStringLiteral(['asc', 'desc'] as const).withDefault('asc'),
+	q: parseAsSearch,
 };
 
-export const tspLogUrlOptions = { history: 'replace', shallow: true } as const;
+export const pipelineUrlOptions = { history: 'replace', shallow: true } as const;
 
-export const loadTspLogSearchParams = createLoader(tspLogSearchParams);
+export const loadPipelineSearchParams = createLoader(pipelineSearchParams);
