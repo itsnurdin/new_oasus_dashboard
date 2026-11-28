@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2034  # variables are consumed by the scripts that source this file
 # Shared validators for the public HTTPS edge (compose.edge.yaml). Sourced by deploy.sh, make-env-local.sh and smoke.sh;
 # not run on its own. These values end up inside the Caddyfile, so only a strict character set is accepted.
 
