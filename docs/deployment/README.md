@@ -50,7 +50,7 @@ every command and the per-group rollback: [deploy-vm.md](deploy-vm.md).
 - [ ] Group 5: tunnel `ssh -N -L 127.0.0.1:13001:127.0.0.1:3001 oasusserver`; health 200, no-session API 401, `:3001` not
   reachable from outside; `./scripts/smoke.sh` gives `RESULT PASS`; login shows 6 charts and 58 records on 2026-09-08.
 - [ ] One week of day-by-day validation on :3001 shows no issue. Rollback: `./scripts/rollback.sh --stop`.
-- Never `docker compose -p dashboard2 down` while `oasus-v2` uses `dashboard2-network`. `OASUS_WEB_BIND=0.0.0.0` is forbidden.
+- Never `docker compose -p dashboard2 down` while `oasus-v2` uses `dashboard2-network`. `OASUS_WEB_BIND=0.0.0.0` is forbidden. P4 uses `FRONTEND_ENVIRONMENT=loopback` (http tunnel only); `production` behind TLS at cutover.
 - P4 trade-off: `web` joins `dashboard2-network`, so it can also reach `dashboard2-redis`. P5 removes the join.
 - The old dashboard is never stopped during P4 or P5.
 - UX note: the first open of Full Month can take 15-20 s (cold `pipeline/all` 16.6 s; BFF timeout 30 s). Optionally set

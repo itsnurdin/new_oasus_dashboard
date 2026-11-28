@@ -110,6 +110,7 @@ export function makeSandbox() {
 
 export function validEnv(extra = []) {
 	return [
+		'FRONTEND_ENVIRONMENT=loopback',
 		'OASUS_WEB_BIND=127.0.0.1',
 		`FRONTEND_OASUS_ACCESS_HASH='${HASH}'`,
 		`FRONTEND_SESSION_SECRET=${SECRET}`,

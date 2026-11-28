@@ -78,13 +78,53 @@ describe('deploy.sh pre-checks', () => {
 		assert.equal(r.code, 1);
 		assert.match(r.out, /FRONTEND_AUTH_DISABLED/);
 	});
-	it('warns, but continues, when OASUS_WEB_BIND is not 127.0.0.1', async () => {
-		sb.env(validEnv().map((l) => (l.startsWith('OASUS_WEB_BIND') ? 'OASUS_WEB_BIND=0.0.0.0' : l)));
+	it('warns, but continues, when OASUS_WEB_BIND is not 127.0.0.1 (production only; loopback fails)', async () => {
+		sb.env(
+			validEnv().map((l) =>
+				l.startsWith('OASUS_WEB_BIND')
+					? 'OASUS_WEB_BIND=0.0.0.0'
+					: l.startsWith('FRONTEND_ENVIRONMENT')
+						? 'FRONTEND_ENVIRONMENT=production'
+						: l,
+			),
+		);
 		const r = await deploy('v0.1.0');
 		assert.equal(r.code, 0, r.out);
 		assert.match(r.out, /WARNING.*OASUS_WEB_BIND/);
 	});
 	it('does not warn on the default bind', async () => {
+		assert.doesNotMatch((await deploy('v0.1.0')).out, /WARNING/);
+	});
+	const setEnvVar = (name, value) =>
+		sb.env([...validEnv().filter((l) => !l.startsWith(`${name}=`)), ...(value === null ? [] : [`${name}=${value}`])]);
+	it('rejects FRONTEND_ENVIRONMENT=loopback with a non-loopback OASUS_WEB_BIND', async () => {
+		for (const bind of ['0.0.0.0', '10.0.0.5', 'localhost']) {
+			setEnvVar('OASUS_WEB_BIND', bind);
+			const r = await deploy('v0.1.0');
+			assert.equal(r.code, 1, `${bind}: ${r.out}`);
+			assert.match(r.out, /loopback.*OASUS_WEB_BIND|OASUS_WEB_BIND.*loopback/);
+			assert.equal(dockerCalls().length, 0);
+		}
+	});
+	it('accepts loopback with the default (unset) bind', async () => {
+		setEnvVar('OASUS_WEB_BIND', null);
+		assert.equal((await deploy('v0.1.0')).code, 0);
+	});
+	it('rejects a missing or unknown FRONTEND_ENVIRONMENT', async () => {
+		for (const value of [null, 'development', 'staging', 'Loopback']) {
+			setEnvVar('FRONTEND_ENVIRONMENT', value);
+			const r = await deploy('v0.1.0');
+			assert.equal(r.code, 1, `${value}: ${r.out}`);
+			assert.match(r.out, /FRONTEND_ENVIRONMENT/);
+		}
+	});
+	it('warns, but continues, for production on a loopback bind (needs TLS in front)', async () => {
+		setEnvVar('FRONTEND_ENVIRONMENT', 'production');
+		const r = await deploy('v0.1.0');
+		assert.equal(r.code, 0, r.out);
+		assert.match(r.out, /WARNING.*production.*TLS/);
+	});
+	it('does not warn about the environment for loopback on 127.0.0.1', async () => {
 		assert.doesNotMatch((await deploy('v0.1.0')).out, /WARNING/);
 	});
 	it('rejects a dirty checkout before any docker call', async () => {

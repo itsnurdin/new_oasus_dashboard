@@ -26,6 +26,7 @@ are kept.
 
 - Never `docker compose -p dashboard2 down` while `oasus-v2` uses `dashboard2-network`.
 - `OASUS_WEB_BIND=0.0.0.0` is forbidden (the limiter trusts `X-Forwarded-For`).
+- `FRONTEND_ENVIRONMENT=loopback` is ONLY for the P4 parallel run over the SSH tunnel on plain `http://127.0.0.1` (no Secure cookie, no HSTS; the password gate stays required). Behind TLS at cutover it MUST be `production`. `deploy.sh` fails on loopback with a bind other than `127.0.0.1`.
 - Never `docker compose config` without `--quiet` (it prints the hash and the secret).
 - P4 trade-off: `web` joins `dashboard2-network`, so it can also reach `dashboard2-redis` there.
 - Session incident: rotate `FRONTEND_SESSION_SECRET`, then `docker compose -p oasus-v2 up -d web` (approval, R16).
