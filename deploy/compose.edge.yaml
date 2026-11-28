@@ -1,9 +1,18 @@
 # TLS edge overlay for compose project `oasus-v2`. USER-RUN ONLY on the VM (R16).
 # Use with COMPOSE_FILE=compose.yaml:compose.edge.yaml in deploy/.env (add :compose.api.yaml in the middle for P5).
-# The edge makes the NEW dashboard reachable over HTTPS on a DuckDNS hostname (OASUS_EDGE_HOST). It reaches only
-# `web:3000` on the internal network `oasus-v2-internal`; it never joins the old stack network, so dashboard2 and its
-# redis are out of its reach. The old dashboard (:3000, plain HTTP) stays untouched. No secret and no DNS plugin: the
-# certificate comes from Let's Encrypt over TLS-ALPN-01 / HTTP-01, so ports 80 and 443 must be reachable from the internet.
+# The edge makes the NEW dashboard reachable over HTTPS on https://<OASUS_EDGE_HOST>:3000. Ports 80 and 443 are NOT
+# available (the AWS security group opens only 3000), so the Let's Encrypt certificate is issued with the DNS-01 challenge
+# through the DuckDNS API (Caddy built with the caddy-dns/duckdns plugin, deploy/Dockerfile.edge). No HTTP-01, no TLS-ALPN-01.
+# It reaches only `web:3000` on the internal network `oasus-v2-internal`; it never joins the old stack network, so
+# dashboard2 and its redis are out of its reach.
+#
+# PORT 3000 ORDER: the old dashboard (nginx container dashboard2-frontend) must first be moved to 127.0.0.1:3000 (a separate,
+# approved step; the operator then reaches it through the SSH tunnel). Until the edge is up, port 3000 serves nothing.
+# deploy.sh refuses to start while another process holds host port 3000.
+#
+# The DuckDNS token is a runtime secret. It lives only in deploy/secrets/duckdns_token on the VM (mode 600, git-ignored,
+# written by deploy/scripts/put-duckdns-token.sh) and reaches Caddy as the compose file secret /run/secrets/duckdns_token.
+# Never an environment variable, never in `environment:`, in the image or in a build arg (R4).
 #
 # Certificates and the ACME account live in the named volume oasus-v2-caddy-data. KEEP IT: losing it forces new issuances
 # and can hit the Let's Encrypt rate limits. No script removes it (never `down -v`, R7).
@@ -11,17 +20,22 @@ name: oasus-v2
 
 services:
   edge:
-    # caddy:2-alpine, Caddy v2.11.9, digest read on 2026-11-28 with `docker pull caddy:2-alpine` + `docker image inspect`.
-    # Bump the digest on purpose, never follow the tag.
-    image: caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    build:
+      context: .
+      dockerfile: Dockerfile.edge
+      args:
+        # Must equal the owner uid of deploy/secrets/duckdns_token (deploy.sh checks it). Never 0.
+        EDGE_UID: ${OASUS_EDGE_UID:-10001}
+    image: oasus-edge:${OASUS_RELEASE_TAG:?set OASUS_RELEASE_TAG (deploy.sh sets it from the git tag)}
+    # Non-root, no capability: port 3000 is above 1024, so NET_BIND_SERVICE is not needed.
+    user: "${OASUS_EDGE_UID:-10001}:${OASUS_EDGE_UID:-10001}"
     restart: unless-stopped
     depends_on:
       web:
         condition: service_healthy
     ports:
-      # The only public ports of oasus-v2. 0.0.0.0 on purpose; web itself stays on 127.0.0.1.
-      - "0.0.0.0:80:80"
-      - "0.0.0.0:443:443"
+      # The only public port of oasus-v2. 0.0.0.0 on purpose; web itself stays on 127.0.0.1:3001.
+      - "0.0.0.0:3000:3000"
     environment:
       OASUS_EDGE_HOST: ${OASUS_EDGE_HOST:?set OASUS_EDGE_HOST (DuckDNS hostname such as name.duckdns.org, no scheme, no port, not an IP)}
       # Staging first: its certificate is not trusted by browsers but it cannot burn the production rate limit.
@@ -30,6 +44,8 @@ services:
       OASUS_EDGE_ACME_EMAIL: ${OASUS_EDGE_ACME_EMAIL:-}
       # Space-separated CIDRs allowed to connect. Default = open to everyone.
       OASUS_EDGE_ALLOW_CIDR: ${OASUS_EDGE_ALLOW_CIDR:-0.0.0.0/0 ::/0}
+    secrets:
+      - duckdns_token
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - oasus-v2-caddy-data:/data
@@ -40,9 +56,11 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 20s
-    mem_limit: 128m
-    memswap_limit: 128m
+      # The first start waits for the DuckDNS TXT record (propagation_delay) before the certificate exists.
+      start_period: 30s
+    # 192m (was 128m): the DNS-01 flow and TLS need a little more room.
+    mem_limit: 192m
+    memswap_limit: 192m
     cpus: 0.5
     pids_limit: 64
     read_only: true
@@ -52,8 +70,6 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    cap_add:
-      - NET_BIND_SERVICE
     networks:
       - internal
     logging:
@@ -61,6 +77,10 @@ services:
       options:
         max-size: "10m"
         max-file: "5"
+
+secrets:
+  duckdns_token:
+    file: ./secrets/duckdns_token
 
 volumes:
   oasus-v2-caddy-data:

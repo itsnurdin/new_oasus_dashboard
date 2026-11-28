@@ -1,0 +1,35 @@
+# Edge image for compose.edge.yaml: Caddy with the DuckDNS DNS-01 plugin. Built by `docker compose build` (deploy.sh).
+# Ports 80 and 443 are unreachable, so the Let's Encrypt certificate cannot use HTTP-01 or TLS-ALPN-01. Caddy proves
+# the domain through a TXT record written with the DuckDNS API (DNS-01). The DuckDNS token is a runtime secret: it is NOT
+# in this image, in a build arg or in an env var. It is read from the compose secret file /run/secrets/duckdns_token.
+#
+# Both base images are pinned by digest (index digest, read on 2026-11-28 with `docker pull` + `docker image inspect`):
+#   caddy:2-builder-alpine  sha256:86e132d1...  xcaddy v0.4.7, Go 1.27.4
+#   caddy:2-alpine          sha256:003a9780...  Caddy v2.11.9
+# Bump a digest on purpose, never follow the tag.
+#
+# Caddy is pinned to v2.11.9 (same as the runtime image) through the xcaddy version argument. The plugin
+# github.com/caddy-dns/duckdns v0.5.0 (latest tag, 2025-04-19, commit 4ec390a) requires Caddy v2.10.0 and libdns beta.1;
+# Go's minimal version selection raises both to what Caddy v2.11.9 needs.
+FROM caddy:2-builder-alpine@sha256:86e132d1d6db8850352b2dbc15f82a4cb25363ac305ee41e11405873e5931f37 AS builder
+# xcaddy sets the file capability cap_net_bind_service on the binary, and COPY keeps it. With `cap_drop: ALL` plus
+# no-new-privileges the kernel then refuses to exec the file ("operation not permitted"), so the capability is removed.
+RUN xcaddy build v2.11.9 \
+	--with github.com/caddy-dns/duckdns@v0.5.0 \
+	--output /out/caddy \
+	&& setcap -r /out/caddy
+
+FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+# The copied binary carries no file capability. Port 3000 is above 1024, so the container runs as a plain user with
+# `cap_drop: ALL` and no capability at all.
+COPY --from=builder /out/caddy /usr/bin/caddy
+# Non-root user. The uid must equal the owner of deploy/secrets/duckdns_token (mode 600, read without any capability):
+# compose passes OASUS_EDGE_UID, deploy.sh checks the match. /data (certificates, ACME account) and /config must belong to
+# the same uid; a new named volume inherits this owner. An old root-owned volume needs one approved chown (deploy-vm.md).
+ARG EDGE_UID=10001
+RUN addgroup -S -g "$EDGE_UID" edge \
+	&& adduser -S -D -H -u "$EDGE_UID" -G edge edge \
+	&& mkdir -p /data/caddy /config/caddy \
+	&& chown -R edge:edge /data /config
+USER edge:edge
+EXPOSE 3000

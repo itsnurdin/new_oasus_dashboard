@@ -1,10 +1,17 @@
-# Edge for oasus-v2 (compose.edge.yaml). Everything variable comes from the environment of the edge container:
+# Edge for oasus-v2 (compose.edge.yaml): https://<OASUS_EDGE_HOST>:3000 only. Everything variable comes from the environment
+# of the edge container, except the DuckDNS token, which is read from the compose secret file (never from the environment):
 #   OASUS_EDGE_HOST        the one public hostname (required, validated by deploy.sh)
 #   OASUS_EDGE_ACME_CA     ACME directory URL (default in compose = Let's Encrypt STAGING)
 #   OASUS_EDGE_ACME_EMAIL  optional; empty is fine
 #   OASUS_EDGE_ALLOW_CIDR  space-separated CIDRs allowed to connect (default 0.0.0.0/0 ::/0 = open)
+# Ports 80 and 443 are unreachable, so the certificate uses DNS-01 through DuckDNS (acme_dns). https_port 3000 moves the
+# HTTPS listener to 3000; disable_redirects removes the http -> https redirect listener, so nothing listens on 80.
 # HSTS is NOT set here: the web app sets it in production. The app only serves GET and the login POST.
 {
+	https_port 3000
+	auto_https disable_redirects
+	acme_ca {$OASUS_EDGE_ACME_CA}
+	acme_dns duckdns {file./run/secrets/duckdns_token}
 	servers {
 		timeouts {
 			read_body 20s
@@ -15,9 +22,13 @@
 	}
 }
 
-{$OASUS_EDGE_HOST} {
+{$OASUS_EDGE_HOST}:3000 {
 	tls {$OASUS_EDGE_ACME_EMAIL} {
-		ca {$OASUS_EDGE_ACME_CA}
+		# DuckDNS publishes a new TXT record within seconds; wait, then poll up to 5 minutes. The TXT lookup uses public
+		# resolvers (the VM resolver may cache the old record).
+		propagation_delay 30s
+		propagation_timeout 5m
+		resolvers 1.1.1.1 8.8.8.8
 	}
 
 	@denied not remote_ip {$OASUS_EDGE_ALLOW_CIDR}
@@ -52,13 +63,8 @@
 	}
 }
 
-# Any other Host header (the VM IP, another name) is refused. The http -> https redirect of OASUS_EDGE_HOST is Caddy's own.
-:443 {
-	header -Server
-	respond 421
-}
-
-:80 {
+# Any other Host header or SNI (the VM IP, another name) is refused on the same port.
+:3000 {
 	header -Server
 	respond 421
 }

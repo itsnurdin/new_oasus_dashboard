@@ -1,14 +1,18 @@
 // Pure helpers for scripts/verify-edge-local.mjs: derive the TEST Caddyfile from the real one and prove nothing else moved.
 
-const SITE_ADDRESS = '{$OASUS_EDGE_HOST} {';
-const TLS_BLOCK = /^\ttls \{\$OASUS_EDGE_ACME_EMAIL\} \{\n\t\tca \{\$OASUS_EDGE_ACME_CA\}\n\t\}$/m;
+const SITE_ADDRESS = '{$OASUS_EDGE_HOST}:3000 {';
+// The DNS-01 settings (DuckDNS plugin, token file) cannot run locally; the stock Caddy image has no plugin.
+const ACME_GLOBALS = '\tacme_ca {$OASUS_EDGE_ACME_CA}\n\tacme_dns duckdns {file./run/secrets/duckdns_token}\n';
+const TLS_BLOCK = /^\ttls \{\$OASUS_EDGE_ACME_EMAIL\} \{\n(?:\t\t.*\n)+?\t\}$/m;
 const UPSTREAM = /^\treverse_proxy web:3000 \{$/m;
 
-/** The digest-pinned Caddy image of compose.edge.yaml. A tag is refused. */
-export function pinnedCaddyImage(composeText) {
-	const match = composeText.match(/^\s+image: (caddy@sha256:[0-9a-f]{64})\s*$/m);
-	if (!match) throw new Error('compose.edge.yaml has no digest-pinned caddy image');
-	return match[1];
+/** The digest-pinned runtime Caddy image (last FROM) of Dockerfile.edge. A tag without digest is refused. */
+export function pinnedCaddyImage(dockerfileText) {
+	const froms = [...dockerfileText.matchAll(/^FROM (caddy:[\w.-]+@sha256:[0-9a-f]{64})(?: AS \w+)?\s*$/gm)];
+	if (froms.length === 0 || /^FROM (?!caddy:[\w.-]+@sha256:)\S+/m.test(dockerfileText)) {
+		throw new Error('Dockerfile.edge has no digest-pinned caddy image');
+	}
+	return froms[froms.length - 1][1];
 }
 
 function replaceOnce(text, pattern, replacement, what) {
@@ -19,10 +23,11 @@ function replaceOnce(text, pattern, replacement, what) {
 	return text.replace(regex, () => replacement);
 }
 
-/** Real Caddyfile with only three swaps: site address -> localhost, ACME tls block -> `tls internal`, upstream. */
+/** Real Caddyfile with only four swaps: the two ACME globals out, site address -> localhost:3000, ACME tls block -> `tls internal`, upstream. */
 export function deriveTestCaddyfile(real, { upstream }) {
 	if (!/^[A-Za-z0-9.-]+:\d{1,5}$/.test(upstream)) throw new Error(`upstream must be host:port, got ${upstream}`);
-	let out = replaceOnce(real, `\n${SITE_ADDRESS}\n`, '\nlocalhost {\n', 'site address');
+	let out = replaceOnce(real, ACME_GLOBALS, '', 'acme globals');
+	out = replaceOnce(out, `\n${SITE_ADDRESS}\n`, '\nlocalhost:3000 {\n', 'site address');
 	out = replaceOnce(out, TLS_BLOCK, '\ttls internal', 'tls block');
 	out = replaceOnce(out, UPSTREAM, `\treverse_proxy ${upstream} {`, 'upstream');
 	return out;
@@ -61,8 +66,9 @@ const INVARIANTS = [
 	[/header_up X-Forwarded-For \{remote_host\}/, 'X-Forwarded-For overwrite'],
 	[/header_up X-Forwarded-Proto https/, 'X-Forwarded-Proto https'],
 	[/header_up Host \{host\}/, 'Host passthrough'],
-	[/^:443 \{\n\theader -Server\n\trespond 421\n\}/m, '421 catch-all on :443'],
-	[/^:80 \{\n\theader -Server\n\trespond 421\n\}/m, '421 catch-all on :80'],
+	[/^:3000 \{\n\theader -Server\n\trespond 421\n\}/m, '421 catch-all on :3000'],
+	[/^\thttps_port 3000$/m, 'https_port 3000'],
+	[/^\tauto_https disable_redirects$/m, 'no http redirect listener'],
 	[/request>uri regexp \\\?\.\* ""/, 'query string redaction'],
 	[/request>headers>Cookie delete/, 'Cookie redaction'],
 	[/request>headers>Authorization delete/, 'Authorization redaction'],
