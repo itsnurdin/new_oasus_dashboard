@@ -1,6 +1,6 @@
 # Panduan: akses dashboard lama lewat SSH tunnel, dan ganti password dashboard baru
 
-Terakhir diverifikasi: 2026-11-28. Server: `oasusserver` (AWS, `54.183.150.92`).
+Terakhir diverifikasi: 2026-11-29. Server: `oasusserver` (AWS, `54.183.150.92`).
 
 ## Latar belakang singkat
 
@@ -13,22 +13,32 @@ Hanya port 3000 yang terbuka ke internet (security group tidak bisa diubah). Por
 
 Dashboard lama tetap berjalan, hanya tidak lagi terbuka ke internet.
 
-## A. Membuka dashboard lama lewat tunnel (langkah demi langkah)
+## A. Membuka dashboard lama lewat tunnel (cara baru: pasang sekali, tanpa terminal terbuka)
 
-Semua langkah dijalankan di **Mac Anda**, bukan di VM. Tunnel berjalan di latar belakang, jadi terminal boleh ditutup.
+Semua langkah dijalankan di **Mac Anda**, bukan di VM. Cara yang disarankan memasang tunnel sebagai LaunchAgent macOS. Tunnel menyala sendiri saat Anda login, menyala lagi setelah jaringan putus atau Mac tidur, dan tidak butuh terminal terbuka.
 
-1. Buka tunnel (sekali saja):
+1. Pasang sekali:
    ```bash
    cd new_oasus_dashboard
-   deploy/scripts/old-dashboard-tunnel.sh start
+   deploy/scripts/old-dashboard-tunnel.sh install
    ```
+   (Host SSH lain: tambahkan namanya di akhir perintah.)
 2. Buka browser ke **`http://127.0.0.1:3000`**. Sengaja `http`, bukan `https`: lalu lintas sudah terenkripsi oleh SSH.
-3. Cek atau tutup:
+3. Cek atau lepas:
    ```bash
-   deploy/scripts/old-dashboard-tunnel.sh status
-   deploy/scripts/old-dashboard-tunnel.sh stop
+   deploy/scripts/old-dashboard-tunnel.sh status      # "open (LaunchAgent)" = siap dipakai
+   deploy/scripts/old-dashboard-tunnel.sh uninstall   # hapus; tunnel mati dan tidak menyala lagi
    ```
-   (Host SSH lain: tambahkan namanya di akhir perintah.) Tunnel mati bila Mac tidur lama atau jaringan putus; jalankan `start` lagi.
+
+Syarat: SSH harus bisa masuk tanpa diminta password. Jika kunci Anda memakai passphrase, simpan sekali ke keychain: `ssh-add --apple-use-keychain ~/.ssh/<nama-kunci>`. Jika `status` bilang "installed but not listening yet", lihat `$TMPDIR/oasus-old-dashboard-tunnel.log`.
+
+Cara manual (sementara, hanya untuk sesi login ini, tidak menyala lagi setelah putus): `old-dashboard-tunnel.sh start`, `status`, `stop`. Skrip `install` otomatis menutup tunnel manual yang sedang berjalan.
+
+### Halaman Pipeline Data di dashboard lama
+
+Menu: **Market Views, lalu Pipeline Data**. Diuji 2026-11-29 lewat browser headless dengan tunnel: halaman terbuka tanpa error dan memanggil `/api/v1/pipeline/all`.
+- Rentang tanggal bawaan halaman adalah **2025-05-01 sampai 2025-05-10**, jadi saat pertama dibuka tertulis "No data for this range". Itu bukan error. Ubah tanggal ke **2026-09-01 sampai 2026-09-30**.
+- Hasil yang terlihat: AMarkets ETH 1849, AMarkets BTC 1699, Poly ETH 2262, Poly BTC 1923, FX ETH 1819, FX BTC 1714 (total 11.266 baris).
 
 ### Kenapa port lokal harus 3000
 
@@ -41,7 +51,7 @@ Port 3000 di Mac harus bebas. Jika sedang dipakai aplikasi lain, skrip berhenti 
 
 | Gejala | Penyebab umum | Cek |
 | --- | --- | --- |
-| Browser: connection refused | Tunnel belum jalan atau sudah putus | `old-dashboard-tunnel.sh status`, lalu `start` |
+| Browser: connection refused | Tunnel belum terpasang atau macet | `old-dashboard-tunnel.sh status`; jika "closed" jalankan `install` |
 | "Failed to fetch data" | Port lokal bukan 3000 (CORS) atau port 8000 server tertutup | Pakai port 3000; `curl -s -o /dev/null -w "%{http_code}\n" http://54.183.150.92:8000/health` harus 200 |
 | Halaman kosong atau 502 | Kontainer lama mati | `ssh oasusserver 'docker ps --filter name=dashboard2-frontend'` |
 | `curl` di VM gagal | Bind berubah | `ssh oasusserver 'curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3000/'` harus `200` |
