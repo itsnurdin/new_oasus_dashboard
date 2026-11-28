@@ -13,7 +13,11 @@
 # It never removes volumes, never prunes, never touches the old project dashboard2, never touches any database.
 # .release-current / .release-previous change only after the new tag is healthy (first deploy: no .release-previous).
 #
-# Usage: ./scripts/deploy.sh v0.1.0
+# --build-only: checks, checkout and build only (no port-3000 check, no up, no release files). Run it BEFORE the old dashboard
+# is moved, so the long first build (xcaddy Go compile + next build) does not sit inside the port-3000 outage. The build
+# runs one service at a time (web, then the others), never in parallel, because the host has no swap and runs crypto_live.
+#
+# Usage: ./scripts/deploy.sh [--build-only] v0.1.0
 set -euo pipefail
 
 PROJECT="oasus-v2"
@@ -21,7 +25,9 @@ WAIT_SECONDS="${WAIT_SECONDS:-180}"
 
 die() { echo "deploy: $*" >&2; exit 1; }
 
-[ "$#" -eq 1 ] || die "usage: $0 <git-tag>"
+BUILD_ONLY=""
+if [ "${1:-}" = "--build-only" ]; then BUILD_ONLY=1; shift; fi
+[ "$#" -eq 1 ] || die "usage: $0 [--build-only] <git-tag>"
 TAG="$1"
 TAG_RE='^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'
 [[ "$TAG" =~ $TAG_RE ]] || die "tag must look like v1.2.3 (got '$TAG')"
@@ -82,7 +88,7 @@ if [[ "$compose_files" == *compose.edge.yaml* ]]; then
 	# Host port 3000 must be free unless the edge container already holds it (redeploy). The old dashboard (nginx container
 	# dashboard2-frontend) publishes 0.0.0.0:3000 today and has to be moved to 127.0.0.1:3000 first (approved step).
 	edge_running="$(docker ps --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=edge" --filter status=running --format '{{.Names}}' || true)"
-	if [ -z "$edge_running" ]; then
+	if [ -z "$edge_running" ] && [ -z "$BUILD_ONLY" ]; then
 		command -v ss >/dev/null || die "ss not found; cannot check that port $EDGE_PORT is free"
 		listeners="$(ss -ltn | awk -v p=":$EDGE_PORT" 'NR > 1 && substr($4, length($4) - length(p) + 1) == p {print $4}')"
 		busy=""
@@ -135,7 +141,17 @@ git checkout --quiet --detach "$TAG"
 export OASUS_RELEASE_TAG="$TAG"
 
 docker compose -p "$PROJECT" config --quiet || die "compose config failed (missing value in deploy/.env?)"
-docker compose -p "$PROJECT" build --pull || die "build failed; nothing was started and the release files are unchanged ($HINT)"
+# One service at a time (web first): next build and the xcaddy Go compile must not run together on this host.
+services="$(docker compose -p "$PROJECT" config --services)" || die "compose config --services failed"
+ordered="$(printf '%s\n' "$services" | grep -x web || true)
+$(printf '%s\n' "$services" | grep -vx web || true)"
+for svc in $ordered; do
+	docker compose -p "$PROJECT" build --pull "$svc" || die "build of $svc failed; nothing was started and the release files are unchanged ($HINT)"
+done
+if [ -n "$BUILD_ONLY" ]; then
+	echo "deploy: build-only done for $TAG. Next (after the old dashboard moved): ./scripts/deploy.sh $TAG"
+	exit 0
+fi
 docker compose -p "$PROJECT" up -d --remove-orphans || die "up -d failed; the release files are unchanged ($HINT)"
 
 echo "deploy: waiting up to ${WAIT_SECONDS}s for healthy containers"
