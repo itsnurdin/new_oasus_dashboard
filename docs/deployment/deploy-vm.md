@@ -148,13 +148,28 @@ Verify (read-only): `git -C ~/oasus-v2 status --porcelain | wc -l` is 0; the scr
 
 ## Group 3: create `<checkout>/deploy/.env` from the Mac
 
-The user runs the make-env tool in their own Mac terminal: `deploy/scripts/make-env-local.sh`. The tool reads the gate
-password with `read -rs` (it never enters the chat), hashes it on the Mac (the VM has no node or bun), draws the
-session secret with `openssl`, and pipes the file to the VM:
+The user runs the make-env tool in their own Mac terminal. Claude never runs it with a real password. The tool:
 
-- `umask 077`, write `.env.new`, `chmod 600`, `mv -n` to `.env`. It aborts if `.env` already exists.
+- reads the gate password twice with `read -rs` from `/dev/tty` (minimum 20 characters; it refuses a weaker one), so the
+  password never enters the chat, argv, the environment of a child process or a log;
+- hashes it on the Mac (the VM has no node or bun) with `web/scripts/hash-password.mjs`, which reads the password from stdin;
+- draws `FRONTEND_SESSION_SECRET` with `openssl rand -base64 48` (url-safe, 64 characters);
+- prints the complete `deploy/.env` body to STDOUT only. Prompts and messages go to stderr. Nothing is written to disk.
+  It refuses to print to a terminal.
+
+The exact two-part command (the VM side runs only after the user approved it, R16):
+
+```bash
+deploy/scripts/make-env-local.sh | ssh oasusserver "umask 077; cat > /home/admin/oasus-v2/deploy/.env.new && chmod 600 /home/admin/oasus-v2/deploy/.env.new && mv -n /home/admin/oasus-v2/deploy/.env.new /home/admin/oasus-v2/deploy/.env"
+```
+
+- `umask 077`, write `.env.new`, `chmod 600`, `mv -n` to `.env`. `mv -n` does not overwrite an existing `.env`; remove a wrong
+  one first (rollback table below).
 - The hash line is single-quoted so compose keeps the `$` signs.
-- `FRONTEND_ENVIRONMENT=loopback` (P4 tunnel run only; `production` behind TLS at cutover), `FRONTEND_OASUS_API_URL=http://dashboard2-backend:8000/api/v1`, `OASUS_WEB_BIND=127.0.0.1`, `OASUS_WEB_PORT=3001`.
+- Keys: `COMPOSE_FILE=compose.yaml`, `OASUS_WEB_PORT=3001`, `OASUS_WEB_BIND=127.0.0.1`, `FRONTEND_ENVIRONMENT=loopback` (P4 tunnel run only; `production` behind TLS at cutover), `FRONTEND_OASUS_API_URL=http://dashboard2-backend:8000/api/v1`, `OASUS_OLD_STACK_NETWORK=dashboard2-network`, `FRONTEND_OASUS_ACCESS_HASH`, `FRONTEND_SESSION_SECRET`, `FRONTEND_UPSTREAM_TIMEOUT_MS=30000`. No `OASUS_RELEASE_TAG`, no `FRONTEND_AUTH_DISABLED`.
+- Tests: `node --test scripts/make-env-local.test.mjs` and `web/tests/unit/lib/auth/make-env-local.test.ts`. They use a
+  test-only hook, `OASUS_MAKE_ENV_TEST=1 OASUS_MAKE_ENV_TEST_PASSWORD_FD=3`, which reads the password from fd 3. The script
+  refuses the hook unless `OASUS_MAKE_ENV_TEST=1` is set, and accepts only fd 3. Never use it with a real password.
 
 Claude may verify names only (never values):
 
