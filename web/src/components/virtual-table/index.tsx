@@ -4,13 +4,23 @@ import { useVirtualizer, useWindowVirtualizer, type VirtualItem } from '@tanstac
 import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useRef } from 'react';
+import {
+	ColGroup,
+	ColumnStrip,
+	FIXED_TABLE_CLASS,
+	ScreenReaderHead,
+	type StripColumn,
+	useSyncedScrollX,
+	widthOf,
+} from '@/components/column-strip';
 import { useDocumentTop } from '@/hooks/use-document-top';
 import { cn } from '@/lib/utils';
 
 /**
  * Virtualized read-only table for large result sets (Pipeline: up to 6 x 5000 CSV rows). Only the
  * rows in view (plus overscan) are in the DOM; spacer rows keep the scroll height exact. The header
- * is sticky inside the scroll box. Sorting is controlled by the caller (typed sort lives with the
+ * is sticky inside the scroll box (page mode: one sticky strip above the sideways scroller, see
+ * components/column-strip). Sorting is controlled by the caller (typed sort lives with the
  * data); this component only reports header clicks: none -> asc -> desc -> none.
  */
 export type VirtualSortDirection = 'asc' | 'desc';
@@ -26,6 +36,8 @@ export interface VirtualColumn<TRow> {
 	readonly align?: 'start' | 'end';
 	/** Minimum width in px (columns keep their width while rows scroll in and out). */
 	readonly minWidth?: number;
+	/** Fixed width in px of the `scroll="page"` table (default `minWidth`, else 120). */
+	readonly width?: number;
 	readonly sortable?: boolean;
 	readonly cell: (row: TRow) => React.ReactNode;
 }
@@ -48,8 +60,9 @@ export interface VirtualTableProps<TRow> {
 	readonly className?: string;
 	/**
 	 * 'box' (default): the table scrolls inside a box of `height` px. 'page': the document scrolls;
-	 * only the rows near the viewport are in the DOM and the header is not sticky (the wrapper
-	 * scrolls sideways on narrow screens).
+	 * only the rows near the viewport are in the DOM; the columns have fixed widths, the header is
+	 * one sticky strip below the app header, and the rows scroll sideways on narrow screens with
+	 * the strip following.
 	 */
 	readonly scroll?: 'box' | 'page';
 	/** Extra attributes of a row (className, title, aria-label, data-*). */
@@ -155,6 +168,7 @@ function TableView<TRow>({
 	onSortChange,
 	empty,
 	sticky,
+	fixed,
 	rowProps,
 	fullRow,
 	scrollMargin,
@@ -169,31 +183,44 @@ function TableView<TRow>({
 	| 'empty'
 	| 'rowProps'
 	| 'fullRow'
-> & { rowHeight: number; window: RowWindow; sticky: boolean; scrollMargin: number }) {
+> & {
+	rowHeight: number;
+	window: RowWindow;
+	sticky: boolean;
+	/** Fixed column widths (page mode): colgroup + hidden thead; the visible header is the strip. */
+	fixed: readonly StripColumn[] | null;
+	scrollMargin: number;
+}) {
 	const { items, paddingTop, paddingBottom } = rowWindow;
 	return (
 		<table
 			aria-label={label}
 			aria-rowcount={rows.length + 1}
-			className="w-full border-collapse text-xs"
+			className={fixed ? FIXED_TABLE_CLASS : 'w-full border-collapse text-xs'}
+			style={fixed ? { minWidth: widthOf(fixed) } : undefined}
 		>
-			<thead
-				className={cn(
-					'[&_tr]:border-b [&_tr]:border-border/60',
-					sticky && 'sticky top-0 z-10',
-				)}
-			>
-				<tr aria-rowindex={1}>
-					{columns.map((column) => (
-						<HeaderCell
-							key={column.id}
-							column={column}
-							sort={sort}
-							onSortChange={onSortChange}
-						/>
-					))}
-				</tr>
-			</thead>
+			{fixed ? <ColGroup columns={fixed} /> : null}
+			{fixed ? (
+				<ScreenReaderHead columns={fixed} />
+			) : (
+				<thead
+					className={cn(
+						'[&_tr]:border-b [&_tr]:border-border/60',
+						sticky && 'sticky top-0 z-10',
+					)}
+				>
+					<tr aria-rowindex={1}>
+						{columns.map((column) => (
+							<HeaderCell
+								key={column.id}
+								column={column}
+								sort={sort}
+								onSortChange={onSortChange}
+							/>
+						))}
+					</tr>
+				</thead>
+			)}
 			<tbody>
 				{rows.length === 0 && empty ? (
 					<tr>
@@ -233,6 +260,7 @@ function TableView<TRow>({
 										key={column.id}
 										className={cn(
 											'px-3 align-middle whitespace-nowrap text-foreground first:pl-4 last:pr-4',
+											fixed && 'overflow-hidden text-ellipsis',
 											column.align === 'end' &&
 												'text-right font-mono tabular-nums',
 										)}
@@ -304,10 +332,22 @@ function BoxTable<TRow>(props: VirtualTableProps<TRow>) {
 				rowHeight={rowHeight}
 				window={windowOf(virtualizer.getVirtualItems(), virtualizer.getTotalSize())}
 				sticky
+				fixed={null}
 				scrollMargin={0}
 			/>
 		</section>
 	);
+}
+
+const DEFAULT_COLUMN_WIDTH = 120;
+
+function stripColumnsOf<TRow>(columns: readonly VirtualColumn<TRow>[]): StripColumn[] {
+	return columns.map((column) => ({
+		id: column.id,
+		label: column.header,
+		width: column.width ?? column.minWidth ?? DEFAULT_COLUMN_WIDTH,
+		align: column.align,
+	}));
 }
 
 function PageTable<TRow>(props: VirtualTableProps<TRow>) {
@@ -315,6 +355,8 @@ function PageTable<TRow>(props: VirtualTableProps<TRow>) {
 	const { rows, rowHeight = DEFAULT_ROW_HEIGHT, overscan = DEFAULT_OVERSCAN, className } = props;
 	const wrapperRef = useRef<HTMLDivElement>(null);
 	const scrollMargin = useDocumentTop(wrapperRef);
+	const { stripRef, bodyRef, onBodyScroll } = useSyncedScrollX();
+	const strip = stripColumnsOf(props.columns);
 	const virtualizer = useWindowVirtualizer({
 		count: rows.length,
 		estimateSize: () => rowHeight,
@@ -327,26 +369,35 @@ function PageTable<TRow>(props: VirtualTableProps<TRow>) {
 		virtualizer.measure();
 	}, [rowHeight, virtualizer]);
 	return (
-		<section
+		<div
 			ref={wrapperRef}
-			data-slot="virtual-table"
-			data-scroll="page"
-			aria-label={props.label}
-			// biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard reachable
-			tabIndex={0}
-			className={cn('relative w-full overflow-x-auto', className)}
+			data-slot="virtual-table-frame"
+			className={cn('relative w-full', className)}
 		>
-			<TableView
-				{...props}
-				rowHeight={rowHeight}
-				window={windowOf(
-					virtualizer.getVirtualItems(),
-					virtualizer.getTotalSize() + scrollMargin,
-				)}
-				sticky={false}
-				scrollMargin={scrollMargin}
-			/>
-		</section>
+			<ColumnStrip columns={strip} stripRef={stripRef} />
+			<section
+				ref={bodyRef}
+				data-slot="virtual-table"
+				data-scroll="page"
+				aria-label={props.label}
+				// biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard reachable
+				tabIndex={0}
+				onScroll={onBodyScroll}
+				className="w-full overflow-x-auto"
+			>
+				<TableView
+					{...props}
+					rowHeight={rowHeight}
+					window={windowOf(
+						virtualizer.getVirtualItems(),
+						virtualizer.getTotalSize() + scrollMargin,
+					)}
+					sticky={false}
+					fixed={strip}
+					scrollMargin={scrollMargin}
+				/>
+			</section>
+		</div>
 	);
 }
 

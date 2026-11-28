@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import {
+	PIPELINE_COLUMN_KEYS,
+	PIPELINE_LABELS,
+	pipelineColumnsOf,
+	pipelineTag,
+} from '@/lib/pipeline-columns';
+
+const LABELS = [
+	'Time',
+	'CrossNum',
+	'MR',
+	'MC_id',
+	'EntryType',
+	'ExitType',
+	'AQnum',
+	'AQGTAtype',
+	'Action',
+	'Route',
+	'TpPdLnum',
+	'TpPdLtime',
+];
+
+describe('pipelineColumnsOf', () => {
+	it('lists the twelve pipeline columns in the fixed order whatever the API order is', () => {
+		const served = [
+			'time',
+			'crossnum',
+			'MR',
+			'TpPdLnum',
+			'TpPdLtime',
+			'MC_id',
+			'action',
+			'route',
+		];
+		expect(pipelineColumnsOf(served).map((column) => column.label)).toEqual(LABELS);
+		expect(PIPELINE_LABELS).toEqual(LABELS);
+		expect(PIPELINE_COLUMN_KEYS).toHaveLength(12);
+	});
+
+	it('keeps TpPdLnum and TpPdLtime as two separate columns', () => {
+		const keys = pipelineColumnsOf([]).map((column) => column.key);
+		expect(keys.slice(-2)).toEqual(['TpPdLnum', 'TpPdLtime']);
+	});
+
+	it('puts any extra served column after TpPdLtime, in served order, label verbatim', () => {
+		const columns = pipelineColumnsOf(['DomainName', 'time', 'Other', 'route']);
+		expect(columns.slice(12).map((column) => column.label)).toEqual(['DomainName', 'Other']);
+		expect(columns[11].label).toBe('TpPdLtime');
+	});
+});
+
+describe('pipelineTag', () => {
+	it('grey carry row', () => {
+		expect(pipelineTag('carry', true, '2026-09-01 18:00:00')).toBe(
+			'carry · not in Prezone yet',
+		);
+	});
+	it('grey own row', () => {
+		expect(pipelineTag('', true, '2026-09-01 18:00:00')).toBe('not in Prezone yet');
+	});
+	it('Prezone clock 17:00 to 00:59', () => {
+		expect(pipelineTag('', false, '2026-09-01 17:00:00')).toBe('Prezone');
+		expect(pipelineTag('', false, '2026-09-02 00:59:00')).toBe('Prezone');
+	});
+	it('Postzone clock 01:00 to 16:59', () => {
+		expect(pipelineTag('', false, '2026-09-02 01:00:00')).toBe('Postzone');
+		expect(pipelineTag('', false, '2026-09-02 16:59:00')).toBe('Postzone');
+	});
+	it('keeps the tail and carry prefix when the row is not grey', () => {
+		expect(pipelineTag('tail', false, '2026-09-02 03:00:00')).toBe('tail · Postzone');
+		expect(pipelineTag('carry', false, '2026-09-01 18:00:00')).toBe('carry · Prezone');
+	});
+	it('an unparsable clock gets no zone', () => {
+		expect(pipelineTag('', false, 'oops')).toBe('');
+	});
+});

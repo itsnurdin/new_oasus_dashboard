@@ -17,13 +17,13 @@ const COLUMNS: readonly VirtualColumn<ChartMarker>[] = [
 	{
 		id: 'kind',
 		header: 'Kind',
-		minWidth: 72,
+		width: 88,
 		cell: (row) => (row.kind === 'sst' ? 'SST' : 'PIPE'),
 	},
 	{
 		id: 'time',
 		header: 'Time (ET)',
-		minWidth: 150,
+		width: 168,
 		cell: (row) => (
 			<span className="font-mono tabular-nums">{stampOf(row.ms) ?? 'unparsed time'}</span>
 		),
@@ -31,13 +31,13 @@ const COLUMNS: readonly VirtualColumn<ChartMarker>[] = [
 	{
 		id: 'text',
 		header: 'Story action / transaction',
-		minWidth: 280,
+		width: 480,
 		cell: (row) => <span className="font-mono break-words whitespace-normal">{row.text}</span>,
 	},
 	{
 		id: 'detail',
 		header: 'Status / AQ',
-		minWidth: 140,
+		width: 240,
 		cell: (row) => (
 			<span className="font-mono break-words whitespace-normal">{row.detail ?? ''}</span>
 		),
@@ -45,7 +45,7 @@ const COLUMNS: readonly VirtualColumn<ChartMarker>[] = [
 	{
 		id: 'prezone',
 		header: 'Prezone',
-		minWidth: 120,
+		width: 168,
 		cell: (row) => (row.grey ? 'not in Prezone yet' : ''),
 	},
 ];

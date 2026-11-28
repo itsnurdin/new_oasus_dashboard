@@ -3,6 +3,7 @@
 import { EllipsisIcon, PanelRightIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useRef } from 'react';
 import { AccountMenu } from '@/components/layout/header/account-menu';
 import {
 	activeNavItem,
@@ -27,6 +28,25 @@ import { useDeskStore } from '@/stores/desk';
 const LINK =
 	'inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
+/** Publishes the bar height (it wraps on narrow screens) for sticky elements that sit below it. */
+function usePublishHeaderHeight() {
+	const ref = useRef<HTMLElement>(null);
+	useEffect(() => {
+		const element = ref.current;
+		if (!element) return;
+		const publish = () =>
+			document.documentElement.style.setProperty(
+				'--app-header-h',
+				`${element.offsetHeight}px`,
+			);
+		publish();
+		const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish);
+		observer?.observe(element);
+		return () => observer?.disconnect();
+	}, []);
+	return ref;
+}
+
 /**
  * The one sticky top bar: brand, a semantic nav of the five pages (links with aria-current, not
  * tabs), a More menu for the routes outside the primary nav, theme cycle, the TelemetryDesk toggle
@@ -46,9 +66,13 @@ export function TopBar({
 	const more = visibleNav(moreNav, features);
 	const deskOpen = useDeskStore((state) => state.open);
 	const toggleDesk = useDeskStore((state) => state.toggle);
+	const headerRef = usePublishHeaderHeight();
 
 	return (
-		<header className="sticky top-0 z-30 flex min-h-14 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-border/60 bg-card/95 px-4 py-1 backdrop-blur-md sm:px-6">
+		<header
+			ref={headerRef}
+			className="sticky top-0 z-30 flex min-h-14 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-border/60 bg-card/95 px-4 py-1 backdrop-blur-md sm:px-6"
+		>
 			<Link
 				href={routes.web.home}
 				aria-label={`${appName} home`}

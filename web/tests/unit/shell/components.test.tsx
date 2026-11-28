@@ -45,6 +45,20 @@ describe('TopBar', () => {
 		).toBeNull();
 	});
 
+	it('publishes its height as --app-header-h so sticky column headers sit below it', () => {
+		const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+		Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+			configurable: true,
+			get: () => 88,
+		});
+		try {
+			render(<TopBar features={FEATURES} appName="OASUS" showAccount={false} />);
+			expect(document.documentElement.style.getPropertyValue('--app-header-h')).toBe('88px');
+		} finally {
+			if (original) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', original);
+		}
+	});
+
 	it('has no live badge, no UTC clock and no sidebar toggle', () => {
 		render(<TopBar features={FEATURES} appName="OASUS" showAccount={false} />);
 		expect(screen.queryByText('UTC')).toBeNull();
