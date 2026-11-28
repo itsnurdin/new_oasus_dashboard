@@ -12,19 +12,19 @@ import { getQueryClient } from '@/lib/query/get-client';
 import { calendarSpanOf } from '@/lib/trading-range';
 import { prefetchPipeline } from '@/services/pipeline/prefetch.server';
 import { prefetchSetStory } from '@/services/sst/prefetch.server';
-import { loadTspLogSearchParams } from '../search-params';
-import { TspLogChartClient } from './client';
+import { loadSingleStorySearchParams } from '../search-params';
+import { SingleStoryClient } from './client';
 
-interface TspLogChartPageProps {
+interface SingleStoryPageProps {
 	params: Promise<{ chart: string }>;
 	searchParams: Promise<SearchParams>;
 }
 
 export async function generateMetadata({
 	params,
-}: Pick<TspLogChartPageProps, 'params'>): Promise<Metadata> {
+}: Pick<SingleStoryPageProps, 'params'>): Promise<Metadata> {
 	const { chart } = await params;
-	return { title: isChartId(chart) ? `TSP Log · ${chart}` : 'TSP Log' };
+	return { title: isChartId(chart) ? `Single Story · ${chart}` : 'Single Story' };
 }
 
 /**
@@ -32,11 +32,11 @@ export async function generateMetadata({
  * URL (the sst lookups plus the day of a one-day range, and the pipeline rows). Without an explicit
  * range the default day resolves on the client.
  */
-export default async function TspLogChartPage({ params, searchParams }: TspLogChartPageProps) {
+export default async function SingleStoryPage({ params, searchParams }: SingleStoryPageProps) {
 	await requireSession();
 	const { chart } = await params;
 	if (!isChartId(chart)) notFound();
-	const urlState = await loadTspLogSearchParams(searchParams);
+	const urlState = await loadSingleStorySearchParams(searchParams);
 	const queryClient = getQueryClient();
 	const explicit = explicitRangeOf(urlState);
 	await Promise.all([
@@ -55,7 +55,7 @@ export default async function TspLogChartPage({ params, searchParams }: TspLogCh
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>
 			<Suspense fallback={<Skeleton className="h-96 w-full rounded-2xl" />}>
-				<TspLogChartClient chartId={chart} />
+				<SingleStoryClient chartId={chart} />
 			</Suspense>
 		</HydrationBoundary>
 	);

@@ -3,13 +3,11 @@ import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import { expectFrozenHeader } from './frozen-header';
-import { countAcrossWindows } from './windowed';
 
 /**
- * TSP Log e2e. Every `/api/**` call is stubbed from `contracts/fixtures/v1` (captured
- * read-only); no backend and never the VM. Oracles (Sept 2026 fixtures): peth 2026-09-01 lists
- * 55 pipeline rows (26 grey, tail of MC d95ad096), 2026-09-02 lists 71 (26 grey, carry of the same
- * MC); 2026-09-08 lists 47 (3 grey); Set Story 2026-09-08: peth 9 records.
+ * TSP Log e2e. Every `/api/**` call is stubbed from `contracts/fixtures/v1` (captured read-only);
+ * no backend and never the VM. Oracles (Sept 2026 fixtures, all charts): transaction rows of
+ * 2026-09-01 = 181 (36 grey), 2026-09-02 = 231 (36 grey), 2026-09-08 = 455 (19 grey).
  */
 const FIXTURES = join(process.cwd(), '..', 'contracts', 'fixtures', 'v1');
 const CHART_IDS = ['peth', 'pbtc', 'fxeth', 'fxbtc', 'aeth', 'abtc'] as const;
@@ -87,108 +85,103 @@ async function stubApi(page: Page) {
 
 test.skip(!existsSync(FIXTURES), 'contracts/fixtures/v1 is not present');
 
-test('shows the KPI strip, the story set and the pipeline by MC of one day with context refs', async ({
+const day = (iso: string) => `/tsp-log?start=${iso}&end=${iso}`;
+
+test('lists every transaction of one day with context refs, grey tags and no cap', async ({
 	page,
 }) => {
 	await stubApi(page);
-	await page.goto('/tsp-log/peth?start=2026-09-08&end=2026-09-08');
-	await expect(page.getByRole('heading', { name: 'TSP Log · peth' })).toBeVisible();
-	await expect(page.locator('[data-slot="kpi-tile"]')).toHaveCount(4);
-	await expect(page.locator('[data-slot="sst-subrow"]')).toHaveCount(9);
-	await expect(page.locator('[data-slot="sst-subrow"]').first()).toHaveAttribute(
+	await page.goto(day('2026-09-08'));
+	await expect(page.getByText('455 rows', { exact: true })).toBeVisible();
+	await expect(page.getByRole('columnheader', { name: 'Time', exact: true })).toBeVisible();
+	const first = page.locator('tr[data-slot="tsp-row"]').first();
+	await expect(first).toHaveAttribute(
 		'data-ref',
-		/^peth · 7-8 Sep · 2026-09-0[78] \d\d:\d\d ET$/,
+		/^(peth|pbtc|fxeth|fxbtc|aeth|abtc) · 7-8 Sep · 2026-/,
 	);
-	// MC cards are windowed (D20): scroll through the page and count each row once.
-	expect(await countAcrossWindows(page, '[data-slot="pipeline-row"]')).toBe(47);
-	expect(await countAcrossWindows(page, '[data-slot="pipeline-row"][data-grey="true"]')).toBe(3);
-	await expect(page.getByText(/Mother/i)).toHaveCount(0);
-
+	await expect(first).toHaveAttribute('aria-label', /ET/);
+	await expect(page.getByRole('term').filter({ hasText: 'Total transactions' })).toBeVisible();
 	const results = await new AxeBuilder({ page }).analyze();
 	expect(results.violations.map((violation) => violation.id)).toEqual([]);
 });
 
-test('the trading day logic card opens on a one-line verdict and lists the MC that crosses 17:00', async ({
-	page,
-}) => {
+test('the page scrolls to the very last row and the count stays visible', async ({ page }) => {
 	await stubApi(page);
-	await page.goto('/tsp-log/peth?start=2026-09-02&end=2026-09-02');
-	const verdict = page.locator('[data-slot="logic-verdict"]');
-	await expect(verdict).toContainText('MC cross 17:00 ET in this range');
-	await expect(page.locator('[data-slot="trading-day-logic"]')).not.toHaveAttribute('open', '');
-	await expect(page.locator('[data-slot="pipeline-row"]')).toHaveCount(71);
-	await expect(page.locator('[data-slot="pipeline-row"][data-grey="true"]')).toHaveCount(26);
-	await expect(
-		page.locator('[data-slot="pipeline-row"][data-kind="carry"]').first(),
-	).toBeVisible();
-	await page.locator('[data-slot="trading-day-logic"] summary').click();
-	await expect(page.getByText('MC d95ad096').first()).toBeVisible();
+	await page.goto(day('2026-09-02'));
+	await expect(page.getByText('231 rows', { exact: true })).toBeVisible();
+	await page.keyboard.press('End');
+	await expect
+		.poll(async () =>
+			Number(await page.locator('tr[data-index]').last().getAttribute('data-index')),
+		)
+		.toBeGreaterThanOrEqual(231);
 });
 
-test('the day that owns the tail of the MC lists its tail rows', async ({ page }) => {
+test('Entry filter says N of M and Clear filters restores the full list', async ({ page }) => {
 	await stubApi(page);
-	await page.goto('/tsp-log/peth?start=2026-09-01&end=2026-09-01');
-	await expect(page.locator('[data-slot="pipeline-row"]')).toHaveCount(55);
-	await expect(page.locator('[data-slot="pipeline-row"][data-grey="true"]')).toHaveCount(26);
-	await expect(
-		page.locator('[data-slot="pipeline-row"][data-kind="tail"]').first(),
-	).toBeVisible();
+	await page.goto(day('2026-09-08'));
+	await page.getByRole('button', { name: 'Entry', exact: true }).click();
+	await expect(page.getByText('Showing', { exact: false })).toContainText('of 455 transactions');
+	await page.getByRole('button', { name: 'Clear filters' }).click();
+	await expect(page.getByText('455 rows', { exact: true })).toBeVisible();
 });
 
-test('chart links keep the range and mark the active chart', async ({ page }) => {
-	test.setTimeout(60_000);
+test('Grouped by MC shows MC headers that collapse and expand', async ({ page }) => {
 	await stubApi(page);
-	await page.goto('/tsp-log/peth?start=2026-09-08&end=2026-09-08');
-	const nav = page.getByRole('navigation', { name: 'Chart' });
-	await expect(nav.getByRole('link', { name: 'peth' })).toHaveAttribute('aria-current', 'page');
-	// "Full Month" is enabled only after hydration and the sst lookup. A click before that is lost.
-	await expect(page.getByRole('button', { name: 'Full Month' })).toBeEnabled({ timeout: 20_000 });
-	await nav.getByRole('link', { name: 'fxeth' }).click();
-	await expect(page).toHaveURL(/\/tsp-log\/fxeth\?.*start=2026-09-08/, { timeout: 20_000 });
-	await expect(page.getByRole('heading', { name: 'TSP Log · fxeth' })).toBeVisible();
-	await expect(page.locator('[data-slot="sst-subrow"]')).toHaveCount(14);
+	await page.goto(`${day('2026-09-08')}&mode=mc`);
+	const header = page.locator('tr[data-slot="tsp-group"] button').first();
+	await expect(header).toHaveAttribute('aria-expanded', 'true');
+	await header.click();
+	await expect(header).toHaveAttribute('aria-expanded', 'false');
+	await page.getByRole('button', { name: 'Expand all' }).click();
+	await expect(header).toHaveAttribute('aria-expanded', 'true');
 });
 
-test('the layout switch shows cards through the URL', async ({ page }) => {
+test('Time desc reverses the order', async ({ page }) => {
 	await stubApi(page);
-	await page.goto('/tsp-log/peth?start=2026-09-08&end=2026-09-08');
-	await page.getByRole('button', { name: 'Cards' }).click();
-	await expect(page).toHaveURL(/layout=cards/);
-	await expect(page.locator('[data-slot="sst-card"]')).toHaveCount(9);
+	await page.goto(`${day('2026-09-08')}&order=desc`);
+	await expect(page.getByText('455 rows', { exact: true })).toBeVisible();
+	const times = await page.locator('tr[data-slot="tsp-row"] time').allTextContents();
+	expect(times.length).toBeGreaterThan(1);
+	expect(times[0] >= times[times.length - 1] || times[0] < '17:00').toBeTruthy();
 });
 
-test('an unknown chart renders the not-found page', async ({ page }) => {
+test('an inverted range in the URL is swapped, not rejected', async ({ page }) => {
 	await stubApi(page);
-	await page.goto('/tsp-log/xbtc');
-	await expect(page.getByText('Page not found')).toBeVisible();
+	await page.goto('/tsp-log?start=2026-09-09&end=2026-09-08');
+	await expect(page.getByLabel('Start day')).toHaveValue('2026-09-08');
+	await expect(page.getByLabel('End day')).toHaveValue('2026-09-09');
 });
 
-for (const size of [
+const CROSS_SIZES = [
 	{ name: '1440', width: 1440, height: 900 },
 	{ name: '390', width: 390, height: 844 },
-] as const) {
-	test(`one shared column header stays visible while scrolling at ${size.name} px`, async ({
-		page,
-	}) => {
+] as const;
+
+for (const size of CROSS_SIZES) {
+	test(`column headers stay visible while scrolling at ${size.name} px`, async ({ page }) => {
 		await page.setViewportSize({ width: size.width, height: size.height });
 		await stubApi(page);
-		await page.goto('/tsp-log/peth?start=2026-09-01&end=2026-09-15');
-		await expect(page.locator('[data-slot="mc-card"]').first()).toBeVisible();
+		await page.goto(day('2026-09-02'));
+		await expect(page.getByText('231 rows', { exact: true })).toBeVisible();
 		await expectFrozenHeader(
 			page,
 			`tsp-log-${size.name}`,
-			'[data-slot="mc-card"] section[tabindex="0"]',
+			'section[data-slot="virtual-table"]',
 		);
 	});
 }
 
-test('the TSP Log header lists Tag and the twelve pipeline columns in order', async ({ page }) => {
+test('the TSP Log table shows Tag, Chart and the twelve pipeline columns in order', async ({
+	page,
+}) => {
 	await stubApi(page);
-	await page.goto('/tsp-log/peth?start=2026-09-08&end=2026-09-08');
-	await expect(page.locator('[data-slot="mc-card"]').first()).toBeVisible();
+	await page.goto(day('2026-09-08'));
+	await expect(page.getByText('455 rows', { exact: true })).toBeVisible();
 	const labels = await page.locator('[data-slot="column-strip"] th').allTextContents();
 	expect(labels).toEqual([
 		'Tag',
+		'Chart',
 		'Time',
 		'CrossNum',
 		'MR',

@@ -13,7 +13,7 @@ export interface NavItem {
 	title: string;
 	url: string;
 	feature?: NavFeature;
-	/** Path prefixes that also mark this item active (e.g. /tsp-log/peth). */
+	/** Path prefixes that also mark this item active (e.g. /single-story/peth). */
 	matchPrefix?: string;
 }
 
@@ -21,12 +21,12 @@ export type NavFeatures = Readonly<Record<NavFeature, boolean>>;
 
 export const primaryNav: readonly NavItem[] = [
 	{ title: 'Set Story', url: routes.web.setStory.index },
-	{ title: 'Single Story', url: routes.web.singleStory },
 	{
-		title: 'TSP Log',
-		url: routes.web.tspLog.chart('peth'),
-		matchPrefix: routes.web.tspLog.index,
+		title: 'Single Story',
+		url: routes.web.singleStory.chart('peth'),
+		matchPrefix: routes.web.singleStory.index,
 	},
+	{ title: 'TSP Log', url: routes.web.tspLog },
 	{ title: 'Chart', url: routes.web.chart },
 	{ title: 'Setting', url: routes.web.setting },
 ];

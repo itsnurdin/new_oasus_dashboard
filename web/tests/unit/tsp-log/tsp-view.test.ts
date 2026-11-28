@@ -8,7 +8,7 @@ import {
 	sortTspRows,
 	type TspRow,
 	tspKpis,
-} from '@/app/(dashboard)/single-story/_lib/tsp-view';
+} from '@/app/(dashboard)/tsp-log/_lib/tsp-view';
 import { CHART_IDS, type ChartId } from '@/config/charts';
 import { clockInPrezone, createPrezoneIndex } from '@/lib/prezone-grey';
 import type { PipelineRow } from '@/types/pipeline';

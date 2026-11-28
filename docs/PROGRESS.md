@@ -18,15 +18,16 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
-### 2026-11-29: Single Story and TSP Log swapped, all pipeline columns, frozen headers
+### 2026-11-29: Single Story / TSP Log keep their original content; all pipeline columns, zone tags, frozen headers
 
-- Tab content swapped (nav order unchanged): `/single-story` is the cross-chart transaction table (was `/tsp-log`);
-  `/tsp-log` and `/tsp-log/[chart]` are the per-chart MC page (was `/single-story`). `/pipeline` redirects to `/single-story`.
-  Route folders, links, titles, e2e, unit tests, `scripts/screenshots.mjs` and `scripts/verify-local-stack.mjs` follow the labels.
+- The swap of 2026-11-29 (commit 360ea93) was a misreading of the operator and is reverted: `/single-story/[chart]` is the per-chart
+  MC page again, `/tsp-log` is the all-charts transaction table, `/pipeline` redirects to `/tsp-log`. Nav order unchanged.
 - Both pages show Tag, then Time, CrossNum, MR, MC_id, EntryType, ExitType, AQnum, AQGTAtype, Action, Route, TpPdLnum,
-  TpPdLtime (two columns; extras such as DomainName after them); the cross-chart page keeps Chart after Tag. Tag adds
-  `Prezone` / `Postzone` from `zoneOf`.
+  TpPdLtime (two columns; extras such as DomainName after them); the all-charts page keeps Chart after Tag. Tag shows
+  `Prezone` / `Postzone` from `zoneOf` for rows that are not grey, besides the grey tags, with a `tail` / `carry` prefix where it applies.
 - Column headers are frozen (`components/column-strip`, sticky below the top bar, shared fixed widths, synced sideways scroll).
+- Gates after the revert: biome, tsc, vitest 758/758, e2e 47/47 (run on ports 3100/3101 because a tunnel may hold 3000).
+- Go API flipped on 2026-11-28 23:35 UTC (see `docs/deployment/go-api-deploy-plan.md`).
 
 ### 2026-11-28 (malam): redeploy lokal + `verify-local-stack.mjs`
 

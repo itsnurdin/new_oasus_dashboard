@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { TspTable } from '@/app/(dashboard)/single-story/_components/tsp-table';
+import { TspTable } from '@/app/(dashboard)/tsp-log/_components/tsp-table';
 import {
 	buildTspData,
 	flatItems,
 	groupedItems,
 	groupTspRows,
-} from '@/app/(dashboard)/single-story/_lib/tsp-view';
+} from '@/app/(dashboard)/tsp-log/_lib/tsp-view';
 import { PIPELINE_LABELS } from '@/lib/pipeline-columns';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
 import type { PipelineRow } from '@/types/pipeline';
