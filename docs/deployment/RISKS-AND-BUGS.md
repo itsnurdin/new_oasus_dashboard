@@ -95,3 +95,18 @@ Facts added on 2026-11-27 that change the register:
 
 Record the closure date and the output of checks 1, 2 and 4 in [PROGRESS.md](../PROGRESS.md) and in the hub
 `docs/workspace/SERVER-AND-ACCESS.md` (via the hub).
+
+## 5. Deferred hardening (P5/P6)
+
+None of these blocks P4. Council 2026-11-28, fix 11.
+
+| Item | Where | When |
+|---|---|---|
+| Pin the base images by digest (`oven/bun`, `node`) | `web/docker/Dockerfile` (FROM lines) | P5/P6 |
+| Review HSTS `includeSubDomains` and `max-age` | `web/src/proxy.ts` | P5/P6 |
+| Run `bun audit` and `trivy` locally before tagging | release step | before each tag |
+| `noexec` on the `/tmp` tmpfs: not proven with Next standalone on a read-only root (no image build possible on the Mac, 2.8 GB free) | `deploy/compose.yaml` | test after the first VM build, UNVERIFIED |
+| `web` joins `dashboard2-network` and can reach `dashboard2-redis` (P4 trade-off) | `deploy/compose.yaml` | removed in P5 |
+| Build CPU limit on the VM (BuildKit `cgroup-parent` or `cpuset`, or build on the Mac and `docker save \| ssh docker load`) | `deploy/scripts/deploy.sh` | operator choice; today: quiet window plus monitoring |
+| `mem_limit` 768m may be too small if scrypt moves to N=131072 (needs maxmem of 256 MiB or more) | `deploy/compose.yaml` | decide with the scrypt parameters |
+| First open of Full Month takes 15-20 s (cold `pipeline/all` 16.6 s, BFF timeout 30 s) | `FRONTEND_UPSTREAM_TIMEOUT_MS` | optional 60000 |
