@@ -8,9 +8,14 @@
 # attempt, no retry (the limiter allows 10 per minute). Without a tty the authenticated checks are skipped.
 #
 # Usage: ./scripts/smoke.sh [base-url]     (default http://127.0.0.1:${OASUS_WEB_PORT:-3001})
-#        ./scripts/smoke.sh --edge <host>  (public HTTPS edge, compose.edge.yaml; unauthenticated GETs only, no password:
+#        ./scripts/smoke.sh --edge <host> [--insecure]
+#                                          (public HTTPS edge, compose.edge.yaml; unauthenticated GETs only, no password:
 #                                           https /api/health 200, http redirects to https, https /api/sst/zones 401,
-#                                           Strict-Transport-Security present, edge container healthy when listed)
+#                                           Strict-Transport-Security present on the page https://<host>/login (the app sets
+#                                           no HSTS on /api/*), edge container healthy when listed)
+#        --insecure: staging phase only. The Let's Encrypt STAGING certificate is not trusted, so curl gets -k on the
+#                    three https calls. The run cannot end in PASS then: it ends RESULT PARTIAL (staging certificate not
+#                    verified), exit 2. Rerun without --insecure after the production certificate exists.
 # Exit: 0 RESULT PASS (nothing failed, nothing skipped), 1 RESULT FAIL, 2 RESULT PARTIAL.
 # SMOKE_UPSTREAM_BASE: where the data upstream answers (default http://127.0.0.1:8000, the dashboard2 backend on the
 # VM); set it empty to skip that check. SMOKE_TTY_DEVICE: the terminal to read the password from (default /dev/tty).
@@ -22,11 +27,13 @@ cd "$SCRIPT_DIR/.."
 # shellcheck source=edge-lib.sh
 . "$SCRIPT_DIR/edge-lib.sh"
 EDGE_HOST=""
+EDGE_INSECURE=0
 if [ "${1:-}" = "--edge" ]; then
-	[ "$#" -eq 2 ] || { echo "smoke: usage: $0 --edge <host>" >&2; exit 1; }
+	{ [ "$#" -eq 2 ] || { [ "$#" -eq 3 ] && [ "$3" = "--insecure" ]; }; } || { echo "smoke: usage: $0 --edge <host> [--insecure]" >&2; exit 1; }
 	edge_host_valid "$2" || { echo "smoke: --edge needs a lowercase hostname such as name.duckdns.org (no scheme, no port, not an IP)" >&2; exit 1; }
 	EDGE_HOST="$2"
-	shift 2
+	[ "$#" -eq 3 ] && EDGE_INSECURE=1
+	set --
 fi
 if [ -z "${OASUS_WEB_PORT:-}" ] && [ -f .env ]; then
 	OASUS_WEB_PORT="$(grep -E '^OASUS_WEB_PORT=' .env | tail -n1 | cut -d= -f2- || true)"
@@ -72,7 +79,9 @@ check_redirect_to_login() {
 
 check_edge() {
 	local host="$1" out code target headers status
-	check "edge health" "https://$host/api/health" 200 '"status": *"ok"'
+	local -a tls=()
+	[ "$EDGE_INSECURE" -eq 0 ] || tls=(-k)
+	check "edge health" "https://$host/api/health" 200 '"status": *"ok"' ${tls[@]+"${tls[@]}"}
 	out="$(curl -sS --max-time 60 -o /dev/null -w '%{http_code} %{redirect_url}' "http://$host/" || true)"
 	code="${out%% *}"
 	target="${out#* }"
@@ -81,17 +90,19 @@ check_edge() {
 	else
 		fail "http redirects to https (got '$out')"
 	fi
-	headers="$(curl -sS --max-time 60 -D - -o /dev/null "https://$host/api/sst/zones" || true)"
+	headers="$(curl -sS --max-time 60 -D - -o /dev/null ${tls[@]+"${tls[@]}"} "https://$host/api/sst/zones" || true)"
 	status="$(printf '%s' "$headers" | head -n1 | awk '{print $2}' | tr -d '\r')"
 	if [ "$status" = "401" ]; then
 		pass "unauthenticated /api/sst/zones over https (401)"
 	else
 		fail "unauthenticated /api/sst/zones over https (HTTP ${status:-none}, expected 401)"
 	fi
+	# HSTS comes from web/src/proxy.ts, whose matcher excludes /api/*: read it from a page route.
+	headers="$(curl -sS --max-time 60 -D - -o /dev/null ${tls[@]+"${tls[@]}"} "https://$host/login" || true)"
 	if printf '%s' "$headers" | grep -qi '^strict-transport-security:'; then
 		pass "Strict-Transport-Security present"
 	else
-		fail "Strict-Transport-Security missing (FRONTEND_ENVIRONMENT must be production behind the edge)"
+		fail "Strict-Transport-Security missing on /login (FRONTEND_ENVIRONMENT must be production behind the edge)"
 	fi
 	if docker compose -p "$PROJECT" ps --services 2>/dev/null | grep -qx edge; then
 		state="$(docker compose -p "$PROJECT" ps edge --format '{{.Health}}')"
@@ -102,6 +113,7 @@ check_edge() {
 if [ -n "$EDGE_HOST" ]; then
 	check_edge "$EDGE_HOST"
 	if [ "$fails" -gt 0 ]; then echo "RESULT FAIL ($fails)"; exit 1; fi
+	if [ "$EDGE_INSECURE" -eq 1 ]; then echo "RESULT PARTIAL (staging certificate not verified)"; exit 2; fi
 	echo "RESULT PASS"
 	exit 0
 fi
