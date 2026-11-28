@@ -8,11 +8,13 @@
 # attempt, no retry (the limiter allows 10 per minute). Without a tty the authenticated checks are skipped.
 #
 # Usage: ./scripts/smoke.sh [base-url]     (default http://127.0.0.1:${OASUS_WEB_PORT:-3001})
-#        ./scripts/smoke.sh --edge <host> [--insecure]
-#                                          (public HTTPS edge, compose.edge.yaml; unauthenticated GETs only, no password:
-#                                           https /api/health 200, http redirects to https, https /api/sst/zones 401,
-#                                           Strict-Transport-Security present on the page https://<host>/login (the app sets
-#                                           no HSTS on /api/*), edge container healthy when listed)
+#        ./scripts/smoke.sh --edge <host> [--port N] [--insecure]
+#                                          (public HTTPS edge, compose.edge.yaml, https://<host>:3000; unauthenticated GETs only,
+#                                           no password: https /api/health 200, https /api/sst/zones 401,
+#                                           Strict-Transport-Security present on the page https://<host>:3000/login (the app sets
+#                                           no HSTS on /api/*), edge container healthy when listed. There is no port 80 and
+#                                           no http -> https redirect to check.)
+#        --port N: the edge port, default 3000 (1-65535).
 #        --insecure: staging phase only. The Let's Encrypt STAGING certificate is not trusted, so curl gets -k on the
 #                    three https calls. The run cannot end in PASS then: it ends RESULT PARTIAL (staging certificate not
 #                    verified), exit 2. Rerun without --insecure after the production certificate exists.
@@ -28,11 +30,27 @@ cd "$SCRIPT_DIR/.."
 . "$SCRIPT_DIR/edge-lib.sh"
 EDGE_HOST=""
 EDGE_INSECURE=0
+EDGE_SMOKE_PORT="$EDGE_PORT"
 if [ "${1:-}" = "--edge" ]; then
-	{ [ "$#" -eq 2 ] || { [ "$#" -eq 3 ] && [ "$3" = "--insecure" ]; }; } || { echo "smoke: usage: $0 --edge <host> [--insecure]" >&2; exit 1; }
+	smoke_usage() { echo "smoke: usage: $0 --edge <host> [--port N] [--insecure]" >&2; exit 1; }
+	[ "$#" -ge 2 ] || smoke_usage
 	edge_host_valid "$2" || { echo "smoke: --edge needs a lowercase hostname such as name.duckdns.org (no scheme, no port, not an IP)" >&2; exit 1; }
 	EDGE_HOST="$2"
-	[ "$#" -eq 3 ] && EDGE_INSECURE=1
+	shift 2
+	port_seen=0
+	while [ "$#" -gt 0 ]; do
+		case "$1" in
+			--insecure) EDGE_INSECURE=1; shift ;;
+			--port)
+				[ "$#" -ge 2 ] && [ "$port_seen" -eq 0 ] || smoke_usage
+				[[ "$2" =~ ^[0-9]{1,5}$ ]] && [ "$((10#$2))" -ge 1 ] && [ "$((10#$2))" -le 65535 ] \
+					|| { echo "smoke: --port needs a number from 1 to 65535 (got '$2')" >&2; exit 1; }
+				EDGE_SMOKE_PORT="$((10#$2))"
+				port_seen=1
+				shift 2 ;;
+			*) smoke_usage ;;
+		esac
+	done
 	set --
 fi
 if [ -z "${OASUS_WEB_PORT:-}" ] && [ -f .env ]; then
@@ -78,19 +96,12 @@ check_redirect_to_login() {
 }
 
 check_edge() {
-	local host="$1" out code target headers status
+	local host="$1" origin headers status
 	local -a tls=()
 	[ "$EDGE_INSECURE" -eq 0 ] || tls=(-k)
-	check "edge health" "https://$host/api/health" 200 '"status": *"ok"' ${tls[@]+"${tls[@]}"}
-	out="$(curl -sS --max-time 60 -o /dev/null -w '%{http_code} %{redirect_url}' "http://$host/" || true)"
-	code="${out%% *}"
-	target="${out#* }"
-	if [[ "$code" =~ ^30[1278]$ ]] && [[ "$target" == "https://$host"* ]]; then
-		pass "http redirects to https ($code)"
-	else
-		fail "http redirects to https (got '$out')"
-	fi
-	headers="$(curl -sS --max-time 60 -D - -o /dev/null ${tls[@]+"${tls[@]}"} "https://$host/api/sst/zones" || true)"
+	origin="https://$host:$EDGE_SMOKE_PORT"
+	check "edge health" "$origin/api/health" 200 '"status": *"ok"' ${tls[@]+"${tls[@]}"}
+	headers="$(curl -sS --max-time 60 -D - -o /dev/null ${tls[@]+"${tls[@]}"} "$origin/api/sst/zones" || true)"
 	status="$(printf '%s' "$headers" | head -n1 | awk '{print $2}' | tr -d '\r')"
 	if [ "$status" = "401" ]; then
 		pass "unauthenticated /api/sst/zones over https (401)"
@@ -98,7 +109,7 @@ check_edge() {
 		fail "unauthenticated /api/sst/zones over https (HTTP ${status:-none}, expected 401)"
 	fi
 	# HSTS comes from web/src/proxy.ts, whose matcher excludes /api/*: read it from a page route.
-	headers="$(curl -sS --max-time 60 -D - -o /dev/null ${tls[@]+"${tls[@]}"} "https://$host/login" || true)"
+	headers="$(curl -sS --max-time 60 -D - -o /dev/null ${tls[@]+"${tls[@]}"} "$origin/login" || true)"
 	if printf '%s' "$headers" | grep -qi '^strict-transport-security:'; then
 		pass "Strict-Transport-Security present"
 	else
