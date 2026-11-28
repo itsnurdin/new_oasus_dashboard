@@ -427,12 +427,13 @@ What the edge does: it overwrites `X-Forwarded-For` with the real client address
 limiter), sets `X-Forwarded-Proto: https`, removes the `Server` header, caps request bodies at 1 MB, applies read/write/idle
 timeouts, and answers 421 for any Host other than `OASUS_EDGE_HOST`. It does not set HSTS (the app does).
 
-Local proof (Mac, Docker Desktop, throwaway `tls internal` copy of the Caddyfile on port 3000, `node scripts/verify-edge-local.mjs`, 2026-11-28): spoofed
+Local proof (Mac, Docker Desktop, the built `deploy/Dockerfile.edge` image, throwaway `tls internal` copy of the Caddyfile on port 3000, `node scripts/verify-edge-local.mjs`, 2026-11-28): spoofed
 `X-Forwarded-For: 6.6.6.6` arrived upstream as the real peer address, `Server` header absent, other Host header answered 421,
 a 2 MB body answered 413, `OASUS_EDGE_ALLOW_CIDR=10.0.0.0/8` answered 403,
 and a query string, cookie and Authorization value never appeared in the container log. The edge image was built and run
 non-root with `cap_drop: ALL`, a read-only root and a fresh volume (it listens only on 3000 plus the loopback admin port).
 A real Let's Encrypt DNS-01 issuance through DuckDNS was NOT tried (UNVERIFIED until the staging run on the VM).
+With a dummy token and DuckDNS unreachable the edge logs one DNS-01 error class (`DuckDNS unable to make request`), retries after 60 s and does not restart. The plugin writes `token=<value>` into that error text, so the Caddyfile masks it as `token=REDACTED`; check `docker logs` of the edge once for the real token pattern after the first staging run.
 
 ### Public exposure risk statement
 
