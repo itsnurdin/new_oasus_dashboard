@@ -342,3 +342,38 @@ describe('deploy.sh DuckDNS token pre-check (never prints the content)', () => {
 		assert.doesNotMatch(code, /(echo|printf)[^\n]*\$\(?(cat|head|tail|<)[^\n]*secret/);
 	});
 });
+
+describe('deploy.sh builds one service at a time (no parallel Go + next build on the live host)', () => {
+	const buildOnly = (env = {}) => sb.run('deploy.sh', ['--build-only', 'v0.1.0'], { FAKE_PS_OUT: HEALTHY, ...env });
+	const buildLines = () => dockerCalls().filter((l) => / build /.test(l));
+	it('runs one `compose build` per service, web first, never a bare all-services build', async () => {
+		edgeEnv();
+		const r = await deploy({ FAKE_CONFIG_SERVICES: 'edge\nweb\n' });
+		assert.equal(r.code, 0, r.out);
+		const lines = buildLines();
+		assert.equal(lines.length, 2, lines.join('\n'));
+		assert.match(lines[0], / build --pull web$/);
+		assert.match(lines[1], / build --pull edge$/);
+	});
+	it('--build-only builds, skips the port-3000 check and never runs up or writes release files', async () => {
+		edgeEnv();
+		const r = await buildOnly({ FAKE_SS_OUT: 'LISTEN 0 4096 0.0.0.0:3000 0.0.0.0:*\n', FAKE_CONFIG_SERVICES: 'web\nedge\n' });
+		assert.equal(r.code, 0, r.out);
+		assert.equal(buildLines().length, 2);
+		assert.ok(!dockerCalls().some((l) => / up /.test(l)));
+		assert.equal(sb.read('.release-current'), null);
+		assert.match(r.out, /build-only/i);
+	});
+	it('--build-only still runs the .env checks', async () => {
+		edgeEnv({ FRONTEND_ENVIRONMENT: 'loopback' });
+		const r = await buildOnly();
+		assert.equal(r.code, 1);
+		assert.equal(buildLines().length, 0);
+	});
+	it('a plain deploy still refuses a busy port 3000 before building', async () => {
+		edgeEnv();
+		const r = await deploy({ FAKE_SS_OUT: 'LISTEN 0 4096 0.0.0.0:3000 0.0.0.0:*\n' });
+		assert.equal(r.code, 1);
+		assert.equal(buildCalls().length, 0);
+	});
+});

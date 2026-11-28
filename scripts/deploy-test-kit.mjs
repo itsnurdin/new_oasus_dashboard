@@ -19,7 +19,9 @@ const FAKE_DOCKER = `#!/usr/bin/env bash
 echo "OASUS_RELEASE_TAG=\${OASUS_RELEASE_TAG-<unset>} :: $*" >> "$FAKE_LOG"
 case " $* " in
 	*" build "*) [ -z "\${FAKE_BUILD_FAIL:-}" ] || exit 1 ;;
-	*" config "*) [ -z "\${FAKE_CONFIG_FAIL:-}" ] || exit 1 ;;
+	*" config "*)
+		[ -z "\${FAKE_CONFIG_FAIL:-}" ] || exit 1
+		[[ " $* " != *" --services "* ]] || printf '%b' "\${FAKE_CONFIG_SERVICES:-web\\n}" ;;
 	*" up "*) [ -z "\${FAKE_UP_FAIL:-}" ] || exit 1 ;;
 	*" ps "*)
 		if [[ " $* " == *" --filter "* ]]; then printf '%b' "\${FAKE_EDGE_RUNNING:-}"
