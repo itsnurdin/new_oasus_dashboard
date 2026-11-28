@@ -29,7 +29,7 @@ export async function expectFrozenHeader(page: Page, shotName: string, bodySelec
 	expect(
 		Math.abs((box?.y ?? -999) - ((header?.y ?? 0) + (header?.height ?? 0))),
 	).toBeLessThanOrEqual(TOLERANCE_PX);
-	await expect(strip.getByText('Time', { exact: true })).toBeInViewport();
+	await expect(strip.getByText('Tag', { exact: true })).toBeInViewport();
 
 	// Sideways: the strip follows the body and each header cell sits over its column.
 	const body = page.locator(bodySelector).first();
