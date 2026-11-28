@@ -8,6 +8,7 @@ import {
 } from '@/config/auth';
 import { behaviour } from '@/config/behaviour';
 import { problemResponse } from '@/lib/api/response';
+import { clientKeyFromForwardedFor } from '@/lib/auth/client-key';
 import { gateConfig } from '@/lib/auth/gate';
 import { createLimiter } from '@/lib/auth/login-limiter';
 import { verifyPassword } from '@/lib/auth/password';
@@ -27,7 +28,7 @@ const loginSchema = z.object({ password: z.string().min(1).max(MAX_PASSWORD_LENG
 const limiter = createLimiter(LOGIN_MAX_ATTEMPTS, LOGIN_WINDOW_MS);
 
 function clientKey(req: NextRequest): string {
-	return req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'direct';
+	return clientKeyFromForwardedFor(req.headers.get('x-forwarded-for'));
 }
 
 function isSameOrigin(req: NextRequest): boolean {
