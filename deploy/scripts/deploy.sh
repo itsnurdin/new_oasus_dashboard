@@ -4,6 +4,8 @@
 # =====================================================================================================================
 # Deploys git tag <tag> of new_oasus_dashboard as compose project oasus-v2:
 #   checks -> git fetch --tags -> git checkout --detach <tag> -> compose config -> build -> up -d -> wait healthy.
+# Run it in a quiet window (outside trading and rebalance) and watch load, memory and crypto_live read-only; abort at load
+# above 3.5, available memory under 4 GB or crypto_live not healthy (docs/deployment/deploy-vm.md, Group 4).
 # It never removes volumes, never prunes, never touches the old project dashboard2, never touches any database.
 # .release-current / .release-previous change only after the new tag is healthy (first deploy: no .release-previous).
 #
