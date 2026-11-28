@@ -232,6 +232,17 @@ CSP carries `upgrade-insecure-requests`, so the browser drops the cookie and upg
 `loopback` equals production minus those three settings; the password gate stays required and `FRONTEND_AUTH_DISABLED` is rejected.
 `deploy.sh` fails when `loopback` is combined with `OASUS_WEB_BIND` other than `127.0.0.1`. At cutover, behind TLS, set `production`.
 
+Local check (Playwright Chromium, production build, fixture mock, throwaway password; no docker, 2026-11-28):
+
+| Case | Result |
+|---|---|
+| `loopback` at `http://127.0.0.1` | Login 204, cookie stored without `Secure`, session survives navigation, `/set-story` 2026-09-08 shows 58 records, no console or hydration error, no https request |
+| `production` at `http://127.0.0.1` | Works too: Chromium treats `127.0.0.1` as a secure context (Secure cookie accepted, no upgrade). The documented breakage does NOT show on the tunnel address in Chromium |
+| `production` at a non-loopback http origin | Breaks: every `/_next/static` asset is upgraded to https and fails with `ERR_SSL_PROTOCOL_ERROR`, the page never hydrates, the Sign in button stays disabled |
+| WebKit / Safari | UNVERIFIED (browser not installed). Safari does not accept a `Secure` cookie over http, so P4 there needs `loopback` |
+
+Known gap, not caused by `loopback`: `POST /api/session` answers 403 when a client sends `Origin` but no `Sec-Fetch-Site` (the fallback in `isSameOrigin` compares against the server's own URL). Chromium sends `Sec-Fetch-Site` on loopback, so it passes; a browser that does not may be refused. UNVERIFIED in a real WebKit.
+
 | Rollback of the setup (Group 5) | Command |
 |---|---|
 | Tunnel | Ctrl+C in the tunnel terminal. No VM write |
