@@ -6,13 +6,43 @@ const ACME_GLOBALS = '\tacme_ca {$OASUS_EDGE_ACME_CA}\n\tacme_dns duckdns {file.
 const TLS_BLOCK = /^\ttls \{\$OASUS_EDGE_ACME_EMAIL\} \{\n(?:\t\t.*\n)+?\t\}$/m;
 const UPSTREAM = /^\treverse_proxy web:3000 \{$/m;
 
-/** The digest-pinned runtime Caddy image (last FROM) of Dockerfile.edge. A tag without digest is refused. */
-export function pinnedCaddyImage(dockerfileText) {
-	const froms = [...dockerfileText.matchAll(/^FROM (caddy:[\w.-]+@sha256:[0-9a-f]{64})(?: AS \w+)?\s*$/gm)];
-	if (froms.length === 0 || /^FROM (?!caddy:[\w.-]+@sha256:)\S+/m.test(dockerfileText)) {
-		throw new Error('Dockerfile.edge has no digest-pinned caddy image');
+/** What Dockerfile.edge pins: both base images by digest, the Caddy version and the DuckDNS plugin version. Throws on a floating pin. */
+export function edgeBuildPins(dockerfileText) {
+	const froms = [...dockerfileText.matchAll(/^FROM (\S+)(?: AS \w+)?\s*$/gm)].map((m) => m[1]);
+	if (froms.length !== 2 || !froms.every((f) => /^caddy:[\w.-]+@sha256:[0-9a-f]{64}$/.test(f))) {
+		throw new Error('Dockerfile.edge needs both FROM lines pinned by digest (caddy:<tag>@sha256:<64 hex>)');
 	}
-	return froms[froms.length - 1][1];
+	const caddyVersion = dockerfileText.match(/xcaddy build (v\d+\.\d+\.\d+)\b/)?.[1];
+	if (!caddyVersion) throw new Error('Dockerfile.edge has no exact caddy version (xcaddy build vX.Y.Z)');
+	const plugin = dockerfileText.match(/--with (github\.com\/caddy-dns\/duckdns)@(v\d+\.\d+\.\d+)\b/);
+	if (!plugin) throw new Error('Dockerfile.edge has no exact plugin pin (--with github.com/caddy-dns/duckdns@vX.Y.Z)');
+	return { images: froms, caddyVersion, plugin: plugin[1], pluginVersion: plugin[2] };
+}
+
+/** Sorted TCP ports in LISTEN state from `netstat -tln` output (busybox or net-tools, v4 and v6). */
+export function listeningPorts(netstatText) {
+	const ports = new Set();
+	for (const line of netstatText.split('\n')) {
+		if (!/^tcp/.test(line) || !/LISTEN/.test(line)) continue;
+		const local = line.trim().split(/\s+/)[3] ?? '';
+		const port = Number(local.slice(local.lastIndexOf(':') + 1));
+		if (Number.isInteger(port) && port > 0) ports.add(port);
+	}
+	return [...ports].sort((x, y) => x - y);
+}
+
+/** Compares `docker inspect` of the test container with the compose hardening of compose.edge.yaml. Empty list = same. */
+export function hardeningProblems(inspect) {
+	const host = inspect.HostConfig ?? {};
+	const problems = [];
+	const user = inspect.Config?.User ?? '';
+	if (!/^[1-9]\d*(:[1-9]\d*)?$/.test(user)) problems.push(`not non-root (user=${user || 'unset'})`);
+	if (host.ReadonlyRootfs !== true) problems.push('root filesystem is not read-only');
+	if (!(host.CapDrop ?? []).includes('ALL')) problems.push('cap_drop ALL missing');
+	if ((host.CapAdd ?? []).length > 0) problems.push(`cap_add present: ${host.CapAdd.join(',')}`);
+	if (!(host.SecurityOpt ?? []).includes('no-new-privileges:true')) problems.push('no-new-privileges missing');
+	if (host.Privileged) problems.push('privileged');
+	return problems;
 }
 
 function replaceOnce(text, pattern, replacement, what) {
@@ -73,6 +103,7 @@ const INVARIANTS = [
 	[/request>headers>Cookie delete/, 'Cookie redaction'],
 	[/request>headers>Authorization delete/, 'Authorization redaction'],
 	[/resp_headers>Set-Cookie delete/, 'Set-Cookie redaction'],
+	[/^\tlog \{\n\t\tformat filter \{\n\t\t\twrap json\n\t\t\terror regexp token=\S+ token=REDACTED\n/m, 'DuckDNS token redaction in the default (error) log'],
 	[/max_size 1MB/, 'request body cap'],
 	[/@denied not remote_ip \{\$OASUS_EDGE_ALLOW_CIDR\}/, 'allow-list matcher'],
 ];

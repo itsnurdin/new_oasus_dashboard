@@ -12,6 +12,14 @@
 	auto_https disable_redirects
 	acme_ca {$OASUS_EDGE_ACME_CA}
 	acme_dns duckdns {file./run/secrets/duckdns_token}
+	# The DuckDNS plugin puts the whole request URL, token query parameter included, into its error text (seen in the
+	# container log when DuckDNS is unreachable). The default logger therefore masks token=<value> in the error field (R4).
+	log {
+		format filter {
+			wrap json
+			error regexp token=[^&\s]+ token=REDACTED
+		}
+	}
 	servers {
 		timeouts {
 			read_body 20s
