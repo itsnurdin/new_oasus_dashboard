@@ -1,4 +1,4 @@
-// smoke.sh --edge <host>: checks through the public HTTPS edge. Real script, a scripted fake curl (no network).
+// smoke.sh --edge <host> [--port N] [--insecure]: checks through the public HTTPS edge on port 3000 (no port 80, no redirect). Real script, a scripted fake curl (no network).
 import assert from 'node:assert/strict';
 import { chmodSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,8 +11,8 @@ const FAKE_EDGE_CURL = `#!/usr/bin/env bash
 echo "ARGV: $*" >> "$FAKE_CURL_LOG"
 url="\${@: -1}"
 all=" $* "
-if [[ "$all" == *"redirect_url"* ]]; then
-	printf '%s' "\${FAKE_EDGE_REDIRECT:-308 https://${HOST}/}"; exit 0
+if [[ "$url" == http://* ]]; then
+	echo "UNEXPECTED plain http call: $url" >> "$FAKE_CURL_LOG"; printf '\\n000'; exit 0
 fi
 if [[ "$all" == *" -D "* ]]; then
 	case "$url" in
@@ -46,30 +46,54 @@ describe('smoke.sh --edge', () => {
 		const r = await edge();
 		assert.equal(r.code, 0, r.out);
 		assert.match(r.out, /PASS +edge health \(200\)/);
-		assert.match(r.out, /PASS +http redirects to https/);
+		assert.doesNotMatch(r.out, /redirect/i);
 		assert.match(r.out, /PASS +unauthenticated \/api\/sst\/zones over https \(401\)/);
 		assert.match(r.out, /PASS +Strict-Transport-Security present/);
 		assert.match(r.out, /RESULT PASS/);
 		assert.doesNotMatch(r.out, /Password/);
 	});
-	it('queries https and http on the given host only', async () => {
+	it('queries https://<host>:3000 only: no port 80, no plain http, no redirect probe', async () => {
 		await edge();
 		const log = sb.curlLog();
-		assert.match(log, new RegExp(`https://${HOST.replaceAll('.', '\\.')}/api/health`));
-		assert.match(log, new RegExp(`http://${HOST.replaceAll('.', '\\.')}/`));
-		assert.doesNotMatch(log, /127\.0\.0\.1/);
+		const origin = `https://${HOST.replaceAll('.', '\\.')}:3000`;
+		assert.match(log, new RegExp(`${origin}/api/health`));
+		assert.match(log, new RegExp(`${origin}/api/sst/zones`));
+		assert.match(log, new RegExp(`${origin}/login`));
+		assert.doesNotMatch(log, /http:\/\/|UNEXPECTED|redirect_url|127\.0\.0\.1/);
+	});
+	it('--port N changes the port of every call (any position after the host)', async () => {
+		for (const args of [['--edge', HOST, '--port', '8443'], ['--edge', HOST, '--insecure', '--port', '8443'], ['--edge', HOST, '--port', '8443', '--insecure']]) {
+			sb.cleanup();
+			sb = makeSandbox();
+			sb.write('.release-current', 'v0.1.0\n');
+			writeFileSync(join(sb.dir, '..', 'bin', 'curl'), FAKE_EDGE_CURL);
+			chmodSync(join(sb.dir, '..', 'bin', 'curl'), 0o755);
+			const r = await edge(args);
+			assert.ok([0, 2].includes(r.code), r.out);
+			const log = sb.curlLog();
+			assert.match(log, /https:\/\/dash\.example\.duckdns\.org:8443\/api\/health/);
+			assert.doesNotMatch(log, /:3000/);
+		}
+	});
+	for (const bad of ['0', '65536', 'abc', '30 00', '-1', '3000x', '']) {
+		it(`refuses --port '${bad}' with no curl call`, async () => {
+			const r = await edge(['--edge', HOST, '--port', bad]);
+			assert.equal(r.code, 1);
+			assert.match(r.out, /port/);
+			assert.equal(sb.curlLog(), '');
+		});
+	}
+	it('refuses --port without a value and a repeated --port', async () => {
+		for (const args of [['--edge', HOST, '--port'], ['--edge', HOST, '--port', '1', '--port', '2']]) {
+			const r = await edge(args);
+			assert.equal(r.code, 1);
+			assert.match(r.out, /usage/);
+		}
 	});
 	it('FAIL when health is not 200', async () => {
 		const r = await edge(undefined, { FAKE_EDGE_HEALTH_CODE: '502' });
 		assert.equal(r.code, 1);
 		assert.match(r.out, /FAIL +edge health/);
-	});
-	it('FAIL when http does not redirect to https', async () => {
-		for (const redirect of ['200 ', '308 http://dash.example.duckdns.org/', '308 https://other.example/']) {
-			const r = await edge(undefined, { FAKE_EDGE_REDIRECT: redirect });
-			assert.equal(r.code, 1, redirect);
-			assert.match(r.out, /FAIL +http redirects to https/);
-		}
 	});
 	it('FAIL when /api/sst/zones is not 401 without a session', async () => {
 		const r = await edge(undefined, { FAKE_EDGE_ZONES_CODE: '200' });
@@ -79,7 +103,7 @@ describe('smoke.sh --edge', () => {
 	it('reads Strict-Transport-Security from a page route, not from /api/*', async () => {
 		await edge();
 		const log = sb.curlLog();
-		assert.match(log, /-D - .*https:\/\/dash\.example\.duckdns\.org\/login/);
+		assert.match(log, /-D - .*https:\/\/dash\.example\.duckdns\.org:3000\/login/);
 	});
 	it('FAIL when Strict-Transport-Security is missing', async () => {
 		const r = await edge(undefined, { FAKE_EDGE_NO_HSTS: '1' });
@@ -91,17 +115,16 @@ describe('smoke.sh --edge', () => {
 		await edge();
 		assert.doesNotMatch(sb.curlLog(), / -k /);
 	});
-	it('--insecure adds -k to the three https calls only, never to http, and ends PARTIAL (exit 2)', async () => {
+	it('--insecure adds -k to the three https calls and ends PARTIAL (exit 2)', async () => {
 		const r = await edge(['--edge', HOST, '--insecure']);
 		assert.equal(r.code, 2, r.out);
 		assert.match(r.out, /RESULT PARTIAL \(staging certificate not verified\)/);
 		assert.match(r.out, /PASS +edge health \(200\)/);
 		const lines = sb.curlLog().split('\n').filter(Boolean);
-		const https = lines.filter((l) => l.includes(`https://${HOST}`));
-		const http = lines.filter((l) => l.includes(`http://${HOST}`));
+		const https = lines.filter((l) => l.includes(`https://${HOST}:3000`));
 		assert.equal(https.length, 3);
+		assert.equal(lines.length, 3, 'no other curl call');
 		for (const l of https) assert.match(l, / -k /);
-		for (const l of http) assert.doesNotMatch(l, / -k /);
 	});
 	it('--insecure still FAILs (exit 1) when a check fails', async () => {
 		const r = await edge(['--edge', HOST, '--insecure'], { FAKE_EDGE_HEALTH_CODE: '502' });
