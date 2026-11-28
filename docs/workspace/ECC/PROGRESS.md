@@ -6,6 +6,20 @@
 > `Progress/04`, `11`, `13`, `14`, `DEPLOYMENT-PLAN.md`, `new_main_aqset_story/CLAUDE.md` + `docs/reports/` and the read-only git
 > logs of the five repos. They are grouped per workstream; the session boundaries and the IDs are inferred, not recorded.
 
+**GOLD-SEPT-FIXES-20261128 (2026-11-26..28) - Sept Single / Set Story fixes loaded to the VM; fixture-builder repair (mode 3 engine change + mode 1 deploy + mode 5 SSOT)**
+- 2026-11-26 (user, fxeth 21-22 Sep 22 Sep 08:58): the second personal AQH after the Set-eGVA cMCE is `Personal-offPost` (B `717d246`, A `8b231e9`;
+  aeth 22 Sep 08:58 too); C prints a p-offPost gate void in tandem with its `pass Gate` (C `648f52b`). Reload #23, migrations 076 / 077 (sst 1159).
+- 2026-11-27 (user, peth 23-24 Sep, fxbtc / abtc 24-25 Sep): B `f377f58` (`Blue VA1 turn eGVA trigger`, `cMCE` closing a regSVA range, pink off MR1 is no
+  AQH, `cMCE-Landing | regSVA {EZreg range}`), C `ba4efad` (AMB-145 no `invalid void`, AMB-146 {FrA.PostZoneExpiration} after 11:00 + `#shadowVoid`),
+  A `90e028f` canonical B, dashboard `441340d` migration 078 + `5bd0996` audit status. Reload #24 + 078 applied with the user's go: sst 1159 -> 1143,
+  C 873 = VM 873, audit 0 Sept deviations. Tests A 2995 / B 3583 / C 4435, 0 failures.
+- 2026-11-28 read-only parity audit old vs new dashboard (new_oasus_dashboard v0.1.2 still reads the old FastAPI): SQL = old API = new UI 873 records,
+  pipeline 11,266 / 0 cells; report in the session scratchpad (not committed). Open: Go API parity UNVERIFIED.
+- 2026-11-28 B `16ad247`: fixture builder mirrors the repo A runner layers (L-213, KP-37), fixture regenerated (aeth 7-8 Sep only, sheet 250 / 267), council
+  reviewed; B suite 3600 passed. Repo logs written: A, B, C, dashboard `docs/PROGRESS.md`.
+- Open: name of the C row `Blue-VA1-XPip to eGVA` (not yet in the sheet), EZreg / regSVA display range is not served by the VM API (D15), builder
+  persistence of the EZreg log in `expected_*` (follow-up), gold-prod waves (A G11b matrix + harness splits, B test regroup phase 2, C CODE_CAP 47).
+
 **DASHV2-P0-20261127 (2026-11-26..27) - new dashboard repo `new_oasus_dashboard`: scaffold + P0 baseline (mode 5 SSOT + mode 4 read-only)**
 - 2026-11-26: audit of the live dashboard. Findings:
   - The VM bundle has a baked-in host.

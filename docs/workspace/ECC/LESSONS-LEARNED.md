@@ -2233,3 +2233,14 @@ which produced an extra `preAQ` label that VM reload #3 copied to the server (`P
 **Fix:** removed (with column `AQnum_hardcoded`); hardcodes exist only as rows of `single_story_hardcodes.csv` (B) and
 `set_story_hardcodes.csv` (C, `scope` counter | label), and the migration header names the file used (`DEPLOYMENT-PLAN.md` section 5).
 **Impact:** before a VM reload, grep the runners and the engine for literal values keyed by pair + time ("pastikan bukan hc").
+
+## L-213 — A guard that replays an engine must mirror every runner layer after it, and a migration count guard must come from the latest backup
+**Discovery (2026-11-26..28):** (1) B's month-fixture builder (`tests/scenarios/build_fixture.py`) compares a standalone engine replay with repo A's
+canonical CSV. When repo A's runner gained layers (time hardcode mode `row_earlier`, the P25 / D5 EZreg label marker, the part-mode FSP-start
+follow) the guard was not told, so `--check` failed with 82 cells and a row-count mismatch (fxeth 1819 vs 1817) and the fixture could not be
+regenerated; it had been hand-patched. (2) The first `sst` migration 077 was built from the backup taken BEFORE migration 076, so its row-count
+guard (1161) refused after 076 had been applied (1159); nothing changed, which is the guard doing its job.
+**Fix:** the builder now mirrors the three layers and a test per layer (`test_build_fixture_runner_postpasses.py`, B `16ad247`, KP-37); each migration is
+built from a backup taken after the previous apply (Progress/13, migration 077 / 078).
+**Impact:** a new runner layer in repo A needs a matching guard step in B's builder in the same change; a council review of such a guard catches
+latent fidelity gaps (here: a `row_earlier` source row that is not last in its minute).
