@@ -30,9 +30,14 @@ services:
       FRONTEND_UPSTREAM_TIMEOUT_MS: ${FRONTEND_UPSTREAM_TIMEOUT_MS:-30000}
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    mem_limit: 768m
+    memswap_limit: 768m
+    cpus: 1.0
+    pids_limit: 128
+    oom_score_adj: 500
     read_only: true
     tmpfs:
-      - /tmp
+      - /tmp:rw,nosuid,size=64m
     security_opt:
       - no-new-privileges:true
     cap_drop:
