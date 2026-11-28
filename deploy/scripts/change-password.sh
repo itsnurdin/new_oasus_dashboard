@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 # Change the dashboard gate password on the VM. Run it on YOUR Mac (not on the VM), in a terminal:
 #   deploy/scripts/change-password.sh [<ssh-host>]        (default host: oasusserver)
-# - Asks for the new password twice (read -rs from /dev/tty), minimum 20 characters. It never travels as plain text:
+# - Asks for the new password twice (read -rs from /dev/tty), no length or character rules (the server accepts 1 to 256 characters). It never travels as plain text:
 #   the scrypt hash is made here (web/scripts/hash-password.mjs) and only the hash goes over ssh.
 # - Also rotates FRONTEND_SESSION_SECRET, so every existing login is signed out.
 # - On the VM: backs up deploy/.env (mode 600), swaps the two lines, recreates ONLY the web container, waits for healthy.
 #   If it does not become healthy, the backup is restored and web is recreated again.
 # Test-only hook: OASUS_CHANGE_PW_TEST=1 OASUS_CHANGE_PW_TEST_FD=3 reads the password from fd 3.
 set -euo pipefail
-MIN_LENGTH=20
 die() { echo "change-password: $*" >&2; exit 1; }
 
 [ "$#" -le 1 ] || die "usage: $0 [<ssh-host>]"
@@ -29,7 +28,7 @@ if [ -n "${OASUS_CHANGE_PW_TEST_FD:-}" ]; then
 	confirm="$password"
 else
 	exec 4</dev/tty || die "no terminal for the password prompt"
-	printf 'New gate password (min %s characters, hidden): ' "$MIN_LENGTH" >&2
+	printf 'New gate password (any length or characters, hidden): ' >&2
 	read -rs password <&4 || true
 	printf '\nRepeat the password: ' >&2
 	read -rs confirm <&4 || true
@@ -37,7 +36,7 @@ else
 	exec 4<&-
 fi
 [ "$password" = "$confirm" ] || die "the two entries differ"
-[ "${#password}" -ge "$MIN_LENGTH" ] || die "the password must have at least $MIN_LENGTH characters"
+[ -n "$password" ] || die "the password cannot be empty"
 
 hash="$(printf '%s\n' "$password" | node "$HASH_SCRIPT")" || die "hashing failed"
 unset password confirm
