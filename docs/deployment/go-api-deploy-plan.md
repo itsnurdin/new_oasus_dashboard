@@ -48,6 +48,8 @@ still shows a decision as open ("PD-n"), this table wins.
 - **FLIP DONE 2026-11-28 23:35 UTC** (operator accepted PD-8 items 1-4 and the pipeline latency baseline). `.env` backup `.env.bak-flip-20261128233457`; `FRONTEND_OASUS_API_URL=http://api:8080/api/v1`; `COMPOSE_FILE=compose.yaml:compose.edge.yaml:compose.api.yaml`; only `web` recreated from `oasus-web:v0.1.3` (edge and api container IDs unchanged), healthy, public `/login` 200 with a valid certificate. Rollback = C10.1 (restore the two keys, recreate `web` at `v0.1.2` or `v0.1.3`; FastAPI is still running). Note: `crypto_live` shows a clean restart at 23:21 UTC (exit 0, RestartCount 0) that nobody in this session caused; recorded, not investigated.
 - Old dashboard Pipeline Data page verified in a headless browser through the tunnel (Sept 2026: 1849 / 1699 / 2262 / 1923 / 1819 / 1714). Its default date range is 2025-05-01..10, so it first shows "No data".
 
+- **v0.1.4 deployed 2026-11-29** (web only; the swap of Single Story and TSP Log was reverted, f3b8fe1). Built with the capped builder, `oasus-edge` and `oasus-api` retagged v0.1.3 -> v0.1.4 (code unchanged), `web` recreated; `.release-previous` = v0.1.3, `.release-current` = v0.1.4. BFF numbers through the Go API verified with a real login: sst Sept 873 (6 Sep 36, 8 Sep 58), whole table 1143, pipeline 11,266 (2262 / 1923 / 1819 / 1714 / 1849 / 1699); 62 api requests from the web container in 10 minutes, no 5xx or 429.
+
 ## Still to do before any VM write
 
 1. Repo change v0.1.3: limits, `stop_grace_period`, tmpfs size, base image digests (PD-6, PD-15).
