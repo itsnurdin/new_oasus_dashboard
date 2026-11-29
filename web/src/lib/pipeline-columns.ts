@@ -38,11 +38,18 @@ export const PIPELINE_COLUMN_KEYS: readonly string[] = KNOWN.map((column) => col
 export const PIPELINE_LABELS: readonly string[] = KNOWN.map((column) => column.label);
 
 /** The twelve known columns in order, then every served extra column in served order. */
-export function pipelineColumnsOf(served: readonly string[]): PipelineColumn[] {
+export function pipelineColumnsOf(
+	served: readonly string[],
+	options: { readonly tpPdLtimeAfterAqnum?: boolean } = {},
+): PipelineColumn[] {
 	const extras = served
 		.filter((key) => !KNOWN_KEYS.has(key))
 		.map((key): PipelineColumn => ({ key, label: key, width: EXTRA_WIDTH }));
-	return [...KNOWN, ...extras];
+	if (!options.tpPdLtimeAfterAqnum) return [...KNOWN, ...extras];
+	const moved = KNOWN.find((column) => column.key === 'TpPdLtime');
+	const rest = KNOWN.filter((column) => column.key !== 'TpPdLtime');
+	const at = rest.findIndex((column) => column.key === 'AQnum') + 1;
+	return [...rest.slice(0, at), ...(moved ? [moved] : []), ...rest.slice(at), ...extras];
 }
 
 /** Width of the Tag column in px (longest tag: "carry · not in Prezone yet"). */

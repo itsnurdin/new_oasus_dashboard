@@ -29,11 +29,11 @@ const MC_CARD_ESTIMATE = 480;
 
 const FOCUSABLE_SCROLL_REGION = { tabIndex: 0 } as const;
 
-/** Tag first, then the twelve pipeline columns in the fixed order, then any extra served column. */
+/** Tag first, then the twelve pipeline columns in the fixed order (TpPdLtime right after AQnum), then any extra served column. */
 function stripColumnsOf(served: readonly string[]): StripColumn[] {
 	return [
 		{ id: 'tag', label: 'Tag', width: TAG_WIDTH },
-		...pipelineColumnsOf(served).map((column) => ({
+		...pipelineColumnsOf(served, { tpPdLtimeAfterAqnum: true }).map((column) => ({
 			id: column.key,
 			label: column.label,
 			width: column.width,

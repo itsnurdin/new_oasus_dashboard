@@ -38,6 +38,27 @@ describe('pipelineColumnsOf', () => {
 		expect(PIPELINE_COLUMN_KEYS).toHaveLength(12);
 	});
 
+	it('can place TpPdLtime right after AQnum (Single Story), extras still last', () => {
+		const labels = pipelineColumnsOf(['DomainName'], { tpPdLtimeAfterAqnum: true }).map(
+			(column) => column.label,
+		);
+		expect(labels).toEqual([
+			'Time',
+			'CrossNum',
+			'MR',
+			'MC_id',
+			'EntryType',
+			'ExitType',
+			'AQnum',
+			'TpPdLtime',
+			'AQGTAtype',
+			'Action',
+			'Route',
+			'TpPdLnum',
+			'DomainName',
+		]);
+	});
+
 	it('keeps TpPdLnum and TpPdLtime as two separate columns', () => {
 		const keys = pipelineColumnsOf([]).map((column) => column.key);
 		expect(keys.slice(-2)).toEqual(['TpPdLnum', 'TpPdLtime']);
