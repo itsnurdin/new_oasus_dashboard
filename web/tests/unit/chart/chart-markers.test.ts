@@ -100,11 +100,11 @@ describe.skipIf(!hasFixtures)('oracle: Sept 2026 fixtures', () => {
 		expect(total).toBe(889);
 	});
 
-	it('8 Sep: 455 pipe markers over all charts, 19 of them grey', () => {
+	it('8 Sep: 455 pipe markers over all charts, 4 of them grey', () => {
 		const data = buildTspData(sept, prezone, { from: '2026-09-08', to: '2026-09-08' });
 		const markers = CHART_IDS.flatMap((chart) => pipeMarkersOf(chart, data.rows));
 		expect(markers).toHaveLength(455);
-		expect(markers.filter((marker) => marker.grey)).toHaveLength(19);
+		expect(markers.filter((marker) => marker.grey)).toHaveLength(4);
 		expect(new Set(markers.map((marker) => marker.id)).size).toBe(455);
 		expect(markers.every((marker) => marker.ref.includes('ET'))).toBe(true);
 	});

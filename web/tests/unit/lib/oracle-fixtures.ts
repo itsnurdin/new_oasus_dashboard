@@ -11,6 +11,7 @@ export interface FixturePipelineRow {
 	readonly action: string;
 	readonly EntryType: string;
 	readonly ExitType: string;
+	readonly TpPdLtime: string;
 }
 
 export interface FixtureSstRow {

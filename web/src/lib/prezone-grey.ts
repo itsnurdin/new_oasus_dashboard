@@ -5,8 +5,9 @@ import { type TradingDay, tradingDayOf } from '@/lib/trading-day';
 /**
  * Prezone entry and the "not in Prezone yet" grey rule (ET clock, as-is, D19).
  *
- * grey(row) = clockInPrezone(time) AND (kind is tail/carry OR the chart has no Prezone detection
- * that day OR the row is before the first Prezone detection). A Postzone-clock row is never grey.
+ * grey(row) = clockInPrezone(time) AND (kind is tail/carry OR (the row's own TpPdLtime is not a Prezone
+ * clock of the same trading day, at or before the row AND (the chart has no Prezone detection that day OR
+ * the row is before the first Prezone detection))). A Postzone-clock row is never grey.
  *
  * The rule is for PIPELINE rows only. There is deliberately no grey path for sst rows: a Set Story
  * record is itself a detection, so it is never "not in Prezone yet" (council #4, operator decision).
@@ -33,6 +34,8 @@ export interface GreyCandidate {
 	/** Trading day the row is listed under (owner day for kind '', window day for tail/carry). */
 	readonly day: TradingDay | null;
 	readonly kind: RowKind;
+	/** TpPdLtime of the row (clock text), '' or absent when the row has none. */
+	readonly tpPdLtime?: string;
 }
 
 /** Row clock normalised to "YYYY-MM-DD HH:MM" (minute precision), or null when unparseable. */
@@ -80,6 +83,15 @@ export function isGreyRow(index: PrezoneIndex, chart: ChartId, row: GreyCandidat
 	if (row.day === null) return false;
 	const first = index.firstPreDetection(row.day, chart);
 	const minute = minuteOf(row.time);
+	if (tpPdLtimeInPrezone(row)) return false;
 	if (first === null) return true;
 	return minute !== null && minute < first;
+}
+
+/** The row's own TpPdLtime is a Prezone clock of the same trading day and not later than the row. */
+function tpPdLtimeInPrezone(row: GreyCandidate): boolean {
+	const tp = row.tpPdLtime === undefined ? null : minuteOf(row.tpPdLtime);
+	const at = minuteOf(row.time);
+	if (tp === null || at === null || tp > at || !clockInPrezone(tp)) return false;
+	return dayOfMinute(tp) === row.day;
 }

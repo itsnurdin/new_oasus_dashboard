@@ -63,6 +63,7 @@ function inputOf(row: PipelineRow): PipelineInput {
 		action: row.cells.action ?? '',
 		entryType: row.cells.EntryType ?? '',
 		exitType: row.cells.ExitType ?? '',
+		tpPdLtime: row.cells.TpPdLtime ?? '',
 	};
 }
 

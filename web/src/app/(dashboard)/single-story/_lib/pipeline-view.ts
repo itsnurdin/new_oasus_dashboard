@@ -18,6 +18,8 @@ export interface PipelineInput {
 	readonly action: string;
 	readonly entryType: string;
 	readonly exitType: string;
+	/** TpPdLtime clock text; '' when none. */
+	readonly tpPdLtime?: string;
 }
 
 export interface PipelineViewRow<T> {
@@ -73,6 +75,7 @@ export function buildPipelineView<T>(
 				time: input.time,
 				day: kind === '' ? entry.ownerDay : entry.windowDay,
 				kind,
+				tpPdLtime: input.tpPdLtime,
 			}),
 			mcId: input.mcId,
 			mcStart: entry.mcStart,

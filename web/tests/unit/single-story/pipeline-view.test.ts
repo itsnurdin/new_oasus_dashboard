@@ -106,6 +106,7 @@ describe.skipIf(!hasFixtures)('oracle: Sept 2026 fixtures', () => {
 				action: raw.action,
 				entryType: raw.EntryType,
 				exitType: raw.ExitType,
+				tpPdLtime: raw.TpPdLtime,
 			}),
 		);
 	const view = (chart: ChartId, day: string) =>
@@ -114,7 +115,7 @@ describe.skipIf(!hasFixtures)('oracle: Sept 2026 fixtures', () => {
 	it.each([
 		['2026-09-01', 55, 26],
 		['2026-09-02', 71, 26],
-		['2026-09-08', 47, 3],
+		['2026-09-08', 47, 1],
 	])('peth %s: %i rows, %i grey', (day, rows, grey) => {
 		const result = view('peth', day);
 		expect(result).toHaveLength(rows);
@@ -134,7 +135,7 @@ describe.skipIf(!hasFixtures)('oracle: Sept 2026 fixtures', () => {
 	it.each([
 		['2026-09-01', 181, 36],
 		['2026-09-02', 231, 36],
-		['2026-09-08', 455, 19],
+		['2026-09-08', 455, 4],
 	])('transaction rows of all charts %s: %i rows, %i grey', (day, rows, grey) => {
 		const tx = CHART_IDS.flatMap((chart) => view(chart, day)).filter(
 			(entry) => entry.input.action || entry.input.entryType || entry.input.exitType,
