@@ -111,7 +111,9 @@ describe('McSection', () => {
 		expect(strip.closest('.overflow-x-auto')).toBeNull();
 		expect(Array.from(strip.querySelectorAll('th')).map((th) => th.textContent)).toEqual([
 			'Tag',
-			...PIPELINE_LABELS,
+			...PIPELINE_LABELS.filter((label) => label !== 'TpPdLtime').flatMap((label) =>
+				label === 'AQnum' ? [label, 'TpPdLtime'] : [label],
+			),
 		]);
 	});
 
