@@ -6,6 +6,11 @@
 > `Progress/04`, `11`, `13`, `14`, `DEPLOYMENT-PLAN.md`, `new_main_aqset_story/CLAUDE.md` + `docs/reports/` and the read-only git
 > logs of the five repos. They are grouped per workstream; the session boundaries and the IDs are inferred, not recorded.
 
+**GOLD-WAVE-CLOSE-20261129 (2026-11-29) - gold-prod wave close-out, no behaviour change (mode 3, tests + docs only); council 9 raw findings, 3 refuted, 6 applied**
+- A: G11b rule matrix (`new_main_crypto/domain/rule_matrix.py`, `docs/architecture/rule-matrix.md`, 47 rules from `TRACK_BLOCKS` / `_MAG_HANDLERS` / `STATUS_SEQUENCE`; a test fails on a missing citation, an unnamed rule or a stale matrix; "tested" is name-based) and `snap_b_state.main` split. 2932 passed, 6 raw A row files identical.
+- B: the 13 oracle-parity modules moved to `tests/oracle_parity/` (W2 phase 2; collect-only ids equal, bodies sha256 equal; they skip on this Mac). `tests/labels/` has 17 modules (rule 15): ceiling pinned exact, split is an open operator decision. 941 passed.
+- C: the 38 RTQ gate-or ids are string literals in `rtq_gate_table.py`; `CODE_CAP` 47 -> 9 (user decision); Sept CSV (873 rows) sha256 equal before and after, golden report diff-empty. 4411 passed.
+
 **GOLD-SEPT-FIXES-20261128 (2026-11-26..28) - Sept Single / Set Story fixes loaded to the VM; fixture-builder repair (mode 3 engine change + mode 1 deploy + mode 5 SSOT)**
 - 2026-11-26 (user, fxeth 21-22 Sep 22 Sep 08:58): the second personal AQH after the Set-eGVA cMCE is `Personal-offPost` (B `717d246`, A `8b231e9`;
   aeth 22 Sep 08:58 too); C prints a p-offPost gate void in tandem with its `pass Gate` (C `648f52b`). Reload #23, migrations 076 / 077 (sst 1159).
