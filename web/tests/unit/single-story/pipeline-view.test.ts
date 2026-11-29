@@ -22,6 +22,32 @@ const row = (time: string, mcId: string, mr = '', extra: Partial<PipelineInput> 
 });
 const NO_INDEX = createPrezoneIndex([]);
 
+describe('grey of a row without its own TpPdLtime', () => {
+	const range = { from: '2026-09-28', to: '2026-09-28' };
+	const greyOf = (rows: ReturnType<typeof row>[]) =>
+		buildPipelineView('peth', rows, read, NO_INDEX, range).map((entry) => entry.grey);
+
+	it('takes the latest TpPdLtime of the same MC, so a later row of an entered MC is not grey', () => {
+		const tp = { tpPdLtime: '2026-09-27 23:37:00' };
+		expect(
+			greyOf([
+				row('2026-09-27 23:58:00', 'mc1', '1', tp),
+				row('2026-09-28 00:44:00', 'mc1', '1', { entryType: 'BA(o)-1' }),
+				row('2026-09-28 00:46:00', 'mc1', '1', { exitType: 'BA(c)-1' }),
+			]),
+		).toEqual([false, false, false]);
+	});
+	it('stays grey when no earlier row of the MC has a Prezone TpPdLtime', () => {
+		expect(
+			greyOf([
+				row('2026-09-27 23:58:00', 'mc1', '1', { tpPdLtime: '2026-09-27 13:46:00' }),
+				row('2026-09-28 00:44:00', 'mc1', '1'),
+				row('2026-09-28 00:50:00', 'mc2', '1'),
+			]),
+		).toEqual([true, true, true]);
+	});
+});
+
 describe('groupByMc', () => {
 	it('lists every MC once, ordered by first row, with a fallback group for rows without an MC id', () => {
 		const view = buildPipelineView(
@@ -115,7 +141,7 @@ describe.skipIf(!hasFixtures)('oracle: Sept 2026 fixtures', () => {
 	it.each([
 		['2026-09-01', 55, 26],
 		['2026-09-02', 71, 26],
-		['2026-09-08', 47, 1],
+		['2026-09-08', 47, 0],
 	])('peth %s: %i rows, %i grey', (day, rows, grey) => {
 		const result = view('peth', day);
 		expect(result).toHaveLength(rows);
@@ -135,7 +161,7 @@ describe.skipIf(!hasFixtures)('oracle: Sept 2026 fixtures', () => {
 	it.each([
 		['2026-09-01', 181, 36],
 		['2026-09-02', 231, 36],
-		['2026-09-08', 455, 4],
+		['2026-09-08', 455, 0],
 	])('transaction rows of all charts %s: %i rows, %i grey', (day, rows, grey) => {
 		const tx = CHART_IDS.flatMap((chart) => view(chart, day)).filter(
 			(entry) => entry.input.action || entry.input.entryType || entry.input.exitType,

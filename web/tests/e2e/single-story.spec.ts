@@ -9,7 +9,7 @@ import { countAcrossWindows } from './windowed';
  * Single Story e2e. Every `/api/**` call is stubbed from `contracts/fixtures/v1` (captured
  * read-only); no backend and never the VM. Oracles (Sept 2026 fixtures): peth 2026-09-01 lists
  * 55 pipeline rows (26 grey, tail of MC d95ad096), 2026-09-02 lists 71 (26 grey, carry of the same
- * MC); 2026-09-08 lists 47 (1 grey); Set Story 2026-09-08: peth 9 records.
+ * MC); 2026-09-08 lists 47 (0 grey); Set Story 2026-09-08: peth 9 records.
  */
 const FIXTURES = join(process.cwd(), '..', 'contracts', 'fixtures', 'v1');
 const CHART_IDS = ['peth', 'pbtc', 'fxeth', 'fxbtc', 'aeth', 'abtc'] as const;
@@ -101,7 +101,7 @@ test('shows the KPI strip, the story set and the pipeline by MC of one day with 
 	);
 	// MC cards are windowed (D20): scroll through the page and count each row once.
 	expect(await countAcrossWindows(page, '[data-slot="pipeline-row"]')).toBe(47);
-	expect(await countAcrossWindows(page, '[data-slot="pipeline-row"][data-grey="true"]')).toBe(1);
+	expect(await countAcrossWindows(page, '[data-slot="pipeline-row"][data-grey="true"]')).toBe(0);
 	await expect(page.getByText(/Mother/i)).toHaveCount(0);
 
 	const results = await new AxeBuilder({ page }).analyze();

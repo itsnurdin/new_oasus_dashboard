@@ -46,7 +46,7 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
   sidebar, no bottom dock; TelemetryDesk right panel (hideable, persisted, pair filter mirrors the legend chips); Set Story
   with auto-expanded chart groups, "merge all charts" mode sorted by time with pair-tinted rows, HH:MM time column plus a
   context ref (chart, trading day, full date + time) on every row; grey only for pipeline rows in the Prezone window before
-  the chart entered Prezone or inside a running MC (2026-11-29: a row whose own TpPdLtime is already a same-day Prezone clock is Prezone, not grey: 8 Sep 455 rows, 19 grey -> 4); carry and tail rows tagged; Setting page (theme, density, auto-expand,
+  the chart entered Prezone or inside a running MC (2026-11-29: a row whose own TpPdLtime is already a same-day Prezone clock is Prezone, not grey: 8 Sep 455 rows, 19 grey -> 0; a row without its own TpPdLtime takes the latest one of the same MC above it); carry and tail rows tagged; Setting page (theme, density, auto-expand,
   grey toggle, default mode and layout, pair colours, reset filters).
 - Council review: 81 raw findings, 72 upheld after adversarial verification; fixes applied in the commits of this day.
 - Decisions D19-D22 recorded in [DECISIONS.md](DECISIONS.md); ADR [0007](adr/0007-hybrid-design-system.md) amends ADR 0005.

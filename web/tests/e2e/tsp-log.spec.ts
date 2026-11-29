@@ -7,7 +7,7 @@ import { expectFrozenHeader } from './frozen-header';
 /**
  * TSP Log e2e. Every `/api/**` call is stubbed from `contracts/fixtures/v1` (captured read-only);
  * no backend and never the VM. Oracles (Sept 2026 fixtures, all charts): transaction rows of
- * 2026-09-01 = 181 (36 grey), 2026-09-02 = 231 (36 grey), 2026-09-08 = 455 (4 grey).
+ * 2026-09-01 = 181 (36 grey), 2026-09-02 = 231 (36 grey), 2026-09-08 = 455 (0 grey).
  */
 const FIXTURES = join(process.cwd(), '..', 'contracts', 'fixtures', 'v1');
 const CHART_IDS = ['peth', 'pbtc', 'fxeth', 'fxbtc', 'aeth', 'abtc'] as const;
