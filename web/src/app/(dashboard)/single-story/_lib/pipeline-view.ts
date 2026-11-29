@@ -64,6 +64,16 @@ export function buildPipelineView<T>(
 		const input = read(row);
 		return { time: input.time, mcId: input.mcId, mr: input.mr };
 	});
+	// A row without a TpPdLtime of its own (an entry, exit or close row) takes the latest TpPdLtime of the
+	// same MC above it, so an MC that already entered Prezone does not turn grey again.
+	const lastTp = new Map<string, string>();
+	const tpOf = new Map<number, string>();
+	for (const entry of owned) {
+		const input = read(entry.row);
+		if (input.tpPdLtime) lastTp.set(input.mcId, input.tpPdLtime);
+		const known = input.tpPdLtime || (input.mcId ? lastTp.get(input.mcId) : undefined);
+		if (known) tpOf.set(entry.index, known);
+	}
 	return rowsInRange(owned, range).map(({ owned: entry, kind }) => {
 		const input = read(entry.row);
 		const listedDay = kind === 'carry' ? entry.windowDay : entry.ownerDay;
@@ -75,7 +85,7 @@ export function buildPipelineView<T>(
 				time: input.time,
 				day: kind === '' ? entry.ownerDay : entry.windowDay,
 				kind,
-				tpPdLtime: input.tpPdLtime,
+				tpPdLtime: tpOf.get(entry.index),
 			}),
 			mcId: input.mcId,
 			mcStart: entry.mcStart,

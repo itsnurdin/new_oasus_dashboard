@@ -201,7 +201,7 @@ describe.skipIf(!hasFixtures)('oracle: Sept 2026 fixtures', () => {
 	it.each([
 		['2026-09-01', 181, 36],
 		['2026-09-02', 231, 36],
-		['2026-09-08', 455, 4],
+		['2026-09-08', 455, 0],
 	])('transaction rows of all charts on %s: %i rows, %i grey', (iso, rows, grey) => {
 		const data = day(iso);
 		expect(data.rows).toHaveLength(rows);
