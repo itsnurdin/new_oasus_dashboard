@@ -56,6 +56,14 @@ describe('isGreyRow', () => {
 	it('is grey for every Prezone-clock row of a chart with no detection that day', () => {
 		expect(grey('2026-09-07 23:00:00', '', 'pbtc')).toBe(true);
 	});
+	it('is not grey when its own TpPdLtime is already in the Prezone window of the same day', () => {
+		const ownDay = (time: string, tpPdLtime: string, chart: ChartId = 'pbtc') =>
+			isGreyRow(index, chart, { time, day: '2026-09-08', kind: '', tpPdLtime });
+		expect(ownDay('2026-09-07 23:58:00', '2026-09-07 23:37:00')).toBe(false);
+		expect(ownDay('2026-09-07 23:58:00', '2026-09-07 13:46:00')).toBe(true);
+		expect(ownDay('2026-09-07 23:58:00', '')).toBe(true);
+		expect(ownDay('2026-09-07 23:58:00', '2026-09-06 23:37:00')).toBe(true);
+	});
 	it('is grey for tail and carry rows in the Prezone clock', () => {
 		expect(grey('2026-09-07 20:00:00', 'tail')).toBe(true);
 		expect(grey('2026-09-07 20:00:00', 'carry')).toBe(true);
@@ -97,6 +105,7 @@ describe.skipIf(!hasFixtures)('oracle: Sept 2026 fixtures', () => {
 				time: entry.owned.row.time,
 				day: entry.kind === '' ? entry.owned.ownerDay : entry.owned.windowDay,
 				kind: entry.kind,
+				tpPdLtime: entry.owned.row.TpPdLtime,
 			}),
 		}));
 	}
@@ -119,7 +128,7 @@ describe.skipIf(!hasFixtures)('oracle: Sept 2026 fixtures', () => {
 	it.each([
 		['2026-09-01', 55, 26],
 		['2026-09-02', 71, 26],
-		['2026-09-08', 47, 3],
+		['2026-09-08', 47, 1],
 	])('peth %s: %i rows, %i grey', (day, rows, grey) => {
 		const result = view('peth', day);
 		expect(result).toHaveLength(rows);
@@ -129,7 +138,7 @@ describe.skipIf(!hasFixtures)('oracle: Sept 2026 fixtures', () => {
 	it.each([
 		['2026-09-01', 181, 36],
 		['2026-09-02', 231, 36],
-		['2026-09-08', 455, 19],
+		['2026-09-08', 455, 4],
 	])('transaction rows of all charts %s: %i rows, %i grey', (day, rows, grey) => {
 		const tx = CHART_IDS.flatMap((chart) => view(chart, day)).filter((entry) =>
 			isTx(entry.row),
