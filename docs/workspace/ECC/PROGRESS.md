@@ -2,6 +2,13 @@
 
 > Append-only session log. Newest session at top. Updated every session via `/checkpoint` or `/end-session`.
 
+**GOLD-AUDIT-FIX-20261130 (2026-11-30) - 6-repo gold-prod audit, B DayResetTracker fix, CI / guard / doc fixes (mode 3 + 5); no VM write**
+- Audit (6 repos x 6 dimensions, council-style, 36 unique findings): A / B / C / v2 = gold-prod with caveats; `new_main_dashboard` (no CI) and legacy `new_main_aqset` (suite red, 226 / 180 / 27) = not yet. Details: this session's report; legacy scope is an open user decision.
+- B bug (verified on real rows): `DayResetTracker.after` re-opened an MC from a late same-minute row (MR 3, same MC_id) after its MCEND, deferring the 17:00 reset to the next MCEND. Real September data: abtc and fxbtc 8 Sep reset 22:12 instead of 18:10 / 18:09; peth, pbtc, fxeth, aeth unchanged. Fix + tests in B. Blast radius: 94 B rows (47 abtc + 47 fxbtc, 8 Sep 18:42 .. 9 Sep 00:58), `SingleAction` unchanged (0), C month run byte-identical (869 rows, sha256 49321096e7550cce..., hardcodes passed explicitly) -> no migration 080; canonical B of abtc / fxbtc regenerated in A (R13 approved by the user's "perbaiki DayResetTracker").
+- CI: `pip-audit` was never installed in the A / B / C audit jobs (only pinned in constraints): installed explicitly. `.coverage.*` ignored in A and B. New R1 commit-msg guard `tools/quality/check_commit_msg.py` + pre-commit hook in A / B / C (old commits with `Claude-Session:` trailers are pushed; history is not rewritten without approval).
+- C: `b_reader.read_chart_csv` fails fast on a B header lacking a column C reads (`check_header`, `required_columns`).
+- Docs: `DEPLOYMENT-PLAN` section 2 is now the one current VM statement (079, sst 1139, next 080, per-day table); 00-INDEX, starter prompt, memory note, START-HERE range refreshed.
+
 > Back-fill note (2026-11-12): the seven entries dated 2026-11-01..11-12 below were written after the hand-off from
 > `Progress/04`, `11`, `13`, `14`, `DEPLOYMENT-PLAN.md`, `new_main_aqset_story/CLAUDE.md` + `docs/reports/` and the read-only git
 > logs of the five repos. They are grouped per workstream; the session boundaries and the IDs are inferred, not recorded.

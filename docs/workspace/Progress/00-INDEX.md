@@ -1,10 +1,10 @@
 # 00 — Progress Index & Status Dashboard
 
-> **Current state (2026-11-12) — read first.** Workspace = five sibling repos in a root folder that differs per PC; hub
+> **Current state (2026-11-30) — read first.** Workspace = six sibling repos in a root folder that differs per PC; hub
 > `new_main_crypto` owns this tree (mirrored into every repo). Onboarding: `../START-HERE.md`. Deployment = System C
-> (`new_main_aqset_story`) Set Story rows loaded day by day into the VM table `sst`: 5-6, 6-7, 7-8 Sep 2026 done
-> (migrations 029-046, `sst` = 1538 rows after 046, 2026-11-13), **8-9 Sep validated locally, waiting for user decisions, next migration 047**
-> (`../DEPLOYMENT-PLAN.md`). Paths `docs/Progress/`, `docs/ECC/` in older text below mean `docs/workspace/Progress/`,
+> (`new_main_aqset_story`) Set Story rows loaded into the VM table `sst`: the whole September 2026 window is loaded from C
+> (last = migration 079, 2026-11-29, `sst` = 1139 rows, next migration 080). The current VM state is stated only in
+> `../DEPLOYMENT-PLAN.md` section 2 (never restated here; the 2026-11-13 figures 1538 / next 047 were superseded). Paths `docs/Progress/`, `docs/ECC/` in older text below mean `docs/workspace/Progress/`,
 > `docs/workspace/ECC/` today.
 
 > This is the living, granular progress-tracking set for the OASUS workspace, established
@@ -35,7 +35,7 @@
 | 11 | [SEPT-2026-LOAD-AND-COMPARE](11-SEPT-2026-LOAD-AND-COMPARE.md) | Sept-2026 data capture, server+local 3-way load, comparison | 🟢 DONE 2026-10-10 | 2026-10-10 |
 | 12 | [LOCKED-ENGINE-AND-PROCESS-B-SEPT45-CHECK](12-LOCKED-ENGINE-AND-PROCESS-B-SEPT45-CHECK.md) | **LOCKED: new_main_crypto + new_main_aqsingle**; similarity vs legacy; Process-B Sept 4–5 check | 🟢 superseded by 04 (P15) + `compare_all_sept.py` (status pointer 2026-10-28) | 2026-10-28 |
 | 12b | [SEPT45-LOCAL-VS-VM-TABLE](12b-SEPT45-LOCAL-VS-VM-TABLE.md) | Sept 4–5 local vs VM comparison table | 🟢 reference | 2026-10-28 |
-| 13 | [SERVER-CRYPTO-SET-STORY-SEPT-LOAD](13-SERVER-CRYPTO-SET-STORY-SEPT-LOAD.md) | VM `sst` load log: 4-7 Sep gsheet loads (021-026), B-script month (025-028), System C days 5-6 / 6-7 / 7-8 Sep (029-046) | 🟢 1538 rows after 046; next 047 (8-9 Sep) | 2026-11-13 |
+| 13 | [SERVER-CRYPTO-SET-STORY-SEPT-LOAD](13-SERVER-CRYPTO-SET-STORY-SEPT-LOAD.md) | VM `sst` load log: 4-7 Sep gsheet loads (021-026), B-script month (025-028), System C days 5-6 / 6-7 / 7-8 Sep (029-046) | 🟢 log through migration 079 (2026-11-29); current state: DEPLOYMENT-PLAN section 2 | 2026-11-29 |
 | 13b | [SST-SET-STORY-LOAD-RUNBOOK](13b-SST-SET-STORY-LOAD-RUNBOOK.md) | Runbook of the gsheet-era loads (4-7 Sep) | ⚪ superseded for C loads by 13c | 2026-10-28 |
 | 13c | [SST-LOAD-FROM-SYSTEM-C-RUNBOOK](13c-SST-LOAD-FROM-SYSTEM-C-RUNBOOK.md) | Current runbook: C output -> `gen_sst_from_c.py` -> backup -> dry-run -> go -> apply -> verify (any PC) | 🟢 current | 2026-11-12 |
 | 14 | [STANDALONE-REPOS-AND-LAPTOP2](14-STANDALONE-REPOS-AND-LAPTOP2.md) | Repo split history (2026-10-27), laptop-2 results, security incident log, 2026-11-12 five-repo layout + hub | 🟡 key rotation still open (user) | 2026-11-12 |

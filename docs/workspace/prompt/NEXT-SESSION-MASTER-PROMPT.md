@@ -43,8 +43,8 @@ OASUS turns HLOC candles of 6 crypto charts into stories: A `new_main_crypto` (t
 Story per chart) -> C `new_main_aqset_story` (Set Story across the charts) -> VM table `forex.sst` (dashboard page "Crypto Set
 Story"). The current job is **deployment of the Set Story for Sept 2026, one trading day at a time**: validate a day locally
 (rules = Lucid, examples = gsheet), get the user's decisions on differences, then load it into the VM with a guarded migration
-from `new_main_dashboard/backend/migrations/`. State on 2026-11-13: 5-6, 6-7, 7-8 Sep loaded from C (VM `sst` = 1538 rows after migration 046);
-**8-9 Sep validated locally, waiting for decisions, next migration 047** (`DEPLOYMENT-PLAN.md`).
+from `new_main_dashboard/backend/migrations/`. State on 2026-11-29: the whole September window is loaded from C (last = migration 079; VM `sst` = 1139 rows; next migration 080).
+The current state is `DEPLOYMENT-PLAN.md` section 2 only; the per-day table below is the 2026-11-13 check, kept as a query example.
 
 User: writes Indonesian (sometimes English); wants detailed, complete answers with tables; answer in Indonesian.
 
@@ -95,7 +95,7 @@ select ((timestamp at time zone 'UTC') - interval '17 hours')::date + 1 as tradi
 select count(*) as total from sst;
 '@ | ssh oasusserver 'docker exec -i postgres_container psql -U myuser -d forex'
 ```
-(bash: put the same SQL in a here-doc `<<'SQL' ... SQL`.) Verified 2026-11-13 after migration 046 (`trading_day_end` = the "D" of "D-1 to D"):
+(bash: put the same SQL in a here-doc `<<'SQL' ... SQL`.) HISTORIC check of 2026-11-13 (after migration 046; today's expected counts: `DEPLOYMENT-PLAN.md` section 2) (`trading_day_end` = the "D" of "D-1 to D"):
 
 | Trading day | Rows | Source |
 |---|---|---|

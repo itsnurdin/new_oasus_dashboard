@@ -583,3 +583,12 @@
 - Verify: compare C 873 = VM 873, 0 differences; audit_sst_standard 0 Sept deviations (179 old May lines unchanged; `#shadowVoid` added to
   ALLOWED); API 24 Sep shows `Blue-VA1-XPip to eGVA`, `#shadowVoid`, no `invalid void`.
 - Next migration: 079.
+
+### Migration 079 (2026-11-29, Sept month replace, C Wave 2 flags)
+- Window 31 Aug 17:00 .. 30 Sep 17:00: 873 -> 869 rows, sst 1143 -> 1139 (backup `sst_before_079_20261129.csv`, after-copy `sst_after_079_20261129.csv`,
+  dry-run clean, user "go", the user ran the apply, COMMIT). Content: C Wave 2 flags AMB-136..140 on (user 2026-11-29): FrA-xPip ReScan, pre-AQH search
+  timeline, personal AQH >= 65p void, xpip_value feed, btSP rivals from the feed (C `8462df8`).
+- Verify: `gen_sst_from_c.py compare` C 869 = VM 869, 0 differences; rows outside the window unchanged.
+- Not verified against the sheet: the sheet has no 25-26 Sep rows, so AMB-136 / AMB-140 rows there are Lucid-only (user kept the flags).
+- 2026-11-30: no load. The B `DayResetTracker` fix changed 94 B state rows (abtc / fxbtc 8 Sep) and left C byte-identical (869 rows, same sha256): no migration.
+- Next migration: 080.

@@ -16,12 +16,35 @@ same path (UPDATE by id with an old-value guard).
 Phases:
 | Phase | Scope | Status |
 |---|---|---|
-| D1 | Sept 2026 days with gsheet examples: sheet blocks G1..G6 = 4-5, 5-6, 6-7, 7-8, 8-9, 9-10 Sep | 5-6, 6-7, 7-8 loaded from C; 8-9 validated locally (decisions pending); 4-5 still gsheet-era rows; 9-10 sheet block incomplete |
-| D2 | Remaining Sept 2026 days (1-4 Sep, 10-30 Sep) without sheet examples: run C, review against Lucid, load per user decision | not started (VM holds B-script rows there) |
+| D1 | Sept 2026 days with gsheet examples: sheet blocks G1..G6 = 4-5, 5-6, 6-7, 7-8, 8-9, 9-10 Sep | DONE: every day is loaded from System C (migrations 050-079); the sheet has no rows for 25-26 Sep, so those two days are Lucid-only (unverified against a sheet) |
+| D2 | Remaining Sept 2026 days (1-4 Sep, 10-30 Sep) without sheet examples: run C, review against Lucid, load per user decision | DONE: whole September month from C (window 31 Aug 17:00 .. 30 Sep 17:00), last load = migration 079 (2026-11-29) |
 | D3 | Next months / live feed | not planned yet |
 
-## 2. VM `sst` state (2026-11-21, after migration 069) — total 1152 rows (270 May 2025 + 882 Sept 2026)
-Per-day counts query: `prompt/NEXT-SESSION-MASTER-PROMPT.md` section 4. The full table equals the state after migration 044 (2026-11-13).
+## 2. VM `sst` state — CURRENT (2026-11-29, after migration 079): total 1139 rows = 270 May 2025 + 869 Sept 2026
+This section is the single current statement of the VM state; every other file points here (never restate the totals). Window of the
+last load: 31 Aug 17:00 .. 30 Sep 17:00 (C 869 = VM 869, 0 differences by `gen_sst_from_c.py compare`). Next migration number: **080**
+(none pending). Per-trading-day rows of the Sept 2026 window (counted from the C month run `out/c_month_1129.csv`, sha256 `49321096e7550cce...`,
+= the VM after 079; trading day = 17:00 .. 17:00):
+
+| Trading day | Rows | Trading day | Rows | Trading day | Rows |
+|---|---|---|---|---|---|
+| 31 Aug-1 Sep | 18 | 10-11 Sep | 12 | 20-21 Sep | 37 |
+| 1-2 Sep | 15 | 11-12 Sep | 46 | 21-22 Sep | 42 |
+| 2-3 Sep | 12 | 12-13 Sep | 38 | 22-23 Sep | 13 |
+| 3-4 Sep | 25 | 13-14 Sep | 5 | 23-24 Sep | 44 |
+| 4-5 Sep | 37 | 14-15 Sep | 23 | 24-25 Sep | 27 |
+| 5-6 Sep | 36 | 15-16 Sep | 26 | 25-26 Sep | 45 |
+| 6-7 Sep | 14 | 16-17 Sep | 16 | 26-27 Sep | 53 |
+| 7-8 Sep | 58 | 17-18 Sep | 16 | 27-28 Sep | 38 |
+| 8-9 Sep | 55 | 18-19 Sep | 24 | 28-29 Sep | 20 |
+| 9-10 Sep | 37 | 19-20 Sep | 20 | 29-30 Sep | 17 |
+
+(sum 869 over the 30 trading days of the September window.) 2026-11-30: B `DayResetTracker` fix (abtc / fxbtc 8 Sep reset 18:10 / 18:09,
+was 22:12) changed 94 B state rows (`B_*`, `cCycle`; no `SingleAction`) and left the C output byte-identical, so NO migration was needed.
+
+### 2a. History: state after migration 069 (2026-11-21) and earlier — superseded by the table above, kept for the load log
+Total was 1152 rows (270 May 2025 + 882 Sept 2026) after 069. Per-day counts query: `prompt/NEXT-SESSION-MASTER-PROMPT.md` section 4. The table below is the
+state after migration 044 (2026-11-13), not the current state.
 | Trading day | Sheet block | Rows now in VM | Source / migrations | Status |
 |---|---|---|---|---|
 | May 2025 | - | 270 | reference batch | never touched |
@@ -60,6 +83,11 @@ Migrations 041 (2026-11-12), 042-051 (2026-11-13), 052 (2026-11-14, B P20 eGVA l
 (tracked; 024-060 present; see `SERVER-AND-ACCESS.md`).
 
 ## 3. Next step (exact)
+**CURRENT (2026-11-29):** no VM write is pending; the next migration number is 080. Open items live in `Progress/10-NEXT-ACTIONS-AND-PENDING.md`
+and section 4 below (AMB-136 / AMB-140 rows are unverified against the sheet: it has no 25-26 Sep rows). Any new load starts at
+`DEPLOYMENT-CHECKLIST.md` and `Progress/13c-SST-LOAD-FROM-SYSTEM-C-RUNBOOK.md` (backup, dry-run, the user's "go" for THAT write).
+
+**History (the 8-9 Sep step of 2026-11-13, done by migration 049 and superseded by 079):**
 0. Migration 041 is applied and verified (2026-11-12, `Progress/13`). Standing user approval (2026-11-12): Claude may run the dry-run and the
    apply of a prepared `sst` migration itself, always after backup + dry-run and with read-only verification afterwards.
    The rule files do not state this yet (section 4 item 14): until the user confirms it, ask for the go of each migration.
