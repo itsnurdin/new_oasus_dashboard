@@ -30,22 +30,12 @@ export const PAIR_STRIPE_CLASS: Readonly<Record<ChartId, string>> = {
 	abtc: 'border-l-pair-abtc',
 };
 
-/** Header band of a chart's own table (Set Story by-chart): pair tint plus a solid underline. Identity only. */
+/** Header band of a chart card (Set Story by-chart): the pair tint, no underline. Identity only. */
 export const PAIR_HEAD_CLASS: Readonly<Record<ChartId, string>> = {
-	peth: 'bg-pair-peth/15 [&_tr]:border-b-2 [&_tr]:border-pair-peth',
-	pbtc: 'bg-pair-pbtc/15 [&_tr]:border-b-2 [&_tr]:border-pair-pbtc',
-	fxeth: 'bg-pair-fxeth/15 [&_tr]:border-b-2 [&_tr]:border-pair-fxeth',
-	fxbtc: 'bg-pair-fxbtc/15 [&_tr]:border-b-2 [&_tr]:border-pair-fxbtc',
-	aeth: 'bg-pair-aeth/15 [&_tr]:border-b-2 [&_tr]:border-pair-aeth',
-	abtc: 'bg-pair-abtc/15 [&_tr]:border-b-2 [&_tr]:border-pair-abtc',
-};
-
-/** Same underline on the darker recap head (Single Story): the surface stays the recap tone. */
-export const PAIR_RECAP_HEAD_CLASS: Readonly<Record<ChartId, string>> = {
-	peth: 'bg-recap-head [&_tr]:border-b-2 [&_tr]:border-pair-peth',
-	pbtc: 'bg-recap-head [&_tr]:border-b-2 [&_tr]:border-pair-pbtc',
-	fxeth: 'bg-recap-head [&_tr]:border-b-2 [&_tr]:border-pair-fxeth',
-	fxbtc: 'bg-recap-head [&_tr]:border-b-2 [&_tr]:border-pair-fxbtc',
-	aeth: 'bg-recap-head [&_tr]:border-b-2 [&_tr]:border-pair-aeth',
-	abtc: 'bg-recap-head [&_tr]:border-b-2 [&_tr]:border-pair-abtc',
+	peth: 'bg-pair-peth/15',
+	pbtc: 'bg-pair-pbtc/15',
+	fxeth: 'bg-pair-fxeth/15',
+	fxbtc: 'bg-pair-fxbtc/15',
+	aeth: 'bg-pair-aeth/15',
+	abtc: 'bg-pair-abtc/15',
 };

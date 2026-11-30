@@ -4,6 +4,7 @@ import { ChevronDownIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { ChartBadge } from '@/components/chart-badge';
 import { EmptyState } from '@/components/empty-state';
+import { PAIR_HEAD_CLASS } from '@/components/pair-filter/pair-style';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -89,7 +90,7 @@ function TableBody({
 				<caption className="sr-only">
 					{section.chartLabel} Set Story records on {dayLabel} ({day}), times in ET
 				</caption>
-				<SstHeadRow showChart={false} chart={section.entry.chart?.id} tone={tone} />
+				<SstHeadRow showChart={false} tone={tone} />
 				{minutes.flatMap((minute) => {
 					const separator =
 						withDates && minute.date !== '' && minute.date !== lastDate
@@ -153,6 +154,13 @@ export function SetStoryChartGroup(props: SetStoryChartGroupProps) {
 		[section.rows, dir],
 	);
 
+	// The card header carries the chart colour code (detail tone); the recap keeps its darker surface.
+	const headClass = entry.chart
+		? tone === 'recap'
+			? 'bg-recap-head'
+			: PAIR_HEAD_CLASS[entry.chart.id]
+		: undefined;
+
 	return (
 		<section
 			data-slot="set-story-chart"
@@ -168,6 +176,7 @@ export function SetStoryChartGroup(props: SetStoryChartGroupProps) {
 				className={cn(
 					'flex flex-wrap items-center gap-3 px-4',
 					compact ? 'min-h-11 py-2' : 'min-h-14 py-3',
+					headClass,
 				)}
 			>
 				<ChartBadge chart={entry.chart} pair={entry.pair} showVenue />

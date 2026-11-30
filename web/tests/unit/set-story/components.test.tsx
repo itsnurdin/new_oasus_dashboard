@@ -278,16 +278,12 @@ describe('SstHeadRow column order', () => {
 		}
 	});
 
-	it('colours the header with the chart colour code and darkens it in the recap tone', () => {
-		const detail = headOf({ showChart: false, chart: 'peth' }).container.querySelector('thead');
-		expect(detail?.className).toContain('bg-pair-peth/15');
-		const recap = headOf({
-			showChart: false,
-			chart: 'peth',
-			tone: 'recap',
-		}).container.querySelector('thead');
+	it('darkens the column header in the recap tone and draws no coloured underline', () => {
+		const detail = headOf({ showChart: false }).container.querySelector('thead');
+		expect(detail?.className ?? '').not.toContain('border-pair');
+		const recap = headOf({ showChart: false, tone: 'recap' }).container.querySelector('thead');
 		expect(recap?.className).toContain('bg-recap-head');
-		expect(recap?.className).toContain('border-pair-peth');
+		expect(recap?.className).not.toContain('border-pair');
 	});
 
 	it('marks Max CAP as not served yet and shows a dash for it', () => {

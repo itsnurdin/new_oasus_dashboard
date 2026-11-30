@@ -1,11 +1,9 @@
 import { AqNum } from '@/components/aq-num';
 import { GlossaryLine } from '@/components/glossary-line';
-import { PAIR_HEAD_CLASS, PAIR_RECAP_HEAD_CLASS } from '@/components/pair-filter/pair-style';
 import { StatusBadge } from '@/components/status-badge';
 import { StoryAction } from '@/components/token-pill';
 import { Badge } from '@/components/ui/badge';
 import { TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import type { ChartId } from '@/config/charts';
 import type { SstRecord } from '@/schemas/sst';
 
 /**
@@ -21,22 +19,14 @@ export const SST_COLUMN_COUNT = 2 + SST_TAIL_COLUMNS.length;
 /** Header row shared by the by-chart and the merged table; `showChart` adds the Chart column after Time. */
 export function SstHeadRow({
 	showChart,
-	chart,
 	tone = 'detail',
 }: {
 	showChart: boolean;
-	/** By-chart table: the chart whose colour code tints the header. */
-	chart?: ChartId | null;
 	/** `recap` = the darker Single Story summary table. */
 	tone?: 'detail' | 'recap';
 }) {
-	const head = chart
-		? (tone === 'recap' ? PAIR_RECAP_HEAD_CLASS : PAIR_HEAD_CLASS)[chart]
-		: tone === 'recap'
-			? 'bg-recap-head'
-			: undefined;
 	return (
-		<TableHeader data-chart={chart ?? undefined} className={head}>
+		<TableHeader className={tone === 'recap' ? 'bg-recap-head' : undefined}>
 			<TableRow>
 				<TableHead scope="col">Detection zone</TableHead>
 				<TableHead scope="col">Time (ET)</TableHead>

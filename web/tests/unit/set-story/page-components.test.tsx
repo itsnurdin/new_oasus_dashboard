@@ -155,7 +155,9 @@ describe('SetStoryChartGroup', () => {
 		]);
 		const first = container.querySelector('[data-slot="sst-subrow"]');
 		expect(first?.firstElementChild?.tagName).toBe('TD');
-		expect(container.querySelector('thead')?.className).toContain('bg-pair-fxeth/15');
+		// The chart colour code sits on the card header (the drop-down bar), not on the column header.
+		expect(container.querySelector('header')?.className).toContain('bg-pair-fxeth/15');
+		expect(container.querySelector('thead')?.className ?? '').not.toContain('pair');
 	});
 
 	it('the recap tone darkens the whole table card and its head, in both themes via tokens', () => {
@@ -169,6 +171,7 @@ describe('SetStoryChartGroup', () => {
 		expect(card?.className).toContain('bg-recap');
 		expect(card?.className).not.toContain('bg-card');
 		expect(container.querySelector('thead')?.className).toContain('bg-recap-head');
+		expect(container.querySelector('header')?.className).toContain('bg-recap-head');
 		expect(container.querySelector('[data-slot="sst-minute"] th')?.className).toContain(
 			'bg-recap-head/40',
 		);
