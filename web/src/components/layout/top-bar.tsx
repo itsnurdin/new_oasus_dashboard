@@ -2,7 +2,7 @@
 
 import { EllipsisIcon, PanelRightIcon } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { AccountMenu } from '@/components/layout/header/account-menu';
 import {
@@ -21,6 +21,7 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { withRange } from '@/lib/nuqs/range-params';
 import { cn } from '@/lib/utils';
 import { routes } from '@/routes';
 import { useDeskStore } from '@/stores/desk';
@@ -62,6 +63,9 @@ export function TopBar({
 	showAccount: boolean;
 }) {
 	const pathname = usePathname();
+	const search = useSearchParams();
+	const hrefOf = (item: { url: string; range?: boolean }) =>
+		item.range ? withRange(item.url, search) : item.url;
 	const active = activeNavItem(pathname);
 	const more = visibleNav(moreNav, features);
 	const deskOpen = useDeskStore((state) => state.open);
@@ -90,7 +94,7 @@ export function TopBar({
 						return (
 							<li key={item.url}>
 								<Link
-									href={item.url}
+									href={hrefOf(item)}
 									aria-current={isActive ? 'page' : undefined}
 									className={cn(
 										LINK,

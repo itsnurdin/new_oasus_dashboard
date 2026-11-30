@@ -15,19 +15,22 @@ export interface NavItem {
 	feature?: NavFeature;
 	/** Path prefixes that also mark this item active (e.g. /single-story/peth). */
 	matchPrefix?: string;
+	/** The page shares the trading-day range (`?start&end`): the link carries the current range. */
+	range?: boolean;
 }
 
 export type NavFeatures = Readonly<Record<NavFeature, boolean>>;
 
 export const primaryNav: readonly NavItem[] = [
-	{ title: 'Set Story', url: routes.web.setStory.index },
+	{ title: 'Set Story', url: routes.web.setStory.index, range: true },
 	{
 		title: 'Single Story',
 		url: routes.web.singleStory.chart('peth'),
 		matchPrefix: routes.web.singleStory.index,
+		range: true,
 	},
-	{ title: 'TSP Log', url: routes.web.tspLog },
-	{ title: 'Chart', url: routes.web.chart },
+	{ title: 'TSP Log', url: routes.web.tspLog, range: true },
+	{ title: 'Chart', url: routes.web.chart, range: true },
 	{ title: 'Setting', url: routes.web.setting },
 ];
 

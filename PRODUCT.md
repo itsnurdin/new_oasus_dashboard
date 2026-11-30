@@ -21,6 +21,8 @@ There is no multi-user or role model. Auth is a single-operator gate at most (de
 | `/tsp-log` (`/pipeline` redirects here) | Pipeline Data | System B CSV rows | `?chart=peth&start=2026-09-07&end=2026-09-08` (shared page-head range; the upstream gets the calendar dates start-1..end). Tabs with counts, dynamic columns, sticky header, typed sort, search, virtualized rows, per-chart scroll memory, notice at the 5000 cap, CSV export Columns: Tag (`Prezone`, `Postzone`, `not in Prezone yet`, `carry · not in Prezone yet`), then Time, CrossNum, MR, MC_id, EntryType, ExitType, AQnum, AQGTAtype, Action, Route, TpPdLnum, TpPdLtime (the all-charts table adds Chart). The column header stays frozen while scrolling. |
 | `/status` (optional) | `/health` (HTML today) | Upstream health | `/api/health` (web) and upstream `/ready` |
 
+The trading-day range `?start&end` is shared: the top-bar links to Set Story, Single Story, TSP Log and Chart (and the TelemetryDesk "Chart" link) carry the range of the current URL, so a range set on one page (e.g. 24-25 Sep on Single Story) applies on the next page, both ways.
+
 Dropped: Trading Diagrams stub, dead WebSocket feeds, the unused "Log Out" button (unless D6 adds auth).
 
 ## Journeys

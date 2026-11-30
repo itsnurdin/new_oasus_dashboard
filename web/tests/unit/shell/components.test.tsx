@@ -11,12 +11,17 @@ import { useDeskStore } from '@/stores/desk';
 import { usePairFilter } from '@/stores/pair-filter';
 
 let pathname = '/set-story';
-vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
+let search = '';
+vi.mock('next/navigation', () => ({
+	usePathname: () => pathname,
+	useSearchParams: () => new URLSearchParams(search),
+}));
 vi.mock('next-themes', () => ({ useTheme: () => ({ theme: 'system', setTheme: () => {} }) }));
 vi.mock('@/components/layout/header/account-menu', () => ({ AccountMenu: () => null }));
 
 beforeEach(() => {
 	pathname = '/set-story';
+	search = '';
 	usePairFilter.getState().showAll();
 	useDeskStore.setState({ open: true });
 });
@@ -25,6 +30,32 @@ afterEach(cleanup);
 const FEATURES = { winners: true } as const;
 
 describe('TopBar', () => {
+	it('carries the trading-day range of the URL to the pages that share it', () => {
+		search = 'start=2026-09-24&end=2026-09-25&zone=Zone+1';
+		render(<TopBar features={FEATURES} appName="OASUS" showAccount={false} />);
+		const nav = within(screen.getByRole('navigation', { name: 'Primary' }));
+		const range = '?start=2026-09-24&end=2026-09-25';
+		expect(nav.getByRole('link', { name: 'Set Story' }).getAttribute('href')).toBe(
+			`/set-story${range}`,
+		);
+		expect(nav.getByRole('link', { name: 'Single Story' }).getAttribute('href')).toBe(
+			`/single-story/peth${range}`,
+		);
+		expect(nav.getByRole('link', { name: 'TSP Log' }).getAttribute('href')).toBe(
+			`/tsp-log${range}`,
+		);
+		expect(nav.getByRole('link', { name: 'Setting' }).getAttribute('href')).toBe('/setting');
+	});
+
+	it('leaves the links plain when the URL holds no valid range', () => {
+		search = 'start=nope&end=2026-13-99';
+		render(<TopBar features={FEATURES} appName="OASUS" showAccount={false} />);
+		const nav = within(screen.getByRole('navigation', { name: 'Primary' }));
+		expect(nav.getByRole('link', { name: 'Set Story' }).getAttribute('href')).toBe(
+			'/set-story',
+		);
+	});
+
 	it('is one banner with a semantic nav of five links, no tablist', () => {
 		const { container } = render(
 			<TopBar features={FEATURES} appName="OASUS" showAccount={false} />,

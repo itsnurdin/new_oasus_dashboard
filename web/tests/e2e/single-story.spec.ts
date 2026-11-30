@@ -149,6 +149,25 @@ test('chart links keep the range and mark the active chart', async ({ page }) =>
 	await expect(page.locator('[data-slot="sst-subrow"]')).toHaveCount(14);
 });
 
+test('the range of Single Story carries to Set Story and back through the top bar', async ({
+	page,
+}) => {
+	// The first client navigation compiles the other route in dev: allow it the same 20 s as the chart links.
+	test.setTimeout(60_000);
+	await stubApi(page);
+	await page.goto('/single-story/peth?start=2026-09-07&end=2026-09-08');
+	const nav = page.getByRole('navigation', { name: 'Primary' });
+	await nav.getByRole('link', { name: 'Set Story' }).click();
+	await expect(page).toHaveURL(/\/set-story\?.*start=2026-09-07/, { timeout: 20_000 });
+	await expect(page).toHaveURL(/end=2026-09-08/);
+	await expect(page.getByLabel('Start day')).toHaveValue('2026-09-07', { timeout: 20_000 });
+	await expect(page.getByLabel('End day')).toHaveValue('2026-09-08', { timeout: 20_000 });
+	await nav.getByRole('link', { name: 'Single Story' }).click();
+	await expect(page).toHaveURL(/\/single-story\/peth\?.*start=2026-09-07/, { timeout: 20_000 });
+	await expect(page.getByLabel('Start day')).toHaveValue('2026-09-07', { timeout: 20_000 });
+	await expect(page.getByLabel('End day')).toHaveValue('2026-09-08', { timeout: 20_000 });
+});
+
 test('the layout switch shows cards through the URL', async ({ page }) => {
 	await stubApi(page);
 	await page.goto('/single-story/peth?start=2026-09-08&end=2026-09-08');

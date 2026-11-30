@@ -1,9 +1,11 @@
 'use client';
 
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { PAIR_DOT_CLASS } from '@/components/pair-filter/pair-style';
 import { StatusBadge } from '@/components/status-badge';
 import type { PairSummary } from '@/lib/desk-summary';
+import { withRange } from '@/lib/nuqs/range-params';
 import { cn } from '@/lib/utils';
 import { routes } from '@/routes';
 
@@ -24,6 +26,7 @@ export function PairCard({
 	selection?: { selected: boolean; onSelect: () => void };
 }) {
 	const { id, count, lastStatus, lastTime } = summary;
+	const search = useSearchParams();
 	return (
 		<li
 			data-slot="pair-card"
@@ -82,7 +85,7 @@ export function PairCard({
 				</button>
 			) : (
 				<Link
-					href={routes.web.singleStory.chart(id)}
+					href={withRange(routes.web.singleStory.chart(id), search)}
 					aria-label={`Chart ${id}`}
 					title={`Open ${id} in Single Story`}
 					className="flex items-center self-center rounded-full px-2.5 py-1 text-xs text-foreground underline underline-offset-2 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring"
