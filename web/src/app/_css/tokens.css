@@ -32,6 +32,9 @@
   --ring: oklch(0.7163 0.1706 53.4464);
   /* adapted: raised surface for hover and table header bars (between muted and card) */
   --raised: oklch(0.975 0 0);
+  /* Single Story recap table: a darker surface than the detail tables (card is white); head is darker still */
+  --recap: oklch(0.945 0.006 261);
+  --recap-head: oklch(0.9 0.008 261);
   --frame: oklch(0.91 0 0);
   /* inferred tones; light values use the -700 step so tinted status pills clear AA */
   --success: oklch(0.435 0.105 165.612);
@@ -96,6 +99,8 @@
   --input: oklch(0.3 0 0);
   --ring: oklch(0.7128 0.1739 53.575);
   --raised: oklch(0.2686 0 0);
+  --recap: oklch(0.175 0 0);
+  --recap-head: oklch(0.135 0 0);
   --frame: oklch(0.3 0 0);
   --success: oklch(0.765 0.177 163.223);
   --success-foreground: oklch(0.129 0.042 264.695);

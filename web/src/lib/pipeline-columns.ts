@@ -40,17 +40,28 @@ export const PIPELINE_LABELS: readonly string[] = KNOWN.map((column) => column.l
 /** The twelve known columns in order, then every served extra column in served order. */
 export function pipelineColumnsOf(
 	served: readonly string[],
-	options: { readonly tpPdLtimeAfterAqnum?: boolean } = {},
+	options: { readonly variant?: 'tsp-log' | 'single-story' } = {},
 ): PipelineColumn[] {
 	const extras = served
 		.filter((key) => !KNOWN_KEYS.has(key))
 		.map((key): PipelineColumn => ({ key, label: key, width: EXTRA_WIDTH }));
-	if (!options.tpPdLtimeAfterAqnum) return [...KNOWN, ...extras];
-	const moved = KNOWN.find((column) => column.key === 'TpPdLtime');
-	const rest = KNOWN.filter((column) => column.key !== 'TpPdLtime');
+	if (options.variant !== 'single-story') return [...KNOWN, ...extras];
+	// Single Story: TpPdLtime then TpPdLnum right after AQnum, and AQGTAtype is labelled StoryChar.
+	const moved = SINGLE_STORY_AFTER_AQNUM.flatMap((key) =>
+		KNOWN.filter((column) => column.key === key),
+	);
+	const rest = KNOWN.filter((column) => !SINGLE_STORY_AFTER_AQNUM.includes(column.key)).map(
+		(column) =>
+			column.key === 'AQGTAtype' ? { ...column, label: SINGLE_STORY_STORYCHAR } : column,
+	);
 	const at = rest.findIndex((column) => column.key === 'AQnum') + 1;
-	return [...rest.slice(0, at), ...(moved ? [moved] : []), ...rest.slice(at), ...extras];
+	return [...rest.slice(0, at), ...moved, ...rest.slice(at), ...extras];
 }
+
+/** Single Story only: these two columns follow AQnum, in this order. */
+const SINGLE_STORY_AFTER_AQNUM = ['TpPdLtime', 'TpPdLnum'];
+/** Single Story header of the AQGTAtype column (TSP Log keeps the stored name). */
+export const SINGLE_STORY_STORYCHAR = 'StoryChar';
 
 /** Width of the Tag column in px (longest tag: "carry · not in Prezone yet"). */
 export const TAG_WIDTH = 264;

@@ -4,11 +4,11 @@ import { cn } from '@/lib/utils';
 import { type FlatRecord, withDateSeparators } from '../_lib/view-model';
 import { PairChip } from './pair-chip';
 import { refAttributes } from './sst-row';
-import { SstHeadRow, SstSubRowCells } from './sst-subrow';
+import { SST_COLUMN_COUNT, SstHeadRow, SstTailCells, ZoneCell } from './sst-subrow';
 
 /** Focusable so keyboard users reach the horizontal scroll of a wide table (axe). */
 const FOCUSABLE_SCROLL_REGION = { tabIndex: 0 } as const;
-const COLUMN_COUNT = 11;
+const COLUMN_COUNT = SST_COLUMN_COUNT + 1;
 
 /** Pair tint + stripe of a row: identity only. The chart chip text is the non-colour cue. */
 export function pairRowClass(row: FlatRecord): string {
@@ -65,6 +65,7 @@ export function MergedTable({
 									pairRowClass(entry.row),
 								)}
 							>
+								<ZoneCell record={entry.row.record} />
 								<TableCell className="w-20 font-mono text-sm font-semibold tabular-nums">
 									<time
 										dateTime={
@@ -82,7 +83,7 @@ export function MergedTable({
 										label={entry.row.chartLabel}
 									/>
 								</TableCell>
-								<SstSubRowCells record={entry.row.record} />
+								<SstTailCells record={entry.row.record} />
 							</TableRow>
 						),
 					)}

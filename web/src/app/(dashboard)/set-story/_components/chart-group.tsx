@@ -16,14 +16,14 @@ import {
 } from '../_lib/view-model';
 import { RecordCards } from './record-cards';
 import { SstRow } from './sst-row';
-import { SstHeadRow } from './sst-subrow';
+import { SST_COLUMN_COUNT, SstHeadRow } from './sst-subrow';
 
 /**
  * One chart card (by-chart mode). Header: chart identity, record count, latest non-None status,
  * collapse toggle. A chart hidden by a filter is a collapsed header that keeps its record count; a
  * chart without records shows "No data for <chart> on <day>". Nothing is silently dropped.
  */
-const COLUMN_COUNT = 10;
+const COLUMN_COUNT = SST_COLUMN_COUNT;
 
 /** Keyboard users must reach the horizontal scroll of a wide table (axe scrollable-region-focusable). */
 const FOCUSABLE_SCROLL_REGION = { tabIndex: 0 } as const;
@@ -38,6 +38,8 @@ interface SetStoryChartGroupProps {
 	layout: ViewLayout;
 	dir: SortDir;
 	compact: boolean;
+	/** `recap` = the darker surface of the Single Story recap table (Set Story keeps `detail`). */
+	tone?: 'detail' | 'recap';
 	onOpenChange: (open: boolean) => void;
 }
 
@@ -69,7 +71,8 @@ function TableBody({
 	dayLabel,
 	dir,
 	compact,
-}: Pick<SetStoryChartGroupProps, 'section' | 'day' | 'dayLabel' | 'dir' | 'compact'>) {
+	tone = 'detail',
+}: Pick<SetStoryChartGroupProps, 'section' | 'day' | 'dayLabel' | 'dir' | 'compact' | 'tone'>) {
 	const minutes = useMemo(() => {
 		const grouped = groupByMinute(section.rows.map((row) => row.record));
 		return dir === 'asc' ? grouped : [...grouped].reverse();
@@ -86,7 +89,7 @@ function TableBody({
 				<caption className="sr-only">
 					{section.chartLabel} Set Story records on {dayLabel} ({day}), times in ET
 				</caption>
-				<SstHeadRow showChart={false} />
+				<SstHeadRow showChart={false} chart={section.entry.chart?.id} tone={tone} />
 				{minutes.flatMap((minute) => {
 					const separator =
 						withDates && minute.date !== '' && minute.date !== lastDate
@@ -104,7 +107,10 @@ function TableBody({
 									<th
 										scope="colgroup"
 										colSpan={COLUMN_COUNT}
-										className="bg-raised px-4 py-1.5 text-left font-mono text-[11px] font-semibold text-muted-foreground"
+										className={cn(
+											'px-4 py-1.5 text-left font-mono text-[11px] font-semibold text-muted-foreground',
+											tone === 'recap' ? 'bg-recap-head' : 'bg-raised',
+										)}
 									>
 										{dateSeparatorLabel(separator)}
 									</th>
@@ -117,6 +123,7 @@ function TableBody({
 							chartLabel={section.chartLabel}
 							day={day}
 							compact={compact}
+							tone={tone}
 						/>,
 					];
 				})}
@@ -126,8 +133,19 @@ function TableBody({
 }
 
 export function SetStoryChartGroup(props: SetStoryChartGroupProps) {
-	const { section, day, dayLabel, zone, open, filtered, layout, dir, compact, onOpenChange } =
-		props;
+	const {
+		section,
+		day,
+		dayLabel,
+		zone,
+		open,
+		filtered,
+		layout,
+		dir,
+		compact,
+		tone = 'detail',
+		onOpenChange,
+	} = props;
 	const { entry, chartLabel } = section;
 	const bodyId = `set-story-${entry.key.replace(/[^\w-]/g, '-')}-${day}`;
 	const cardRows = useMemo(
@@ -140,7 +158,11 @@ export function SetStoryChartGroup(props: SetStoryChartGroupProps) {
 			data-slot="set-story-chart"
 			data-chart={chartLabel}
 			aria-label={`${chartLabel} · ${dayLabel}`}
-			className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border/80 bg-card shadow-2xs"
+			data-tone={tone}
+			className={cn(
+				'flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border/80 shadow-2xs',
+				tone === 'recap' ? 'bg-recap' : 'bg-card',
+			)}
 		>
 			<header
 				className={cn(
@@ -188,7 +210,13 @@ export function SetStoryChartGroup(props: SetStoryChartGroupProps) {
 						description={`${section.total} records of ${chartLabel} on ${dayLabel} are hidden by the search or filters.`}
 					/>
 				) : layout === 'cards' ? (
-					<RecordCards rows={cardRows} showChart={false} tint={false} compact={compact} />
+					<RecordCards
+						rows={cardRows}
+						showChart={false}
+						tint={false}
+						compact={compact}
+						tone={tone}
+					/>
 				) : (
 					<TableBody
 						section={section}
@@ -196,6 +224,7 @@ export function SetStoryChartGroup(props: SetStoryChartGroupProps) {
 						dayLabel={dayLabel}
 						dir={dir}
 						compact={compact}
+						tone={tone}
 					/>
 				)}
 			</div>

@@ -18,7 +18,7 @@ import type { PipelineRow } from '@/types/pipeline';
 import { type McGroup, mcGroupTitle, type PipelineViewRow } from '../_lib/pipeline-view';
 
 /**
- * Pipeline of one chart by Magnetic Cycle (MC): one card per MC, every row of the range inside it
+ * Single Story encounter list of one chart, grouped by Magnetic Cycle (MC): one card per MC (titled MC-1, MC-2 ...; the unique id is in the MC_id column), every row of the range inside it
  * (no cap, the page scrolls). A tag column names carry / tail rows, the grey "not in Prezone yet"
  * rows and the clock zone of every other row (grey is a tint plus a text tag, never colour alone).
  * One sticky header strip above the list serves every card (see components/column-strip).
@@ -29,11 +29,11 @@ const MC_CARD_ESTIMATE = 480;
 
 const FOCUSABLE_SCROLL_REGION = { tabIndex: 0 } as const;
 
-/** Tag first, then the twelve pipeline columns in the fixed order (TpPdLtime right after AQnum), then any extra served column. */
+/** Tag first, then the twelve pipeline columns in the Single Story order (TpPdLtime, TpPdLnum right after AQnum; AQGTAtype shown as StoryChar), then any extra served column. */
 function stripColumnsOf(served: readonly string[]): StripColumn[] {
 	return [
 		{ id: 'tag', label: 'Tag', width: TAG_WIDTH },
-		...pipelineColumnsOf(served, { tpPdLtimeAfterAqnum: true }).map((column) => ({
+		...pipelineColumnsOf(served, { variant: 'single-story' }).map((column) => ({
 			id: column.key,
 			label: column.label,
 			width: column.width,
@@ -148,7 +148,10 @@ function McCard({
 					{group.rows.length} {group.rows.length === 1 ? 'row' : 'rows'}
 				</span>
 				{group.mcId !== '' ? (
-					<span className="font-mono text-xs text-muted-foreground">
+					<span
+						data-slot="mc-span"
+						className="font-mono text-sm font-bold text-foreground tabular-nums"
+					>
 						{group.start ? `${group.start.slice(0, 16)} ET` : 'start unknown'} {'->'}{' '}
 						{group.end ? `${group.end.slice(0, 16)} ET` : 'still running'}
 					</span>
@@ -193,13 +196,13 @@ export function McSection({
 	const { stripRef, bodyRef, onBodyScroll } = useSyncedScrollX();
 	return (
 		<section
-			aria-label={`Pipeline by Magnetic Cycle (MC) of ${chart}`}
+			aria-label={`Single Story encounter list of ${chart}`}
 			className="flex flex-col gap-3"
 		>
 			<h2 className="text-sm font-semibold">
-				Pipeline by Magnetic Cycle (MC){' '}
+				Single Story encounter list{' '}
 				<span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">
-					{rowCount} rows · {groups.length} groups
+					{rowCount} rows · {groups.length} MC groups
 				</span>
 			</h2>
 			{groups.length === 0 ? (

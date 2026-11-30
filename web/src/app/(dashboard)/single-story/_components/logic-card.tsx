@@ -1,8 +1,8 @@
 import { cn } from '@/lib/utils';
-import type { McGroup, TradingDayVerdict } from '../_lib/pipeline-view';
+import { type McGroup, mcGroupTitle, type TradingDayVerdict } from '../_lib/pipeline-view';
 
 /**
- * "Trading day logic (System B)": the one-line verdict for this chart and range is always visible;
+ * "Trading day result": the one-line verdict for this chart and range is always visible;
  * the rule text and the list of the MCs that cross 17:00 ET sit in a closed `<details>`.
  */
 export const TRADING_DAY_RULE =
@@ -31,9 +31,7 @@ export function LogicCard({
 					'focus-visible:ring-2 focus-visible:ring-ring',
 				)}
 			>
-				<span className="text-sm font-semibold text-foreground">
-					Trading day logic (System B)
-				</span>
+				<span className="text-sm font-semibold text-foreground">Trading day result</span>
 				<span data-slot="logic-verdict" className="font-mono text-xs text-muted-foreground">
 					{verdict.text}
 				</span>
@@ -44,8 +42,8 @@ export function LogicCard({
 					<ul className="m-0 flex list-none flex-col gap-1 p-0">
 						{crossing.map((group) => (
 							<li key={group.key} className="font-mono text-xs text-foreground">
-								MC {group.mcId} · {span(group)} · tail {group.tail} · carry{' '}
-								{group.carry}
+								{mcGroupTitle(group)} · {group.mcId} · {span(group)} · tail{' '}
+								{group.tail} · carry {group.carry}
 							</li>
 						))}
 					</ul>

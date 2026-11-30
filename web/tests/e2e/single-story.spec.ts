@@ -122,7 +122,7 @@ test('the trading day logic card opens on a one-line verdict and lists the MC th
 		page.locator('[data-slot="pipeline-row"][data-kind="carry"]').first(),
 	).toBeVisible();
 	await page.locator('[data-slot="trading-day-logic"] summary').click();
-	await expect(page.getByText('MC d95ad096').first()).toBeVisible();
+	await expect(page.getByText(/MC-\d · d95ad096/).first()).toBeVisible();
 });
 
 test('the day that owns the tail of the MC lists its tail rows', async ({ page }) => {
@@ -199,9 +199,9 @@ test('the Single Story header lists Tag and the twelve pipeline columns in order
 		'ExitType',
 		'AQnum',
 		'TpPdLtime',
-		'AQGTAtype',
+		'TpPdLnum',
+		'StoryChar',
 		'Action',
 		'Route',
-		'TpPdLnum',
 	]);
 });

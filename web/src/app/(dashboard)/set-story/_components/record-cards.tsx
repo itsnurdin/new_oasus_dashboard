@@ -7,6 +7,7 @@ import { type FlatRecord, withDateSeparators } from '../_lib/view-model';
 import { pairRowClass } from './merged-table';
 import { PairChip } from './pair-chip';
 import { refAttributes } from './sst-row';
+import { maxCapOf } from './sst-subrow';
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
 	return (
@@ -30,11 +31,13 @@ export function RecordCards({
 	showChart,
 	tint,
 	compact,
+	tone = 'detail',
 }: {
 	rows: readonly FlatRecord[];
 	showChart: boolean;
 	tint: boolean;
 	compact: boolean;
+	tone?: 'detail' | 'recap';
 }) {
 	return (
 		<ul
@@ -50,7 +53,10 @@ export function RecordCards({
 						key={`sep-${entry.date}`}
 						data-slot="sst-date-sep"
 						data-date={entry.date}
-						className="col-span-full rounded-lg bg-raised px-3 py-1.5 font-mono text-[11px] font-semibold text-muted-foreground"
+						className={cn(
+							'col-span-full rounded-lg px-3 py-1.5 font-mono text-[11px] font-semibold text-muted-foreground',
+							tone === 'recap' ? 'bg-recap-head' : 'bg-raised',
+						)}
 					>
 						{entry.label}
 					</li>
@@ -60,7 +66,8 @@ export function RecordCards({
 							data-slot="sst-card"
 							{...refAttributes(entry.row.ref, entry.row.record)}
 							className={cn(
-								'flex flex-col gap-2 rounded-xl border border-border/80 bg-card',
+								'flex flex-col gap-2 rounded-xl border border-border/80',
+								tone === 'recap' ? 'bg-recap' : 'bg-card',
 								compact ? 'p-2' : 'p-3',
 								tint && pairRowClass(entry.row),
 							)}
@@ -78,19 +85,14 @@ export function RecordCards({
 								<StatusBadge status={entry.row.record.status} />
 							</header>
 							<StoryAction value={entry.row.record.story_action} />
-							<dl className="m-0 grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-3">
-								<Fact label="Type">{dash(entry.row.record.type)}</Fact>
+							<dl className="m-0 grid grid-cols-3 gap-x-3 gap-y-1">
 								<Fact label="Detection zone">
 									{dash(entry.row.record.detection_zone)}
-								</Fact>
-								<Fact label="Action">{dash(entry.row.record.action)}</Fact>
-								<Fact label="Pips">
-									<AqNum value={entry.row.record.pips} signed={false} />
 								</Fact>
 								<Fact label="AQ #">
 									<AqNum value={entry.row.record.aq_num} />
 								</Fact>
-								<Fact label="AQ type">{dash(entry.row.record.aq_type)}</Fact>
+								<Fact label="Max CAP">{dash(maxCapOf(entry.row.record))}</Fact>
 							</dl>
 							<GlossaryLine entries={entry.row.record.glossary} />
 						</article>

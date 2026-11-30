@@ -3,11 +3,11 @@ import { cn } from '@/lib/utils';
 import type { SstRecord } from '@/schemas/sst';
 import type { MinuteRow } from '../_lib/group-by-minute';
 import { contextRefOf, type RecordRef } from '../_lib/view-model';
-import { SstSubRowCells } from './sst-subrow';
+import { SstTailCells, ZoneCell } from './sst-subrow';
 
 /**
- * One ET minute of one chart: a row-group whose time cell (HH:MM only) spans one sub-row per sst
- * record. The trading day and the date live in the page filter and the date separator rows; each
+ * One ET minute of one chart: a row-group whose time cell (HH:MM only, second column after the
+ * detection zone) spans one sub-row per sst record. The trading day and the date live in the page filter and the date separator rows; each
  * sub-row still carries its context ref (chart, trading day, full ET date + time) in `title`,
  * `aria-label` and data attributes.
  */
@@ -17,6 +17,8 @@ interface SstRowProps {
 	/** Trading day of the page block (fallback for an unparseable time). */
 	day: string;
 	compact: boolean;
+	/** `recap` = the darker Single Story recap surface. */
+	tone?: 'detail' | 'recap';
 }
 
 /** Attributes that make a row or card self-describing (Context on every row). */
@@ -31,7 +33,7 @@ export function refAttributes(ref: RecordRef, record: SstRecord) {
 	} as const;
 }
 
-export function SstRow({ row, chartLabel, day, compact }: SstRowProps) {
+export function SstRow({ row, chartLabel, day, compact, tone = 'detail' }: SstRowProps) {
 	return (
 		<tbody data-slot="sst-minute" data-minute={row.key} className="border-b border-border/60">
 			{row.records.map((record, index) => (
@@ -45,11 +47,15 @@ export function SstRow({ row, chartLabel, day, compact }: SstRowProps) {
 						index > 0 && 'border-border/30 border-dashed',
 					)}
 				>
+					<ZoneCell record={record} />
 					{index === 0 ? (
 						<th
 							scope="rowgroup"
 							rowSpan={row.records.length}
-							className="w-20 border-r border-border/40 bg-raised/40 py-2 pr-3 pl-4 text-left align-top font-normal"
+							className={cn(
+								'w-20 border-x border-border/40 px-3 py-2 text-left align-top font-normal',
+								tone === 'recap' ? 'bg-recap-head/40' : 'bg-raised/40',
+							)}
 						>
 							<time
 								dateTime={row.instant ?? undefined}
@@ -59,7 +65,7 @@ export function SstRow({ row, chartLabel, day, compact }: SstRowProps) {
 							</time>
 						</th>
 					) : null}
-					<SstSubRowCells record={record} />
+					<SstTailCells record={record} />
 				</TableRow>
 			))}
 		</tbody>

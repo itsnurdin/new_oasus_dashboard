@@ -55,7 +55,7 @@ function inputOf(row: PipelineRow): PipelineInput {
 
 /**
  * Single Story of one chart over the shared trading-day range: KPI strip, the trading-day verdict,
- * the Set Story records (same row component as /set-story) and the pipeline by Magnetic Cycle (MC).
+ * the Single Story recap (same chart group component as /set-story) and the Single Story encounter list (one card per MC).
  * Clock values are ET as stored (D19). Nothing is capped: the page scrolls.
  */
 export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
@@ -146,11 +146,11 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 					/>
 					{verdict ? <LogicCard verdict={verdict} crossing={crossing} /> : null}
 					<section
-						aria-label={`Set Story of ${chart.label}`}
+						aria-label={`Single Story recap of ${chart.label}`}
 						className="flex flex-col gap-3"
 					>
 						<div className="flex flex-wrap items-center justify-between gap-2">
-							<h2 className="text-sm font-semibold">Story set</h2>
+							<h2 className="text-sm font-semibold">Single Story recap</h2>
 							<Segmented
 								label="Layout"
 								value={layout}

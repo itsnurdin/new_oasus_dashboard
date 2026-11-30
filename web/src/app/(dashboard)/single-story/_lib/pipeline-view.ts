@@ -100,6 +100,8 @@ export interface McGroup<T> {
 	/** Stable key: the MC id, or `none` for the group of rows without an MC id. */
 	readonly key: string;
 	readonly mcId: string;
+	/** 1-based position of the MC among the MCs of the range (card title MC-n); 0 for the no-MC-id group. */
+	readonly ordinal: number;
 	readonly rows: readonly PipelineViewRow<T>[];
 	readonly start: string | null;
 	readonly end: string | null;
@@ -123,12 +125,15 @@ export function groupByMc<T>(rows: readonly PipelineViewRow<T>[]): McGroup<T>[] 
 			byKey.set(key, [entry]);
 		}
 	}
+	let ordinal = 0;
 	return order.map((key) => {
 		const members = byKey.get(key) ?? [];
 		const mcId = key === 'none' ? '' : key;
+		if (mcId !== '') ordinal += 1;
 		return {
 			key,
 			mcId,
+			ordinal: mcId === '' ? 0 : ordinal,
 			rows: members,
 			start: mcId === '' ? null : (members[0]?.mcStart ?? null),
 			end: mcId === '' ? null : (members[0]?.mcEnd ?? null),
@@ -140,9 +145,12 @@ export function groupByMc<T>(rows: readonly PipelineViewRow<T>[]): McGroup<T>[] 
 	});
 }
 
-/** Card title; rows without an MC id say so instead of showing an empty id (council 24). */
+/**
+ * Card title: "MC-1", "MC-2" ... in the order the cycles appear in the range (the unique id stays in
+ * the MC_id column). Rows without an MC id say so instead of showing an empty id (council 24).
+ */
 export function mcGroupTitle<T>(group: McGroup<T>): string {
-	return group.mcId === '' ? `No MC id (${group.rows.length} rows)` : `MC ${group.mcId}`;
+	return group.mcId === '' ? `No MC id (${group.rows.length} rows)` : `MC-${group.ordinal}`;
 }
 
 export interface TradingDayVerdict {
@@ -151,7 +159,7 @@ export interface TradingDayVerdict {
 	readonly text: string;
 }
 
-/** One-line answer of the "Trading day logic (System B)" card. */
+/** One-line answer of the "Trading day result" card. */
 export function verdictOf<T>(chart: ChartId, groups: readonly McGroup<T>[]): TradingDayVerdict {
 	const crossing = groups.filter(
 		(group) => group.mcId !== '' && (group.carry > 0 || group.tail > 0),

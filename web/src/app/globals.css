@@ -44,6 +44,8 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-raised: var(--raised);
+  --color-recap: var(--recap);
+  --color-recap-head: var(--recap-head);
   --color-frame: var(--frame);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);

@@ -141,6 +141,37 @@ describe('SetStoryChartGroup', () => {
 		expect(head).toContain('Time (ET)');
 		expect(head).toContain('Detection zone');
 		expect(head).toContain('AQ #');
+		const labels = Array.from(container.querySelectorAll('thead th')).map(
+			(th) => th.textContent,
+		);
+		expect(labels).toEqual([
+			'Detection zone',
+			'Time (ET)',
+			'Story action',
+			'AQ #',
+			'Glossary',
+			'Status',
+			'Max CAP',
+		]);
+		const first = container.querySelector('[data-slot="sst-subrow"]');
+		expect(first?.firstElementChild?.tagName).toBe('TD');
+		expect(container.querySelector('thead')?.className).toContain('bg-pair-fxeth/15');
+	});
+
+	it('the recap tone darkens the whole table card and its head, in both themes via tokens', () => {
+		const section = view().sections.find((entry) => entry.chartLabel === 'fxeth');
+		if (!section) throw new Error('missing fxeth');
+		const { container } = render(
+			<SetStoryChartGroup {...props} section={section} open tone="recap" />,
+		);
+		const card = container.querySelector('[data-slot="set-story-chart"]');
+		expect(card?.getAttribute('data-tone')).toBe('recap');
+		expect(card?.className).toContain('bg-recap');
+		expect(card?.className).not.toContain('bg-card');
+		expect(container.querySelector('thead')?.className).toContain('bg-recap-head');
+		expect(container.querySelector('[data-slot="sst-minute"] th')?.className).toContain(
+			'bg-recap-head/40',
+		);
 	});
 
 	it('says "No data for <chart> on <day>" for an empty chart', () => {

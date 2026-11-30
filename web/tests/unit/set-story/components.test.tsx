@@ -1,7 +1,11 @@
 // @vitest-environment happy-dom
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { SstSubRowCells } from '@/app/(dashboard)/set-story/_components/sst-subrow';
+import {
+	SstHeadRow,
+	SstTailCells,
+	ZoneCell,
+} from '@/app/(dashboard)/set-story/_components/sst-subrow';
 import { AqNum, formatAqNum } from '@/components/aq-num';
 import { ChartBadge } from '@/components/chart-badge';
 import { GlossaryLine } from '@/components/glossary-line';
@@ -194,7 +198,7 @@ describe('AqNum and ChartBadge', () => {
 	});
 });
 
-describe('SstSubRowCells legacy zone marker (D10)', () => {
+describe('ZoneCell legacy zone marker (D10) and the tail cells', () => {
 	const record: SstRecord = {
 		id: 55,
 		timestamp: '2025-05-02T00:40:00+00:00',
@@ -215,7 +219,8 @@ describe('SstSubRowCells legacy zone marker (D10)', () => {
 			<Table>
 				<tbody>
 					<tr>
-						<SstSubRowCells record={value} />
+						<ZoneCell record={value} />
+						<SstTailCells record={value} />
 					</tr>
 				</tbody>
 			</Table>,
@@ -237,5 +242,59 @@ describe('SstSubRowCells legacy zone marker (D10)', () => {
 	])('shows no marker for %s', (_label, zone) => {
 		const { container } = renderCells({ ...record, zone });
 		expect(container.querySelector('[data-slot="legacy-zone"]')).toBeNull();
+	});
+});
+
+describe('SstHeadRow column order', () => {
+	function headOf(props: React.ComponentProps<typeof SstHeadRow>) {
+		const { container } = render(
+			<Table>
+				<SstHeadRow {...props} />
+			</Table>,
+		);
+		return {
+			container,
+			labels: Array.from(container.querySelectorAll('th')).map((th) => th.textContent),
+		};
+	}
+
+	it('lists Detection zone, Time, Story action, AQ #, Glossary, Status, Max CAP', () => {
+		expect(headOf({ showChart: false }).labels).toEqual([
+			'Detection zone',
+			'Time (ET)',
+			'Story action',
+			'AQ #',
+			'Glossary',
+			'Status',
+			'Max CAP',
+		]);
+	});
+
+	it('adds Chart after Time in the merged table and drops Type, Pips, AQ type, Action', () => {
+		const { labels } = headOf({ showChart: true });
+		expect(labels.slice(0, 3)).toEqual(['Detection zone', 'Time (ET)', 'Chart']);
+		for (const gone of ['Type', 'Pips', 'AQ type', 'Action']) {
+			expect(labels).not.toContain(gone);
+		}
+	});
+
+	it('colours the header with the chart colour code and darkens it in the recap tone', () => {
+		const detail = headOf({ showChart: false, chart: 'peth' }).container.querySelector('thead');
+		expect(detail?.className).toContain('bg-pair-peth/15');
+		const recap = headOf({
+			showChart: false,
+			chart: 'peth',
+			tone: 'recap',
+		}).container.querySelector('thead');
+		expect(recap?.className).toContain('bg-recap-head');
+		expect(recap?.className).toContain('border-pair-peth');
+	});
+
+	it('marks Max CAP as not served yet and shows a dash for it', () => {
+		const { container } = headOf({ showChart: false });
+		const th = Array.from(container.querySelectorAll('th')).find(
+			(cell) => cell.textContent === 'Max CAP',
+		);
+		expect(th?.getAttribute('title')).toContain('max_cap');
 	});
 });

@@ -73,7 +73,9 @@ describe('LogicCard', () => {
 		expect(screen.getByText('1 MC cross 17:00 ET in this range')).toBeTruthy();
 		const details = container.querySelector('details');
 		expect(details?.hasAttribute('open')).toBe(false);
-		expect(details?.textContent).toContain('MC m1');
+		expect(details?.textContent).toContain('MC-1 · m1');
+		expect(screen.getByText('Trading day result')).toBeTruthy();
+		expect(screen.queryByText(/Trading day logic/)).toBeNull();
 		expect(container.innerHTML).not.toMatch(/Mother/i);
 	});
 });
@@ -87,7 +89,7 @@ describe('McSection', () => {
 			<McSection chart="peth" groups={groups} columns={COLUMNS} rowCount={view.length} />,
 		);
 		expect(container.querySelectorAll('[data-slot="mc-card"]')).toHaveLength(2);
-		expect(screen.getByText('MC m1')).toBeTruthy();
+		expect(screen.getByText('MC-1')).toBeTruthy();
 		expect(screen.getByText('No MC id (2 rows)')).toBeTruthy();
 		const rows = container.querySelectorAll('[data-slot="pipeline-row"]');
 		expect(rows).toHaveLength(3);
@@ -111,9 +113,11 @@ describe('McSection', () => {
 		expect(strip.closest('.overflow-x-auto')).toBeNull();
 		expect(Array.from(strip.querySelectorAll('th')).map((th) => th.textContent)).toEqual([
 			'Tag',
-			...PIPELINE_LABELS.filter((label) => label !== 'TpPdLtime').flatMap((label) =>
-				label === 'AQnum' ? [label, 'TpPdLtime'] : [label],
-			),
+			...PIPELINE_LABELS.filter((label) => label !== 'TpPdLtime' && label !== 'TpPdLnum')
+				.map((label) => (label === 'AQGTAtype' ? 'StoryChar' : label))
+				.flatMap((label) =>
+					label === 'AQnum' ? [label, 'TpPdLtime', 'TpPdLnum'] : [label],
+				),
 		]);
 	});
 
@@ -143,6 +147,35 @@ describe('McSection', () => {
 			(row) => (row.querySelector('td') as HTMLElement).textContent,
 		);
 		expect(tags.sort()).toEqual(['Postzone', 'carry · Postzone', 'not in Prezone yet']);
+	});
+
+	it('titles the cards MC-1, MC-2 ... by order of appearance, keeps the no-MC-id card, and bolds the span', () => {
+		const rows = [
+			pipelineRow('a', '2026-09-02 03:00:00', 'm1', 'MCEND'),
+			pipelineRow('b', '2026-09-02 04:00:00', ''),
+			pipelineRow('c', '2026-09-02 05:00:00', 'm2'),
+		];
+		const many = buildPipelineView('peth', rows, input, createPrezoneIndex([]), RANGE);
+		const manyGroups = groupByMc(many);
+		expect(manyGroups.map((group) => group.ordinal)).toEqual([1, 0, 2]);
+		const { container } = render(
+			<McSection chart="peth" groups={manyGroups} columns={COLUMNS} rowCount={many.length} />,
+		);
+		const titles = Array.from(
+			container.querySelectorAll('[data-slot="mc-card"] summary span:first-child'),
+		).map((node) => node.textContent);
+		expect(titles).toEqual(['MC-1', 'No MC id (1 rows)', 'MC-2']);
+		expect(container.innerHTML).not.toContain('MC m1');
+		const span = container.querySelector('[data-slot="mc-span"]');
+		expect(span?.className).toContain('font-bold');
+		expect(span?.className).toContain('text-sm');
+		expect(span?.textContent).toMatch(/^2026-09-02 03:00 ET -> /);
+	});
+
+	it('names the section "Single Story encounter list"', () => {
+		render(<McSection chart="peth" groups={groups} columns={COLUMNS} rowCount={view.length} />);
+		expect(screen.getByRole('heading', { name: /Single Story encounter list/ })).toBeTruthy();
+		expect(screen.queryByText(/Pipeline by Magnetic Cycle/)).toBeNull();
 	});
 
 	it('says No data when the chart has no rows', () => {

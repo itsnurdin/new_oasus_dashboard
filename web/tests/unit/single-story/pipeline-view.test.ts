@@ -67,7 +67,7 @@ describe('groupByMc', () => {
 		expect(groups.map((group) => group.rows.length)).toEqual([2, 1, 1]);
 		expect(groups.reduce((sum, group) => sum + group.rows.length, 0)).toBe(view.length);
 		expect(mcGroupTitle(groups[1])).toBe('No MC id (1 rows)');
-		expect(mcGroupTitle(groups[0])).toBe('MC aaaa');
+		expect(mcGroupTitle(groups[0])).toBe('MC-1');
 		expect(JSON.stringify(groups)).not.toMatch(/Mother/i);
 	});
 

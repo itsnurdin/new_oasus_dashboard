@@ -38,8 +38,8 @@ describe('pipelineColumnsOf', () => {
 		expect(PIPELINE_COLUMN_KEYS).toHaveLength(12);
 	});
 
-	it('can place TpPdLtime right after AQnum (Single Story), extras still last', () => {
-		const labels = pipelineColumnsOf(['DomainName'], { tpPdLtimeAfterAqnum: true }).map(
+	it('Single Story: TpPdLtime, TpPdLnum right after AQnum, AQGTAtype labelled StoryChar, extras last', () => {
+		const labels = pipelineColumnsOf(['DomainName'], { variant: 'single-story' }).map(
 			(column) => column.label,
 		);
 		expect(labels).toEqual([
@@ -51,12 +51,21 @@ describe('pipelineColumnsOf', () => {
 			'ExitType',
 			'AQnum',
 			'TpPdLtime',
-			'AQGTAtype',
+			'TpPdLnum',
+			'StoryChar',
 			'Action',
 			'Route',
-			'TpPdLnum',
 			'DomainName',
 		]);
+	});
+
+	it('keeps the AQGTAtype key and label outside Single Story (TSP Log)', () => {
+		const column = pipelineColumnsOf([]).find((entry) => entry.key === 'AQGTAtype');
+		expect(column?.label).toBe('AQGTAtype');
+		const single = pipelineColumnsOf([], { variant: 'single-story' }).find(
+			(entry) => entry.key === 'AQGTAtype',
+		);
+		expect(single?.label).toBe('StoryChar');
 	});
 
 	it('keeps TpPdLnum and TpPdLtime as two separate columns', () => {

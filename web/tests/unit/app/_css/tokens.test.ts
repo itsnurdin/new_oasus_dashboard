@@ -30,6 +30,10 @@ const TEXT_PAIRS = [
 	['primary-foreground', 'primary'],
 	['sidebar-foreground', 'sidebar'],
 	['sidebar-primary-foreground', 'sidebar-primary'],
+	['foreground', 'recap'],
+	['muted-foreground', 'recap'],
+	['foreground', 'recap-head'],
+	['muted-foreground', 'recap-head'],
 ] as const;
 
 type Rgb = { r: number; g: number; b: number };
@@ -113,7 +117,7 @@ describe.each(['light', 'dark'] as const)('text contrast (%s)', (theme) => {
 describe.each(['light', 'dark'] as const)('status pill tones (%s)', (theme) => {
 	it.each(TONES)('text-%s on its /15 tint clears AA over card and background', (tone) => {
 		const toneRgb = colour(theme, tone);
-		for (const surface of ['card', 'background'] as const) {
+		for (const surface of ['card', 'background', 'recap'] as const) {
 			const tint = composite(toneRgb, PILL_TINT_ALPHA, colour(theme, surface));
 			const ratio = contrast(toneRgb, tint);
 			expect(

@@ -12,7 +12,7 @@ import { buildDayView, type ViewLayout } from '../../set-story/_lib/view-model';
 
 const NO_FILTERS = { q: '', statuses: [], chart: 'all', zone: null, withStatus: false } as const;
 
-/** One trading day of the chart's Set Story: the same chart group (table or cards) as /set-story. */
+/** One trading day of the chart's Set Story recap: the same chart group (table or cards) as /set-story, on the darker recap surface. */
 export function StoryDay({
 	chart,
 	day,
@@ -46,7 +46,7 @@ export function StoryDay({
 	}).sections[0];
 	return (
 		<section
-			aria-label={`${chart} Set Story ${dayLabel}`}
+			aria-label={`${chart} Single Story recap ${dayLabel}`}
 			data-slot="single-story-day"
 			data-day={day}
 			className="flex flex-col gap-2"
@@ -67,6 +67,7 @@ export function StoryDay({
 					layout={layout}
 					dir="asc"
 					compact={compact}
+					tone="recap"
 					onOpenChange={setOpen}
 				/>
 			) : (
