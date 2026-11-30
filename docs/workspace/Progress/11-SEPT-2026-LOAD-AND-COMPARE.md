@@ -201,3 +201,13 @@ B label rules of 2026-11-27 (user): `Blue VA1 turn eGVA trigger` (peth 24 Sep 02
 03:46), a FrA route ending on the MC end lands as `cMCE-Landing | regSVA {EZreg range}` (aeth 1 Sep 01:29). All 6 pairs changed; applied
 after guards + dry-run with the user's go; the 6 live md5 equal the build. Restore:
 `cp -a /home/admin/dashboard2/data/rows_backup_pre_aqgta24_20261127/. /home/admin/dashboard2/data/rows/`
+
+### Reload #25 (2026-11-30, NO-OP: no file written, VM already identical)
+After the B `DayResetTracker` fix (B `af93c9a`, canonical B abtc / fxbtc regenerated in A `834dbd2`; 94 `B_*` state rows, `SingleAction` 0 changed) the
+user asked ("go reload Pipeline Data di VM") for a reload with detection, AQnum, action close / open, MR num, TpPdLnum and TpPdLtime unchanged.
+Read-only check: the 6 live VM files copied with `scp`, the projection rebuilt with `pipeline/sept_runners/vm_pipeline_reload.py` from the new
+canonical B. Result: the projection is byte-identical to the live files, 0 differing cells in all 17 VM columns (`time, crossnum, MR, TpPdLnum,
+TpPdLtime, MC_id, action, route, EntryType, ExitType, AQnum, AQGTAtype, DomainName, cross, open, close, formula`), so the requested columns are
+unchanged by construction: the fix touches only `B_*` state columns and `cCycle`, which the VM files do not carry. Live md5 (unchanged since #24):
+abtc 22000db8, aeth 7e806d62, fxbtc 3deebbbd, fxeth 3d31730d, pbtc 888a2914, peth 48450c7c; rows 1700 / 1857 / 1714 / 1819 / 1923 / 2262.
+No backup, no `deploy.sh`, no VM write, no sst migration (C output byte-identical, next migration 080).
