@@ -1,0 +1,12 @@
+{
+  "type": "about:blank",
+  "title": "Unprocessable Entity",
+  "status": 422,
+  "detail": "window exceeds 31 trading days",
+  "errors": [
+    {
+      "detail": "to minus from is at most 30 days",
+      "parameter": "to"
+    }
+  ]
+}

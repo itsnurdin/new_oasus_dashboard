@@ -1,0 +1,277 @@
+//go:build integration
+
+package repository
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/pairs/candles/model"
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/pairs/candles/service"
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/testsupport/pgtest"
+)
+
+// seed opens a throwaway schema and returns it with the reader over it. The table is created later by createTable, so
+// Available can be asked before and after. Seeding writes only into the throwaway database; the code under test never
+// does.
+func seed(t *testing.T) (admin *gorm.DB, reader *Repository) {
+	t.Helper()
+
+	admin = pgtest.Open(t, "candles_it")
+
+	return admin, New(admin)
+}
+
+func createTable(t *testing.T, admin *gorm.DB) {
+	t.Helper()
+
+	require.NoError(t, admin.Exec(`CREATE TABLE candles_m1 (
+		chart text NOT NULL, ts timestamptz NOT NULL, open numeric NOT NULL, high numeric NOT NULL, low numeric NOT NULL,
+		close numeric NOT NULL, volume numeric NULL, source text NOT NULL DEFAULT 'test', PRIMARY KEY (chart, ts))`).Error)
+}
+
+type minute struct {
+	chart      string
+	at         string // RFC 3339, UTC
+	o, h, l, c float64
+	volume     *float64
+}
+
+func insert(t *testing.T, admin *gorm.DB, minutes []minute) {
+	t.Helper()
+
+	for _, m := range minutes {
+		require.NoError(t, admin.Exec(
+			"INSERT INTO candles_m1 (chart, ts, open, high, low, close, volume) VALUES (?, ?::timestamptz, ?, ?, ?, ?, ?)",
+			m.chart, m.at, m.o, m.h, m.l, m.c, m.volume).Error)
+	}
+}
+
+func day(t *testing.T, value string) time.Time {
+	t.Helper()
+
+	parsed, err := time.Parse(time.DateOnly, value)
+	require.NoError(t, err)
+
+	return parsed
+}
+
+func TestAvailableFollowsTheTable(t *testing.T) {
+	t.Parallel()
+
+	admin, reader := seed(t)
+
+	present, err := reader.Available(t.Context())
+	require.NoError(t, err)
+	assert.False(t, present, "no candles_m1: the route answers 503")
+
+	createTable(t, admin)
+
+	present, err = reader.Available(t.Context())
+	require.NoError(t, err)
+	assert.True(t, present, "asked per request, so a later load needs no restart")
+}
+
+// Trading day 8 Sep 2026 (7-8 Sep) is [7 Sep 17:00 EDT, 8 Sep 17:00 EDT) = [21:00Z, 21:00Z).
+func TestCandlesAggregateOnTheETClockFromTheMinutes(t *testing.T) {
+	t.Parallel()
+
+	admin, reader := seed(t)
+	createTable(t, admin)
+	insert(t, admin, []minute{
+		{"peth", "2026-09-07T20:59:00Z", 1, 1, 1, 1, new(float64(1))},           // 16:59 ET of 7 Sep: previous trading day
+		{"peth", "2026-09-07T21:14:00Z", 102, 102, 98, 99, nil},                 // inserted before 21:00 on purpose
+		{"peth", "2026-09-07T21:00:00Z", 100, 101, 99, 100.5, new(float64(10))}, // 17:00 ET opens the day
+		{"peth", "2026-09-07T21:01:00Z", 100.5, 103, 100, 102, new(float64(5))}, //
+		{"peth", "2026-09-07T21:15:00Z", 99, 105, 97, 104, new(float64(2))},     // next 15-minute bucket
+		{"peth", "2026-09-08T16:30:00Z", 110, 111, 109, 110.5, new(float64(7))}, // 12:30 ET
+		{"peth", "2026-09-08T20:59:00Z", 120, 121, 119, 120.5, new(float64(3))}, // 16:59 ET: the last minute of the day
+		{"peth", "2026-09-08T21:00:00Z", 130, 131, 129, 130.5, new(float64(4))}, // 17:00 ET: the next trading day
+		{"fxbtc", "2026-09-07T21:00:00Z", 5, 6, 4, 5.5, nil},                    // another chart never leaks in
+		{"fxbtc", "2026-09-07T21:01:00Z", 5.5, 7, 5, 6, nil},                    //
+	})
+
+	window := func(tf int) service.Query {
+		return service.Query{
+			Chart: "peth", TF: tf, Start: time.Date(2026, 9, 7, 21, 0, 0, 0, time.UTC), End: time.Date(2026, 9, 8, 21, 0, 0, 0, time.UTC),
+		}
+	}
+
+	t.Run("tf 15 keeps first open, max high, min low, last close, summed volume and the gap", func(t *testing.T) {
+		t.Parallel()
+
+		got, err := reader.Candles(t.Context(), window(15))
+		require.NoError(t, err)
+		assert.Equal(t, []model.Candle{
+			{Time: "2026-09-07 17:00:00", Open: 100, High: 103, Low: 98, Close: 99, Volume: new(float64(15))},
+			{Time: "2026-09-07 17:15:00", Open: 99, High: 105, Low: 97, Close: 104, Volume: new(float64(2))},
+			{Time: "2026-09-08 12:30:00", Open: 110, High: 111, Low: 109, Close: 110.5, Volume: new(float64(7))},
+			{Time: "2026-09-08 16:45:00", Open: 120, High: 121, Low: 119, Close: 120.5, Volume: new(float64(3))},
+		}, got, "17:00 opens the day, 16:59 closes it, 17:00 of D is excluded, hours 17:30-12:15 are a gap")
+	})
+
+	t.Run("tf 1 returns every stored minute", func(t *testing.T) {
+		t.Parallel()
+
+		got, err := reader.Candles(t.Context(), window(1))
+		require.NoError(t, err)
+		assert.Len(t, got, 6)
+		assert.Equal(t, "2026-09-07 17:00:00", got[0].Time)
+		assert.Equal(t, "2026-09-08 16:59:00", got[5].Time)
+	})
+
+	t.Run("tf 60 and 240 align to 17:00 ET", func(t *testing.T) {
+		t.Parallel()
+
+		got, err := reader.Candles(t.Context(), window(60))
+		require.NoError(t, err)
+
+		times := make([]string, 0, len(got))
+		for _, candle := range got {
+			times = append(times, candle.Time)
+		}
+
+		assert.Equal(t, []string{"2026-09-07 17:00:00", "2026-09-08 12:00:00", "2026-09-08 16:00:00"}, times)
+
+		got, err = reader.Candles(t.Context(), window(240))
+		require.NoError(t, err)
+
+		times = times[:0]
+		for _, candle := range got {
+			times = append(times, candle.Time)
+		}
+
+		assert.Equal(t, []string{"2026-09-07 17:00:00", "2026-09-08 09:00:00", "2026-09-08 13:00:00"}, times)
+	})
+
+	t.Run("a bucket whose minutes all have a NULL volume has a NULL volume", func(t *testing.T) {
+		t.Parallel()
+
+		query := window(240)
+		query.Chart = "fxbtc"
+
+		got, err := reader.Candles(t.Context(), query)
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		assert.Nil(t, got[0].Volume)
+		assert.InDelta(t, 5.0, got[0].Open, 0)
+		assert.InDelta(t, 6.0, got[0].Close, 0)
+	})
+
+	t.Run("an empty window and an unknown chart are empty, not an error", func(t *testing.T) {
+		t.Parallel()
+
+		query := window(15)
+		query.Start, query.End = query.Start.AddDate(0, 1, 0), query.End.AddDate(0, 1, 0)
+
+		got, err := reader.Candles(t.Context(), query)
+		require.NoError(t, err)
+		assert.Empty(t, got)
+
+		query = window(15)
+		query.Chart = "abtc"
+
+		got, err = reader.Candles(t.Context(), query)
+		require.NoError(t, err)
+		assert.Empty(t, got)
+	})
+
+	t.Run("bounds are the ET clock of the chart's first and last stored minute, whatever the window", func(t *testing.T) {
+		t.Parallel()
+
+		first, last, err := reader.Bounds(t.Context(), "peth")
+		require.NoError(t, err)
+		assert.Equal(t, "2026-09-07 16:59:00", *first)
+		assert.Equal(t, "2026-09-08 17:00:00", *last)
+
+		first, last, err = reader.Bounds(t.Context(), "abtc")
+		require.NoError(t, err)
+		assert.Nil(t, first)
+		assert.Nil(t, last)
+	})
+}
+
+// On 1 Nov 2026 the clock falls back at 02:00 EDT to 01:00 EST. The ET clock of a series stays unique: the two 01:30
+// minutes land in one 01:00 bucket (the chart needs one bar per ET time). The trading day is 25 hours long.
+func TestTheFallBackDayFoldsTheRepeatedHourAndKeepsItsBoundaries(t *testing.T) {
+	t.Parallel()
+
+	admin, reader := seed(t)
+	createTable(t, admin)
+	insert(t, admin, []minute{
+		{"pbtc", "2026-10-31T20:59:00Z", 1, 1, 1, 1, nil},       // 16:59 EDT: previous trading day
+		{"pbtc", "2026-10-31T21:00:00Z", 10, 12, 9, 11, nil},    // 17:00 EDT: opens trading day 1 Nov
+		{"pbtc", "2026-11-01T05:30:00Z", 20, 21, 19, 20.5, nil}, // 01:30 EDT
+		{"pbtc", "2026-11-01T06:30:00Z", 30, 31, 29, 30.5, nil}, // 01:30 EST, an hour later
+		{"pbtc", "2026-11-01T21:59:00Z", 40, 41, 39, 40.5, nil}, // 16:59 EST: last minute of the day
+		{"pbtc", "2026-11-01T22:00:00Z", 2, 2, 2, 2, nil},       // 17:00 EST: the next trading day
+	})
+
+	start, end, err := service.Window(day(t, "2026-11-01"), day(t, "2026-11-01"))
+	require.NoError(t, err)
+
+	got, err := reader.Candles(t.Context(), service.Query{Chart: "pbtc", TF: 60, Start: start, End: end})
+	require.NoError(t, err)
+
+	assert.Equal(t, []model.Candle{
+		{Time: "2026-10-31 17:00:00", Open: 10, High: 12, Low: 9, Close: 11},
+		{Time: "2026-11-01 01:00:00", Open: 20, High: 31, Low: 19, Close: 30.5},
+		{Time: "2026-11-01 16:00:00", Open: 40, High: 41, Low: 39, Close: 40.5},
+	}, got)
+}
+
+// On 8 Mar 2026 the clock jumps from 02:00 EST to 03:00 EDT: there is no 02:00 bucket, and that is a gap, not a bar.
+func TestTheSpringForwardDayHasNoBucketForTheMissingHour(t *testing.T) {
+	t.Parallel()
+
+	admin, reader := seed(t)
+	createTable(t, admin)
+	insert(t, admin, []minute{
+		{"aeth", "2026-03-08T06:59:00Z", 1, 2, 0.5, 1.5, nil}, // 01:59 EST
+		{"aeth", "2026-03-08T07:00:00Z", 3, 4, 2.5, 3.5, nil}, // 03:00 EDT
+	})
+
+	start, end, err := service.Window(day(t, "2026-03-08"), day(t, "2026-03-08"))
+	require.NoError(t, err)
+
+	got, err := reader.Candles(t.Context(), service.Query{Chart: "aeth", TF: 60, Start: start, End: end})
+	require.NoError(t, err)
+
+	times := make([]string, 0, len(got))
+	for _, candle := range got {
+		times = append(times, candle.Time)
+	}
+
+	assert.Equal(t, []string{"2026-03-08 01:00:00", "2026-03-08 03:00:00"}, times)
+}
+
+// The whole read path against a real table: 404 / 422 / 503 / 200 through the service.
+func TestTheServiceOverTheRealRepository(t *testing.T) {
+	t.Parallel()
+
+	admin, reader := seed(t)
+	svc := service.New(reader)
+	request := service.Request{Chart: "peth", From: "2026-09-08", To: "2026-09-08"}
+
+	_, err := svc.Candles(t.Context(), request)
+	require.Error(t, err, "no table: 503")
+
+	createTable(t, admin)
+
+	series, err := svc.Candles(t.Context(), request)
+	require.NoError(t, err)
+	assert.Empty(t, series.Candles, "an empty window is a series, not an error")
+	assert.Nil(t, series.First)
+
+	insert(t, admin, []minute{{"peth", "2026-09-07T21:00:00Z", 100, 101, 99, 100.5, new(float64(10))}})
+
+	series, err = svc.Candles(t.Context(), request)
+	require.NoError(t, err)
+	require.Len(t, series.Candles, 1)
+	assert.Equal(t, "2026-09-07 17:00:00", series.Candles[0].Time)
+	assert.Equal(t, "2026-09-07 17:00:00", *series.First)
+}

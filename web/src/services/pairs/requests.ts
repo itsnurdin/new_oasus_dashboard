@@ -3,9 +3,9 @@ import { type ChartId, chartById } from '@/config/charts';
 import { PAIR_HISTORY_MAX_LIMIT } from '@/config/paging';
 import { parseWire } from '@/lib/api/parse';
 import { routes } from '@/routes';
-import { pairHistoryWireSchema } from '@/schemas/pairs';
-import type { PairHistory } from '@/types/pairs';
-import { toPairHistory } from './mappers';
+import { candleSeriesWireSchema, pairHistoryWireSchema } from '@/schemas/pairs';
+import type { PairCandles, PairCandlesParams, PairHistory } from '@/types/pairs';
+import { toPairCandles, toPairHistory } from './mappers';
 
 /** Transport-agnostic request of one chart's result table (browser: axiosClient, server: axiosServer). */
 export async function requestPairHistory(
@@ -21,4 +21,15 @@ export async function requestPairHistory(
 		},
 	);
 	return toPairHistory(chart, parseWire(pairHistoryWireSchema, response.data, 'pair history'));
+}
+
+/** Transport-agnostic request of one chart's candles (v2, D23); problem+json errors reach the caller as axios errors. */
+export async function requestPairCandles(
+	http: AxiosInstance,
+	params: PairCandlesParams,
+): Promise<PairCandles> {
+	const response = await http.get<unknown>(routes.api.pairs.candles(params.chart), {
+		params: { from: params.from, to: params.to, tf: params.tf },
+	});
+	return toPairCandles(params.chart, parseWire(candleSeriesWireSchema, response.data, 'candles'));
 }

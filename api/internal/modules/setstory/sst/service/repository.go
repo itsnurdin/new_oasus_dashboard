@@ -25,6 +25,8 @@ type RecordQuery struct {
 	Pair          string
 	Order         Order
 	WithCreatedAt bool
+	// WithMaxCap adds the max_cap and max_cap_cum columns. The repository sets it, only when the table has them.
+	WithMaxCap bool
 }
 
 // Repository is the persistence the Service needs; every method is one parameterised SELECT.

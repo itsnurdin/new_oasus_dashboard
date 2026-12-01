@@ -32,6 +32,19 @@ var setup = sync.OnceValue(func() error {
 func NewRouter(tb testing.TB) (*gin.Engine, *gin.RouterGroup) {
 	tb.Helper()
 
+	return newRouter(tb, route.APIPrefix)
+}
+
+// NewRouterV2 is NewRouter with the route.APIPrefixV2 group, for the v2 modules.
+func NewRouterV2(tb testing.TB) (*gin.Engine, *gin.RouterGroup) {
+	tb.Helper()
+
+	return newRouter(tb, route.APIPrefixV2)
+}
+
+func newRouter(tb testing.TB, prefix string) (*gin.Engine, *gin.RouterGroup) {
+	tb.Helper()
+
 	if err := setup(); err != nil {
 		tb.Fatal(err)
 	}
@@ -39,7 +52,7 @@ func NewRouter(tb testing.TB) (*gin.Engine, *gin.RouterGroup) {
 	engine := gin.New(route.EngineOptions()...)
 	engine.Use(middleware.RequestID(), middleware.ErrorHandler(slog.New(slog.DiscardHandler)))
 
-	return engine, engine.Group(route.APIPrefix)
+	return engine, engine.Group(prefix)
 }
 
 // Result is one recorded response.

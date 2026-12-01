@@ -16,6 +16,8 @@ export const apiRoutes = {
 	pairs: {
 		list: '/pairs/list',
 		history: (pair: string) => `/pairs/${encodeURIComponent(pair)}/history`,
+		/** v2 (Go api, D23): the BFF maps `/v2/...` to the upstream `/api/v2` root. */
+		candles: (chart: string) => `/v2/pairs/${encodeURIComponent(chart)}/candles`,
 	},
 	cryptoTest: (tz: QuoteTimezone) => `/crypto-test/${tz}`,
 	pipeline: {

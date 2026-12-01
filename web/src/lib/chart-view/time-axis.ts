@@ -1,15 +1,16 @@
+import type { UTCTimestamp } from 'lightweight-charts';
 import { labelOf, tradingDayOf } from '@/lib/trading-day';
 
 /**
- * Time maths of the Chart page. Every instant is the stored clock read as UTC milliseconds
- * ("clock-as-UTC"): the clock values of sst and pipeline are ET and are never converted (D19), so
- * the arithmetic here is plain and a trading day starts at 17:00 of the clock.
+ * Time maths of the Chart page. Every instant is the stored clock read as UTC ("clock-as-UTC",
+ * "fake-UTC"): the clock values of sst, pipeline and candles are ET and are never converted (D19),
+ * so a trading day starts at 17:00 of the clock and the arithmetic needs no zone or DST rule.
+ * lightweight-charts formats a UTCTimestamp in UTC, so the axis shows the ET clock as stored.
  */
 export const MINUTE_MS = 60_000;
-export const HOUR_MS = 60 * MINUTE_MS;
-export const DAY_MS = 24 * HOUR_MS;
+const MINUTE_S = 60;
 /** A trading day starts at 17:00 of the clock. */
-export const DAY_START_OFFSET_MS = 17 * HOUR_MS;
+const DAY_START_OFFSET_S = 17 * 60 * MINUTE_S;
 
 const CLOCK = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/;
 
@@ -29,64 +30,25 @@ export function clockMs(text: string | null | undefined): number | null {
 	return Number.isNaN(ms) ? null : ms;
 }
 
-const mod = (value: number, size: number) => ((value % size) + size) % size;
-
-/** Start (17:00 of the clock) of the trading day that holds `ms`. */
-export function tradingDayStartMs(ms: number): number {
-	return ms - mod(ms - DAY_START_OFFSET_MS, DAY_MS);
+/** The one ET clock -> chart time helper: stored ET clock text as fake-UTC seconds, null when it does not parse. */
+export function toChartTime(text: string | null | undefined): UTCTimestamp | null {
+	const ms = clockMs(text);
+	return ms === null ? null : ((ms / 1000) as UTCTimestamp);
 }
 
-/** Tick ladder: the first step that leaves the minimum gap between two ticks wins. */
-export const TICK_LADDER_MS: readonly number[] = [
-	15 * MINUTE_MS,
-	30 * MINUTE_MS,
-	HOUR_MS,
-	3 * HOUR_MS,
-	6 * HOUR_MS,
-	12 * HOUR_MS,
-	DAY_MS,
-	2 * DAY_MS,
-	7 * DAY_MS,
-];
+const mod = (value: number, size: number) => ((value % size) + size) % size;
 
-export interface AxisTick {
-	readonly ms: number;
-	/** Day label ("7-8 Sep") at a trading-day start, "HH:MM" between. */
-	readonly label: string;
-	/** True at a trading-day start: a stronger gridline with the day label. */
-	readonly major: boolean;
+/** Open of the `tfMinutes` bar that holds `time`; bars align to the 17:00 trading-day start (as the API buckets). */
+export function bucketChartTime(time: number, tfMinutes: number): UTCTimestamp {
+	const size = tfMinutes * MINUTE_S;
+	return (time - mod(time - DAY_START_OFFSET_S, size)) as UTCTimestamp;
 }
 
 const pad2 = (value: number) => String(value).padStart(2, '0');
 
-/**
- * Ticks for the window [fromMs, toMs]: day-aligned (17:00), ascending, at least `minGapPx` apart.
- * `pxPerMs` is the horizontal scale. Empty for an empty window or a zero scale.
- */
-export function timeTicks(
-	fromMs: number,
-	toMs: number,
-	pxPerMs: number,
-	minGapPx: number,
-): AxisTick[] {
-	if (!(toMs > fromMs) || !(pxPerMs > 0)) return [];
-	const step =
-		TICK_LADDER_MS.find((candidate) => candidate * pxPerMs >= minGapPx) ??
-		TICK_LADDER_MS[TICK_LADDER_MS.length - 1];
-	const first = Math.ceil((fromMs - DAY_START_OFFSET_MS) / step);
-	const ticks: AxisTick[] = [];
-	for (let k = first; ; k += 1) {
-		const ms = DAY_START_OFFSET_MS + k * step;
-		if (ms > toMs) break;
-		const major = mod(ms - DAY_START_OFFSET_MS, DAY_MS) === 0;
-		const date = new Date(ms);
-		ticks.push({
-			ms,
-			major,
-			label: major
-				? labelOf(tradingDayOf(date))
-				: `${pad2(date.getUTCHours())}:${pad2(date.getUTCMinutes())}`,
-		});
-	}
-	return ticks;
+/** Crosshair label of a chart time: `YYYY-MM-DD HH:MM ET · 7-8 Sep` (chart time = fake-UTC seconds). */
+export function chartTimeLabel(time: number): string {
+	const date = new Date(time * 1000);
+	const stamp = `${date.getUTCFullYear()}-${pad2(date.getUTCMonth() + 1)}-${pad2(date.getUTCDate())} ${pad2(date.getUTCHours())}:${pad2(date.getUTCMinutes())}`;
+	return `${stamp} ET · ${labelOf(tradingDayOf(date))}`;
 }

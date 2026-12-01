@@ -40,6 +40,11 @@ var v1Routes = []string{
 	"/ready",
 }
 
+// v2Routes are the /api/v2 GET paths served so far; the other v2 paths of the contract stay x-status planned.
+var v2Routes = []string{
+	"/api/v2/pairs/{chart}/candles",
+}
+
 func init() { gin.SetMode(gin.TestMode) }
 
 func builtEngine(t *testing.T) *gin.Engine {
@@ -72,10 +77,37 @@ func registeredPaths(t *testing.T) []string {
 	return paths
 }
 
+// versionedPaths keeps the registered paths under prefix; the unversioned routes (/, /health, /ready) go with v1.
+func versionedPaths(paths []string, prefix string) []string {
+	var kept []string
+
+	for _, path := range paths {
+		if strings.HasPrefix(path, prefix) {
+			kept = append(kept, path)
+		}
+	}
+
+	return kept
+}
+
 func TestEveryV1RouteIsRegistered(t *testing.T) {
 	t.Parallel()
 
-	assert.Equal(t, v1Routes, registeredPaths(t))
+	var v1 []string
+
+	for _, path := range registeredPaths(t) {
+		if !strings.HasPrefix(path, route.APIPrefixV2) {
+			v1 = append(v1, path)
+		}
+	}
+
+	assert.Equal(t, v1Routes, v1, "v2 modules never change the v1 route table")
+}
+
+func TestEveryV2RouteIsRegisteredUnderApiV2(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, v2Routes, versionedPaths(registeredPaths(t), route.APIPrefixV2))
 }
 
 func TestGeneratedSpecDocumentsEveryVersionedRoute(t *testing.T) {
@@ -90,8 +122,8 @@ func TestGeneratedSpecDocumentsEveryVersionedRoute(t *testing.T) {
 
 	require.NoError(t, json.Unmarshal(document, &spec))
 
-	for _, path := range v1Routes {
-		if !strings.HasPrefix(path, route.APIPrefix) {
+	for _, path := range slices.Concat(v1Routes, v2Routes) {
+		if !strings.HasPrefix(path, "/api/") {
 			continue
 		}
 

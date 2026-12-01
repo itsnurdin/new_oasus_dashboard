@@ -44,10 +44,21 @@ export function hasTraversal(path: readonly string[]): boolean {
 	return path.some((segment) => INVALID_SEGMENT.test(segment));
 }
 
+/**
+ * FRONTEND_OASUS_API_URL points at the v1 root (`.../api/v1`). A browser path that starts with `v2`
+ * (`/api/v2/pairs/{chart}/candles`) goes to the sibling v2 root of the same upstream.
+ */
+const V2_SEGMENT = 'v2';
+const V1_ROOT = /\/v1$/;
+
 export function upstreamUrl(base: string, path: readonly string[], search: string): string {
+	const root = base.replace(/\/+$/, '');
+	if (path[0] === V2_SEGMENT && V1_ROOT.test(root)) {
+		return `${root.replace(V1_ROOT, '')}/${path.join('/')}${search}`;
+	}
 	const joined = path.join('/');
 	const suffix = TRAILING_SLASH_PATHS.has(joined) ? '/' : '';
-	return `${base.replace(/\/+$/, '')}/${joined}${suffix}${search}`;
+	return `${root}/${joined}${suffix}${search}`;
 }
 
 function buildForwardHeaders(req: NextRequest): Headers {

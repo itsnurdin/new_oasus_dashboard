@@ -2,6 +2,7 @@
 node_modules/
 .next/
 .next-e2e-gate/
+.next-build-check/
 out/
 next-env.d.ts
 *.tsbuildinfo

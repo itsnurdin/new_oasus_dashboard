@@ -11,6 +11,7 @@ import (
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/clock"
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/market/pairs"
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/market/quotes"
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/pairs/candles"
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/pipeline/rows"
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/setstory/sst"
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/transport/middleware"
@@ -33,13 +34,15 @@ type App struct {
 	Routes api.Routes
 }
 
-// New builds every module. It touches no store, so building never fails and never dials.
+// New builds every module: the v1 modules under /api/v1 and the v2 modules under /api/v2. It touches no store, so building never fails and never dials.
 func New(config Config) *App {
 	return &App{Routes: api.Routes{Mountable: []api.Module{
 		sst.New(sst.Dependencies{Database: config.Database}),
 		pairs.New(pairs.Dependencies{Database: config.Database, Clock: config.Clock}),
 		quotes.New(quotes.Dependencies{Database: config.Database, Clock: config.Clock}),
 		rows.New(rows.Dependencies{RowsDir: config.RowsDir, AllColumns: config.AllColumns}),
+	}, MountableV2: []api.Module{
+		candles.New(candles.Dependencies{Database: config.Database}),
 	}}}
 }
 

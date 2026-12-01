@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -11,8 +12,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/swaggest/openapi-go/openapi31"
 
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/transport/response"
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/transport/route"
 )
 
 func init() { gin.SetMode(gin.TestMode) }
@@ -123,4 +126,77 @@ func TestHandlerCompresses(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)
 	assert.Equal(t, http.StatusOK, recorder.Code)
+}
+
+// probeModule mounts one GET route at /probe under whichever group it is given and documents it under the matching version.
+type probeModule struct{ describeV2 bool }
+
+func (probeModule) RegisterRoutes(group *gin.RouterGroup) {
+	route.Mount(group, "/probe", []route.Route{{
+		Method: http.MethodGet, Path: "/ping", ID: "pingProbe", Summary: "Probe",
+		Response: new(response.Body),
+		Handle:   func(c *gin.Context) { response.OK(c, "pong") },
+	}})
+}
+
+func (m probeModule) DescribeRoutes(reflector *openapi31.Reflector) error {
+	routes := []route.Route{{
+		Method: http.MethodGet, Path: "/ping", ID: "pingProbe", Summary: "Probe", Response: new(response.Body),
+		Handle: func(*gin.Context) {},
+	}}
+
+	if m.describeV2 {
+		return route.DescribeV2(reflector, "/probe", "Probe", "Probe routes.", routes)
+	}
+
+	return route.Describe(reflector, "/probe", "Probe", "Probe routes.", routes)
+}
+
+func TestV2ModulesMountUnderTheV2Prefixes(t *testing.T) {
+	t.Parallel()
+
+	built, err := New(Deps{Logger: slog.New(slog.DiscardHandler)}, Routes{
+		Mountable:   []Module{probeModule{}},
+		MountableV2: []Module{probeModule{describeV2: true}},
+	})
+	require.NoError(t, err)
+
+	assert.Equal(t, http.StatusOK, get(t, built, "/api/v1/probe/ping").Code)
+	assert.Equal(t, http.StatusOK, get(t, built, "/api/v2/probe/ping").Code)
+	assert.Equal(t, http.StatusNotFound, get(t, built, "/api/v3/probe/ping").Code)
+}
+
+func TestV1ModulesStayOffTheV2Prefix(t *testing.T) {
+	t.Parallel()
+
+	built, err := New(Deps{Logger: slog.New(slog.DiscardHandler)}, Routes{Mountable: []Module{probeModule{}}})
+	require.NoError(t, err)
+
+	assert.Equal(t, http.StatusNotFound, get(t, built, "/api/v2/probe/ping").Code, "a v1 module is never mounted under v2")
+}
+
+func TestBuildSpecDocumentsBothVersions(t *testing.T) {
+	t.Parallel()
+
+	document, err := BuildSpec(Routes{Mountable: []Module{probeModule{}}, MountableV2: []Module{probeModule{describeV2: true}}})
+	require.NoError(t, err)
+
+	var spec struct {
+		Paths map[string]json.RawMessage `json:"paths"`
+	}
+
+	require.NoError(t, json.Unmarshal(document, &spec))
+	assert.Contains(t, spec.Paths, "/api/v1/probe/ping")
+	assert.Contains(t, spec.Paths, "/api/v2/probe/ping")
+}
+
+func TestOpenAPIServedInDevelopmentIncludesV2Routes(t *testing.T) {
+	t.Parallel()
+
+	dev, err := New(Deps{Logger: slog.New(slog.DiscardHandler), ServeAPIDocs: true}, Routes{
+		MountableV2: []Module{probeModule{describeV2: true}},
+	})
+	require.NoError(t, err)
+
+	assert.Contains(t, get(t, dev, "/openapi.json").Body.String(), "/api/v2/probe/ping")
 }

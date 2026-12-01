@@ -286,7 +286,7 @@ describe('SstHeadRow column order', () => {
 		expect(recap?.className).not.toContain('border-pair');
 	});
 
-	it('marks Max CAP as not served yet and shows a dash for it', () => {
+	it('explains the Max CAP fields in the column header title', () => {
 		const { container } = headOf({ showChart: false });
 		const th = Array.from(container.querySelectorAll('th')).find(
 			(cell) => cell.textContent === 'Max CAP',

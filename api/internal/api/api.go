@@ -1,10 +1,11 @@
-// Package api assembles the HTTP surface: the root info route, the probes, /api/v1 and the development OpenAPI document.
+// Package api assembles the HTTP surface: the root info route, the probes, /api/v1, /api/v2 and the development OpenAPI document.
 package api
 
 import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 
 	"github.com/gin-gonic/gin"
 	"github.com/swaggest/openapi-go/openapi31"
@@ -46,9 +47,11 @@ type Module interface {
 	DescribeRoutes(reflector *openapi31.Reflector) error
 }
 
-// Routes is the built module graph internal/wiring supplies; this package constructs none of it.
+// Routes is the built module graph internal/wiring supplies; this package constructs none of it. Mountable modules
+// mount under /api/v1, MountableV2 modules under /api/v2; a module appears in exactly one list.
 type Routes struct {
-	Mountable []Module
+	Mountable   []Module
+	MountableV2 []Module
 }
 
 // New builds the engine and mounts every route without touching process-wide state; cmd/server sets Gin's mode and
@@ -72,11 +75,21 @@ func New(deps Deps, routes Routes) (*gin.Engine, error) {
 		mounted.RegisterRoutes(v1)
 	}
 
-	if err := registerOpenAPIRoutes(engine, deps.ServeAPIDocs, routes.Mountable); err != nil {
+	v2 := engine.Group(route.APIPrefixV2)
+	for _, mounted := range routes.MountableV2 {
+		mounted.RegisterRoutes(v2)
+	}
+
+	if err := registerOpenAPIRoutes(engine, deps.ServeAPIDocs, routes.all()); err != nil {
 		return nil, fmt.Errorf("registering docs routes: %w", err)
 	}
 
 	return engine, nil
+}
+
+// all lists every module, v1 first, in the order the OpenAPI document describes them.
+func (r Routes) all() []Module {
+	return slices.Concat(r.Mountable, r.MountableV2)
 }
 
 // Handler is what cmd/server serves: the engine behind the gzhttp compression wrapper.

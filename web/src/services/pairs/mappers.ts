@@ -1,10 +1,18 @@
+import type { UTCTimestamp } from 'lightweight-charts';
 import type { ChartId } from '@/config/charts';
+import { toChartTime } from '@/lib/chart-view/time-axis';
 import { parseWallClock } from '@/lib/timezone';
 import { type TradingDay, tradingDayOf, zoneOf } from '@/lib/trading-day';
 import type { QuoteTimezone } from '@/routes';
 import type { ResultRow } from '@/schemas/market';
-import type { PairHistoryWire } from '@/schemas/pairs';
-import type { MarketRow, MarketRowFilter, PairHistory, SignalClass } from '@/types/pairs';
+import type { CandleSeriesWire, PairHistoryWire } from '@/schemas/pairs';
+import type {
+	MarketRow,
+	MarketRowFilter,
+	PairCandles,
+	PairHistory,
+	SignalClass,
+} from '@/types/pairs';
 
 /**
  * Wire -> domain mappers for result-table rows (pair history, crypto-test). Values stay verbatim;
@@ -126,4 +134,29 @@ export function filterMarketRows(
 	return rows.filter(
 		(row) => inRange(row, from, to) && (needle === '' || matchesQuery(row, needle)),
 	);
+}
+
+/**
+ * `/v2/pairs/{chart}/candles` -> domain. Every served bar is kept in order; the ET clock becomes chart
+ * time once, here (the schema already checked its format, so the conversion cannot fail).
+ */
+export function toPairCandles(chart: ChartId, body: CandleSeriesWire): PairCandles {
+	return {
+		chart,
+		tf: body.meta.tf,
+		from: body.meta.from,
+		to: body.meta.to,
+		total: body.meta.total,
+		first: body.meta.first,
+		last: body.meta.last,
+		candles: body.data.map((candle) => ({
+			clock: candle.time,
+			time: toChartTime(candle.time) as UTCTimestamp,
+			open: candle.open,
+			high: candle.high,
+			low: candle.low,
+			close: candle.close,
+			volume: candle.volume,
+		})),
+	};
 }

@@ -5,11 +5,13 @@
 // Checks:
 //   1. MANIFEST.sha256 matches every fixture byte for byte (integrity).
 //   2. Every fixture in INDEX.json validates against the response schema of its path + status in openapi.yaml.
-//   3. Every v1 path in openapi.yaml has at least one fixture (coverage).
+//   3. Every served path in openapi.yaml has at least one fixture: a v1 capture or a synthetic 200 body (coverage).
 //   4. Domain counts: list count = data length; grouped per day = list per day; grouped always 6 charts in gsheet order;
 //      the counts recomputed from the files (scripts/lib/fixture-counts.mjs) equal INDEX.json "snapshot" (a dated
 //      snapshot of the VM, not an invariant; it changes with every approved VM load).
 //      Optional env OASUS_EXPECTED_SEPT_TOTAL=<n>: also assert snapshot.sstSeptTotal equals n.
+//   5. contracts/fixtures/synthetic (hand-written, never part of the snapshot): schema, candles rules, Max CAP rules
+//      (scripts/lib/synthetic-fixtures.mjs). Skipped when the folder does not exist.
 //   One-off mode: --write-snapshot computes the snapshot from the existing files and writes it into INDEX.json only
 //      when it is missing (no network).
 // Exit 0 = all hard checks pass. Informational counts (live totals that may change with new loads) never fail.
@@ -20,10 +22,12 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PIPELINE_CHARTS, SST_ORDER, computeSnapshot, diffSnapshots, indexWithSnapshot, makeReadJson, septDays } from './lib/fixture-counts.mjs';
 import { resolveRef, validate } from './lib/schema-check.mjs';
+import { coveredTemplates, loadSyntheticIndex, verifySyntheticFixtures } from './lib/synthetic-fixtures.mjs';
 import { parseYamlSubset } from './lib/yaml-subset.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const fixturesDir = join(repoRoot, 'contracts', 'fixtures', 'v1');
+const syntheticDir = join(repoRoot, 'contracts', 'fixtures', 'synthetic');
 const specPath = join(repoRoot, 'contracts', 'openapi.yaml');
 
 const failures = [];
@@ -77,7 +81,8 @@ function checkSchemas(spec, index) {
 }
 
 function checkCoverage(spec, index) {
-	const covered = new Set(index.entries.map((e) => e.pathTemplate));
+	const syntheticIndex = existsSync(join(syntheticDir, 'INDEX.json')) ? loadSyntheticIndex(syntheticDir) : null;
+	const covered = coveredTemplates(index, syntheticIndex);
 	for (const [template, item] of Object.entries(spec.paths)) {
 		if (item.get?.['x-status'] === 'planned') continue;
 		if (!covered.has(template)) fail(`coverage: no fixture for ${template}`);
@@ -117,6 +122,13 @@ function checkSnapshot(index) {
 	note(`snapshot pipeline Sept 2026 = ${s.pipelineSeptTotal} (${PIPELINE_CHARTS.map((c) => `${c} ${s.pipelineSeptPerChart[c]}`).join(', ')})`);
 }
 
+function checkSynthetic(spec) {
+	if (!existsSync(join(syntheticDir, 'INDEX.json'))) return note('synthetic: no contracts/fixtures/synthetic folder');
+	const index = loadSyntheticIndex(syntheticDir);
+	for (const line of verifySyntheticFixtures(spec, index, makeReadJson(syntheticDir), syntheticDir)) fail(`synthetic: ${line}`);
+	note(`synthetic: ${index.entries.length} hand-written fixtures checked`);
+}
+
 function writeSnapshotIfMissing(index) {
 	if (index.snapshot) {
 		console.log('INDEX.json already has a snapshot block: nothing written');
@@ -142,6 +154,7 @@ function main() {
 	checkSchemas(spec, index);
 	checkCoverage(spec, index);
 	checkCounts(index);
+	checkSynthetic(spec);
 	for (const n of notes) console.log(`info  ${n}`);
 	for (const f of failures) console.log(`FAIL  ${f}`);
 	console.log(failures.length === 0 ? 'RESULT PASS' : `RESULT FAIL (${failures.length})`);

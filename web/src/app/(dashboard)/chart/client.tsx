@@ -1,14 +1,9 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useQueryStates } from 'nuqs';
 import { useEffect, useMemo, useState } from 'react';
 import { PipelineNotices } from '@/app/(dashboard)/tsp-log/_components/pipeline-notices';
-import {
-	ChartCanvas,
-	type ChartIndicators,
-	type ChartTool,
-} from '@/components/chart-canvas/chart-canvas';
-import type { Drawing } from '@/components/chart-canvas/draw';
 import { EmptyState } from '@/components/empty-state';
 import { ProblemErrorState } from '@/components/error-state/problem-error-state';
 import { PageHead } from '@/components/layout/page-head';
@@ -17,51 +12,50 @@ import type { ChartId } from '@/config/charts';
 import { PIPELINE_MAX_LIMIT } from '@/config/paging';
 import { useActiveRange } from '@/hooks/use-active-range';
 import { useIsHydrated } from '@/hooks/use-is-hydrated';
-import type { Candle, Timeframe } from '@/lib/chart-view/candles';
-import { clockMs } from '@/lib/chart-view/time-axis';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
-import { addTradingDays } from '@/lib/trading-day';
 import { calendarSpanOf, daysInRange, rangeLabel } from '@/lib/trading-range';
+import type { CandleTimeframe } from '@/schemas/pairs';
+import { useGetPairCandles } from '@/services/pairs/get-pair-candles';
 import { useGetPipelineAll } from '@/services/pipeline/get-pipeline-all';
 import { useSstRange } from '@/services/sst/get-sst-range';
 import { useSstZones } from '@/services/sst/get-sst-zones';
 import { defaultZoneOf } from '@/services/sst/mappers';
 import { useViewSettings } from '@/stores/view-settings';
 import { buildTspData } from '../tsp-log/_lib/tsp-view';
-import { ChartControls, DrawBar } from './_components/chart-controls';
+import { ChartControls, type ChartLayers } from './_components/chart-controls';
 import { ChartTabs } from './_components/chart-tabs';
 import { MarkerTable } from './_components/marker-table';
-import { PriceFeedNotice } from './_components/price-feed-notice';
+import { PriceState } from './_components/price-state';
 import { markerCounts, pipeMarkersOf, sortMarkers, sstMarkersOf } from './_lib/chart-markers';
-import { type ChartTimeframeParam, chartSearchParams, chartUrlOptions } from './search-params';
+import { chartSearchParams, chartUrlOptions, DEFAULT_TIMEFRAME } from './search-params';
 
 const ROW_HEIGHT = { comfortable: 36, compact: 28 } as const;
-const TF_MINUTES: Readonly<Record<ChartTimeframeParam, Timeframe>> = { M15: 15, H1: 60, H4: 240 };
-/** No price series exists in API v1 (contract: planned GET /api/v2/pairs/{chart}/candles). */
-const NO_CANDLES: readonly Candle[] = [];
-const DEFAULT_INDICATORS: ChartIndicators = {
-	ma: false,
-	ema: false,
-	volume: false,
-	sst: true,
-	pipe: true,
-};
+const DEFAULT_LAYERS: ChartLayers = { volume: true, sst: true, pipe: true };
+const CHART_SKELETON = 'h-[420px] w-full rounded-2xl';
+
+/** lightweight-charts touches `window` and canvas: client only (ADR 0008). */
+const PriceChart = dynamic(
+	() => import('./_components/price-chart').then((module) => module.PriceChart),
+	{ ssr: false, loading: () => <Skeleton className={CHART_SKELETON} /> },
+);
 
 /**
- * Chart page: a TradingView-style canvas over the selected trading-day range, one chart at a time
- * (tabs or the TelemetryDesk). There is no real price feed in API v1, so the canvas shows the
- * explicit empty price state and the SST / PIPE marker timeline; no synthetic price is ever drawn.
+ * Chart page: real candles of one chart over the selected trading-day range (`/v2/pairs/{chart}/candles`,
+ * D23) drawn with lightweight-charts (D24), with the SST and PIPE records as series markers. The
+ * candle area has its own empty / 503 / error states; the marker table below is the accessible
+ * fallback and lists every record whatever the price feed does.
  */
 export function ChartClient() {
 	const [url, setUrl] = useQueryStates(chartSearchParams, chartUrlOptions);
 	const chart: ChartId = url.chart ?? 'peth';
-	const tfParam: ChartTimeframeParam = url.tf ?? 'M15';
+	const tf: CandleTimeframe = url.tf ?? DEFAULT_TIMEFRAME;
 	const { range, isError: datesError, isPending: datesPending } = useActiveRange();
 	const zones = useSstZones();
 	// The lookup can sit in the client cache while the server HTML was built without it (see use-active-range).
 	const hydrated = useIsHydrated();
 	const zone = hydrated && zones.data ? defaultZoneOf(zones.data) : undefined;
 	const density = useViewSettings((state) => state.density);
+	const greyTint = useViewSettings((state) => state.greyNotInPrezone);
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
 	const sst = useSstRange(days, zone);
 	const span = range ? calendarSpanOf(range) : { from: '', to: '' };
@@ -69,11 +63,11 @@ export function ChartClient() {
 		{ from: span.from, to: span.to, limit: PIPELINE_MAX_LIMIT },
 		range !== undefined,
 	);
-	const [indicators, setIndicators] = useState<ChartIndicators>(DEFAULT_INDICATORS);
-	const [tool, setTool] = useState<ChartTool>('cursor');
-	const [drawings, setDrawings] = useState<
-		Readonly<Partial<Record<ChartId, readonly Drawing[]>>>
-	>({});
+	const candles = useGetPairCandles(
+		{ chart, from: range?.start ?? '', to: range?.end ?? '', tf },
+		range !== undefined,
+	);
+	const [layers, setLayers] = useState<ChartLayers>(DEFAULT_LAYERS);
 	const [fitToken, setFitToken] = useState(0);
 
 	useEffect(() => {
@@ -103,12 +97,6 @@ export function ChartClient() {
 		return sortMarkers([...sstMarkersOf(chart, records), ...pipeMarkersOf(chart, data.rows)]);
 	}, [range, pipeline.data, sst.charts, sst.isPending, sst.isError, chart]);
 
-	const greyTint = useViewSettings((state) => state.greyNotInPrezone);
-	const canvasMarkers = useMemo(
-		() => markers?.map((marker) => ({ ...marker, grey: marker.grey && greyTint })) ?? null,
-		[markers, greyTint],
-	);
-
 	const outsideSix = useMemo(
 		() =>
 			sst.charts
@@ -116,13 +104,6 @@ export function ChartClient() {
 				.reduce((sum, entry) => sum + entry.records.length, 0),
 		[sst.charts],
 	);
-
-	const window = useMemo(() => {
-		if (!range) return null;
-		const fromMs = clockMs(`${addTradingDays(range.start, -1)} 17:00:00`);
-		const toMs = clockMs(`${range.end} 17:00:00`);
-		return fromMs === null || toMs === null ? null : { fromMs, toMs };
-	}, [range]);
 
 	const loading = !zone || sst.isPending || pipeline.isPending;
 	const error = pipeline.isError
@@ -137,18 +118,17 @@ export function ChartClient() {
 		if (sst.isError) sst.refetch();
 		if (zones.isError) void zones.refetch();
 	}
-	const hasPrice = NO_CANDLES.length > 0;
+	const bars = candles.data?.candles ?? [];
+	const hasPrice = bars.length > 0;
 	const counts = markers ? markerCounts(markers) : null;
+	const rangeText = range ? rangeLabel(range) : '';
 	const label =
 		range && counts
-			? `Chart ${chart}, ${rangeLabel(range)}, times in ET, ${NO_CANDLES.length} price bars, ${counts.sst} SST and ${counts.pipe} PIPE markers`
+			? `Chart ${chart}, ${rangeText}, times in ET, ${bars.length} candles of ${tf} min, ${counts.sst} SST and ${counts.pipe} PIPE markers`
 			: `Chart ${chart}`;
 
 	function setChart(id: ChartId) {
 		void setUrl({ chart: id === 'peth' ? null : id });
-	}
-	function addDrawing(drawing: Drawing) {
-		setDrawings((current) => ({ ...current, [chart]: [...(current[chart] ?? []), drawing] }));
 	}
 
 	return (
@@ -157,7 +137,7 @@ export function ChartClient() {
 				title="Chart"
 				info={
 					range
-						? `${rangeLabel(range)} · trading day starts 17:00 ET · times are ET`
+						? `${rangeText} · trading day starts 17:00 ET · times are ET`
 						: 'Trading day starts 17:00 ET'
 				}
 			/>
@@ -171,44 +151,45 @@ export function ChartClient() {
 					title="No trading days"
 					description="The sst table holds no rows yet."
 				/>
-			) : loading || !markers || !window || !range || !counts ? (
+			) : loading || !markers || !range || !counts ? (
 				<Skeleton className="h-96 w-full rounded-2xl" />
 			) : (
 				<div className="flex flex-col gap-3">
 					{pipeline.data ? <PipelineNotices data={pipeline.data} /> : null}
 					<ChartControls
-						timeframe={tfParam}
-						onTimeframe={(value) => void setUrl({ tf: value === 'M15' ? null : value })}
-						indicators={indicators}
-						onIndicator={(key) =>
-							setIndicators((current) => ({ ...current, [key]: !current[key] }))
+						timeframe={tf}
+						onTimeframe={(value) =>
+							void setUrl({ tf: value === DEFAULT_TIMEFRAME ? null : value })
+						}
+						show={layers}
+						onToggle={(key) =>
+							setLayers((current) => ({ ...current, [key]: !current[key] }))
 						}
 						hasPrice={hasPrice}
 						onFit={() => setFitToken((value) => value + 1)}
 					/>
-					{hasPrice ? null : <PriceFeedNotice />}
-					<div className="relative">
-						<DrawBar
-							tool={tool}
-							onTool={setTool}
-							onClear={() => setDrawings((current) => ({ ...current, [chart]: [] }))}
-							enabled={hasPrice}
-							className="top-14 left-2.5"
-						/>
-						<ChartCanvas
+					{candles.isPending ? (
+						<Skeleton className={CHART_SKELETON} />
+					) : hasPrice ? (
+						<PriceChart
 							chart={chart}
-							candles={NO_CANDLES}
-							markers={canvasMarkers ?? markers}
-							timeframe={TF_MINUTES[tfParam]}
-							indicators={indicators}
-							tool={tool}
-							window={window}
-							drawings={drawings[chart] ?? []}
-							onAddDrawing={addDrawing}
+							candles={bars}
+							markers={markers}
+							tf={tf}
+							show={layers}
+							greyTint={greyTint}
 							fitToken={fitToken}
 							label={label}
 						/>
-					</div>
+					) : (
+						<PriceState
+							chart={chart}
+							rangeText={rangeText}
+							series={candles.data}
+							error={candles.isError ? candles.error : null}
+							onRetry={() => void candles.refetch()}
+						/>
+					)}
 					<p
 						role="status"
 						data-slot="chart-count"
@@ -219,7 +200,7 @@ export function ChartClient() {
 						</span>
 						<span>{counts.sst} SST</span>
 						<span>{counts.pipe} PIPE</span>
-						<span>{NO_CANDLES.length} price bars</span>
+						<span data-slot="candle-count">{bars.length} candles</span>
 						{counts.unplaced > 0 ? (
 							<span>{counts.unplaced} without a parseable time (table only)</span>
 						) : null}
@@ -235,7 +216,7 @@ export function ChartClient() {
 							kind="no-data"
 							size="compact"
 							framed
-							title={`No data for ${chart} · ${rangeLabel(range)}`}
+							title={`No data for ${chart} · ${rangeText}`}
 							description="No sst record and no pipeline transaction in this range."
 						/>
 					) : null}
@@ -244,7 +225,7 @@ export function ChartClient() {
 						<MarkerTable
 							markers={markers}
 							rowHeight={ROW_HEIGHT[density]}
-							label={`Markers of ${chart}, ${rangeLabel(range)}, times in ET`}
+							label={`Markers of ${chart}, ${rangeText}, times in ET`}
 						/>
 					</section>
 				</div>

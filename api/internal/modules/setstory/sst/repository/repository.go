@@ -17,13 +17,17 @@ import (
 // Repository is the GORM-backed read access to sst.
 type Repository struct {
 	database *gorm.DB
+	maxCap   *columnProbe
 }
 
 var _ service.Repository = (*Repository)(nil)
 
 // New returns a Repository over database.
 func New(database *gorm.DB) *Repository {
-	return &Repository{database: database}
+	repository := &Repository{database: database}
+	repository.maxCap = newColumnProbe(repository.maxCapColumnsExist)
+
+	return repository
 }
 
 // recordRow is the scan target; numeric columns arrive as float8 and the TEXT[] glossary as JSON text.
@@ -43,27 +47,37 @@ type recordRow struct {
 	Action        *string    `gorm:"column:action"`
 	GlossaryJSON  *string    `gorm:"column:glossary_json"`
 	CreatedAt     *time.Time `gorm:"column:created_at"`
+	MaxCap        *float64   `gorm:"column:max_cap"`
+	MaxCapCum     *float64   `gorm:"column:max_cap_cum"`
+	// hasMaxCap is set after the scan: the columns were selected, so a nil value is NULL, not absent.
+	hasMaxCap bool
 }
 
 // Records reads the rows query selects.
 func (r *Repository) Records(ctx context.Context, query service.RecordQuery) ([]model.Record, error) {
+	withMaxCap, err := r.maxCap.Has(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	query.WithMaxCap = withMaxCap
 	statement, args := buildRecords(query)
 
-	return r.scanRecords(ctx, statement, args)
+	return r.scanRecords(ctx, statement, args, withMaxCap)
 }
 
 // WinnerHeads reads one winner row per pair.
 func (r *Repository) WinnerHeads(ctx context.Context, zone string, window *service.Window) ([]model.Record, error) {
 	statement, args := buildWinnerHeads(zone, window)
 
-	return r.scanRecords(ctx, statement, args)
+	return r.scanRecords(ctx, statement, args, false)
 }
 
 // WinnerChildren reads the rows of zone in window, by pair then oldest first.
 func (r *Repository) WinnerChildren(ctx context.Context, zone string, window *service.Window) ([]model.Record, error) {
 	statement, args := buildWinnerChildren(zone, window)
 
-	return r.scanRecords(ctx, statement, args)
+	return r.scanRecords(ctx, statement, args, false)
 }
 
 // Zones counts the rows of every non-empty zone.
@@ -103,7 +117,7 @@ func (r *Repository) Dates(ctx context.Context) ([]time.Time, error) {
 	return dates, nil
 }
 
-func (r *Repository) scanRecords(ctx context.Context, statement string, args []any) ([]model.Record, error) {
+func (r *Repository) scanRecords(ctx context.Context, statement string, args []any, hasMaxCap bool) ([]model.Record, error) {
 	var rows []recordRow
 	if err := r.database.WithContext(ctx).Raw(statement, args...).Scan(&rows).Error; err != nil {
 		return nil, postgres.ReadError(err)
@@ -112,6 +126,8 @@ func (r *Repository) scanRecords(ctx context.Context, statement string, args []a
 	records := make([]model.Record, 0, len(rows))
 
 	for _, scanned := range rows {
+		scanned.hasMaxCap = hasMaxCap
+
 		record, err := toRecord(scanned)
 		if err != nil {
 			return nil, err
@@ -136,10 +152,15 @@ func toRecord(scanned recordRow) (model.Record, error) {
 		}
 	}
 
+	var maxCap *model.MaxCap
+	if scanned.hasMaxCap {
+		maxCap = &model.MaxCap{Value: scanned.MaxCap, Cumulative: scanned.MaxCapCum}
+	}
+
 	return model.Record{
 		ID: scanned.ID, Timestamp: scanned.Timestamp, Date: scanned.Date, Pair: scanned.Pair,
 		StoryAction: scanned.StoryAction, Type: scanned.Type, Zone: scanned.Zone, DetectionZone: scanned.DetectionZone,
 		Status: scanned.Status, Pips: scanned.Pips, AqNum: scanned.AqNum, AqType: scanned.AqType, Action: scanned.Action,
-		Glossary: glossary, CreatedAt: scanned.CreatedAt,
+		Glossary: glossary, CreatedAt: scanned.CreatedAt, MaxCap: maxCap,
 	}, nil
 }

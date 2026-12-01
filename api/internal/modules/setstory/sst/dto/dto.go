@@ -36,6 +36,9 @@ type RecordResponse struct {
 	Action        *string         `json:"action"`
 	Glossary      []*string       `json:"glossary"`
 	CreatedAt     *string         `json:"created_at"`
+	// MaxCap and MaxCapCum (D25, D26) are numbers or null once table sst has the columns, and absent before.
+	MaxCap    response.OptionalFloat `json:"max_cap,omitzero"`
+	MaxCapCum response.OptionalFloat `json:"max_cap_cum,omitzero"`
 }
 
 // ListResponse is the body of GET /api/v1/sst/.
@@ -59,6 +62,9 @@ type GroupedRecordResponse struct {
 	AqType        *string         `json:"aq_type"`
 	Action        *string         `json:"action"`
 	Glossary      []*string       `json:"glossary"`
+	// MaxCap and MaxCapCum (D25, D26) are numbers or null once table sst has the columns, and absent before.
+	MaxCap    response.OptionalFloat `json:"max_cap,omitzero"`
+	MaxCapCum response.OptionalFloat `json:"max_cap_cum,omitzero"`
 }
 
 // PairGroupResponse is one chart of the grouped view; status is its newest status that is not "None".

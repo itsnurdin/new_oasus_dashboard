@@ -1,0 +1,205 @@
+{
+  "data": [
+    {
+      "chart": "peth",
+      "pair": "poly-ethusd",
+      "status": "None",
+      "count": 3,
+      "records": [
+        {
+          "id": 900001,
+          "timestamp": "2026-09-08T09:10:00+00:00",
+          "storyAction": "FrA1-nMR AC",
+          "type": "FrA",
+          "detectionZone": "Postzone",
+          "status": "None",
+          "pips": 4.5,
+          "aqNum": 4.5,
+          "aqType": "FrA1",
+          "action": "Action Close",
+          "glossary": [
+            "{MaxCap +4.5}"
+          ],
+          "tradingDay": "2026-09-08",
+          "zoneOfDay": "PostZone",
+          "max_cap": 4.5,
+          "max_cap_cum": 4.5
+        },
+        {
+          "id": 900002,
+          "timestamp": "2026-09-08T11:30:00+00:00",
+          "storyAction": "FrA2-nMR AC",
+          "type": "FrA",
+          "detectionZone": "Postzone",
+          "status": "None",
+          "pips": 3.0,
+          "aqNum": 3.0,
+          "aqType": "FrA2",
+          "action": "Action Close",
+          "glossary": [
+            "{MaxCap +3.0}"
+          ],
+          "tradingDay": "2026-09-08",
+          "zoneOfDay": "PostZone",
+          "max_cap": 3.0,
+          "max_cap_cum": 7.5
+        },
+        {
+          "id": 900003,
+          "timestamp": "2026-09-08T12:37:00+00:00",
+          "storyAction": "FrA1-nMR AC",
+          "type": "FrA",
+          "detectionZone": "Postzone",
+          "status": "None",
+          "pips": 0.0,
+          "aqNum": 0.0,
+          "aqType": "FrA1",
+          "action": "Action Close",
+          "glossary": [
+            "{MaxCap +0}"
+          ],
+          "tradingDay": "2026-09-08",
+          "zoneOfDay": "PostZone",
+          "max_cap": 0,
+          "max_cap_cum": 7.5
+        }
+      ]
+    },
+    {
+      "chart": "pbtc",
+      "pair": "poly-btcusd",
+      "status": "None",
+      "count": 1,
+      "records": [
+        {
+          "id": 900004,
+          "timestamp": "2026-09-08T03:05:00+00:00",
+          "storyAction": "FSP",
+          "type": "FSP",
+          "detectionZone": "Postzone",
+          "status": "None",
+          "pips": null,
+          "aqNum": null,
+          "aqType": "FSP",
+          "action": "Action Open",
+          "glossary": [
+            "fail interrupt - {FSP.2-1a}"
+          ],
+          "tradingDay": "2026-09-08",
+          "zoneOfDay": "PostZone"
+        }
+      ]
+    },
+    {
+      "chart": "fxeth",
+      "pair": "fx-ethusd",
+      "status": "None",
+      "count": 1,
+      "records": [
+        {
+          "id": 900005,
+          "timestamp": "2026-09-08T10:00:00+00:00",
+          "storyAction": "InV FrA1-nMR AC",
+          "type": "FrA",
+          "detectionZone": "Postzone",
+          "status": "None",
+          "pips": -2.0,
+          "aqNum": 2.0,
+          "aqType": "FrA1",
+          "action": "Action Close",
+          "glossary": [
+            "{InV MaxCap +2.0p}"
+          ],
+          "tradingDay": "2026-09-08",
+          "zoneOfDay": "PostZone",
+          "max_cap": 2.0,
+          "max_cap_cum": 2.0
+        }
+      ]
+    },
+    {
+      "chart": "fxbtc",
+      "pair": "fx-btcusd",
+      "status": "None",
+      "count": 2,
+      "records": [
+        {
+          "id": 900006,
+          "timestamp": "2026-09-08T08:00:00+00:00",
+          "storyAction": "FrA1-nMR AC",
+          "type": "FrA",
+          "detectionZone": "Postzone",
+          "status": "None",
+          "pips": 16.5,
+          "aqNum": 16.5,
+          "aqType": "FrA1",
+          "action": "Action Close",
+          "glossary": [
+            "{MaxCap +16.5}"
+          ],
+          "tradingDay": "2026-09-08",
+          "zoneOfDay": "PostZone",
+          "max_cap": 16.5,
+          "max_cap_cum": 16.5
+        },
+        {
+          "id": 900007,
+          "timestamp": "2026-09-08T14:20:00+00:00",
+          "storyAction": "FrA2-nMR AC",
+          "type": "FrA",
+          "detectionZone": "Postzone",
+          "status": "None",
+          "pips": 10.0,
+          "aqNum": 10.0,
+          "aqType": "FrA2",
+          "action": "Action Close",
+          "glossary": [
+            "{MaxCap +10.0}"
+          ],
+          "tradingDay": "2026-09-08",
+          "zoneOfDay": "PostZone",
+          "max_cap": 10.0,
+          "max_cap_cum": 26.5
+        }
+      ]
+    },
+    {
+      "chart": "aeth",
+      "pair": "amarket-ethusd",
+      "status": "None",
+      "count": 0,
+      "records": []
+    },
+    {
+      "chart": "abtc",
+      "pair": "amarket-btcusd",
+      "status": "None",
+      "count": 1,
+      "records": [
+        {
+          "id": 900008,
+          "timestamp": "2026-09-08T15:00:00+00:00",
+          "storyAction": "cMCE",
+          "type": "cMCE",
+          "detectionZone": "Postzone",
+          "status": "None",
+          "pips": null,
+          "aqNum": null,
+          "aqType": "cMCE",
+          "action": "Action Close",
+          "glossary": [],
+          "tradingDay": "2026-09-08",
+          "zoneOfDay": "PostZone",
+          "max_cap": null,
+          "max_cap_cum": null
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "day": "2026-09-08",
+    "label": "7-8 Sep",
+    "zone": null,
+    "total": 8
+  }
+}

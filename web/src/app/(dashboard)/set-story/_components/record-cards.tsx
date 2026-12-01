@@ -7,7 +7,7 @@ import { type FlatRecord, withDateSeparators } from '../_lib/view-model';
 import { pairRowClass } from './merged-table';
 import { PairChip } from './pair-chip';
 import { refAttributes } from './sst-row';
-import { maxCapOf } from './sst-subrow';
+import { MaxCapValue } from './sst-subrow';
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
 	return (
@@ -92,7 +92,9 @@ export function RecordCards({
 								<Fact label="AQ #">
 									<AqNum value={entry.row.record.aq_num} />
 								</Fact>
-								<Fact label="Max CAP">{dash(maxCapOf(entry.row.record))}</Fact>
+								<Fact label="Max CAP">
+									<MaxCapValue record={entry.row.record} />
+								</Fact>
 							</dl>
 							<GlossaryLine entries={entry.row.record.glossary} />
 						</article>

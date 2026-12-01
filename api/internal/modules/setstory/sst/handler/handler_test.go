@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -189,5 +190,31 @@ func TestStoreFailuresBecomeProblems(t *testing.T) {
 		result := handlertest.Get(t, engine, target)
 		assert.Equal(t, http.StatusServiceUnavailable, result.Status, target)
 		assert.NotContains(t, string(result.Body), "dial tcp", "the cause is logged, never sent")
+	}
+}
+
+func TestListAndGroupedCarryMaxCapOnlyWhenTheColumnsExist(t *testing.T) {
+	t.Parallel()
+
+	withColumns := fxeth8Sep()
+	withColumns.MaxCap = &model.MaxCap{Value: new(4.5), Cumulative: new(9.5)}
+
+	nullRow := fxeth8Sep()
+	nullRow.MaxCap = &model.MaxCap{}
+
+	stub := &stubService{
+		records: []model.Record{withColumns, nullRow, fxeth8Sep()},
+		groups:  []service.PairGroup{{Pair: "fx-ethusd", Records: []model.Record{withColumns, nullRow, fxeth8Sep()}, Status: "None"}},
+	}
+	engine := router(t, stub)
+
+	for _, target := range []string{"/api/v1/sst/", "/api/v1/sst/grouped"} {
+		result := handlertest.Get(t, engine, target)
+		require.Equal(t, http.StatusOK, result.Status, target)
+
+		body := string(result.Body)
+		assert.Contains(t, body, `"max_cap":4.5,"max_cap_cum":9.5`, target)
+		assert.Contains(t, body, `"max_cap":null,"max_cap_cum":null`, target)
+		assert.Equal(t, 2, strings.Count(body, `"max_cap":`), "%s: the row of a table without the columns has no key", target)
 	}
 }

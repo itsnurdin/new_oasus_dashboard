@@ -6,8 +6,9 @@ import { z } from 'zod';
  *
  * An sst row is the 13 domain columns (timestamp, date, pair, story_action, type, zone,
  * detection_zone, status, pips, aq_num, aq_type, action, glossary) plus `id` (and `created_at` on
- * the flat list). Text columns are nullable on the wire and are kept verbatim; `glossary` is
- * always an array (null is normalised to []).
+ * the flat list), plus the optional Max CAP pair `max_cap` / `max_cap_cum` (D25, D26). Text
+ * columns are nullable on the wire and are kept verbatim; `glossary` is always an array (null is
+ * normalised to []).
  */
 const text = z
 	.string()
@@ -43,6 +44,10 @@ export const sstRecordSchema = z.object({
 	aq_num: number,
 	aq_type: text,
 	action: text,
+	// Max CAP (D25, D26): set only on the rows that print {MaxCap +V} / {InV MaxCap +Vp}; absent
+	// (servers before migration 081) and null both mean "no Max CAP on this row". 0 is a real 0.
+	max_cap: z.number().nullable().optional(),
+	max_cap_cum: z.number().nullable().optional(),
 	glossary: z
 		.array(z.unknown())
 		.nullable()

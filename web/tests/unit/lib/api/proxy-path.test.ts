@@ -22,6 +22,21 @@ describe('BFF upstream url', () => {
 			'http://localhost:8000/api/v1/pairs/list',
 		);
 	});
+
+	it('maps a v2 path to the sibling /api/v2 of the v1 base (candles, D23)', () => {
+		expect(
+			upstreamUrl(BASE, ['v2', 'pairs', 'peth', 'candles'], '?from=2026-09-08&tf=15'),
+		).toBe('http://localhost:8000/api/v2/pairs/peth/candles?from=2026-09-08&tf=15');
+		expect(upstreamUrl(`${BASE}/`, ['v2', 'pairs', 'peth', 'candles'], '')).toBe(
+			'http://localhost:8000/api/v2/pairs/peth/candles',
+		);
+	});
+
+	it('appends a v2 path as-is to a base that does not end in /v1', () => {
+		expect(upstreamUrl('http://api:8080/api', ['v2', 'pairs', 'peth', 'candles'], '')).toBe(
+			'http://api:8080/api/v2/pairs/peth/candles',
+		);
+	});
 });
 
 describe('path traversal guard', () => {

@@ -25,6 +25,14 @@ adapter. The module owns no table, runs no migration and never writes. Routes un
 - Winners keeps the v1 rule (`status LIKE '%Winner%'`, `eGVA`, `isoeGVA`), which no System C status matches (D8).
   Children are sorted in gsheet order (repo `sst.py`; the VM copy did not sort them). `pips` NULL is the integer `0`.
 
+**Max CAP (D25, D26).** Table `sst` gains `max_cap` and `max_cap_cum` by migration 081, and the API may ship before
+or after it. The repository asks `information_schema` once (first Records call; the answer is kept for the life of
+the process, a failed check is retried) whether both columns exist. If they do, the list and grouped SELECTs add them
+and every record carries `max_cap` and `max_cap_cum` as a number or `null` (`0.0` is a real value, V = 0). If they
+do not, the keys are absent from the body, so v1 bodies stay byte-identical to the golden fixtures; a consumer reads
+absent as null. A table with only one of the two columns counts as absent. After migration 081 restart the API once
+to pick the columns up. The winners view never carries them.
+
 **Wire format.** Bodies are written like Starlette `JSONResponse`: compact, no HTML escaping, floats as Python repr
 (`12.0`), timestamps as `isoformat()` in UTC (`2026-09-08T02:55:00+00:00`, microseconds only when not zero), dates as
 `YYYY-MM-DD`, `glossary` always an array.

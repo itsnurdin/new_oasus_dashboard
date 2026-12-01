@@ -71,7 +71,7 @@ export function PairCard({
 				<button
 					type="button"
 					aria-pressed={selection.selected}
-					aria-label={`Select chart ${id}`}
+					aria-label={`${selection.selected ? 'Selected' : 'Select'} chart ${id}`}
 					title={`Show ${id} on the chart`}
 					onClick={selection.onSelect}
 					className={cn(

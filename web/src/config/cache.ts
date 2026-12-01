@@ -14,3 +14,6 @@ export const LIVE_REFETCH_MS = 30 * 1000;
 
 /** Pipeline CSVs are rebuilt offline; a month query is heavy, so keep it longer. */
 export const PIPELINE_STALE_TIME = 10 * 60 * 1000;
+
+/** Candles (`candles_m1`) are loaded month by month by a guarded migration flow (D23): never poll. */
+export const CANDLES_STALE_TIME = 10 * 60 * 1000;

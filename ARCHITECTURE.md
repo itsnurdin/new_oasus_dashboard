@@ -151,7 +151,7 @@ section 3). The dashboard is read-only with one operator, so these parts are lef
 | `qrcode` (qrcode.react) | MFA / share QR codes; no such flow |
 | `react-doctor` | Reference-specific lint tool; Biome plus the standards tests cover it |
 | `react-resizable-panels`, `@lezer/highlight`, `@react-three/test-renderer`, `dotenv`, `eventsource-parser`, `geist` | Tied to the dropped features above; env goes through `config/env.ts`; D7 defers SSE |
-| Recharts, motion | Optional only; add with an ADR if a chart or animation is required |
+| Recharts, motion | Optional only; add with an ADR if a chart or animation is required. Recharts was removed unused; the Chart page uses `lightweight-charts` 5.3.0 (ADR 0008) |
 
 ### 9.2 Frontend scripts
 

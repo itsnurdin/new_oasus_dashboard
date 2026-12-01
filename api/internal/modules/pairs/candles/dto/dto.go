@@ -1,0 +1,69 @@
+// Package dto holds the v2 candles wire shapes and their mappers. v2 bodies are {data, meta} with plain JSON numbers.
+package dto
+
+import (
+	"time"
+
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/pairs/candles/model"
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/pairs/candles/service"
+)
+
+// Input is the path and query input of GET /api/v2/pairs/{chart}/candles. The service validates the values so that
+// every bad parameter is named in one 422; the binding only requires from and to.
+type Input struct {
+	Chart string
+	From  string `query:"from" binding:"required" required:"true" format:"date" description:"First trading day D (inclusive); the window opens at the previous day 17:00 ET."`
+	To    string `query:"to" binding:"required" required:"true" format:"date" description:"Last trading day D (inclusive); the window closes before D 17:00 ET. to minus from is at most 30 days."`
+	TF    *int   `query:"tf" default:"15" description:"Candle size in minutes, one of 1, 5, 15, 60, 240; buckets start at 17:00 ET of the trading day."`
+}
+
+// ToRequest maps the input onto the service request.
+func (i Input) ToRequest() service.Request {
+	return service.Request{Chart: i.Chart, From: i.From, To: i.To, TF: i.TF}
+}
+
+// CandleResponse is one bar; time is the bucket open on the ET clock and volume is null when no minute carries one.
+type CandleResponse struct {
+	Time   string   `json:"time"`
+	Open   float64  `json:"open"`
+	High   float64  `json:"high"`
+	Low    float64  `json:"low"`
+	Close  float64  `json:"close"`
+	Volume *float64 `json:"volume"`
+}
+
+// MetaResponse describes the series; first and last are the ET clock of the chart's earliest and latest stored minute.
+type MetaResponse struct {
+	Chart string  `json:"chart"`
+	TF    int     `json:"tf"`
+	From  string  `json:"from"`
+	To    string  `json:"to"`
+	Total int     `json:"total"`
+	First *string `json:"first"`
+	Last  *string `json:"last"`
+}
+
+// SeriesResponse is the body of GET /api/v2/pairs/{chart}/candles.
+type SeriesResponse struct {
+	Data []CandleResponse `json:"data"`
+	Meta MetaResponse     `json:"meta"`
+}
+
+// ToSeriesResponse maps one series; data is always an array, [] for an empty window.
+func ToSeriesResponse(series model.Series) SeriesResponse {
+	data := make([]CandleResponse, 0, len(series.Candles))
+	for _, candle := range series.Candles {
+		data = append(data, CandleResponse{
+			Time: candle.Time, Open: candle.Open, High: candle.High, Low: candle.Low, Close: candle.Close,
+			Volume: candle.Volume,
+		})
+	}
+
+	return SeriesResponse{
+		Data: data,
+		Meta: MetaResponse{
+			Chart: series.Chart, TF: series.TF, From: series.From.Format(time.DateOnly), To: series.To.Format(time.DateOnly),
+			Total: len(data), First: series.First, Last: series.Last,
+		},
+	}
+}

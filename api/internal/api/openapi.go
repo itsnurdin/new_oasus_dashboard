@@ -72,7 +72,7 @@ func buildSpec(modules []Module) ([]byte, error) {
 
 // BuildSpec renders the document without an engine; cmd/exportopenapi and the contract test use it.
 func BuildSpec(routes Routes) ([]byte, error) {
-	return buildSpec(routes.Mountable)
+	return buildSpec(routes.all())
 }
 
 type definitionNamer interface {
@@ -92,7 +92,7 @@ func flattenDefName(t reflect.Type, defaultDefName string) string {
 	return strings.ToUpper(name[:1]) + name[1:]
 }
 
-// requireAlwaysPresentFields marks every response member without omitempty as required: v1 bodies always carry them.
+// requireAlwaysPresentFields marks every response member without omitempty or omitzero as required: bodies always carry them.
 func requireAlwaysPresentFields(params jsonschema.InterceptPropParams) error {
 	if params.Processed {
 		return nil
@@ -102,7 +102,8 @@ func requireAlwaysPresentFields(params jsonschema.InterceptPropParams) error {
 		return nil
 	}
 
-	if strings.Contains(params.Field.Tag.Get("json"), ",omitempty") || params.Field.Tag.Get("json") == "" {
+	jsonTag := params.Field.Tag.Get("json")
+	if strings.Contains(jsonTag, ",omitempty") || strings.Contains(jsonTag, ",omitzero") || jsonTag == "" {
 		return nil
 	}
 

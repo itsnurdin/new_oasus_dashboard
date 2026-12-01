@@ -343,7 +343,7 @@ export interface paths {
         };
         /**
          * OHLC candles of one chart (price series for the Chart page).
-         * @description No price series exists in API v1 (pair history rows hold tracker columns, no open/high/low/close). Planned, not served: the Chart page shows 'Price feed not available in API v1' until this route is implemented. Times are the stored clock, labelled ET (D19), never converted. Every candle of the window is returned; nothing is sampled.
+         * @description Source (D23): table candles_m1 in database forex, 1-minute bars loaded from the System A archive; read with SELECT only. Times are the ET clock, the same clock as sst and pipeline rows (D19), as 'YYYY-MM-DD HH:MM:SS'. Buckets of tf minutes are aligned to the trading-day start 17:00 ET and time is the bucket open. Aggregation: first open, max high, min low, last close, sum of volume (null when every minute volume is null). A bucket with no stored minute is absent (a gap), never synthesised. Window: from and to are trading-day dates and the window is [from-1 17:00 ET, to 17:00 ET); at most 31 trading days (422 beyond; 422 also when to is before from or tf is not in the enum; an unknown chart answers 404). meta.first and meta.last are the ET clock of the earliest and latest stored minute of the chart (null when the chart has none), whatever the window. An empty window answers 200 with data []. Answers 503 'price feed not loaded' when table candles_m1 is missing. Every candle of the window is returned; nothing is sampled.
          */
         get: operations["getPairCandles"];
         put?: never;
@@ -438,6 +438,10 @@ export interface components {
             glossary: components["schemas"]["Glossary"];
             /** Format: date-time */
             created_at: string | null;
+            /** @description Max CAP of this event in pips (D25): the V printed in the glossary token {MaxCap +V} or {InV MaxCap +Vp} (V = max(AC, 0); for an inversion max(-AC, 0)). Written by system C only on rows that print the token (D26); every other row is null (render a dash, never 0). V = 0 is a real 0. v1 clients ignore it. */
+            max_cap?: number | null;
+            /** @description Running Max CAP sum in pips right after this event (D25): maxcap_sum, or inv_maxcap_sum on an inversion row. Progress toward the CAP-01 goal 25p or CAP-02 goal 17.5p. Null exactly when max_cap is null (D26). v1 clients ignore it. */
+            max_cap_cum?: number | null;
         };
         /** @description SstRow without pair, zone and created_at. */
         SstGroupedRecord: {
@@ -455,6 +459,10 @@ export interface components {
             aq_type: string | null;
             action: string | null;
             glossary: components["schemas"]["Glossary"];
+            /** @description Max CAP of this event in pips (D25): the V printed in the glossary token {MaxCap +V} or {InV MaxCap +Vp} (V = max(AC, 0); for an inversion max(-AC, 0)). Written by system C only on rows that print the token (D26); every other row is null (render a dash, never 0). V = 0 is a real 0. v1 clients ignore it. */
+            max_cap?: number | null;
+            /** @description Running Max CAP sum in pips right after this event (D25): maxcap_sum, or inv_maxcap_sum on an inversion row. Progress toward the CAP-01 goal 25p or CAP-02 goal 17.5p. Null exactly when max_cap is null (D26). v1 clients ignore it. */
+            max_cap_cum?: number | null;
         };
         SstPairGroup: {
             pair: components["schemas"]["SstPair"];
@@ -686,6 +694,10 @@ export interface components {
             tradingDay: string;
             /** @enum {string} */
             zoneOfDay: "PreZone" | "PostZone";
+            /** @description Max CAP of this event in pips (D25): the V printed in the glossary token {MaxCap +V} or {InV MaxCap +Vp} (V = max(AC, 0); for an inversion max(-AC, 0)). Written by system C only on rows that print the token (D26); every other row is null (render a dash, never 0). V = 0 is a real 0. v1 clients ignore it. */
+            max_cap?: number | null;
+            /** @description Running Max CAP sum in pips right after this event (D25): maxcap_sum, or inv_maxcap_sum on an inversion row. Progress toward the CAP-01 goal 25p or CAP-02 goal 17.5p. Null exactly when max_cap is null (D26). v1 clients ignore it. */
+            max_cap_cum?: number | null;
         };
         SstChartDayV2: {
             chart: components["schemas"]["ChartId"];
@@ -705,7 +717,7 @@ export interface components {
             };
         };
         CandleV2: {
-            /** @description Candle open, stored clock 'YYYY-MM-DD HH:MM:SS' (ET, as-is). */
+            /** @description Bucket open on the ET clock 'YYYY-MM-DD HH:MM:SS' (D19), aligned to the trading-day start 17:00 ET. */
             time: string;
             open: number;
             high: number;
@@ -717,12 +729,18 @@ export interface components {
             data: components["schemas"]["CandleV2"][];
             meta: {
                 chart: string;
-                tf: number;
+                /** @enum {integer} */
+                tf: 1 | 5 | 15 | 60 | 240;
                 /** Format: date */
                 from: string;
                 /** Format: date */
                 to: string;
+                /** @description Number of candles in data. */
                 total: number;
+                /** @description ET clock 'YYYY-MM-DD HH:MM:SS' of the earliest stored minute of the chart, whatever the window; null when the chart has none. */
+                first: string | null;
+                /** @description ET clock 'YYYY-MM-DD HH:MM:SS' of the latest stored minute of the chart, whatever the window; null when the chart has none. */
+                last: string | null;
             };
         };
         ZoneListV2: {
@@ -1294,12 +1312,12 @@ export interface operations {
     getPairCandles: {
         parameters: {
             query: {
-                /** @description First calendar date (clock date), inclusive. */
+                /** @description First trading day D (inclusive); the window opens at the previous calendar day 17:00 ET (from-1 17:00 ET). */
                 from: string;
-                /** @description Last calendar date (clock date), inclusive. */
+                /** @description Last trading day D (inclusive); the window closes before to 17:00 ET (exclusive). to minus from is at most 30, so at most 31 trading days; a longer window answers 422. */
                 to: string;
-                /** @description Candle size in minutes. */
-                tf?: 15 | 60 | 240;
+                /** @description Candle size in minutes; buckets start at 17:00 ET of the trading day. */
+                tf?: 1 | 5 | 15 | 60 | 240;
             };
             header?: never;
             path: {
@@ -1309,7 +1327,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Candles, clock ASC. */
+            /** @description Candles, ET clock ASC. data is [] when the window holds no stored minute. */
             200: {
                 headers: {
                     [name: string]: unknown;

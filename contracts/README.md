@@ -7,6 +7,7 @@ The API contract is the single source of truth between `web/` and `api/` (ADR 00
 | `openapi.yaml` | OpenAPI 3.1, written by hand. v1 paths = the current FastAPI exactly (14 GET paths incl. `/` and `/health`). v2 paths carry `x-status: planned` and are implemented only by the Go API |
 | `redocly.yaml` | Lint config (Redocly CLI, `recommended` with two documented relaxations) |
 | `fixtures/v1/` | Golden JSON bodies captured read-only from the live FastAPI, with `INDEX.json` and `MANIFEST.sha256` |
+| `fixtures/synthetic/` | Hand-written bodies for contract changes no live capture covers yet (Max CAP fields D25/D26, v2 candles D23), with their own `INDEX.json` whose `provenance` says synthetic. Never part of the v1 snapshot; re-capturing v1 does not touch it |
 
 ## Rules
 
@@ -40,6 +41,22 @@ node scripts/verify-fixtures.mjs                                                
 - Shared count code: `scripts/lib/fixture-counts.mjs` (test: `node --test scripts/lib/fixture-counts.test.mjs`).
 - Historical, 2026-11-26 capture: 165 files, Sept 2026 `sst` = 891 rows, whole table 1161; VM pipeline columns = 12 (no `DomainName`).
 - Re-capturing replaces the whole folder.
+
+### Synthetic fixtures (`fixtures/synthetic/`)
+
+- Every value is invented. A body here proves the schema and the documented rules, not the data of the VM.
+- `INDEX.json` lists `file`, `operation`, `pathTemplate`, `request`, `status` and, for an RFC 9457 body,
+  `contentType: application/problem+json`. A file that is not indexed fails the check.
+- `node scripts/verify-fixtures.mjs` validates each body against `openapi.yaml` and checks the rules in
+  `scripts/lib/synthetic-fixtures.mjs`: candle times on the 17:00 ET bucket grid, ascending, inside the window,
+  `meta.total` equal to `data` length; `max_cap` and `max_cap_cum` both set or both null and non-negative (`max_cap_cum` may be below `max_cap`).
+  Test: `node --test scripts/lib/synthetic-fixtures.test.mjs`.
+- Coverage: a served route (no `x-status: planned`) needs a fixture; a live v1 capture or a synthetic 200 body counts
+  (`coveredTemplates`). `/api/v2/pairs/{chart}/candles` is served by the Go API since the GO-API stage and is covered
+  by the synthetic bodies only, because table `candles_m1` does not exist on the VM yet (no read-only capture
+  possible).
+- When the Go API serves a route, replace its synthetic body with a real capture under `fixtures/v1/` only after an
+  approved read-only capture; keep the synthetic file while it still covers a case the live data lacks.
 
 ### Refreshing fixtures after a VM load
 

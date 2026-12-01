@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import {
-	clockMs,
-	DAY_MS,
-	HOUR_MS,
-	MINUTE_MS,
-	timeTicks,
-	tradingDayStartMs,
-} from '@/lib/chart-view/time-axis';
+import { bucketChartTime, chartTimeLabel, clockMs, toChartTime } from '@/lib/chart-view/time-axis';
 
-const at = (clock: string) => clockMs(clock) as number;
+/**
+ * The Chart page plots the stored ET clock (D19) as "fake-UTC" seconds: the clock digits read as a
+ * UTC instant. lightweight-charts formats a UTCTimestamp in UTC, so the axis shows the ET clock
+ * exactly as stored, with no browser-zone and no DST shift.
+ */
+const secondsOf = (y: number, mo: number, d: number, h: number, mi: number) =>
+	Date.UTC(y, mo - 1, d, h, mi) / 1000;
 
 describe('clockMs', () => {
 	it('reads the stored clock as-is (no zone conversion)', () => {
@@ -22,56 +21,65 @@ describe('clockMs', () => {
 	});
 });
 
-describe('tradingDayStartMs', () => {
-	it('starts a trading day at 17:00 of the clock', () => {
-		expect(tradingDayStartMs(at('2026-09-07 17:00:00'))).toBe(at('2026-09-07 17:00:00'));
-		expect(tradingDayStartMs(at('2026-09-07 16:59:00'))).toBe(at('2026-09-06 17:00:00'));
-		expect(tradingDayStartMs(at('2026-09-08 02:55:00'))).toBe(at('2026-09-07 17:00:00'));
+describe('toChartTime', () => {
+	it('maps the ET clock to fake-UTC seconds (digits kept)', () => {
+		expect(toChartTime('2026-09-01 12:37:00')).toBe(secondsOf(2026, 9, 1, 12, 37));
+	});
+
+	it('keeps 16:59 in the previous trading day and 17:00 one minute later', () => {
+		const last = toChartTime('2026-09-08 16:59:00') as number;
+		const first = toChartTime('2026-09-08 17:00:00') as number;
+		expect(first - last).toBe(60);
+		expect(bucketChartTime(last, 15)).toBe(secondsOf(2026, 9, 8, 16, 45));
+		expect(bucketChartTime(first, 15)).toBe(first);
+	});
+
+	it('shifts nothing on the DST days (US spring 2026-03-08, fall 2026-11-01)', () => {
+		// 02:30 does not exist on the real ET wall clock of 8 Mar; the stored clock is plotted as is.
+		expect(toChartTime('2026-03-08 02:30:00')).toBe(secondsOf(2026, 3, 8, 2, 30));
+		expect(toChartTime('2026-11-01 01:30:00')).toBe(secondsOf(2026, 11, 1, 1, 30));
+		// A trading day stays 24 h on the plotted clock, also across the DST change.
+		const springStart = toChartTime('2026-03-07 17:00:00') as number;
+		const springEnd = toChartTime('2026-03-08 17:00:00') as number;
+		expect(springEnd - springStart).toBe(86_400);
+		const fallStart = toChartTime('2026-10-31 17:00:00') as number;
+		const fallEnd = toChartTime('2026-11-01 17:00:00') as number;
+		expect(fallEnd - fallStart).toBe(86_400);
+	});
+
+	it('returns null for text it cannot parse', () => {
+		expect(toChartTime('')).toBeNull();
+		expect(toChartTime('8 Sep')).toBeNull();
 	});
 });
 
-describe('timeTicks', () => {
-	const from = at('2026-09-07 17:00:00');
-	const to = at('2026-09-08 17:00:00');
-
-	it('keeps at least the minimum gap between ticks', () => {
-		const pxPerMs = 1000 / (to - from);
-		const ticks = timeTicks(from, to, pxPerMs, 80);
-		for (let i = 1; i < ticks.length; i += 1) {
-			expect((ticks[i].ms - ticks[i - 1].ms) * pxPerMs).toBeGreaterThanOrEqual(80);
-		}
+describe('bucketChartTime', () => {
+	const t = toChartTime('2026-09-08 12:37:00') as number;
+	it.each([
+		[1, secondsOf(2026, 9, 8, 12, 37)],
+		[5, secondsOf(2026, 9, 8, 12, 35)],
+		[15, secondsOf(2026, 9, 8, 12, 30)],
+		[60, secondsOf(2026, 9, 8, 12, 0)],
+		// 4 h buckets start at 17:00, 21:00, 01:00, 05:00, 09:00, 13:00 (17:00 ET alignment).
+		[240, secondsOf(2026, 9, 8, 9, 0)],
+	])('aligns tf %i to the 17:00 trading-day start', (tf, expected) => {
+		expect(bucketChartTime(t, tf)).toBe(expected);
 	});
 
-	it('aligns to the 17:00 trading-day boundary, not to bar indexes', () => {
-		const ticks = timeTicks(from + 20 * MINUTE_MS, to, 1000 / DAY_MS, 80);
-		for (const tick of ticks) expect((tick.ms - 17 * HOUR_MS) % (3 * HOUR_MS)).toBe(0);
+	it('puts 16:59 into the last 4 h bucket of its trading day (13:00)', () => {
+		expect(bucketChartTime(toChartTime('2026-09-08 16:59:00') as number, 240)).toBe(
+			secondsOf(2026, 9, 8, 13, 0),
+		);
 	});
+});
 
-	it('labels a trading-day start with the day label and the rest with HH:MM', () => {
-		const ticks = timeTicks(from - HOUR_MS, to + HOUR_MS, 1000 / DAY_MS, 80);
-		const start = ticks.find((tick) => tick.ms === from);
-		const mid = ticks.find((tick) => tick.ms === at('2026-09-08 02:00:00'));
-		expect(start).toMatchObject({ major: true, label: '7-8 Sep' });
-		expect(mid).toMatchObject({ major: false, label: '02:00' });
-	});
-
-	it('runs left to right: ticks are strictly ascending', () => {
-		const ticks = timeTicks(from, to + 5 * DAY_MS, 1000 / (6 * DAY_MS), 80);
-		for (let i = 1; i < ticks.length; i += 1)
-			expect(ticks[i].ms).toBeGreaterThan(ticks[i - 1].ms);
-	});
-
-	it('uses day steps with a day label when zoomed far out', () => {
-		const ticks = timeTicks(from, from + 30 * DAY_MS, 1000 / (30 * DAY_MS), 80);
-		expect(ticks.length).toBeGreaterThan(1);
-		for (const tick of ticks) {
-			expect(tick.major).toBe(true);
-			expect((tick.ms - 17 * HOUR_MS) % DAY_MS).toBe(0);
-		}
-	});
-
-	it('returns nothing for an empty or inverted window', () => {
-		expect(timeTicks(to, from, 0.001, 80)).toEqual([]);
-		expect(timeTicks(from, to, 0, 80)).toEqual([]);
+describe('chartTimeLabel', () => {
+	it('prints the ET clock with the trading day label', () => {
+		expect(chartTimeLabel(toChartTime('2026-09-08 02:55:00') as number)).toBe(
+			'2026-09-08 02:55 ET · 7-8 Sep',
+		);
+		expect(chartTimeLabel(toChartTime('2026-09-08 17:00:00') as number)).toBe(
+			'2026-09-08 17:00 ET · 8-9 Sep',
+		);
 	});
 });

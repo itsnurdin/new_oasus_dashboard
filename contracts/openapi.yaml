@@ -378,9 +378,8 @@ paths:
     get:
       operationId: "getPairCandles"
       tags: ["pairs-v2"]
-      x-status: "planned"
       summary: "OHLC candles of one chart (price series for the Chart page)."
-      description: "No price series exists in API v1 (pair history rows hold tracker columns, no open/high/low/close). Planned, not served: the Chart page shows 'Price feed not available in API v1' until this route is implemented. Times are the stored clock, labelled ET (D19), never converted. Every candle of the window is returned; nothing is sampled."
+      description: "Source (D23): table candles_m1 in database forex, 1-minute bars loaded from the System A archive; read with SELECT only. Times are the ET clock, the same clock as sst and pipeline rows (D19), as 'YYYY-MM-DD HH:MM:SS'. Buckets of tf minutes are aligned to the trading-day start 17:00 ET and time is the bucket open. Aggregation: first open, max high, min low, last close, sum of volume (null when every minute volume is null). A bucket with no stored minute is absent (a gap), never synthesised. Window: from and to are trading-day dates and the window is [from-1 17:00 ET, to 17:00 ET); at most 31 trading days (422 beyond; 422 also when to is before from or tf is not in the enum; an unknown chart answers 404). meta.first and meta.last are the ET clock of the earliest and latest stored minute of the chart (null when the chart has none), whatever the window. An empty window answers 200 with data []. Answers 503 'price feed not loaded' when table candles_m1 is missing. Every candle of the window is returned; nothing is sampled."
       parameters:
         - name: "chart"
           in: "path"
@@ -391,28 +390,28 @@ paths:
         - name: "from"
           in: "query"
           required: true
-          description: "First calendar date (clock date), inclusive."
+          description: "First trading day D (inclusive); the window opens at the previous calendar day 17:00 ET (from-1 17:00 ET)."
           schema:
             type: "string"
             format: "date"
         - name: "to"
           in: "query"
           required: true
-          description: "Last calendar date (clock date), inclusive."
+          description: "Last trading day D (inclusive); the window closes before to 17:00 ET (exclusive). to minus from is at most 30, so at most 31 trading days; a longer window answers 422."
           schema:
             type: "string"
             format: "date"
         - name: "tf"
           in: "query"
           required: false
-          description: "Candle size in minutes."
+          description: "Candle size in minutes; buckets start at 17:00 ET of the trading day."
           schema:
             type: "integer"
-            enum: [15, 60, 240]
+            enum: [1, 5, 15, 60, 240]
             default: 15
       responses:
         "200":
-          description: "Candles, clock ASC."
+          description: "Candles, ET clock ASC. data is [] when the window holds no stored minute."
           content:
             application/json:
               schema:
@@ -629,6 +628,12 @@ components:
         created_at:
           type: ["string", "null"]
           format: "date-time"
+        max_cap:
+          type: ["number", "null"]
+          description: "Max CAP of this event in pips (D25): the V printed in the glossary token {MaxCap +V} or {InV MaxCap +Vp} (V = max(AC, 0); for an inversion max(-AC, 0)). Written by system C only on rows that print the token (D26); every other row is null (render a dash, never 0). V = 0 is a real 0. v1 clients ignore it."
+        max_cap_cum:
+          type: ["number", "null"]
+          description: "Running Max CAP sum in pips right after this event (D25): maxcap_sum, or inv_maxcap_sum on an inversion row. Progress toward the CAP-01 goal 25p or CAP-02 goal 17.5p. Null exactly when max_cap is null (D26). v1 clients ignore it."
     SstGroupedRecord:
       type: "object"
       description: "SstRow without pair, zone and created_at."
@@ -661,6 +666,12 @@ components:
           type: ["string", "null"]
         glossary:
           $ref: "#/components/schemas/Glossary"
+        max_cap:
+          type: ["number", "null"]
+          description: "Max CAP of this event in pips (D25): the V printed in the glossary token {MaxCap +V} or {InV MaxCap +Vp} (V = max(AC, 0); for an inversion max(-AC, 0)). Written by system C only on rows that print the token (D26); every other row is null (render a dash, never 0). V = 0 is a real 0. v1 clients ignore it."
+        max_cap_cum:
+          type: ["number", "null"]
+          description: "Running Max CAP sum in pips right after this event (D25): maxcap_sum, or inv_maxcap_sum on an inversion row. Progress toward the CAP-01 goal 25p or CAP-02 goal 17.5p. Null exactly when max_cap is null (D26). v1 clients ignore it."
     SstPairGroup:
       type: "object"
       required: ["pair", "zone", "records", "status", "count"]
@@ -1153,6 +1164,12 @@ components:
         zoneOfDay:
           type: "string"
           enum: ["PreZone", "PostZone"]
+        max_cap:
+          type: ["number", "null"]
+          description: "Max CAP of this event in pips (D25): the V printed in the glossary token {MaxCap +V} or {InV MaxCap +Vp} (V = max(AC, 0); for an inversion max(-AC, 0)). Written by system C only on rows that print the token (D26); every other row is null (render a dash, never 0). V = 0 is a real 0. v1 clients ignore it."
+        max_cap_cum:
+          type: ["number", "null"]
+          description: "Running Max CAP sum in pips right after this event (D25): maxcap_sum, or inv_maxcap_sum on an inversion row. Progress toward the CAP-01 goal 25p or CAP-02 goal 17.5p. Null exactly when max_cap is null (D26). v1 clients ignore it."
     SstChartDayV2:
       type: "object"
       required: ["chart", "pair", "status", "count", "records"]
@@ -1200,7 +1217,7 @@ components:
       properties:
         time:
           type: "string"
-          description: "Candle open, stored clock 'YYYY-MM-DD HH:MM:SS' (ET, as-is)."
+          description: "Bucket open on the ET clock 'YYYY-MM-DD HH:MM:SS' (D19), aligned to the trading-day start 17:00 ET."
         open:
           type: "number"
         high:
@@ -1221,12 +1238,13 @@ components:
             $ref: "#/components/schemas/CandleV2"
         meta:
           type: "object"
-          required: ["chart", "tf", "from", "to", "total"]
+          required: ["chart", "tf", "from", "to", "total", "first", "last"]
           properties:
             chart:
               type: "string"
             tf:
               type: "integer"
+              enum: [1, 5, 15, 60, 240]
             from:
               type: "string"
               format: "date"
@@ -1236,6 +1254,13 @@ components:
             total:
               type: "integer"
               minimum: 0
+              description: "Number of candles in data."
+            first:
+              type: ["string", "null"]
+              description: "ET clock 'YYYY-MM-DD HH:MM:SS' of the earliest stored minute of the chart, whatever the window; null when the chart has none."
+            last:
+              type: ["string", "null"]
+              description: "ET clock 'YYYY-MM-DD HH:MM:SS' of the latest stored minute of the chart, whatever the window; null when the chart has none."
     ZoneListV2:
       type: "object"
       required: ["data", "meta"]

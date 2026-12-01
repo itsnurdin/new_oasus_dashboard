@@ -36,6 +36,17 @@ type Record struct {
 	// Glossary is the TEXT[] column; a NULL array is empty, a NULL element stays nil.
 	Glossary  []*string
 	CreatedAt *time.Time
+	// MaxCap is nil when table sst has no max_cap columns yet (migration 081), so the field is absent from the body.
+	MaxCap *MaxCap
+}
+
+// MaxCap is the Max CAP pair of one row (D25, D26). Both members are nil on a row that prints no {MaxCap} token; 0 is a
+// real value (V = 0), never nil.
+type MaxCap struct {
+	// Value is the per-event V of the token {MaxCap +V} / {InV MaxCap +Vp}.
+	Value *float64
+	// Cumulative is the running Max CAP sum right after the event.
+	Cumulative *float64
 }
 
 // HasStatus reports whether the row carries a status token: not NULL, not empty and not "None" (Python truthiness).

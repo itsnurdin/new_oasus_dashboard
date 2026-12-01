@@ -165,7 +165,7 @@ grey) and is reviewed by eye.
 | Tabs | list `rounded-xl border border-border/20 bg-muted/40 p-1`; active trigger `bg-background shadow-sm` |
 | Status pill | `rounded-full px-2 py-0.5 text-[10px] font-semibold`, fill `color-mix(currentColor 15%)` of its role token |
 | Table | body `text-xs`, rows `border-b border-border/15`, header bar muted tint, header text 10 px uppercase `tracking-wider`, numbers right-aligned mono `tabular-nums` |
-| Chart | Recharts area 280 px, gradient fill .2 -> 0, 2 px stroke, dashed grid `3 4`, no axis lines |
+| Chart | lightweight-charts 5.3.0 candles (ADR 0008), 420 px, `rounded-2xl border` card; colours read from the tokens at runtime (`--success` up, `--destructive` down, `--card`, `--border`, `--muted-foreground`, pair colour for markers, `--not-in-prezone` grey), re-applied on theme change; TradingView attribution logo on |
 
 Trading components (detail in the blueprint section 6.3 and `.claude/rules/design-tokens.md`):
 

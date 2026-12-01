@@ -29,6 +29,7 @@ func ToListResponse(records []model.Record) ListResponse {
 			DetectionZone: record.DetectionZone, Status: record.Status, Pips: response.FloatPtr(record.Pips),
 			AqNum: response.FloatPtr(record.AqNum), AqType: record.AqType, Action: record.Action,
 			Glossary: record.Glossary, CreatedAt: response.ISOTimePtr(record.CreatedAt),
+			MaxCap: maxCapOf(record, false), MaxCapCum: maxCapOf(record, true),
 		})
 	}
 
@@ -47,6 +48,7 @@ func ToGroupedResponse(groups []service.PairGroup) GroupedResponse {
 				StoryAction: record.StoryAction, Type: record.Type, DetectionZone: record.DetectionZone,
 				Status: record.Status, Pips: response.FloatPtr(record.Pips), AqNum: response.FloatPtr(record.AqNum),
 				AqType: record.AqType, Action: record.Action, Glossary: record.Glossary,
+				MaxCap: maxCapOf(record, false), MaxCapCum: maxCapOf(record, true),
 			})
 		}
 
@@ -106,6 +108,19 @@ func ToDatesResponse(dates []time.Time) DatesResponse {
 	}
 
 	return DatesResponse{Success: true, Dates: data}
+}
+
+// maxCapOf is the Max CAP member of a record: absent when the table has no columns, else a number or null.
+func maxCapOf(record model.Record, cumulative bool) response.OptionalFloat {
+	if record.MaxCap == nil {
+		return response.OptionalFloat{}
+	}
+
+	if cumulative {
+		return response.NullableFloat(record.MaxCap.Cumulative)
+	}
+
+	return response.NullableFloat(record.MaxCap.Value)
 }
 
 // detectionOrZone is v1 `detection_zone or zone`: an empty detection zone falls back to the zone.

@@ -1,0 +1,193 @@
+{
+  "success": true,
+  "pairs_count": 6,
+  "data": [
+    {
+      "pair": "poly-ethusd",
+      "zone": "Zone 1",
+      "records": [
+        {
+          "id": 900001,
+          "timestamp": "2026-09-08T09:10:00+00:00",
+          "date": "2026-09-08",
+          "story_action": "FrA1-nMR AC",
+          "type": "FrA",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": 4.5,
+          "aq_num": 4.5,
+          "aq_type": "FrA1",
+          "action": "Action Close",
+          "glossary": [
+            "{MaxCap +4.5}"
+          ],
+          "max_cap": 4.5,
+          "max_cap_cum": 4.5
+        },
+        {
+          "id": 900002,
+          "timestamp": "2026-09-08T11:30:00+00:00",
+          "date": "2026-09-08",
+          "story_action": "FrA2-nMR AC",
+          "type": "FrA",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": 3.0,
+          "aq_num": 3.0,
+          "aq_type": "FrA2",
+          "action": "Action Close",
+          "glossary": [
+            "{MaxCap +3.0}"
+          ],
+          "max_cap": 3.0,
+          "max_cap_cum": 7.5
+        },
+        {
+          "id": 900003,
+          "timestamp": "2026-09-08T12:37:00+00:00",
+          "date": "2026-09-08",
+          "story_action": "FrA1-nMR AC",
+          "type": "FrA",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": 0.0,
+          "aq_num": 0.0,
+          "aq_type": "FrA1",
+          "action": "Action Close",
+          "glossary": [
+            "{MaxCap +0}"
+          ],
+          "max_cap": 0,
+          "max_cap_cum": 7.5
+        }
+      ],
+      "status": "None",
+      "count": 3
+    },
+    {
+      "pair": "poly-btcusd",
+      "zone": "Zone 1",
+      "records": [
+        {
+          "id": 900004,
+          "timestamp": "2026-09-08T03:05:00+00:00",
+          "date": "2026-09-08",
+          "story_action": "FSP",
+          "type": "FSP",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": null,
+          "aq_num": null,
+          "aq_type": "FSP",
+          "action": "Action Open",
+          "glossary": [
+            "fail interrupt - {FSP.2-1a}"
+          ]
+        }
+      ],
+      "status": "None",
+      "count": 1
+    },
+    {
+      "pair": "fx-ethusd",
+      "zone": "Zone 1",
+      "records": [
+        {
+          "id": 900005,
+          "timestamp": "2026-09-08T10:00:00+00:00",
+          "date": "2026-09-08",
+          "story_action": "InV FrA1-nMR AC",
+          "type": "FrA",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": -2.0,
+          "aq_num": 2.0,
+          "aq_type": "FrA1",
+          "action": "Action Close",
+          "glossary": [
+            "{InV MaxCap +2.0p}"
+          ],
+          "max_cap": 2.0,
+          "max_cap_cum": 2.0
+        }
+      ],
+      "status": "None",
+      "count": 1
+    },
+    {
+      "pair": "fx-btcusd",
+      "zone": "Zone 1",
+      "records": [
+        {
+          "id": 900006,
+          "timestamp": "2026-09-08T08:00:00+00:00",
+          "date": "2026-09-08",
+          "story_action": "FrA1-nMR AC",
+          "type": "FrA",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": 16.5,
+          "aq_num": 16.5,
+          "aq_type": "FrA1",
+          "action": "Action Close",
+          "glossary": [
+            "{MaxCap +16.5}"
+          ],
+          "max_cap": 16.5,
+          "max_cap_cum": 16.5
+        },
+        {
+          "id": 900007,
+          "timestamp": "2026-09-08T14:20:00+00:00",
+          "date": "2026-09-08",
+          "story_action": "FrA2-nMR AC",
+          "type": "FrA",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": 10.0,
+          "aq_num": 10.0,
+          "aq_type": "FrA2",
+          "action": "Action Close",
+          "glossary": [
+            "{MaxCap +10.0}"
+          ],
+          "max_cap": 10.0,
+          "max_cap_cum": 26.5
+        }
+      ],
+      "status": "None",
+      "count": 2
+    },
+    {
+      "pair": "amarket-ethusd",
+      "zone": "Zone 1",
+      "records": [],
+      "status": "None",
+      "count": 0
+    },
+    {
+      "pair": "amarket-btcusd",
+      "zone": "Zone 1",
+      "records": [
+        {
+          "id": 900008,
+          "timestamp": "2026-09-08T15:00:00+00:00",
+          "date": "2026-09-08",
+          "story_action": "cMCE",
+          "type": "cMCE",
+          "detection_zone": "Postzone",
+          "status": "None",
+          "pips": null,
+          "aq_num": null,
+          "aq_type": "cMCE",
+          "action": "Action Close",
+          "glossary": [],
+          "max_cap": null,
+          "max_cap_cum": null
+        }
+      ],
+      "status": "None",
+      "count": 1
+    }
+  ]
+}

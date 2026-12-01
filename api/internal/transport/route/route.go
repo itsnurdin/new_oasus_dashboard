@@ -8,6 +8,9 @@ import (
 // APIPrefix is the versioned group every module mounts under; Describe documents each route beneath it.
 const APIPrefix = "/api/v1"
 
+// APIPrefixV2 is the group the v2 modules mount under; v2 routes answer RFC 9457 problems and the {data, meta} envelope.
+const APIPrefixV2 = "/api/v2"
+
 // Route is one endpoint; Status zero documents 200, and Request and Response are the documented types.
 type Route struct {
 	Method string

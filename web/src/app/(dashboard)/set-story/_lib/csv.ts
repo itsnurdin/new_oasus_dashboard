@@ -3,7 +3,8 @@ import type { SstRecord } from '@/schemas/sst';
 import type { VisibleChart } from './filters';
 
 /**
- * CSV export of the visible rows. One line per sst record with its chart and trading-day context;
+ * CSV export of the visible rows. One line per sst record with its chart and trading-day context
+ * (Max CAP `max_cap`, `max_cap_cum` last, empty when not stored);
  * text is written verbatim (RFC 4180 quoting). A text cell that a spreadsheet would run as a formula
  * (`=`, `+`, `-`, `@`, tab, CR at the start, and not a number) gets a leading `'`.
  */
@@ -25,6 +26,8 @@ export const CSV_COLUMNS = [
 	'aq_type',
 	'action',
 	'glossary',
+	'max_cap',
+	'max_cap_cum',
 ] as const;
 
 const FORMULA_START = /^[=+\-@\t\r]/;
@@ -65,6 +68,8 @@ function lineOf(chart: string, day: TradingDay, record: SstRecord, pair: string)
 		record.aq_type,
 		record.action,
 		record.glossary.join(GLOSSARY_SEPARATOR),
+		record.max_cap,
+		record.max_cap_cum,
 	]
 		.map(csvCell)
 		.join(',');

@@ -21,12 +21,21 @@ var commonErrorStatuses = []int{
 // Describe adds one OpenAPI operation per route at APIPrefix plus routePrefix plus its Path, tagged tag, and registers
 // tag with tagDescription.
 func Describe(reflector *openapi31.Reflector, routePrefix, tag, tagDescription string, routes []Route) error {
+	return describeUnder(reflector, APIPrefix, routePrefix, tag, tagDescription, routes)
+}
+
+// DescribeV2 is Describe for the routes of a v2 module: the operations sit at APIPrefixV2 plus routePrefix plus Path.
+func DescribeV2(reflector *openapi31.Reflector, routePrefix, tag, tagDescription string, routes []Route) error {
+	return describeUnder(reflector, APIPrefixV2, routePrefix, tag, tagDescription, routes)
+}
+
+func describeUnder(reflector *openapi31.Reflector, apiPrefix, routePrefix, tag, tagDescription string, routes []Route) error {
 	if err := registerTag(reflector, tag, tagDescription); err != nil {
 		return err
 	}
 
 	for _, entry := range routes {
-		if err := describe(reflector, APIPrefix+routePrefix, tag, entry); err != nil {
+		if err := describe(reflector, apiPrefix+routePrefix, tag, entry); err != nil {
 			return fmt.Errorf("describing %s: %w", entry.ID, err)
 		}
 	}

@@ -33,6 +33,13 @@ call the same-origin BFF.
 v1 200 bodies keep the FastAPI shapes and text (Python floats `12.0`, `+00:00` timestamps). Errors are
 `application/problem+json`; see each module README for the deliberate differences.
 
+## Routes (v2)
+
+`/api/v2` is a second group beside `/api/v1`: `api.Routes.MountableV2` modules mount under it and are described with
+`route.DescribeV2`; v1 modules are unaffected. Served so far: `GET /api/v2/pairs/{chart}/candles`
+(`internal/modules/pairs/candles`). The other v2 paths of the contract stay `x-status: planned`. v2 bodies are
+`{data, meta}`, errors are `application/problem+json`.
+
 ## Configuration
 
 `.env.example` lists every key (`TestEnvExampleListsEveryKey`). `OASUS_POSTGRES__PASSWORD` has no default; put it in a
@@ -54,3 +61,7 @@ docker compose up -d --build --wait   # api on 127.0.0.1:8090 with an empty tmpf
 
 Parity against the golden fixtures (`../contracts/fixtures/v1`) needs a throwaway Postgres copy whose database name
 contains `test`: `make test-integration`. It never talks to the VM.
+
+The other integration tests (`pairs/candles` repository, the candles route, the sst Max CAP columns) build their own
+tables in a throwaway schema of a database whose name contains `test` (`internal/testsupport/pgtest`). Run them with
+`OASUS_POSTGRES__HOST/PORT/NAME/USER/PASSWORD` set and `go test -tags=integration ./...`.

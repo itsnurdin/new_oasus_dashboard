@@ -1,0 +1,77 @@
+{
+  "provenance": "synthetic: hand-written bodies for the Max CAP fields (D25, D26) and the v2 candles route (D23); not captured from the VM, not part of the live v1 snapshot (contracts/fixtures/v1), all values invented",
+  "entries": [
+    {
+      "file": "candles/peth__tf15__gap.json",
+      "operation": "candles",
+      "pathTemplate": "/api/v2/pairs/{chart}/candles",
+      "request": "/api/v2/pairs/peth/candles?from=2026-09-08&to=2026-09-08&tf=15",
+      "status": 200
+    },
+    {
+      "file": "candles/peth__tf1__two-minutes.json",
+      "operation": "candles",
+      "pathTemplate": "/api/v2/pairs/{chart}/candles",
+      "request": "/api/v2/pairs/peth/candles?from=2026-09-08&to=2026-09-08&tf=1",
+      "status": 200
+    },
+    {
+      "file": "candles/fxbtc__tf240__null-volume.json",
+      "operation": "candles",
+      "pathTemplate": "/api/v2/pairs/{chart}/candles",
+      "request": "/api/v2/pairs/fxbtc/candles?from=2026-09-08&to=2026-09-08&tf=240",
+      "status": 200
+    },
+    {
+      "file": "candles/aeth__tf60__empty-window.json",
+      "operation": "candles",
+      "pathTemplate": "/api/v2/pairs/{chart}/candles",
+      "request": "/api/v2/pairs/aeth/candles?from=2026-10-05&to=2026-10-05&tf=60",
+      "status": 200
+    },
+    {
+      "file": "candles/abtc__tf5__no-stored-minute.json",
+      "operation": "candles",
+      "pathTemplate": "/api/v2/pairs/{chart}/candles",
+      "request": "/api/v2/pairs/abtc/candles?from=2026-09-08&to=2026-09-08&tf=5",
+      "status": 200
+    },
+    {
+      "file": "candles/peth__tf15__window-too-long.json",
+      "operation": "candles",
+      "pathTemplate": "/api/v2/pairs/{chart}/candles",
+      "request": "/api/v2/pairs/peth/candles?from=2026-09-01&to=2026-10-02&tf=15",
+      "status": 422,
+      "contentType": "application/problem+json"
+    },
+    {
+      "file": "candles/peth__tf15__price-feed-not-loaded.json",
+      "operation": "candles",
+      "pathTemplate": "/api/v2/pairs/{chart}/candles",
+      "request": "/api/v2/pairs/peth/candles?from=2026-09-08&to=2026-09-08&tf=15",
+      "status": 503,
+      "contentType": "application/problem+json"
+    },
+    {
+      "file": "sst-day/2026-09-08__max-cap.json",
+      "operation": "sst-day",
+      "pathTemplate": "/api/v2/sst/day/{day}",
+      "request": "/api/v2/sst/day/2026-09-08",
+      "status": 200
+    },
+    {
+      "file": "sst-v1/list__max-cap.json",
+      "operation": "sst-list",
+      "pathTemplate": "/api/v1/sst/",
+      "request": "/api/v1/sst/?date_filter=2026-09-08",
+      "status": 200
+    },
+    {
+      "file": "sst-v1/grouped__max-cap.json",
+      "operation": "sst-grouped",
+      "pathTemplate": "/api/v1/sst/grouped",
+      "request": "/api/v1/sst/grouped?date_filter=2026-09-08&zone=Zone%201",
+      "status": 200
+    }
+  ]
+}

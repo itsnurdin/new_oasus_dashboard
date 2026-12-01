@@ -13,6 +13,8 @@ const (
 	pips::float8 AS pips, aq_num::float8 AS aq_num, aq_type, action,
 	array_to_json(glossary)::text AS glossary_json`
 	columnCreatedAt = `, created_at`
+	// columnsMaxCap exist only after migration 081; the repository selects them when the table has both.
+	columnsMaxCap = `, max_cap::float8 AS max_cap, max_cap_cum::float8 AS max_cap_cum`
 
 	whereZone   = ` AND (zone = ? OR zone = '')`
 	whereWindow = ` AND timestamp >= ? AND timestamp < ?`
@@ -35,6 +37,10 @@ func buildRecords(query service.RecordQuery) (string, []any) {
 
 	if query.WithCreatedAt {
 		builder.WriteString(columnCreatedAt)
+	}
+
+	if query.WithMaxCap {
+		builder.WriteString(columnsMaxCap)
 	}
 
 	builder.WriteString(" FROM sst WHERE 1=1")
