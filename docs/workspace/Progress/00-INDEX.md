@@ -1,9 +1,9 @@
 # 00 — Progress Index & Status Dashboard
 
-> **Current state (2026-11-30) — read first.** Workspace = six sibling repos in a root folder that differs per PC; hub
+> **Current state (2026-12-01) — read first.** Workspace = six sibling repos in a root folder that differs per PC; hub
 > `new_main_crypto` owns this tree (mirrored into every repo). Onboarding: `../START-HERE.md`. Deployment = System C
 > (`new_main_aqset_story`) Set Story rows loaded into the VM table `sst`: the whole September 2026 window is loaded from C
-> (last = migration 079, 2026-11-29, `sst` = 1139 rows, next migration 080). The current VM state is stated only in
+> (last row load = migration 079, 2026-11-29; 2026-12-01 migrations 080-082 added the table `candles_m1` and the `sst` columns `max_cap` / `max_cap_cum`; `sst` = 1139 rows, next migration 083). The current VM state is stated only in
 > `../DEPLOYMENT-PLAN.md` section 2 (never restated here; the 2026-11-13 figures 1538 / next 047 were superseded). Paths `docs/Progress/`, `docs/ECC/` in older text below mean `docs/workspace/Progress/`,
 > `docs/workspace/ECC/` today.
 

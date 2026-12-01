@@ -16,7 +16,7 @@ data_source/sept_2026/ (HLOC npy/csv, SHA256 manifest)                          
      -> data_source/rows_sept_nmc_newaq_full_B/{pair}_V5_maincrypto.csv  (99-100 columns; canonical B output, tracked)
   -> C engine new_main_aqset_story: py -3.10 -m aqset_story --b-dir <B folder> --out out/<file>.csv --from .. --to ..
      (+ data_source/gsheet_packages_mvp/set_story_hardcodes.csv, scope counter|label)
-     -> 13-column sst rows (timestamp,date,pair,story_action,type,zone,detection_zone,status,pips,aq_num,aq_type,action,glossary)
+     -> 15-column sst rows (timestamp,date,pair,story_action,type,zone,detection_zone,status,pips,aq_num,aq_type,action,glossary + max_cap,max_cap_cum at the end)
   -> new_main_dashboard/backend/migrations/gen_sst_from_c.py -> NNN_*.sql (+ .preview.csv)
   -> VM oasusserver Postgres forex.sst -> dashboard page "Crypto Set Story" (http://54.183.150.92:3000)
 ```
@@ -24,7 +24,7 @@ data_source/sept_2026/ (HLOC npy/csv, SHA256 manifest)                          
 |---|---|---|
 | Tracker rows | A -> B | `new_main_crypto/docs/integration/a-to-b-tracker-rows.md` |
 | Single Story CSV (B output) | B (via A runner) -> C, dashboard Pipeline Data page | `new_main_aqsingle/new_main_aqsingle/aq/contract/aq_single_output.py`; columns used by C: `new_main_aqset_story/docs/spec/catalog/07_b_inventory_and_derivations.md` |
-| Set Story row (13 columns) + glossary grammar | C -> dashboard migrations | `new_main_aqset_story/aqset_story/contract/` (`sst_row.py`, `tokens.py`), `.claude/rules/sst-set-story.md` |
+| Set Story row (15 columns: 13 + max_cap, max_cap_cum) + glossary grammar | C -> dashboard migrations | `new_main_aqset_story/aqset_story/contract/` (`sst_row.py`, `tokens.py`), `.claude/rules/sst-set-story.md` |
 | Hardcode CSVs | user-approved rows -> B runner / C engine | `single_story_hardcodes.csv` (pair,time,raw_aqnum,hc_aqnum), `set_story_hardcodes.csv` (pair,time,family,raw_set,hc_set,scope,sheet_ref,note) |
 | `sst` table | migrations -> dashboard API | `new_main_dashboard/backend/migrations/003_*.sql` (+005, 007); `docs/workspace/SERVER-AND-ACCESS.md` |
 

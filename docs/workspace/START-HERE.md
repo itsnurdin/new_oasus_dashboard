@@ -11,7 +11,7 @@ Crypto trading-analytics pipeline over 6 charts: `peth`, `pbtc` (Polygon ETH/BTC
 ```
 HLOC candles -> A new_main_crypto (cycles, tracker rows)
              -> B new_main_aqsingle (Single Story per chart, 6 CSVs, 99-100 columns)
-             -> C new_main_aqset_story (Set Story across the 6 charts, 13-column sst rows, LOCAL csv)
+             -> C new_main_aqset_story (Set Story across the 6 charts, 15-column sst rows (13 + max_cap, max_cap_cum), LOCAL csv)
              -> new_main_dashboard/backend/migrations (SQL) -> VM `oasusserver` Postgres forex.sst -> page "Crypto Set Story"
 ```
 Current work (Nov 2026): validate the Set Story of Sept 2026 day by day (rules = Lucid, examples = gsheet) and load each
@@ -75,7 +75,7 @@ Workspace docs + shared rules are edited ONLY in the hub and mirrored (`.claude/
 | VM state per day, next step, open decisions | `DEPLOYMENT-PLAN.md` |
 | Per-day load gate | `DEPLOYMENT-CHECKLIST.md` |
 | Load procedure (exact commands) | `Progress/13c-SST-LOAD-FROM-SYSTEM-C-RUNBOOK.md` |
-| Load history (migrations 021-079) | `Progress/13-SERVER-CRYPTO-SET-STORY-SEPT-LOAD.md` |
+| Load history (migrations 021-082) | `Progress/13-SERVER-CRYPTO-SET-STORY-SEPT-LOAD.md` |
 | Server, SSH alias, DB, API, backups | `SERVER-AND-ACCESS.md` |
 | New PC | `NEW-PC-SETUP.md` |
 | Starter prompt for a new session | `prompt/NEXT-SESSION-MASTER-PROMPT.md` |

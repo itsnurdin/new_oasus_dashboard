@@ -12,7 +12,7 @@
 |---|---|---|
 | `new_main_crypto` | A + **HUB** | workspace SSOT (`docs/workspace/`, shared rules, onboarding, `tools/workspace/`), System A engine, `data_source/` (Sept 2026 inputs, B outputs, Set Story hardcodes), `pipeline/` |
 | `new_main_aqsingle` | B | Single Story per chart (6 CSVs) |
-| `new_main_aqset_story` | C | Set Story engine (current) - 13-column `sst` rows |
+| `new_main_aqset_story` | C | Set Story engine (current) - 15-column `sst` rows (13 + `max_cap`, `max_cap_cum`) |
 | `new_main_dashboard` | dashboard | React + FastAPI; `backend/migrations/` load `sst` rows into the VM (deployment target) |
 | `new_main_aqset` | C-legacy | Flink design, reference only |
 | `new_oasus_dashboard` | dashboard-v2 | New dashboard (Next.js web + Go read-only API + contracts + deploy); replaces `new_main_dashboard` step by step (cutover P6); `sst` migrations stay in `new_main_dashboard` |

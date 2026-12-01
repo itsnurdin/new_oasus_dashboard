@@ -7,7 +7,7 @@
 
 All commands run from the workspace root `<ROOT>` (the folder holding the five repos; its path differs per PC) unless a
 `cd` is shown. Windows: `py -3.10`; Linux/macOS: `python3.10`. Example day: **8-9 Sep 2026** = window
-`2026-09-08 17:00` .. `2026-09-09 17:00` (end exclusive), next migration **045**.
+`2026-09-08 17:00` .. `2026-09-09 17:00` (end exclusive), migration number **045** in the examples (the live next number: `../DEPLOYMENT-PLAN.md`, 083 on 2026-12-01).
 
 ## 0. Preconditions
 ```powershell
@@ -43,8 +43,15 @@ py -3.10 -m aqset_story --b-dir ../new_main_crypto/data_source/rows_sept_nmc_new
 #   + --no-hardcodes  |  --hardcodes out/hc_89.csv  |  --b-dir ../new_main_crypto/data_source/_regen/rows_sept_B_noHC
 cd ..
 ```
-Output: 13 columns `timestamp,date,pair,story_action,type,zone,detection_zone,status,pips,aq_num,aq_type,action,glossary`
-(glossary tokens joined by `, `). Record the row count.
+Output: 15 columns since System C commit 545eeb1 (2026-12-01): the 13 columns
+`timestamp,date,pair,story_action,type,zone,detection_zone,status,pips,aq_num,aq_type,action,glossary`
+(glossary tokens joined by `, `) plus `max_cap,max_cap_cum` at the end (D25 / D26 of `new_oasus_dashboard`; filled only on rows that print
+`{MaxCap +V}` / `{InV MaxCap +Vp}`). Record the row count.
+
+**Max CAP columns (2026-12-01):** the VM `sst` has `max_cap` and `max_cap_cum` since migration 081. `gen_sst_from_c.py` still reads and writes the
+13 columns and does NOT write `max_cap` / `max_cap_cum`: a `replace` of a Sept day inserts those rows with both columns NULL. After re-loading a
+Sept day, re-run `gen_sst_max_cap_backfill.py` for that window (backup first, dry-run, the user's "go"; migration 082 is the example) and
+verify the window again.
 
 **Trap:** without a hardcode flag, C looks for `<b-dir>/../gsheet_packages_mvp/set_story_hardcodes.csv`. With
 `--b-dir ../new_main_crypto/data_source/_regen/rows_sept_B_noHC` that file does not exist, so ALWAYS pass `--no-hardcodes` or
@@ -122,6 +129,7 @@ Also confirm the other days are unchanged: compare the backup and the after-file
 - `13-SERVER-CRYPTO-SET-STORY-SEPT-LOAD.md`: section "YYYY-MM-DD: migration 045, ..." (inputs, rows replaced, backup + md5,
   dry-run counts, verification, rollback).
 - `../DEPLOYMENT-PLAN.md`: day table, next migration number, decisions.
+- A Sept day re-load also needs the Max CAP backfill step of section 2 (`gen_sst_max_cap_backfill.py`), else the day loses its `max_cap` values.
 - Dashboard repo: `045_*.sql` + `.preview.csv` (+ audit changes); hub: backup CSV + docs; then `sync_workspace_docs.py --apply`,
   commit each repo (`feat: Set Story 8-9 Sep from System C (migration 045)`), push after approval.
 

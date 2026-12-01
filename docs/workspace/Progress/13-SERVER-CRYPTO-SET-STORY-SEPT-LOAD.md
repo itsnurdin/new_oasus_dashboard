@@ -592,3 +592,24 @@
 - Not verified against the sheet: the sheet has no 25-26 Sep rows, so AMB-136 / AMB-140 rows there are Lucid-only (user kept the flags).
 - 2026-11-30: no load. The B `DayResetTracker` fix changed 94 B state rows (abtc / fxbtc 8 Sep) and left C byte-identical (869 rows, same sha256): no migration.
 - Next migration: 080.
+
+### Migrations 080 + 081 + 082 (2026-12-01, candles table, Max CAP columns, Max CAP backfill; ET clock for times)
+- User "go" for each write; each after a clean `BEGIN..ROLLBACK` dry-run. No change to the 869 Sept rows or the 270 May rows: `sst` stays 1139.
+- 080 `candles_m1` (D23 of `new_oasus_dashboard`): new table for 1-minute candles. Candle load from the System A 1-minute archive of Sept 2026
+  (dry-run first): 259,169 rows = peth 43200, pbtc 43200, fxeth 43198, fxbtc 43195, aeth 43191, abtc 43185 (35 missing minutes in total, gaps
+  stay gaps). MT5 volume stays NULL (operator choice). Spot checks: peth 1 Sep 12:37 ET open 2420.6 close 2425.77; fxeth 1 Sep 13:10 ET;
+  aeth 31 Aug 22:49 ET.
+- 081 adds `sst.max_cap` and `sst.max_cap_cum` with two CHECKs (both set or both NULL; both >= 0; the operator chose to keep the CHECKs).
+  Backup `sst_before_081_20261201.csv` (1139 rows, md5 391049a200759670d47939ec19df00bc), taken before 081.
+- 082 backfills the Sept rows that print `{MaxCap +V}` / `{InV MaxCap +Vp}`: 34 rows (7 of them InV) from System C commit 545eeb1 (D25 / D26).
+  Regenerated from the fresh backup, 082 was byte-identical. 081 + 082 dry-ran together clean. Apply: 34 x `UPDATE 1`, `sst` 1139.
+  Example: fxbtc and abtc, trading day 25-26 Sep, 26 Sep 09:22 ET, FrA4-nMR AC, V 22.8, Sigma 0 (the CAP-01 gate rejects the event: it prints V,
+  adds 0).
+- Verify (read-only): 0 differences in the window 2026-08-31 17:00 .. 2026-09-30 17:00; rows outside the window unchanged.
+- Release `new_oasus_dashboard` v0.1.9 (tag = commit 1b868ca, api and web) went to the VM the same day after the DB steps; details in
+  `new_oasus_dashboard/docs/deployment/go-api-deploy-plan.md`.
+- Process lesson (R4 slip, nothing printed or stored): during the deploy one command run by the session ran `grep` on the VM file `deploy/.env` with its
+  output discarded. Take the edge hostname from `docker logs oasus-v2-edge-1`, never from `.env`.
+- Open: visual check of the Chart page and the Max CAP column with a real login (operator). v1 parity golden test stays red because the VM `sst`
+  drifted (1139 rows vs the 1159-row fixture snapshot); unchanged by this work.
+- Next migration: 083.

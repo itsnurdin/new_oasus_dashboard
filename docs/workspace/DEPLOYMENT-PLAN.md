@@ -1,6 +1,8 @@
 # OASUS Deployment Plan — Set Story into the VM `sst` table
 
-**APPLIED 2026-11-29: migration 079** (dry-run clean, user "go", COMMIT; `compare`: window C 869 = VM 869, 0 differences; rows outside the window unchanged; `sst` = 1139; after-copy `sst_after_079_20261129.csv`) (`new_main_dashboard/backend/migrations/079_update_sst_sept_month_20261129_from_c.sql`, +`.preview.csv`, +`.dryrun.sql`): Sept month, C Wave 2 flags AMB-136..140 on (user 2026-11-29). Window 873 -> 869 rows, `sst` 1143 -> 1139. Backup `sst_before_079_20261129.csv` (1143 rows, md5 6fe776cbe59ef0207793ebf8dea2d7c4, read-only COPY after 078). Changed rows: fxbtc 26 Sep 09:22 FrA4 + 10:02 / 10:11 x3 removed + 11:18 cMCE (AMB-136); peth 9 Sep 11:01, abtc 26 Sep 06:55 and 07:24 / 07:38 / 07:46 (AMB-140). Not compared with the sheet (no 25-26 Sep rows in `sept2026v2`). Next migration: 080.
+**APPLIED 2026-12-01 (ET clock for times): migrations 080 + 081 + 082** (new_main_dashboard/backend/migrations; each after a clean `BEGIN..ROLLBACK` dry-run, user "go"). `sst` stays 1139 rows. (1) 080 creates the table `candles_m1` (D23 of new_oasus_dashboard) and the candle load fills it: 259,169 rows from the System A 1-minute archive of Sept 2026 (peth 43200, pbtc 43200, fxeth 43198, fxbtc 43195, aeth 43191, abtc 43185; 35 minutes missing in total; MT5 volume stays NULL, operator choice). Spot checks: peth 1 Sep 12:37 ET open 2420.6 close 2425.77; fxeth 1 Sep 13:10 ET; aeth 31 Aug 22:49 ET. (2) 081 adds `sst.max_cap` and `sst.max_cap_cum` with two CHECKs (both set or both NULL; both >= 0; operator kept the CHECKs). Backup `sst_before_081_20261201.csv` (1139 rows, md5 391049a200759670d47939ec19df00bc). (3) 082 backfills 34 Sept rows (7 of them InV) from System C commit 545eeb1; 082 regenerated from the fresh backup was byte-identical; 081 + 082 dry-ran together clean; apply = 34 x `UPDATE 1`; verify = 0 differences in the window 2026-08-31 17:00 .. 2026-09-30 17:00. Example: fxbtc and abtc, trading day 25-26 Sep, 26 Sep 09:22 ET, FrA4-nMR AC, V 22.8, Sigma 0 (the CAP-01 gate rejects the event: it prints V and adds 0). The dashboard-v2 release v0.1.9 (api + web) reads these on the VM (`new_oasus_dashboard/docs/deployment/go-api-deploy-plan.md`). Next migration: 083.
+
+**APPLIED 2026-11-29: migration 079** (dry-run clean, user "go", COMMIT; `compare`: window C 869 = VM 869, 0 differences; rows outside the window unchanged; `sst` = 1139; after-copy `sst_after_079_20261129.csv`) (`new_main_dashboard/backend/migrations/079_update_sst_sept_month_20261129_from_c.sql`, +`.preview.csv`, +`.dryrun.sql`): Sept month, C Wave 2 flags AMB-136..140 on (user 2026-11-29). Window 873 -> 869 rows, `sst` 1143 -> 1139. Backup `sst_before_079_20261129.csv` (1143 rows, md5 6fe776cbe59ef0207793ebf8dea2d7c4, read-only COPY after 078). Changed rows: fxbtc 26 Sep 09:22 FrA4 + 10:02 / 10:11 x3 removed + 11:18 cMCE (AMB-136); peth 9 Sep 11:01, abtc 26 Sep 06:55 and 07:24 / 07:38 / 07:46 (AMB-140). Not compared with the sheet (no 25-26 Sep rows in `sept2026v2`). Next migration at that time: 080 (superseded by the 2026-12-01 entry above).
 
 > Canonical in the hub `new_main_crypto/docs/workspace/` (mirrored). Living document: update it in the same turn as any VM
 > load, validation result or user decision (R15). Last verified 2026-11-12 (VM read-only check; migrations 037-046 verified, 2026-11-13).
@@ -20,10 +22,10 @@ Phases:
 | D2 | Remaining Sept 2026 days (1-4 Sep, 10-30 Sep) without sheet examples: run C, review against Lucid, load per user decision | DONE: whole September month from C (window 31 Aug 17:00 .. 30 Sep 17:00), last load = migration 079 (2026-11-29) |
 | D3 | Next months / live feed | not planned yet |
 
-## 2. VM `sst` state — CURRENT (2026-11-29, after migration 079): total 1139 rows = 270 May 2025 + 869 Sept 2026
+## 2. VM `sst` state — CURRENT (2026-12-01, after migrations 080-082): total 1139 rows = 270 May 2025 + 869 Sept 2026
 This section is the single current statement of the VM state; every other file points here (never restate the totals). Window of the
-last load: 31 Aug 17:00 .. 30 Sep 17:00 (C 869 = VM 869, 0 differences by `gen_sst_from_c.py compare`). Next migration number: **080**
-(none pending). Per-trading-day rows of the Sept 2026 window (counted from the C month run `out/c_month_1129.csv`, sha256 `49321096e7550cce...`,
+last load: 31 Aug 17:00 .. 30 Sep 17:00 (C 869 = VM 869, 0 differences by `gen_sst_from_c.py compare`). Next migration number: **083**
+(none pending). Since 2026-12-01 `sst` has two more columns, `max_cap` and `max_cap_cum` (CHECK: both set or both NULL, both >= 0; 34 Sept rows filled, 7 of them InV, every other row NULL), and the VM holds the table `candles_m1` (259,169 rows, Sept 2026, 6 charts). Rows of the window are unchanged by 080-082 (C 869 = VM 869). Per-trading-day rows of the Sept 2026 window (counted from the C month run `out/c_month_1129.csv`, sha256 `49321096e7550cce...`,
 = the VM after 079; trading day = 17:00 .. 17:00):
 
 | Trading day | Rows | Trading day | Rows | Trading day | Rows |
@@ -83,7 +85,7 @@ Migrations 041 (2026-11-12), 042-051 (2026-11-13), 052 (2026-11-14, B P20 eGVA l
 (tracked; 024-060 present; see `SERVER-AND-ACCESS.md`).
 
 ## 3. Next step (exact)
-**CURRENT (2026-11-29):** no VM write is pending; the next migration number is 080. Open items live in `Progress/10-NEXT-ACTIONS-AND-PENDING.md`
+**CURRENT (2026-12-01):** no VM write is pending; the next migration number is 083. Open items live in `Progress/10-NEXT-ACTIONS-AND-PENDING.md`
 and section 4 below (AMB-136 / AMB-140 rows are unverified against the sheet: it has no 25-26 Sep rows). Any new load starts at
 `DEPLOYMENT-CHECKLIST.md` and `Progress/13c-SST-LOAD-FROM-SYSTEM-C-RUNBOOK.md` (backup, dry-run, the user's "go" for THAT write).
 

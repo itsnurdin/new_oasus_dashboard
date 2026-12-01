@@ -2,9 +2,9 @@
 
 > Part of the `docs/Progress/` progress-tracking set (see `00-INDEX.md`). Living document — append new
 > decisions here immediately when made (see `.claude/rules/progress-docs.md`).
-> Last updated: 2026-07-25
+> Last updated: 2026-12-01 (Table 3 added)
 
-## ⚠️ Namespace note — TWO separate D-NNN numbering sequences
+## ⚠️ Namespace note — separate D-NNN numbering sequences (two main ones, plus the dashboard-v2 log)
 
 This workspace has **two independent decision logs that reuse the same ID scheme** — `D-009` in one
 namespace has nothing to do with `D-009` in the other. Always state which namespace when citing an ID.
@@ -12,6 +12,7 @@ namespace has nothing to do with `D-009` in the other. Always state which namesp
 | Namespace | Source file | Scope | IDs |
 |---|---|---|---|
 | **Workspace-level** | `docs/ECC/DECISIONS.md` | Cross-repo workspace conventions (git, secrets, monoliths, System-B parity target) | D-001–D-007 |
+| **new_oasus_dashboard** | `new_oasus_dashboard/docs/DECISIONS.md` | Dashboard-v2 decisions (indexed from D23, Table 3) | D1-D26 (no hyphen) |
 | **new_main_crypto track** | `docs/main_crypto/new_main_crypto/DECISIONS.md` | Scope/architecture deviations specific to the `new_main_crypto/` refactor of `reference_main_crypto2` | D-001–D-015 |
 
 ---
@@ -49,6 +50,19 @@ namespace has nothing to do with `D-009` in the other. Always state which namesp
 | D-013 | Parity-safe None/empty guards to let the engine RUN on May data (user opt-2, 2026-06-28) | F-061: `reference_main_crypto2` has latent unguarded bugs (no None-guard on `magroute['route']`; `RMSCode=[...][0]` on empty list) that May-2025 data triggers but June never did. User chose to make May run (not crash-match). Guards use the reference's **own sibling-site patterns** (not invented behavior) — e.g. the reference's own deepest-sibling guard pattern at `__init__.py:1599`, and its own `rmstmp` len-guard at `__init__.py:1160-1164`. | **Proven parity-safe:** June never hits the guarded branches → June regenerated + scored 100%/6, identical row counts. **Honest May caveat:** `aeth`/`fxeth` May remain byte-identical to reference (guards never fire); `abtc`/`fxbtc`/`peth`/`pbtc` May post-guard rows are **UNVALIDATED vs reference** past the point where the reference itself crashes (best-effort continuation, not verified-faithful). |
 | D-014 | "Only one active mag-route" track-drop rule — **TRIED & REVERTED** (user, 2026-06-29) | User hypothesis: dropping a new mag-route track when another is already active would fix the abtc/May crash. Implemented + tested honestly. **Result: reverted** — (1) did NOT stop the crash (root is independent, see D-015), (2) **broke June parity 6/6→5/6** (aeth −15 rows) because the reference **deliberately allows concurrent mag-routes** — June legitimately depends on it. | **⚠️ DO NOT RE-APPLY.** Confirms engine-logic changes to mag-route creation break June parity; any future crash-fix must target the actual `C5_Double→3xn2ndC→magnetic_route None` path (D-015) and re-verify June. |
 | D-015 | `3xn2ndC` magroute=None → void_F01 close-then-delete (user-approved; June-safe) ✅ 2026-06-29 | Root: at the abtc/May crash, `magnetic_route()` returns `None` for 2nd-cross MagCrossTypes (no branch) so the reference's own `void_F01` close-then-delete sub-case (`__init__.py:1309-1319`) is never reached → unguarded deref → crash → orphan track. Fix: add `if magroute is None:` as the FIRST sub-case in the `3xn2ndC` branch, replicating `void_F01` (close via RMSCode → SA(c), MP=3, DeleteTrack=True). Other cases become `elif`. | **Verified:** abtc May no longer crashes (full month, 2339→2623 rows); June preserved 100%/6 (CORE-9 + full SCORE_COLS), suite 741 pass. **Honest caveat:** still a deviation (reference itself crashes here); abtc May output past the fix-point has no reference ground-truth, validated by user domain review only, not a golden diff. |
+
+---
+
+## Table 3 — `new_oasus_dashboard` decisions D23-D26 (`new_oasus_dashboard/docs/DECISIONS.md`, a third namespace; added 2026-12-01)
+
+The dashboard-v2 repo keeps its own D-numbering (D1-D26, no hyphen). Only D23-D26 are indexed here; D1-D22 are in its `docs/DECISIONS.md`.
+
+| ID | Date | Title | Summary | Consequences / status |
+|---|---|---|---|---|
+| D23 | 2026-12-01 | Candle source | New Postgres table `candles_m1` in DB `forex`, loaded from the System A 1-minute archive (Sept 2026 first) by guarded, user-run migrations in `new_main_dashboard/backend/migrations/`. The Go API reads it with SELECT: `GET /api/v2/pairs/{chart}/candles` (`tf` 1/5/15/60/240, buckets aligned to 17:00 ET, gaps never filled, 503 when the table is missing). Never a candle from `*_result` open / close rows | DECIDED. Migration 080 + candle load (259,169 rows) applied 2026-12-01; ADR 0008 |
+| D24 | 2026-12-01 | Chart renderer | `lightweight-charts` exactly `5.3.0` (Apache-2.0), attribution logo on; client-only; ET clock plotted as fake-UTC seconds; SST / PIPE records as series markers; the marker table stays as the accessible fallback; the custom canvas price layer and the unused `recharts` dependency are removed | DECIDED. Shipped in v0.1.9; ADR 0008 |
+| D25 | 2026-12-01 | Max CAP meaning | `max_cap` = the per-event V printed in `{MaxCap +V}` / `{InV MaxCap +Vp}`; `max_cap_cum` = the running sum right after that event, toward the goal 25p (CAP-01) or 17.5p (CAP-02, InV rows). Set Story shows V and `Sigma x / 25p` (`/ 17.5p` for InV); the CSV export appends both columns | DECIDED. System C writes both since commit 545eeb1 (15 columns) |
+| D26 | 2026-12-01 | Max CAP scope | Written by C only on the rows that print the token (34 VM rows in Sept 2026, 7 of them InV); every other row NULL, shown as a dash, never 0. Sept 2026 backfilled by migrations 081 (columns + CHECKs) and 082 (34 rows). Fields optional on the wire; `max_cap_cum` may be below `max_cap` (example: fxbtc and abtc, trading day 25-26 Sep, 26 Sep 09:22 ET, V 22.8, Sigma 0) | DECIDED. 081 + 082 applied 2026-12-01; v0.1.9 serves the values |
 
 ---
 

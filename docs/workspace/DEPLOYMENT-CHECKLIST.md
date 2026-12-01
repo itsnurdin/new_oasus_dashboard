@@ -19,7 +19,7 @@
 ## Gate 2 — prepare the migration (local)
 - [ ] `NNN_*.sql` + `.preview.csv` generated from the C CSV; header states window, source, hardcodes, row counts, C commit
 - [ ] Guards: window count before, ids (for UPDATEs: old value), total after; one transaction; aborts on mismatch
-- [ ] Local check: preview rows == C CSV rows (13 columns); `audit_sst_standard.py` on the preview = 0 deviations
+- [ ] Local check: preview rows == C CSV rows (15 columns; the loader `gen_sst_from_c.py` compares the first 13, Max CAP is loaded by `gen_sst_max_cap_backfill.py`); `audit_sst_standard.py` on the preview = 0 deviations
 
 ## Gate 3 — VM read-only steps
 - [ ] Backup: `COPY (SELECT * FROM sst ORDER BY id) TO STDOUT CSV HEADER` -> `sst_before_NNN_YYYYMMDD.csv`; rows + md5 noted
@@ -28,7 +28,7 @@
 
 ## Gate 4 — apply + verify
 - [ ] Apply with `psql -v ON_ERROR_STOP=1` (or the user runs the prepared script if the classifier blocks the write)
-- [ ] VM window == C output exactly (all 13 columns); other days identical to the backup; total as expected
+- [ ] VM window == C output exactly (the 13 loader columns; `max_cap` / `max_cap_cum` checked by the Max CAP backfill step); other days identical to the backup; total as expected
 - [ ] `audit_sst_standard.py` on the VM rows of all C-loaded days = 0 deviations (documented HC rows listed, not failed)
 - [ ] `GET /api/v1/sst/grouped?date_filter=<D>` = 200 and shows the rows
 - [ ] Rollback path written down (backup name + inverse statement)

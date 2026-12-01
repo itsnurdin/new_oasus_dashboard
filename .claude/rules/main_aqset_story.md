@@ -7,7 +7,7 @@
 ## Role
 - Pure-Python engine (started 2026-11-02, replaces the Flink design in `new_main_aqset` for the Set Story):
   consumes the 6 per-chart Single Story CSVs of System B (peth, pbtc, fxeth, fxbtc, aeth, abtc) and writes the
-  13-column rows of the dashboard table `sst` (Crypto Set Story page) to a LOCAL csv.
+  15-column rows (13 + `max_cap`, `max_cap_cum`) of the dashboard table `sst` (Crypto Set Story page) to a LOCAL csv.
 - It never writes to the VM. VM loads are SQL migrations in `new_main_dashboard/backend/migrations/`
   (runbook `docs/workspace/Progress/13c-SST-LOAD-FROM-SYSTEM-C-RUNBOOK.md`).
 
