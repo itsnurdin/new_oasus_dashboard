@@ -56,7 +56,7 @@
   glossary keep their text (`pass interrupt - {FHR-EZreg.1-1}`). `audit_sst_standard.py` C_DAYS = every Sept 2026 trading day.
 - **Update 2026-11-14 (user):** a btSP scan in which no if-branch fires still shows its pass: `pass btSP - {neutral}` (Lucid JItaP1DVCZmL
   'Always valid by virtue of no if-statement'; System C AMB-14, migration 053; reverses 'tanpa token' of 2026-11-13).
-- **Update 2026-11-14 (user, B P21):** `nP-1SP AQH xPip` = the AQH of the 1.SP active cycle (first MR1 close after the first PostZone cMCE,
+- **Update 2026-11-14 (user, B P21; amended D-7, user 2026-12-01 "Close positif pertama"):** `nP-1SP AQH xPip` = the AQH of the 1.SP active cycle (first POSITIVE (aq > 0) MR1 close after the first PostZone cMCE; negative / zero closes are skipped, an out-of-band positive still ends the search,
   0.1 <= AQ < 9.3). With no RT pink row in the same minute it carries its own AQ (CONV-09 refinement, sheet 9-10 Sep fxbtc 08:24 '1.1'). Migration 054.
 - **Update 2026-11-16 (user, sheet 9-10 Sep HC2):** a family-void RTQ attempt shows its Lucid tag: `fail RTQ - {VoidRTQattempt.nonP1SP-3}`
   (allAQH-0a/0b, nonP1SP-1..4); the iSP dePrio of an InV FrA1 AC with InV-AQ >= 10p shows `fail interrupt - {FHR.InV-AQdePrio}`. Migration 055.
