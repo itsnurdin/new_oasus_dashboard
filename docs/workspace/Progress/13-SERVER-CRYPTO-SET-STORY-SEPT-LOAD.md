@@ -613,3 +613,12 @@
 - Open: visual check of the Chart page and the Max CAP column with a real login (operator). v1 parity golden test stays red because the VM `sst`
   drifted (1139 rows vs the 1159-row fixture snapshot); unchanged by this work.
 - Next migration: 083.
+
+### Migrations 083 + 084 (2026-12-01/02, whole Sept month from System C after the 2026-12-01 issues 1-6; Max CAP backfill)
+- User "go" for each write; each after a clean `BEGIN..ROLLBACK` dry-run. Cause: user issues 1-6 of 2026-12-01 (24-25 / 25-26 Sep); fixes in B `cdb5945` (D-7 first POSITIVE MR1 close; D-8 FrA ends at the EZreg start) and C `7489f70` (AMB-147..153, AMB-136 off), canonical B regenerated from A `7d44705` (OA-INC-11, backup `4aba838`). Operator answers: C `docs/DECISIONS.md` 2026-12-01 entries and B `docs/DECISIONS.md`.
+- 083 `083_update_sst_sept_month_20261201_from_c.sql` (+ `.preview.csv`): window 2026-08-31 17:00 .. 2026-09-30 17:00 replaced from C 897 rows (hardcodes from `set_story_hardcodes.csv`): DELETE 869, INSERT 897; `sst` 1139 -> 1167. Backup `sst_before_083_20261201.csv` (1139 rows, md5 d622c5888eda011c2db86c0fc3eaca90); after-copy `sst_after_083_20261201.csv`. `gen_sst_from_c.py compare`: C 897 = VM 897, 0 differences.
+- Changed rows of the month (the rows of `sst` that differ from the pre-083 table, summed by chart): abtc 2, aeth 43, fxbtc 35, fxeth 17, pbtc 27, peth 73 (the same 197 rows as Pipeline Data reload #26). Examples: fxeth 25 Sep 01:28 Blue vGVA xPip now `pass RT` + `pass btSP - {vGVA.btSP-4}` + `pass btSP - {vGVA.btSP-00}`, FrA1 / FrA2 / cMRE-Landing / regSVA rows 01:28-04:55; fxbtc and abtc 25 Sep 03:46 RT pink normal xPip `fail RT`; new nP-1SP AQH rows (peth / fxeth / aeth 20 Sep 02:58, pbtc 21 Sep 09:02, peth 27 Sep 06:01 `fail RTQ - {nonP-1SP...}`); abtc 26 Sep FrA5 rows gone; full list in C `docs/DECISIONS.md` 2026-12-01.
+- 084 `084_backfill_sst_max_cap_sept.sql`: `max_cap` / `max_cap_cum` on 40 Sept rows (13 InV) from the after-083 COPY (`gen_sst_max_cap_backfill.py`; 083 itself writes no max_cap). `sst` stays 1167. Dry-run clean; after apply `gen_sst_max_cap_backfill.py verify` = 0 differences and `gen_sst_from_c.py compare` = 0 differences; after-copy `sst_after_084_20261201.csv`.
+- Audit: `audit_sst_standard.py` on the after-084 copy = 0 deviations on the Sept rows (the 179 deviations are all in the 270 May 2025 rows, unchanged).
+- Pipeline Data reload #26 (see `11-SEPT-2026-LOAD-AND-COMPARE.md`) was applied for the same B; the `sst` rows and the Pipeline Data rows now come from the same canonical B.
+- Next migration: 085.

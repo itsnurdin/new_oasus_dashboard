@@ -16,7 +16,7 @@ it matters and a next step.
 | D-2 | P2-P4: Set Story on the new FE against FastAPI, parallel run on VM `:3001`; every VM write user-run (R16, D11) | user + session |
 | D-3 | D13 (deferred to the last session): rotate the DB password, create a SELECT-only role, close `:6544` / `:5050` / `:8000` / `:6379` | user |
 | D-5 | v0.1.9 (2026-12-01): visual check of the Chart page (candles from `candles_m1`) and the Set Story Max CAP column with a real login | user |
-| D-6 | v1 parity golden test is red because the VM `sst` drifted (1139 rows vs the 1159-row fixture snapshot); refresh the fixtures (D-4) when the user approves, unchanged by migrations 080-082 | session |
+| D-6 | v1 parity golden test is red because the VM `sst` drifted (1167 rows vs the 1159-row fixture snapshot); refresh the fixtures (D-4) when the user approves, unchanged by migrations 080-084 | session |
 | D-7 | After re-loading a Sept day with `gen_sst_from_c.py`, re-run `gen_sst_max_cap_backfill.py` for that window (the generator writes 13 columns and no `max_cap`, `Progress/13c`) | session |
 | D-4 | After every approved `sst` load: refresh the golden fixtures with `scripts/capture-fixtures.mjs` (read-only GET); `INDEX.json.snapshot` then holds the new totals | session |
 

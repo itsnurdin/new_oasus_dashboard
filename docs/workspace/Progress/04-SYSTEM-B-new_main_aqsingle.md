@@ -314,3 +314,9 @@ sheet label. Baseline for later checks: 255/275 (B `docs/TROUBLESHOOTING.md` TS-
   mypy 0.
 - 2026-11-22 S16 (B): format debt 53 -> 0 (AST identical), ruff 905 -> 393, `data_temp` / `fra_hit` / `_observe` split under 50 lines; 6 B CSVs byte-identical. Report `PHASE-GOLDPROD-S16-REPORT.md`.
 - 2026-11-22 15-16 Sep HC1 (B): Single Story HC peth 16 Sep 03:35 AQ -1.6 -> 0.6 (`single_story_hardcodes.csv`); B natural result `Personal-offPre AQH xPip` + FrA1-3 / landing / regSVA; fixtures rebuilt; B `3e26288`, A `03aa7ca` (OA-INC-07); VM reload #18.
+
+## 2026-12-01 - D-7 / D-8 (user issues 1-6 of 2026-12-01, 24-25 / 25-26 Sep) + reload #26 (applied 2026-12-01/02)
+- B `cdb5945`: D-7 P21 amended (user 2026-12-01 "Close positif pertama": the 1.SP AQH is the first POSITIVE (aq > 0) MR1 close after the first PostZone cMCE; zero / negative closes are skipped; an out-of-band positive still ends the search). D-8: a FrA route ends at the EZreg start.
+- Canonical B regenerated in A `7d44705` (OA-INC-11; backup `4aba838`); the 6 B CSVs were regenerated through repo A.
+- Pipeline Data reload #26 applied (197 rows: abtc 2, aeth 43, fxbtc 35, fxeth 17, pbtc 27, peth 73; only `AQGTAtype` and `DomainName`). Details: `Progress/11-SEPT-2026-LOAD-AND-COMPARE.md`.
+- `sst` migrations 083 (Sept month from C, `sst` 1139 -> 1167) and 084 (Max CAP backfill, 40 rows; `sst` 1167) applied: `Progress/13-SERVER-CRYPTO-SET-STORY-SEPT-LOAD.md`. Next migration: 085.

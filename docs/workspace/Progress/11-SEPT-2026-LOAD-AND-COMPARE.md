@@ -211,3 +211,10 @@ TpPdLtime, MC_id, action, route, EntryType, ExitType, AQnum, AQGTAtype, DomainNa
 unchanged by construction: the fix touches only `B_*` state columns and `cCycle`, which the VM files do not carry. Live md5 (unchanged since #24):
 abtc 22000db8, aeth 7e806d62, fxbtc 3deebbbd, fxeth 3d31730d, pbtc 888a2914, peth 48450c7c; rows 1700 / 1857 / 1714 / 1819 / 1923 / 2262.
 No backup, no `deploy.sh`, no VM write, no sst migration (C output byte-identical, next migration 080).
+
+### Reload #26 (2026-12-01/02, tag `aqgta26_20261201`)
+Built with `pipeline/sept_runners/vm_pipeline_reload.py` from the new canonical B (B `cdb5945` D-7 / D-8, A `7d44705`). Dry-run guards ok; applied by the user's go; md5 verified 6/6.
+Changed rows: abtc 2, aeth 43, fxbtc 35, fxeth 17, pbtc 27, peth 73 (197 rows). Only `AQGTAtype` and `DomainName` change; detection, AQnum, action, MR, TpPdLnum and TpPdLtime are unchanged; row counts unchanged (abtc 1700, aeth 1857, fxbtc 1714, fxeth 1819, pbtc 1923, peth 2262).
+New md5 prefixes: abtc 2447bfd1, aeth 1d2a6da8, fxbtc 0f658908, fxeth 9a78c2fa, pbtc a809034c, peth 45adda88.
+VM backup `/home/admin/dashboard2/data/rows_backup_pre_aqgta26_20261201/`; restore: `cp -a /home/admin/dashboard2/data/rows_backup_pre_aqgta26_20261201/. /home/admin/dashboard2/data/rows/`.
+The same day `sst` migrations 083 + 084 were applied (`Progress/13`).

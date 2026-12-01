@@ -55,7 +55,7 @@ Peta file penting (relatif terhadap root):
      docs/DECISIONS.md (AMB-n), docs/SPEC*, docs/RUNBOOK.md, docs/PROGRESS.md
 - B: new_main_aqsingle/aq/ (zone_processor, rule engine), tests/conftest.py (flag parity + sys.path hack), docs/PROGRESS.md
 - A: new_main_crypto/ (paket tracker), pipeline/sept_runners/gen_full_columns_csv.py (regenerate B), tests/, docs/PROGRESS.md
-- Dashboard: new_main_dashboard/backend/migrations/ (gen_sst_from_c.py, README.md index; migrasi berikutnya 066; sst = 1167 baris)
+- Dashboard: new_main_dashboard/backend/migrations/ (gen_sst_from_c.py, README.md index; migrasi berikutnya 085; sst = 1167 baris)
 - Hub tracker: new_main_crypto/docs/workspace/ECC/PROGRESS.md ; deploy: new_main_crypto/docs/workspace/DEPLOYMENT-PLAN.md
 Commit terakhir dari laptop audit (HEAD minimal harus ini atau lebih baru):
 A 80ac432, B e7d63c4, C f762804, dashboard 76cd7b4, C-legacy a47b920 (bisa lebih baru jika ada sesi lain).
