@@ -18,6 +18,23 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-01: release v0.1.9 (api and web) - candles route, Chart page, Max CAP (ET clock for times)
+
+- Tag v0.1.9 = commit 1b868ca (annotated). Content: `/api/v2` with `GET /api/v2/pairs/{chart}/candles` (D23, table `candles_m1`), Max CAP fields
+  `max_cap` / `max_cap_cum` on the sst records (D25 / D26), Chart page on `lightweight-charts` 5.3.0 (D24, ADR 0008), Set Story Max CAP column.
+- DB first (new_main_dashboard migrations, user "go" each, dry-run first): 080 `candles_m1` + candle load 259,169 rows (Sept 2026, 6 charts, 35 missing
+  minutes, MT5 volume NULL), 081 `sst.max_cap` / `max_cap_cum` with CHECKs, 082 backfill of 34 Sept rows (7 InV). `sst` stays 1139 rows. Next migration: 083.
+- Deploy (details in [deployment/go-api-deploy-plan.md](deployment/go-api-deploy-plan.md), v0.1.9 bullet): `api` recreated first (healthy), `web` second
+  (healthy), edge retagged, release files v0.1.8 -> v0.1.9. Smoke: public `/login` 200, candles route without a session 401, v2 candles OK
+  (peth 1 Sep 12:37 ET open 2420.6 close 2425.77), v1 serves 34 Sept rows with `max_cap` (example: fxbtc / abtc, trading day 25-26 Sep, 26 Sep 09:22 ET,
+  V 22.8, Sigma 0).
+- Process lesson (R4 slip, nothing printed or stored): one session command ran `grep` on the VM file `deploy/.env` with output discarded. Get the edge
+  hostname from `docker logs oasus-v2-edge-1`, never from `.env`.
+- Open:
+  - Visual check of the Chart page and the Max CAP column with a real login (operator).
+  - The v1 parity golden test is still red: the VM `sst` drifted (1139 rows vs the 1159-row fixture snapshot). Unchanged by this release.
+  - `anaconda3` was removed on purpose by the user; this Mac uses a uv / venv Python 3.10.
+
 ### 2026-11-29: Single Story / TSP Log keep their original content; all pipeline columns, zone tags, frozen headers
 
 - The swap of 2026-11-29 (commit 360ea93) was a misreading of the operator and is reverted: `/single-story/[chart]` is the per-chart
