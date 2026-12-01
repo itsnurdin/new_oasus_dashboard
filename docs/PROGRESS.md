@@ -18,6 +18,16 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-02: release v0.1.10 (web only) - Chart bar tooltip, Cycle markers, legend (D27)
+
+- Tag v0.1.10 = commit 258fbec (annotated). Content: hover tooltip on a Chart bar (chart, trading day, bar time ET, OHLC and every SST / PIPE /
+  Cycle record on the bar), click to pin, new "Cycle" layer (`TpPdL`, `MRnE`, `MRn+0`, `MCEND`, `cMCE`), legend. Web only, no API or DB change.
+- Tests before release: vitest 852 passed, chart e2e 7/7 (axe clean), Biome + tsc clean, build OK. Council: 16 raw findings, 8 upheld, 5 fixes applied.
+- Deploy (user "go deploy v0.1.10"): image built on the Mac (linux/amd64), shipped with `docker save | ssh docker load`; VM checkout detached at
+  v0.1.10; edge and api retagged v0.1.9 -> v0.1.10; `web` recreated (healthy; edge and api IDs unchanged); `.release-previous` = v0.1.9,
+  `.release-current` = v0.1.10. Smoke: public `/login` 200, candles route without a session 401, 0 error lines in the web log.
+- Open: visual check with a real login (hover + pin, Cycle labels, light / dark, touch).
+
 ### 2026-12-01: release v0.1.9 (api and web) - candles route, Chart page, Max CAP (ET clock for times)
 
 - Tag v0.1.9 = commit 1b868ca (annotated). Content: `/api/v2` with `GET /api/v2/pairs/{chart}/candles` (D23, table `candles_m1`), Max CAP fields
