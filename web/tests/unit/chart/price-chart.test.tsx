@@ -26,6 +26,10 @@ const lw = vi.hoisted(() => {
 		timeScale: vi.fn(() => state.timeScale),
 		priceScale: vi.fn(() => state.priceScale),
 		remove: vi.fn(),
+		subscribeCrosshairMove: vi.fn(),
+		unsubscribeCrosshairMove: vi.fn(),
+		subscribeClick: vi.fn(),
+		unsubscribeClick: vi.fn(),
 	};
 	return {
 		state,
@@ -79,7 +83,7 @@ const baseProps = {
 	candles,
 	markers,
 	tf: 15 as const,
-	show: { volume: true, sst: true, pipe: true },
+	show: { volume: true, sst: true, pipe: true, cycle: true },
 	greyTint: true,
 	fitToken: 0,
 	label: 'Chart peth, 31 Aug-1 Sep',
@@ -125,7 +129,12 @@ describe('PriceChart (lightweight-charts 5.3.0)', () => {
 	});
 
 	it('hides the volume series when the toggle is off', () => {
-		render(<PriceChart {...baseProps} show={{ volume: false, sst: true, pipe: true }} />);
+		render(
+			<PriceChart
+				{...baseProps}
+				show={{ volume: false, sst: true, pipe: true, cycle: true }}
+			/>,
+		);
 		expect(lw.state.volume.applyOptions).toHaveBeenLastCalledWith({ visible: false });
 	});
 
@@ -140,10 +149,109 @@ describe('PriceChart (lightweight-charts 5.3.0)', () => {
 		document.documentElement.classList.remove('dark');
 	});
 
-	it('removes the chart on unmount', () => {
+	it('removes the chart on unmount and drops the crosshair handler', () => {
 		const { unmount } = render(<PriceChart {...baseProps} />);
+		const handler = lw.state.chart.subscribeCrosshairMove.mock.calls[0]?.[0];
 		unmount();
+		expect(lw.state.chart.unsubscribeCrosshairMove).toHaveBeenCalledWith(handler);
+		expect(lw.state.chart.unsubscribeClick).toHaveBeenCalled();
 		expect(lw.state.chart.remove).toHaveBeenCalledTimes(1);
+	});
+
+	it('shows a pointer-transparent tooltip for the hovered bar: context, OHLC and every record', () => {
+		render(<PriceChart {...baseProps} />);
+		const handler = lw.state.chart.subscribeCrosshairMove.mock.calls[0]?.[0] as (
+			param: unknown,
+		) => void;
+		expect(screen.queryByRole('tooltip')).toBeNull();
+		act(() =>
+			handler({
+				time: candles[0].time,
+				point: { x: 40, y: 60 },
+				seriesData: new Map([[lw.state.candle, { ...candles[0] }]]),
+			}),
+		);
+		const tooltip = screen.getByRole('tooltip');
+		expect(tooltip.textContent).toContain(
+			'peth · 31 Aug-1 Sep · 2026-09-01 12:30 ET · 15m bar',
+		);
+		expect(tooltip.textContent).toContain('Click to pin');
+		expect(tooltip.textContent).toContain('O 2420.6');
+		expect(tooltip.textContent).toContain('C 2425.77');
+		expect(tooltip.textContent).toContain('FrA1-nMR AC');
+		expect(tooltip.textContent).toContain('1 record');
+		expect(tooltip.className).toContain('pointer-events-none');
+		act(() => handler({ time: undefined, point: undefined, seriesData: new Map() }));
+		expect(screen.queryByRole('tooltip')).toBeNull();
+	});
+
+	it('pins the clicked bar: focusable, named with the context ref, closed by Escape or the close button', () => {
+		render(<PriceChart {...baseProps} />);
+		const move = lw.state.chart.subscribeCrosshairMove.mock.calls[0]?.[0] as (
+			p: unknown,
+		) => void;
+		const click = lw.state.chart.subscribeClick.mock.calls[0]?.[0] as (p: unknown) => void;
+		const at = (index: 0 | 1) => ({
+			time: candles[index].time,
+			point: { x: 40, y: 60 },
+			seriesData: new Map([[lw.state.candle, { ...candles[index] }]]),
+		});
+		act(() => click(at(0)));
+		const pinned = screen.getByRole('dialog', {
+			name: 'Pinned bar · peth · 31 Aug-1 Sep · 2026-09-01 12:30 ET · 15m bar',
+		});
+		expect(pinned.className).toContain('pointer-events-auto');
+		const list = screen.getByRole('group', { name: /Records · peth · 31 Aug-1 Sep/ });
+		expect(list.getAttribute('tabindex')).toBe('0');
+		expect(list.className).toContain('overflow-y-auto');
+		// Hovering another bar does not move a pinned tooltip.
+		act(() => move(at(1)));
+		expect(screen.getByRole('dialog').textContent).toContain('12:30 ET');
+		fireEvent.keyDown(document, { key: 'Escape' });
+		expect(screen.queryByRole('dialog')).toBeNull();
+		expect(screen.getByRole('tooltip').textContent).toContain('12:45 ET');
+
+		act(() => click(at(0)));
+		fireEvent.click(screen.getByRole('button', { name: 'Close pinned bar details' }));
+		expect(screen.queryByRole('dialog')).toBeNull();
+
+		act(() => click(at(0)));
+		fireEvent.pointerDown(document.body);
+		expect(screen.queryByRole('dialog')).toBeNull();
+	});
+
+	it('drops hover and pin when the candle size changes', () => {
+		const { rerender } = render(<PriceChart {...baseProps} />);
+		const click = lw.state.chart.subscribeClick.mock.calls[0]?.[0] as (p: unknown) => void;
+		act(() =>
+			click({
+				time: candles[0].time,
+				point: { x: 40, y: 60 },
+				seriesData: new Map([[lw.state.candle, { ...candles[0] }]]),
+			}),
+		);
+		expect(screen.getByRole('dialog')).toBeTruthy();
+		rerender(<PriceChart {...baseProps} tf={60} />);
+		expect(screen.queryByRole('dialog')).toBeNull();
+	});
+
+	it('shows only the OHLC line on a bar without records', () => {
+		render(<PriceChart {...baseProps} />);
+		const handler = lw.state.chart.subscribeCrosshairMove.mock.calls[0]?.[0] as (
+			param: unknown,
+		) => void;
+		act(() =>
+			handler({
+				time: candles[1].time,
+				point: { x: 40, y: 60 },
+				seriesData: new Map([[lw.state.candle, { ...candles[1] }]]),
+			}),
+		);
+		const tooltip = screen.getByRole('tooltip');
+		expect(tooltip.textContent).toContain('2026-09-01 12:45 ET');
+		expect(tooltip.textContent).toContain('H 2426');
+		expect(tooltip.textContent).not.toContain('record');
+		expect(tooltip.textContent).not.toContain('Click to pin');
 	});
 });
 
@@ -244,7 +352,7 @@ describe('ChartControls', () => {
 			<ChartControls
 				timeframe={15}
 				onTimeframe={onTimeframe}
-				show={{ volume: true, sst: true, pipe: true }}
+				show={{ volume: true, sst: true, pipe: true, cycle: true }}
 				onToggle={() => {}}
 				hasPrice
 				onFit={() => {}}
@@ -266,7 +374,7 @@ describe('ChartControls', () => {
 			<ChartControls
 				timeframe={15}
 				onTimeframe={() => {}}
-				show={{ volume: true, sst: true, pipe: true }}
+				show={{ volume: true, sst: true, pipe: true, cycle: true }}
 				onToggle={onToggle}
 				hasPrice={false}
 				onFit={() => {}}
@@ -277,5 +385,7 @@ describe('ChartControls', () => {
 		);
 		fireEvent.click(screen.getByRole('button', { name: /PIPE markers/ }));
 		expect(onToggle).toHaveBeenCalledWith('pipe');
+		fireEvent.click(screen.getByRole('button', { name: /Cycle markers/ }));
+		expect(onToggle).toHaveBeenCalledWith('cycle');
 	});
 });

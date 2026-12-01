@@ -9,16 +9,18 @@ import {
 	type IChartApi,
 	type ISeriesApi,
 	type ISeriesMarkersPluginApi,
+	type MouseEventParams,
 	type Time,
 	type UTCTimestamp,
 } from 'lightweight-charts';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { ChartId } from '@/config/charts';
 import type { ChartMarker } from '@/lib/chart-view/markers';
 import { type ChartColors, readChartColors } from '@/lib/chart-view/theme-colors';
 import { chartTimeLabel } from '@/lib/chart-view/time-axis';
 import type { CandleTimeframe } from '@/schemas/pairs';
 import type { PairCandle } from '@/types/pairs';
+import { barTooltipOf, markersByBar, tooltipBox } from '../_lib/bar-tooltip';
 import {
 	markerSlots,
 	toCandleData,
@@ -26,6 +28,8 @@ import {
 	toVolumeData,
 	withWhitespaceSlots,
 } from '../_lib/price-series';
+import { type BarHover, INITIAL_TOOLTIP, shownBar, tooltipReducer } from '../_lib/tooltip-state';
+import { BarTooltipView } from './bar-tooltip';
 import type { ChartLayers } from './chart-controls';
 
 /**
@@ -39,6 +43,21 @@ const PRICE_SCALE_ID = 'right';
 const VOLUME_SCALE_ID = 'volume';
 const VOLUME_MARGINS = { top: 0.8, bottom: 0 } as const;
 const PRICE_MARGINS = { top: 0.1, bottom: 0.25 } as const;
+
+/** The hovered bar of a crosshair move, or null when the crosshair left the plot. */
+function hoverOf(
+	param: MouseEventParams<Time>,
+	candles: ISeriesApi<'Candlestick', Time>,
+	width: number,
+): BarHover | null {
+	if (param.time === undefined || param.point === undefined) return null;
+	const bar = param.seriesData.get(candles);
+	const ohlc =
+		bar && 'open' in bar
+			? { open: bar.open, high: bar.high, low: bar.low, close: bar.close }
+			: null;
+	return { time: param.time as number, ohlc, x: param.point.x, width };
+}
 
 interface Handles {
 	readonly chart: IChartApi;
@@ -98,9 +117,11 @@ export function PriceChart({
 	fitToken,
 	label,
 }: PriceChartProps) {
-	const containerRef = useRef<HTMLElement>(null);
+	const containerRef = useRef<HTMLDivElement>(null);
+	const figureRef = useRef<HTMLElement>(null);
 	const [handles, setHandles] = useState<Handles | null>(null);
 	const [colors, setColors] = useState<ChartColors | null>(null);
+	const [tooltipState, dispatch] = useReducer(tooltipReducer, INITIAL_TOOLTIP);
 
 	// Create once; remove on unmount.
 	useEffect(() => {
@@ -127,10 +148,18 @@ export function PriceChart({
 		});
 		api.priceScale(VOLUME_SCALE_ID).applyOptions({ scaleMargins: VOLUME_MARGINS });
 		const markerApi = createSeriesMarkers(candleSeries, []);
+		const onCrosshair = (param: MouseEventParams<Time>) =>
+			dispatch({ type: 'move', hover: hoverOf(param, candleSeries, container.clientWidth) });
+		const onClick = (param: MouseEventParams<Time>) =>
+			dispatch({ type: 'click', hover: hoverOf(param, candleSeries, container.clientWidth) });
+		api.subscribeCrosshairMove(onCrosshair);
+		api.subscribeClick(onClick);
 		setHandles({ chart: api, candles: candleSeries, volume: volumeSeries, markers: markerApi });
 		setColors(initial);
 		return () => {
 			setHandles(null);
+			api.unsubscribeCrosshairMove(onCrosshair);
+			api.unsubscribeClick(onClick);
 			api.remove();
 		};
 	}, []);
@@ -172,9 +201,45 @@ export function PriceChart({
 	useEffect(() => {
 		if (!handles || !colors) return;
 		handles.markers.setMarkers(
-			toSeriesMarkers(markers, tf, colors, { sst: show.sst, pipe: show.pipe, greyTint }),
+			toSeriesMarkers(markers, tf, colors, {
+				sst: show.sst,
+				pipe: show.pipe,
+				cycle: show.cycle,
+				greyTint,
+			}),
 		);
-	}, [handles, colors, markers, tf, show.sst, show.pipe, greyTint]);
+	}, [handles, colors, markers, tf, show.sst, show.pipe, show.cycle, greyTint]);
+
+	// A new chart, candle size or data set drops the hovered and the pinned bar.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the inputs are the reset triggers.
+	useEffect(() => {
+		dispatch({ type: 'reset' });
+	}, [chart, tf, candles, markers]);
+
+	const shown = shownBar(tooltipState);
+	const pinned = shown?.pinned ?? false;
+	// Escape or a press outside the figure unpins.
+	useEffect(() => {
+		if (!pinned) return;
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === 'Escape') dispatch({ type: 'unpin' });
+		};
+		const onPointer = (event: PointerEvent) => {
+			if (!figureRef.current?.contains(event.target as Node)) dispatch({ type: 'unpin' });
+		};
+		document.addEventListener('keydown', onKey);
+		document.addEventListener('pointerdown', onPointer);
+		return () => {
+			document.removeEventListener('keydown', onKey);
+			document.removeEventListener('pointerdown', onPointer);
+		};
+	}, [pinned]);
+
+	// Every record of a bar, whatever the layer toggles: the tooltip never drops a record.
+	const byBar = useMemo(() => markersByBar(markers, tf), [markers, tf]);
+	const tooltip = shown
+		? barTooltipOf(chart, shown.bar.time, tf, shown.bar.ohlc, byBar.get(shown.bar.time) ?? [])
+		: null;
 
 	// Fit on a new chart, candle size, data set or "Reset zoom".
 	const fitKey = `${chart}|${tf}|${candles.length}|${candles[0]?.time ?? ''}|${fitToken}`;
@@ -184,10 +249,20 @@ export function PriceChart({
 
 	return (
 		<figure
-			ref={containerRef}
+			ref={figureRef}
 			aria-label={label}
 			data-slot="price-chart"
 			className="relative m-0 h-[420px] w-full overflow-hidden rounded-2xl border border-border bg-card"
-		/>
+		>
+			<div ref={containerRef} className="absolute inset-0" />
+			{tooltip && shown ? (
+				<BarTooltipView
+					tooltip={tooltip}
+					box={tooltipBox(shown.bar.x, shown.bar.width)}
+					pinned={pinned}
+					onClose={() => dispatch({ type: 'unpin' })}
+				/>
+			) : null}
+		</figure>
 	);
 }

@@ -1,6 +1,7 @@
 import type { ChartId } from '@/config/charts';
-import type { ChartMarker, MarkerKind } from '@/lib/chart-view/markers';
+import type { ChartMarker, MarkerField, MarkerKind } from '@/lib/chart-view/markers';
 import { clockMs } from '@/lib/chart-view/time-axis';
+import { maxCapOf } from '@/lib/max-cap';
 import { labelOf, tradingDayOf } from '@/lib/trading-day';
 import type { TspRow } from '../../tsp-log/_lib/tsp-view';
 
@@ -15,9 +16,46 @@ export interface SstMarkerSource {
 	readonly timestamp: string;
 	readonly story_action: string | null;
 	readonly status: string | null;
+	readonly glossary?: readonly string[];
+	readonly aq_num?: number | null;
+	readonly max_cap?: number | null;
+	readonly max_cap_cum?: number | null;
 }
 
-function dayAndRef(chart: ChartId, ms: number | null, raw: string) {
+/** Tooltip placeholder of an empty cell (never 0, never a guess). */
+export const EMPTY_VALUE = '—';
+
+/** A tooltip field: the stored text, or the dash when it is empty. */
+export function fieldOf(name: string, value: string | null | undefined): MarkerField {
+	return {
+		name,
+		values: [value === null || value === undefined || value === '' ? EMPTY_VALUE : value],
+	};
+}
+
+function sstFields(record: SstMarkerSource): MarkerField[] {
+	const glossary = record.glossary ?? [];
+	const cap = maxCapOf({
+		max_cap: record.max_cap ?? null,
+		max_cap_cum: record.max_cap_cum ?? null,
+		glossary: [...glossary],
+		story_action: record.story_action,
+	});
+	const fields = [
+		fieldOf('story_action', record.story_action),
+		fieldOf('status', record.status),
+		glossary.length > 0 ? { name: 'glossary', values: glossary } : fieldOf('glossary', null),
+		fieldOf(
+			'AQ #',
+			record.aq_num === null || record.aq_num === undefined ? null : String(record.aq_num),
+		),
+	];
+	if (cap === null) return fields;
+	const sum = cap.cumulative === null ? '' : ` · Σ ${cap.cumulative} / ${cap.goal}p`;
+	return [...fields, fieldOf('Max CAP', `${cap.value ?? EMPTY_VALUE}${sum}`)];
+}
+
+export function dayAndRef(chart: ChartId, ms: number | null, raw: string) {
 	if (ms === null) {
 		return { tradingDay: '', ref: `${chart} · ${raw} (unparsed time)` };
 	}
@@ -39,9 +77,13 @@ export function sstMarkersOf(chart: ChartId, records: readonly SstMarkerSource[]
 			text: record.story_action ?? '',
 			detail: record.status ?? '',
 			grey: false,
+			fields: sstFields(record),
 		};
 	});
 }
+
+/** Pipeline columns the bar tooltip lists for a PIPE record, after the transaction text. */
+const PIPE_COLUMNS = ['AQGTAtype', 'MR', 'TpPdLnum', 'TpPdLtime', 'DomainName', 'AQnum'] as const;
 
 /** PIPE markers of `chart` from the TSP Log rows (transaction rows with MC ownership and grey applied). */
 export function pipeMarkersOf(chart: ChartId, rows: readonly TspRow[]): ChartMarker[] {
@@ -52,6 +94,7 @@ export function pipeMarkersOf(chart: ChartId, rows: readonly TspRow[]): ChartMar
 			const text = [row.action, row.entry, row.exit]
 				.filter((part) => part !== '')
 				.join(' · ');
+			const cells = row.source.cells;
 			return {
 				id: `pipe#${row.id}`,
 				kind: 'pipe',
@@ -60,8 +103,12 @@ export function pipeMarkersOf(chart: ChartId, rows: readonly TspRow[]): ChartMar
 				tradingDay: ms === null ? '' : tradingDayOf(new Date(ms)),
 				ref: row.ref,
 				text,
-				detail: row.source.cells.AQnum ?? '',
+				detail: cells.AQnum ?? '',
 				grey: row.grey,
+				fields: [
+					fieldOf('transaction', text),
+					...PIPE_COLUMNS.map((column) => fieldOf(column, cells[column])),
+				],
 			};
 		});
 }
@@ -69,6 +116,7 @@ export function pipeMarkersOf(chart: ChartId, rows: readonly TspRow[]): ChartMar
 export interface MarkerCounts {
 	readonly sst: number;
 	readonly pipe: number;
+	readonly cycle: number;
 	/** Records without a parseable time: in the table, not on the canvas. */
 	readonly unplaced: number;
 }
@@ -78,6 +126,7 @@ export function markerCounts(markers: readonly ChartMarker[]): MarkerCounts {
 	return {
 		sst: count('sst'),
 		pipe: count('pipe'),
+		cycle: count('cycle'),
 		unplaced: markers.filter((marker) => marker.ms === null).length,
 	};
 }
@@ -89,7 +138,10 @@ export function stampOf(ms: number | null): string | null {
 	return `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
 }
 
-/** Table order: time ascending, kind and id as tie-break; markers without a time last. */
+/** Tie-break of one time: SST, then Cycle, then PIPE (the stacking order on the canvas too). */
+export const KIND_RANK: Readonly<Record<MarkerKind, number>> = { sst: 0, cycle: 1, pipe: 2 };
+
+/** Table order: time ascending, kind (sst < cycle < pipe) and id as tie-break; markers without a time last. */
 export function sortMarkers(markers: readonly ChartMarker[]): ChartMarker[] {
 	return [...markers].sort((a, b) => {
 		if (a.ms !== b.ms) {
@@ -97,6 +149,6 @@ export function sortMarkers(markers: readonly ChartMarker[]): ChartMarker[] {
 			if (b.ms === null) return -1;
 			return a.ms - b.ms;
 		}
-		return a.kind === b.kind ? a.id.localeCompare(b.id) : a.kind === 'sst' ? -1 : 1;
+		return a.kind === b.kind ? a.id.localeCompare(b.id) : KIND_RANK[a.kind] - KIND_RANK[b.kind];
 	});
 }

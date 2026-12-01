@@ -3,7 +3,7 @@
 import { useCallback } from 'react';
 import { PAIR_STRIPE_CLASS, PAIR_TINT_CLASS } from '@/components/pair-filter/pair-style';
 import { type RowAttributes, type VirtualColumn, VirtualTable } from '@/components/virtual-table';
-import type { ChartMarker } from '@/lib/chart-view/markers';
+import type { ChartMarker, MarkerKind } from '@/lib/chart-view/markers';
 import { cn } from '@/lib/utils';
 import { useViewSettings } from '@/stores/view-settings';
 import { stampOf } from '../_lib/chart-markers';
@@ -13,12 +13,18 @@ import { stampOf } from '../_lib/chart-markers';
  * (records without a parseable time last, marked). One virtualized table, the page is the scroller.
  * Chart, trading day and full ET date + time live in each row's title, aria-label and data-ref.
  */
+const KIND_LABEL: Readonly<Record<MarkerKind, string>> = {
+	sst: 'SST',
+	pipe: 'PIPE',
+	cycle: 'Cycle',
+};
+
 const COLUMNS: readonly VirtualColumn<ChartMarker>[] = [
 	{
 		id: 'kind',
 		header: 'Kind',
 		width: 88,
-		cell: (row) => (row.kind === 'sst' ? 'SST' : 'PIPE'),
+		cell: (row) => KIND_LABEL[row.kind],
 	},
 	{
 		id: 'time',
@@ -30,13 +36,13 @@ const COLUMNS: readonly VirtualColumn<ChartMarker>[] = [
 	},
 	{
 		id: 'text',
-		header: 'Story action / transaction',
+		header: 'Story action / transaction / cycle event',
 		width: 480,
 		cell: (row) => <span className="font-mono break-words whitespace-normal">{row.text}</span>,
 	},
 	{
 		id: 'detail',
-		header: 'Status / AQ',
+		header: 'Status / AQ / MC',
 		width: 240,
 		cell: (row) => (
 			<span className="font-mono break-words whitespace-normal">{row.detail ?? ''}</span>

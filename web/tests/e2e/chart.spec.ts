@@ -173,3 +173,95 @@ test('re-colours the chart in dark mode without errors', async ({ page }) => {
 	await expect(page.getByRole('figure', { name: /5 candles/ })).toBeVisible();
 	expect(errors).toEqual([]);
 });
+
+test('explains the markers, draws the Cycle layer and shows the bar tooltip on hover', async ({
+	page,
+}) => {
+	await stubApi(page);
+	await page.goto(chartUrl());
+	const legend = page.getByRole('list', { name: 'Marker legend' });
+	await expect(legend).toContainText('Cycle = TpPdL / MRnE / MRn+0 / MCEND / cMCE');
+	await expect(legend).toContainText('colour = chart identity (peth)');
+	await expect(legend).toContainText(
+		'number = records on that bar (SST, PIPE); Cycle shows event names',
+	);
+	const cycleToggle = page.getByRole('button', { name: /Cycle markers/ });
+	await expect(cycleToggle).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.locator('[data-slot="chart-count"]')).toContainText(/\d+ Cycle/);
+	const cycleRow = page.locator('[data-slot="marker-row"][data-kind="cycle"]').first();
+	await expect(cycleRow).toHaveAttribute(
+		'data-ref',
+		/^peth · 7-8 Sep · 2026-09-0[78] \d{2}:\d{2} ET$/,
+	);
+
+	const figure = page.getByRole('figure', { name: /5 candles/ });
+	await expect(figure.locator('canvas').first()).toBeVisible();
+	const box = await figure.boundingBox();
+	if (!box) throw new Error('chart figure has no box');
+	await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.5);
+	const tooltip = page.getByRole('tooltip');
+	await expect(tooltip).toBeVisible();
+	await expect(tooltip).toContainText(/^peth · 7-8 Sep · 2026-09-0[78] \d{2}:\d{2} ET · 15m bar/);
+	await expect(tooltip).not.toContainText('UTC');
+	expect(await tooltip.evaluate((node) => getComputedStyle(node).pointerEvents)).toBe('none');
+	// Sweep the plot until a bar with records is under the crosshair: the records are listed.
+	let withRecords = '';
+	for (let step = 1; step < 60 && withRecords === ''; step += 1) {
+		await page.mouse.move(box.x + (box.width * step) / 60, box.y + box.height * 0.5);
+		const text = (await tooltip.textContent()) ?? '';
+		if (/\d+ records? on this bar/.test(text)) withRecords = text;
+	}
+	expect(withRecords).toMatch(/SST · Set Story|Cycle events|PIPE · Single Story/);
+	const results = await new AxeBuilder({ page }).analyze();
+	expect(results.violations.map((violation) => violation.id)).toEqual([]);
+
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height + 40);
+	await expect(tooltip).toBeHidden();
+	await cycleToggle.click();
+	await expect(cycleToggle).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('pins a busy 4h bar: the overflow line, a scrollable focusable list, Escape closes', async ({
+	page,
+}) => {
+	await stubApi(page);
+	await page.goto(chartUrl('&tf=240'));
+	const figure = page.getByRole('figure', { name: /5 candles of 240 min/ });
+	await expect(figure.locator('canvas').first()).toBeVisible();
+	const box = await figure.boundingBox();
+	if (!box) throw new Error('chart figure has no box');
+	const overflow = page.locator('[data-slot="tooltip-overflow"]');
+	let x = 0;
+	for (let step = 1; step < 80 && x === 0; step += 1) {
+		const at = box.x + (box.width * step) / 80;
+		await page.mouse.move(at, box.y + box.height * 0.5);
+		if (await overflow.isVisible()) x = at;
+	}
+	expect(x, 'a 4h bar whose records do not fit').toBeGreaterThan(0);
+	await expect(overflow).toContainText(
+		/^Showing \d+ of \d+ · click the bar to pin and scroll · all in the marker table$/,
+	);
+	await expect(page.getByRole('tooltip')).toContainText('Click to pin');
+
+	await page.mouse.click(x, box.y + box.height * 0.5);
+	const dialog = page.getByRole('dialog', {
+		name: /^Pinned bar · peth · 7-8 Sep · .* ET · 4h bar$/,
+	});
+	await expect(dialog).toBeVisible();
+	const list = dialog.getByRole('group', { name: /^Records · peth · 7-8 Sep/ });
+	await expect(list).toBeFocused();
+	expect(await list.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+	const listBox = await list.boundingBox();
+	if (!listBox) throw new Error('record list has no box');
+	await page.mouse.move(listBox.x + listBox.width / 2, listBox.y + listBox.height / 2);
+	await page.mouse.wheel(0, 400);
+	await expect.poll(() => list.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+	// The pinned bar stays while the pointer is elsewhere on the chart.
+	await page.mouse.move(box.x + 10, box.y + box.height * 0.5);
+	await expect(dialog).toBeVisible();
+	const results = await new AxeBuilder({ page }).analyze();
+	expect(results.violations.map((violation) => violation.id)).toEqual([]);
+
+	await page.keyboard.press('Escape');
+	await expect(dialog).toBeHidden();
+});

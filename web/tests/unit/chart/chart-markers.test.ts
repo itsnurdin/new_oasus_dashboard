@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
 	markerCounts,
 	pipeMarkersOf,
+	sortMarkers,
 	sstMarkersOf,
 } from '@/app/(dashboard)/chart/_lib/chart-markers';
+import { cycleMarkersOf } from '@/app/(dashboard)/chart/_lib/cycle-events';
 import { buildTspData } from '@/app/(dashboard)/tsp-log/_lib/tsp-view';
 import { CHART_IDS, type ChartId } from '@/config/charts';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
@@ -53,7 +55,40 @@ describe('markerCounts', () => {
 			{ id: 1, timestamp: '2026-09-08 01:00:00', story_action: 'a', status: null },
 			{ id: 2, timestamp: 'x', story_action: 'b', status: null },
 		]);
-		expect(markerCounts(list)).toEqual({ sst: 2, pipe: 0, unplaced: 1 });
+		expect(markerCounts(list)).toEqual({ sst: 2, pipe: 0, cycle: 0, unplaced: 1 });
+	});
+	it('counts cycle markers', () => {
+		const list = cycleMarkersOf(
+			'peth',
+			[{ id: 'peth#1', cells: { time: '2026-09-08 01:00:00', MR: 'MCEND', MC_id: 'a' } }],
+			{ from: '2026-09-08', to: '2026-09-08' },
+		);
+		expect(markerCounts(list)).toEqual({ sst: 0, pipe: 0, cycle: 1, unplaced: 0 });
+	});
+});
+
+describe('sortMarkers', () => {
+	it('orders one minute sst < cycle < pipe, then id', () => {
+		const base = {
+			ms: 1,
+			chart: 'peth' as const,
+			tradingDay: '',
+			ref: '',
+			text: '',
+			grey: false,
+		};
+		const list = [
+			{ ...base, id: 'pipe#1', kind: 'pipe' as const },
+			{ ...base, id: 'cycle#2', kind: 'cycle' as const },
+			{ ...base, id: 'cycle#1', kind: 'cycle' as const },
+			{ ...base, id: 'sst#1', kind: 'sst' as const },
+		];
+		expect(sortMarkers(list).map((m) => m.id)).toEqual([
+			'sst#1',
+			'cycle#1',
+			'cycle#2',
+			'pipe#1',
+		]);
 	});
 });
 

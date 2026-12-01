@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+	cycleMarkerText,
 	markerSlots,
 	toCandleData,
 	toSeriesMarkers,
 	toVolumeData,
 	withWhitespaceSlots,
 } from '@/app/(dashboard)/chart/_lib/price-series';
-import type { ChartMarker } from '@/lib/chart-view/markers';
+import type { ChartMarker, MarkerKind } from '@/lib/chart-view/markers';
 import type { ChartColors } from '@/lib/chart-view/theme-colors';
 import { clockMs, toChartTime } from '@/lib/chart-view/time-axis';
 import type { PairCandle } from '@/types/pairs';
@@ -42,7 +43,7 @@ function candle(clock: string, open: number, close: number, volume: number | nul
 	};
 }
 
-function marker(kind: 'sst' | 'pipe', clock: string, id: string, grey = false): ChartMarker {
+function marker(kind: MarkerKind, clock: string, id: string, grey = false): ChartMarker {
 	return {
 		id,
 		kind,
@@ -80,7 +81,7 @@ describe('toCandleData / toVolumeData', () => {
 });
 
 describe('toSeriesMarkers', () => {
-	const show = { sst: true, pipe: true, greyTint: true };
+	const show = { sst: true, pipe: true, cycle: true, greyTint: true };
 
 	it('puts the peth 1 Sep 12:37 ET record on the 12:30 bar at tf 15 (SST above, PIPE below)', () => {
 		const out = toSeriesMarkers(
@@ -153,7 +154,89 @@ describe('toSeriesMarkers', () => {
 	});
 });
 
+describe('toSeriesMarkers: cycle layer', () => {
+	const show = { sst: true, pipe: true, cycle: true, greyTint: true };
+
+	it('draws a labelled arrowDown above the bar in the pair colour', () => {
+		const out = toSeriesMarkers(
+			[{ ...marker('cycle', '2026-09-01 12:37:00', 'cycle#a'), text: 'MR2E' }],
+			15,
+			colors,
+			show,
+		);
+		expect(out).toEqual([
+			{
+				id: 'cycle#a',
+				time: toChartTime('2026-09-01 12:30:00'),
+				position: 'aboveBar',
+				shape: 'arrowDown',
+				color: colors.pair.peth,
+				text: 'MR2E',
+			},
+		]);
+	});
+
+	it('joins the labels of one bar with a space and keeps every label', () => {
+		const out = toSeriesMarkers(
+			[
+				{ ...marker('cycle', '2026-09-01 12:31:00', 'cycle#a'), text: 'MR2E' },
+				{ ...marker('cycle', '2026-09-01 12:40:00', 'cycle#b'), text: 'MCEND' },
+			],
+			15,
+			colors,
+			show,
+		);
+		expect(out.map((m) => m.text)).toEqual(['MR2E MCEND']);
+	});
+
+	it('collapses repeats and shows at most 3 labels plus +N on the marker', () => {
+		expect(cycleMarkerText(['MR1E', 'MR1E'])).toBe('MR1E ×2');
+		expect(cycleMarkerText(['TpPdL', 'MR2E', 'TpPdL', 'MCEND'])).toBe('TpPdL ×2 MR2E MCEND');
+		expect(cycleMarkerText(['TpPdL', 'MR1E', 'MR2E', 'MCEND', '1.SP cMCE'])).toBe(
+			'TpPdL MR1E MR2E +2',
+		);
+		expect(cycleMarkerText(['cMCE'])).toBe('cMCE');
+	});
+
+	it('orders one bar sst < cycle < pipe, then time, and honours the cycle toggle', () => {
+		const list = [
+			marker('pipe', '2026-09-01 12:31:00', 'pipe#1'),
+			{ ...marker('cycle', '2026-09-01 12:32:00', 'cycle#1'), text: 'TpPdL' },
+			marker('sst', '2026-09-01 12:33:00', 'sst#1'),
+			{ ...marker('cycle', '2026-09-01 12:00:00', 'cycle#0'), text: 'MCEND' },
+		];
+		expect(toSeriesMarkers(list, 15, colors, show).map((m) => m.id)).toEqual([
+			'cycle#0',
+			'sst#1',
+			'cycle#1',
+			'pipe#1',
+		]);
+		expect(
+			toSeriesMarkers(list, 15, colors, { ...show, cycle: false }).map((m) => m.id),
+		).toEqual(['sst#1', 'pipe#1']);
+	});
+
+	it('never greys a cycle marker (identity colour only)', () => {
+		const out = toSeriesMarkers(
+			[{ ...marker('cycle', '2026-09-01 18:00:00', 'cycle#g', true), text: 'TpPdL' }],
+			15,
+			colors,
+			show,
+		);
+		expect(out[0].color).toBe(colors.pair.peth);
+	});
+});
+
 describe('withWhitespaceSlots', () => {
+	it('gives a cycle marker in a candle gap its own slot', () => {
+		const candles = [candle('2026-09-01 12:30:00', 1, 2, 5)];
+		const slots = markerSlots([marker('cycle', '2026-09-01 12:50:00', 'cycle#a')], 15);
+		expect(withWhitespaceSlots(toCandleData(candles), slots).map((p) => p.time)).toEqual([
+			toChartTime('2026-09-01 12:30:00'),
+			toChartTime('2026-09-01 12:45:00'),
+		]);
+	});
+
 	it('gives a marker in a candle gap its own whitespace slot and never invents a bar', () => {
 		const candles = [
 			candle('2026-09-01 12:30:00', 1, 2, 5),

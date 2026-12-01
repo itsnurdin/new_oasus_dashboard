@@ -23,14 +23,16 @@ import { defaultZoneOf } from '@/services/sst/mappers';
 import { useViewSettings } from '@/stores/view-settings';
 import { buildTspData } from '../tsp-log/_lib/tsp-view';
 import { ChartControls, type ChartLayers } from './_components/chart-controls';
+import { ChartLegend } from './_components/chart-legend';
 import { ChartTabs } from './_components/chart-tabs';
 import { MarkerTable } from './_components/marker-table';
 import { PriceState } from './_components/price-state';
 import { markerCounts, pipeMarkersOf, sortMarkers, sstMarkersOf } from './_lib/chart-markers';
+import { cycleMarkersOf } from './_lib/cycle-events';
 import { chartSearchParams, chartUrlOptions, DEFAULT_TIMEFRAME } from './search-params';
 
 const ROW_HEIGHT = { comfortable: 36, compact: 28 } as const;
-const DEFAULT_LAYERS: ChartLayers = { volume: true, sst: true, pipe: true };
+const DEFAULT_LAYERS: ChartLayers = { volume: true, sst: true, pipe: true, cycle: true };
 const CHART_SKELETON = 'h-[420px] w-full rounded-2xl';
 
 /** lightweight-charts touches `window` and canvas: client only (ADR 0008). */
@@ -94,7 +96,15 @@ export function ChartClient() {
 		const records = sst.charts
 			.filter((entry) => entry.chart?.id === chart)
 			.flatMap((entry) => entry.records);
-		return sortMarkers([...sstMarkersOf(chart, records), ...pipeMarkersOf(chart, data.rows)]);
+		const cycle = cycleMarkersOf(chart, pipeline.data.byChart[chart] ?? [], {
+			from: range.start,
+			to: range.end,
+		});
+		return sortMarkers([
+			...sstMarkersOf(chart, records),
+			...cycle,
+			...pipeMarkersOf(chart, data.rows),
+		]);
 	}, [range, pipeline.data, sst.charts, sst.isPending, sst.isError, chart]);
 
 	const outsideSix = useMemo(
@@ -124,7 +134,7 @@ export function ChartClient() {
 	const rangeText = range ? rangeLabel(range) : '';
 	const label =
 		range && counts
-			? `Chart ${chart}, ${rangeText}, times in ET, ${bars.length} candles of ${tf} min, ${counts.sst} SST and ${counts.pipe} PIPE markers`
+			? `Chart ${chart}, ${rangeText}, times in ET, ${bars.length} candles of ${tf} min, ${counts.sst} SST, ${counts.pipe} PIPE and ${counts.cycle} Cycle markers`
 			: `Chart ${chart}`;
 
 	function setChart(id: ChartId) {
@@ -168,6 +178,7 @@ export function ChartClient() {
 						hasPrice={hasPrice}
 						onFit={() => setFitToken((value) => value + 1)}
 					/>
+					<ChartLegend chart={chart} />
 					{candles.isPending ? (
 						<Skeleton className={CHART_SKELETON} />
 					) : hasPrice ? (
@@ -200,6 +211,7 @@ export function ChartClient() {
 						</span>
 						<span>{counts.sst} SST</span>
 						<span>{counts.pipe} PIPE</span>
+						<span>{counts.cycle} Cycle</span>
 						<span data-slot="candle-count">{bars.length} candles</span>
 						{counts.unplaced > 0 ? (
 							<span>{counts.unplaced} without a parseable time (table only)</span>
@@ -217,7 +229,7 @@ export function ChartClient() {
 							size="compact"
 							framed
 							title={`No data for ${chart} · ${rangeText}`}
-							description="No sst record and no pipeline transaction in this range."
+							description="No sst record, no cycle event and no pipeline transaction in this range."
 						/>
 					) : null}
 					<section aria-label={`Markers of ${chart}`} className="flex flex-col gap-2">

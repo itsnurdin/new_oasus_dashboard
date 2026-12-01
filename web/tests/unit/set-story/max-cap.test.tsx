@@ -7,13 +7,13 @@ import { RecordCards } from '@/app/(dashboard)/set-story/_components/record-card
 import {
 	MAX_CAP_HINT,
 	MaxCapValue,
-	maxCapOf,
 	SstTailCells,
 } from '@/app/(dashboard)/set-story/_components/sst-subrow';
 import { buildSetStoryCsv, CSV_COLUMNS } from '@/app/(dashboard)/set-story/_lib/csv';
 import { buildDayView } from '@/app/(dashboard)/set-story/_lib/view-model';
 import { Table, TableBody, TableRow } from '@/components/ui/table';
 import { chartById } from '@/config/charts';
+import { maxCapOf } from '@/lib/max-cap';
 import { type SstRecord, sstGroupedSchema, sstListSchema, sstRecordSchema } from '@/schemas/sst';
 import { toSetStoryCharts } from '@/services/sst/mappers';
 

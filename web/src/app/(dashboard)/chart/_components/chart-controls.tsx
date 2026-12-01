@@ -3,14 +3,8 @@
 import { Segmented } from '@/components/segmented/segmented';
 import { cn } from '@/lib/utils';
 import { CANDLE_TIMEFRAMES, type CandleTimeframe } from '@/schemas/pairs';
+import { TF_LABEL } from '../_lib/timeframe';
 
-const TF_LABEL: Readonly<Record<CandleTimeframe, string>> = {
-	1: '1m',
-	5: '5m',
-	15: '15m',
-	60: '1h',
-	240: '4h',
-};
 const TF_OPTIONS = CANDLE_TIMEFRAMES.map((tf) => ({ value: String(tf), label: TF_LABEL[tf] }));
 
 const TOGGLE =
@@ -20,6 +14,7 @@ export interface ChartLayers {
 	readonly volume: boolean;
 	readonly sst: boolean;
 	readonly pipe: boolean;
+	readonly cycle: boolean;
 }
 
 function Toggle({
@@ -92,6 +87,7 @@ export function ChartControls({
 				/>
 				<Toggle label="SST markers" on={show.sst} onClick={() => onToggle('sst')} />
 				<Toggle label="PIPE markers" on={show.pipe} onClick={() => onToggle('pipe')} />
+				<Toggle label="Cycle markers" on={show.cycle} onClick={() => onToggle('cycle')} />
 				<button
 					type="button"
 					onClick={onFit}
