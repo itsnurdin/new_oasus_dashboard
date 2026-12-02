@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CHART_IDS, type ChartId } from '@/config/charts';
+import { CHART_LEGEND_STORAGE_KEY, useChartLegendStore } from '@/stores/chart-legend';
 import { useDeskStore } from '@/stores/desk';
 import { hiddenAfterToggle, usePairFilter, visibleCount } from '@/stores/pair-filter';
 
@@ -36,5 +37,18 @@ describe('desk store', () => {
 		expect(useDeskStore.getState().open).toBe(false);
 		useDeskStore.getState().toggle();
 		expect(useDeskStore.getState().open).toBe(true);
+	});
+});
+
+describe('chart legend store', () => {
+	it('is hidden by default (user 2026-12-02), shows, hides, toggles and persists under its own key', () => {
+		expect(useChartLegendStore.getInitialState().open).toBe(false);
+		expect(CHART_LEGEND_STORAGE_KEY).toBe('oasus-chart-legend');
+		useChartLegendStore.getState().show();
+		expect(useChartLegendStore.getState().open).toBe(true);
+		useChartLegendStore.getState().hide();
+		expect(useChartLegendStore.getState().open).toBe(false);
+		useChartLegendStore.getState().toggle();
+		expect(useChartLegendStore.getState().open).toBe(true);
 	});
 });

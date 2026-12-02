@@ -20,7 +20,7 @@ are mirrored from the hub into `docs/workspace/` and `.claude/rules/`; never edi
 | Pages, users, journeys | [PRODUCT.md](PRODUCT.md) |
 | Tokens and component rules | [DESIGN.md](DESIGN.md), `.claude/rules/design-tokens.md` |
 | Definition of done | [CHECKLIST.md](CHECKLIST.md) |
-| Decisions | [docs/DECISIONS.md](docs/DECISIONS.md) (D1-D29), [docs/adr/](docs/adr/) (one decision per ADR) |
+| Decisions | [docs/DECISIONS.md](docs/DECISIONS.md) (D1-D30), [docs/adr/](docs/adr/) (one decision per ADR) |
 | Phase status | [docs/PROGRESS.md](docs/PROGRESS.md) |
 | Deployment-laptop session prompt | [docs/prompt/PROMPT-NEW-DASHBOARD-DEPLOY-PC.md](docs/prompt/PROMPT-NEW-DASHBOARD-DEPLOY-PC.md) |
 | Planning + deployment docs (index, phase checklist) | [docs/deployment/README.md](docs/deployment/README.md) |

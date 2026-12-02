@@ -198,13 +198,18 @@ async function findBarWithRecords(
 test('workbench: clean candles, detection lanes, legend and the hover card', async ({ page }) => {
 	await stubApi(page);
 	await page.goto(chartUrl());
+	const toolbar = page.locator('[data-slot="chart-toolbar"]');
+	// The legend is hidden by default (like the TelemetryDesk); the toolbar shows it.
 	const legend = page.getByRole('list', { name: 'Marker legend' });
+	await expect(legend).toHaveCount(0);
+	await toolbar.getByRole('button', { name: 'Legend' }).click();
 	await expect(legend).toContainText(
 		'Candles stay clean; every record sits in the lanes below them',
 	);
 	await expect(legend).toContainText('Cycle lane = TpPdL / MRnE / MRn+0 / MCEND / cMCE');
 	await expect(legend).toContainText('colour = chart identity (peth)');
-	const toolbar = page.locator('[data-slot="chart-toolbar"]');
+	await page.getByRole('button', { name: 'Hide legend' }).click();
+	await expect(legend).toHaveCount(0);
 	const cycleToggle = toolbar.getByRole('button', { name: /^Cycle \d+$/ });
 	await expect(cycleToggle).toHaveAttribute('aria-pressed', 'true');
 	await expect(toolbar.getByRole('button', { name: /^PIPE \d+$/ })).toBeVisible();
@@ -325,4 +330,31 @@ test('shows the MT5 spread of the last bar in points and says Polygon has none (
 	await expect(readout).toContainText('Spread no spread (Polygon)');
 	const results = await new AxeBuilder({ page }).analyze();
 	expect(results.violations.map((violation) => violation.id)).toEqual([]);
+});
+
+test('the legend hides like the TelemetryDesk: hidden by default, kept after a reload', async ({
+	page,
+}) => {
+	await stubApi(page);
+	await page.goto(chartUrl());
+	const toggle = page
+		.locator('[data-slot="chart-toolbar"]')
+		.getByRole('button', { name: 'Legend' });
+	const panel = page.getByRole('region', { name: 'Chart legend' });
+	await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+	await expect(panel).toHaveCount(0);
+	await expect(page.getByRole('link', { name: 'TradingView Lightweight Charts' })).toBeVisible();
+	await toggle.click();
+	await expect(panel).toBeVisible();
+	await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+	const results = await new AxeBuilder({ page }).analyze();
+	expect(results.violations.map((violation) => violation.id)).toEqual([]);
+	await page.reload();
+	await expect(panel).toBeVisible();
+	await page.getByRole('button', { name: 'Hide legend' }).click();
+	await expect(panel).toHaveCount(0);
+	await page.reload();
+	await expect(page.locator('[data-slot="chart-toolbar"]')).toBeVisible();
+	await expect(panel).toHaveCount(0);
+	await expect(page.getByRole('link', { name: 'TradingView Lightweight Charts' })).toBeVisible();
 });

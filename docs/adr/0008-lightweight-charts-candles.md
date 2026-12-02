@@ -62,7 +62,7 @@ Sept 2026.
 ## Amendment 2026-12-02 (D29, spread and credit)
 
 - The in-canvas TradingView logo is off (`layout.attributionLogo: false`). The library's attribution requirement is met by a
-  text link "Charts by TradingView Lightweight Charts" in the chart legend (URL in `web/src/config/credits.ts`). This
+  text link "Charts by TradingView Lightweight Charts" (URL in `web/src/config/credits.ts`), since D30 on its own line under the chart so it stays visible while the legend panel is hidden. This
   supersedes "the attribution logo stays on" above.
 - Each candle carries `spread` (integer points or null): the MT5 spread of the bucket's last stored minute, from the new
   column `candles_m1.spread` (migration 085). The repository asks per request whether the column exists, like the table

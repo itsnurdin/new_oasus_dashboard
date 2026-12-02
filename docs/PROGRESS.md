@@ -18,6 +18,15 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-02: v0.1.13 (web only) - Chart legend hides like the TelemetryDesk (D30)
+
+- User: "buat menjadi legend yang bisa di hide seperti TelemetryDesk", "auto hide by default". The legend is a card panel ("Legend",
+  X to hide), hidden by default; the chart toolbar has a "Legend" toggle; the choice persists (`localStorage` `oasus-chart-legend`).
+  The TradingView credit moved under the chart so it stays visible while the legend is hidden.
+- Tests: Biome clean (372 files), tsc clean, vitest 72 files / 890 tests, Playwright 58 / 58 (new: hidden by default, toggle, X,
+  kept after a reload, axe clean), production build OK (one old Turbopack warning: `process.exit` in `instrumentation.ts`); light +
+  dark screenshots checked (hidden and open).
+
 ### 2026-12-02: v0.1.12 (api + web, deployed 2026-12-02) - candle spread and chart credit (D29)
 
 - User: show the latest spread per candle; Polygon has none, take it from MT5 (answer 1b: fx and amarkets shown, Polygon not

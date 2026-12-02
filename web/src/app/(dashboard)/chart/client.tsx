@@ -26,7 +26,7 @@ import type { PairCandle } from '@/types/pairs';
 import { buildTspData } from '../tsp-log/_lib/tsp-view';
 import { BarInspector } from './_components/bar-inspector';
 import { ChartControls, type ChartLayers, OhlcReadout } from './_components/chart-controls';
-import { ChartLegend } from './_components/chart-legend';
+import { ChartCredit, ChartLegend } from './_components/chart-legend';
 import { ChartStrip } from './_components/chart-strip';
 import { ChartTabs } from './_components/chart-tabs';
 import { MarkerTable } from './_components/marker-table';
@@ -437,6 +437,7 @@ export function ChartClient() {
 							/>
 						</div>
 					</div>
+					<ChartCredit />
 					<p
 						role="status"
 						data-slot="chart-count"

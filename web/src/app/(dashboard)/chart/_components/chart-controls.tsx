@@ -9,6 +9,7 @@ import type { PairCandle } from '@/types/pairs';
 import type { FamilyOption } from '../_lib/cycle-family';
 import { spreadText } from '../_lib/spread';
 import { TF_LABEL } from '../_lib/timeframe';
+import { LegendToggle } from './chart-legend';
 
 const TF_OPTIONS = CANDLE_TIMEFRAMES.map((tf) => ({ value: String(tf), label: TF_LABEL[tf] }));
 
@@ -137,8 +138,8 @@ export function OhlcReadout({
 
 /**
  * Toolbar of the Chart workbench (D28): candle size (`?tf`), the live OHLCV readout, the layer
- * pills with their record counts, the Cycle family filter (`?cycle`) and the zoom reset. Volume
- * needs candles.
+ * pills with their record counts, the Cycle family filter (`?cycle`), the zoom reset and the legend
+ * toggle (the legend is hidden by default). Volume needs candles.
  */
 export function ChartControls({
 	timeframe,
@@ -234,6 +235,7 @@ export function ChartControls({
 					<Maximize2Icon aria-hidden className="size-3.5" />
 					Reset zoom
 				</button>
+				<LegendToggle />
 			</div>
 		</div>
 	);
