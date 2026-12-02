@@ -18,6 +18,23 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-02: v0.1.11 (web only, not deployed yet) - Chart detection workbench (D28)
+
+- User: implement the UX of `pipeline_detection_chart_workbench.html` on the Chart page, current theme. Built: clean candles; Cycle lane and
+  SST / PIPE lane in two empty lightweight-charts panes with a DOM overlay; toolbar (candle size, live OHLCV readout, layer pills with
+  counts, Cycle family filter `?cycle`, Reset zoom); hover card; docked Pinned bar inspector (every record and field verbatim, empty fields
+  folded with a count, copy MC, pin the TpPdL origin bar, Prev / Next, `[` `]`); marker table tabs `?layer`, search `?q`, MC / TpPdL# /
+  TpPdLtime / MR columns, row click pins. Decision D28, ADR 0008 amendment, PRODUCT.md `/chart` row.
+- Bugs found in the e2e run and fixed: the lane panes collapsed (pixel `setHeight` before the first layout; now stretch factors), the lane
+  overlay painted under the library canvases (container `z-0`, overlay `z-10`), the chart squeezed next to the inspector with the
+  TelemetryDesk open (container query, docks right from 64rem).
+- Council (3 lenses, skeptic per lens): 23 raw findings, 19 upheld, merged into 14 fixes, all applied (TpPdL #n pill label, strip origin of
+  the pinned bar, clipboard guard on plain http + message reset, bridge hidden with the Cycle layer, Escape scoped to the workbench, table
+  rows with aria-current and a full label, coarse-pointer targets incl. the shared Segmented, readout with chart + trading day, pane
+  separators locked, memoised counts and table callbacks, pin kept while candles load, double-click no longer pins).
+- Tests: Biome clean (368 files), tsc clean, vitest 71 files / 876 tests, Playwright 56 / 56 (chromium + gate-on), production build OK.
+  Local e2e note: port 3000 on this Mac is the SSH tunnel to the VM; run e2e with `E2E_PORT=3210 E2E_GATE_PORT=3211`.
+
 ### 2026-12-02: release v0.1.10 (web only) - Chart bar tooltip, Cycle markers, legend (D27)
 
 - Tag v0.1.10 = commit 258fbec (annotated). Content: hover tooltip on a Chart bar (chart, trading day, bar time ET, OHLC and every SST / PIPE /

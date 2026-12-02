@@ -1,21 +1,19 @@
 import type {
 	CandlestickData,
 	HistogramData,
-	SeriesMarker,
-	SeriesMarkerBar,
 	UTCTimestamp,
 	WhitespaceData,
 } from 'lightweight-charts';
-import type { ChartMarker, MarkerKind } from '@/lib/chart-view/markers';
+import type { ChartMarker } from '@/lib/chart-view/markers';
 import type { ChartColors } from '@/lib/chart-view/theme-colors';
 import { withAlpha } from '@/lib/chart-view/theme-colors';
 import { bucketChartTime } from '@/lib/chart-view/time-axis';
 import type { PairCandle } from '@/types/pairs';
-import { KIND_RANK } from './chart-markers';
 
 /**
  * Pure builders of the lightweight-charts series data of the Chart page. Times are chart seconds
- * (ET clock digits, `lib/chart-view/time-axis`). Nothing is synthesised: a gap stays a gap.
+ * (ET clock digits, `lib/chart-view/time-axis`). Nothing is synthesised: a gap stays a gap. The
+ * candles carry no series marker (D28): the records live in the detection lanes below them.
  */
 const VOLUME_ALPHA = 0.4;
 const MS_PER_SECOND = 1000;
@@ -29,6 +27,28 @@ export function markerSlots(markers: readonly ChartMarker[], tfMinutes: number):
 	return markers.flatMap((marker) =>
 		marker.ms === null ? [] : [bucketChartTime(marker.ms / MS_PER_SECOND, tfMinutes)],
 	);
+}
+
+/**
+ * Bucket times of the parsed TpPdL origins that fall inside [first, last] of the given slots, so
+ * the origin line and "jump to origin" find a slot even where no candle exists. An origin outside
+ * the loaded span adds nothing (it would stretch the time axis); the inspector says so instead.
+ */
+export function originSlots(
+	markers: readonly ChartMarker[],
+	tfMinutes: number,
+	span: readonly number[],
+): UTCTimestamp[] {
+	if (span.length === 0) return [];
+	// reduce, not Math.min(...span): a month of 1-minute bars is too many spread arguments.
+	const first = span.reduce((low, time) => Math.min(low, time), Number.POSITIVE_INFINITY);
+	const last = span.reduce((high, time) => Math.max(high, time), Number.NEGATIVE_INFINITY);
+	return markers.flatMap((marker) => {
+		const ms = marker.origin?.ms;
+		if (ms === null || ms === undefined) return [];
+		const slot = bucketChartTime(ms / MS_PER_SECOND, tfMinutes);
+		return slot >= first && slot <= last ? [slot] : [];
+	});
 }
 
 /**
@@ -63,28 +83,12 @@ export function toVolumeData(
 	);
 }
 
-export interface MarkerVisibility {
-	readonly sst: boolean;
-	readonly pipe: boolean;
-	readonly cycle: boolean;
-	/** Setting "grey not in Prezone": a bar whose PIPE records are all not in Prezone yet is grey. */
-	readonly greyTint: boolean;
-}
-
-const PLACEMENT: Readonly<
-	Record<MarkerKind, Pick<SeriesMarkerBar<UTCTimestamp>, 'position' | 'shape'>>
-> = {
-	sst: { position: 'aboveBar', shape: 'circle' },
-	cycle: { position: 'aboveBar', shape: 'arrowDown' },
-	pipe: { position: 'belowBar', shape: 'square' },
-};
-
-/** Labels a Cycle marker prints before it folds the rest into '+N'. */
+/** Labels a Cycle lane pill prints before it folds the rest into '+N'. */
 const CYCLE_LABEL_LIMIT = 3;
 
 /**
- * Text of a Cycle marker: repeats collapse ('MR1E ×2'), first-seen order, at most three labels then
- * '+N' (N = further distinct labels). The tooltip and the marker table keep every event.
+ * Text of a Cycle lane pill: repeats collapse ('MR1E ×2'), first-seen order, at most three labels
+ * then '+N' (N = further distinct labels). The inspector and the marker table keep every event.
  */
 export function cycleMarkerText(labels: readonly string[]): string {
 	const counts = new Map<string, number>();
@@ -93,54 +97,4 @@ export function cycleMarkerText(labels: readonly string[]): string {
 	const shown = parts.slice(0, CYCLE_LABEL_LIMIT);
 	const rest = parts.length - shown.length;
 	return rest > 0 ? `${shown.join(' ')} +${rest}` : shown.join(' ');
-}
-
-/** Cycle markers name their events; SST / PIPE show the record count when > 1. */
-function markerText(list: readonly ChartMarker[]): string {
-	if (list[0].kind === 'cycle') return cycleMarkerText(list.map((marker) => marker.text));
-	return list.length > 1 ? String(list.length) : '';
-}
-
-/**
- * One series marker per bar and kind, in the pair colour (identity only, D21): SST circle and
- * Cycle arrow above the bar, PIPE square below. Several records on one bar merge into one marker
- * that shows the count (SST / PIPE) or every event label (Cycle); every record stays listed in the
- * marker table and the bar tooltip. Order is deterministic: bar time, then kind sst < cycle < pipe,
- * then record time and id. Records without a time are table-only.
- */
-export function toSeriesMarkers(
-	markers: readonly ChartMarker[],
-	tfMinutes: number,
-	colors: Pick<ChartColors, 'pair' | 'notInPrezone'>,
-	show: MarkerVisibility,
-): SeriesMarker<UTCTimestamp>[] {
-	const placed = markers.flatMap((marker) =>
-		marker.ms === null || !show[marker.kind]
-			? []
-			: [{ marker, time: bucketChartTime(marker.ms / MS_PER_SECOND, tfMinutes) }],
-	);
-	placed.sort(
-		(a, b) =>
-			a.time - b.time ||
-			KIND_RANK[a.marker.kind] - KIND_RANK[b.marker.kind] ||
-			(a.marker.ms ?? 0) - (b.marker.ms ?? 0) ||
-			a.marker.id.localeCompare(b.marker.id),
-	);
-	const groups = new Map<string, { time: UTCTimestamp; list: ChartMarker[] }>();
-	for (const { marker, time } of placed) {
-		const key = `${time}|${marker.kind}`;
-		const group = groups.get(key) ?? { time, list: [] };
-		groups.set(key, { time, list: [...group.list, marker] });
-	}
-	return [...groups.values()].map(({ time, list }) => {
-		const first = list[0];
-		const grey = first.kind === 'pipe' && show.greyTint && list.every((marker) => marker.grey);
-		return {
-			id: first.id,
-			time,
-			...PLACEMENT[first.kind],
-			color: grey ? colors.notInPrezone : colors.pair[first.chart],
-			text: markerText(list),
-		};
-	});
 }

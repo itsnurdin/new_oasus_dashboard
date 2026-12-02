@@ -174,94 +174,130 @@ test('re-colours the chart in dark mode without errors', async ({ page }) => {
 	expect(errors).toEqual([]);
 });
 
-test('explains the markers, draws the Cycle layer and shows the bar tooltip on hover', async ({
-	page,
-}) => {
+/** Sweeps the plot until the hover card shows; returns the x where it appeared (0 when never). */
+async function findBarWithRecords(
+	page: Page,
+	box: { x: number; y: number; width: number; height: number },
+) {
+	const card = page.getByRole('tooltip');
+	for (let step = 1; step < 80; step += 1) {
+		const x = box.x + (box.width * step) / 80;
+		await page.mouse.move(x, box.y + box.height * 0.35);
+		if (await card.isVisible()) return x;
+	}
+	return 0;
+}
+
+test('workbench: clean candles, detection lanes, legend and the hover card', async ({ page }) => {
 	await stubApi(page);
 	await page.goto(chartUrl());
 	const legend = page.getByRole('list', { name: 'Marker legend' });
-	await expect(legend).toContainText('Cycle = TpPdL / MRnE / MRn+0 / MCEND / cMCE');
-	await expect(legend).toContainText('colour = chart identity (peth)');
 	await expect(legend).toContainText(
-		'number = records on that bar (SST, PIPE); Cycle shows event names',
+		'Candles stay clean; every record sits in the lanes below them',
 	);
-	const cycleToggle = page.getByRole('button', { name: /Cycle markers/ });
+	await expect(legend).toContainText('Cycle lane = TpPdL / MRnE / MRn+0 / MCEND / cMCE');
+	await expect(legend).toContainText('colour = chart identity (peth)');
+	const toolbar = page.locator('[data-slot="chart-toolbar"]');
+	const cycleToggle = toolbar.getByRole('button', { name: /^Cycle \d+$/ });
 	await expect(cycleToggle).toHaveAttribute('aria-pressed', 'true');
-	await expect(page.locator('[data-slot="chart-count"]')).toContainText(/\d+ Cycle/);
-	const cycleRow = page.locator('[data-slot="marker-row"][data-kind="cycle"]').first();
-	await expect(cycleRow).toHaveAttribute(
-		'data-ref',
-		/^peth · 7-8 Sep · 2026-09-0[78] \d{2}:\d{2} ET$/,
+	await expect(toolbar.getByRole('button', { name: /^PIPE \d+$/ })).toBeVisible();
+	await expect(page.locator('[data-slot="ohlc-readout"]')).toContainText(
+		/2026-09-0[78] \d{2}:\d{2} ET/,
 	);
 
 	const figure = page.getByRole('figure', { name: /5 candles/ });
 	await expect(figure.locator('canvas').first()).toBeVisible();
+	await expect(figure.locator('[data-slot="cycle-lane"]')).toBeVisible();
+	await expect(figure.locator('[data-slot="density-lane"]')).toBeVisible();
+	await expect(figure.locator('[data-slot="cycle-pill"]').first()).toBeVisible();
 	const box = await figure.boundingBox();
 	if (!box) throw new Error('chart figure has no box');
-	await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.5);
-	const tooltip = page.getByRole('tooltip');
-	await expect(tooltip).toBeVisible();
-	await expect(tooltip).toContainText(/^peth · 7-8 Sep · 2026-09-0[78] \d{2}:\d{2} ET · 15m bar/);
-	await expect(tooltip).not.toContainText('UTC');
-	expect(await tooltip.evaluate((node) => getComputedStyle(node).pointerEvents)).toBe('none');
-	// Sweep the plot until a bar with records is under the crosshair: the records are listed.
-	let withRecords = '';
-	for (let step = 1; step < 60 && withRecords === ''; step += 1) {
-		await page.mouse.move(box.x + (box.width * step) / 60, box.y + box.height * 0.5);
-		const text = (await tooltip.textContent()) ?? '';
-		if (/\d+ records? on this bar/.test(text)) withRecords = text;
-	}
-	expect(withRecords).toMatch(/SST · Set Story|Cycle events|PIPE · Single Story/);
+	const x = await findBarWithRecords(page, box);
+	expect(x, 'a bar with records').toBeGreaterThan(0);
+	const card = page.getByRole('tooltip');
+	await expect(card).toContainText(/^peth · 7-8 Sep · 2026-09-0[78] \d{2}:\d{2} ET · 15m bar/);
+	await expect(card).toContainText(/\d+ records? on this bar · click to pin and inspect all/);
+	await expect(card).not.toContainText('UTC');
+	expect(await card.evaluate((node) => getComputedStyle(node).pointerEvents)).toBe('none');
 	const results = await new AxeBuilder({ page }).analyze();
 	expect(results.violations.map((violation) => violation.id)).toEqual([]);
 
-	await page.mouse.move(box.x + box.width / 2, box.y + box.height + 40);
-	await expect(tooltip).toBeHidden();
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height + 60);
+	await expect(card).toBeHidden();
 	await cycleToggle.click();
 	await expect(cycleToggle).toHaveAttribute('aria-pressed', 'false');
+	await expect(figure.locator('[data-slot="cycle-pill"]')).toHaveCount(0);
 });
 
-test('pins a busy 4h bar: the overflow line, a scrollable focusable list, Escape closes', async ({
+test('workbench: click pins the bar in the inspector, [ ] step, Escape unpins', async ({
 	page,
 }) => {
 	await stubApi(page);
-	await page.goto(chartUrl('&tf=240'));
-	const figure = page.getByRole('figure', { name: /5 candles of 240 min/ });
+	await page.goto(chartUrl());
+	const figure = page.getByRole('figure', { name: /5 candles/ });
 	await expect(figure.locator('canvas').first()).toBeVisible();
+	const inspector = page.getByRole('complementary', { name: 'Pinned bar inspector' });
+	await expect(inspector).toContainText('nothing pinned');
 	const box = await figure.boundingBox();
 	if (!box) throw new Error('chart figure has no box');
-	const overflow = page.locator('[data-slot="tooltip-overflow"]');
-	let x = 0;
-	for (let step = 1; step < 80 && x === 0; step += 1) {
-		const at = box.x + (box.width * step) / 80;
-		await page.mouse.move(at, box.y + box.height * 0.5);
-		if (await overflow.isVisible()) x = at;
-	}
-	expect(x, 'a 4h bar whose records do not fit').toBeGreaterThan(0);
-	await expect(overflow).toContainText(
-		/^Showing \d+ of \d+ · click the bar to pin and scroll · all in the marker table$/,
+	const x = await findBarWithRecords(page, box);
+	expect(x).toBeGreaterThan(0);
+	await page.mouse.click(x, box.y + box.height * 0.35);
+	const heading = inspector.locator('[data-slot="inspector-heading"]');
+	await expect(heading).toHaveText(/^peth · 7-8 Sep · 2026-09-0[78] \d{2}:\d{2} ET · 15m bar$/);
+	await expect(inspector.locator('[data-slot="inspector-record"]').first()).toBeVisible();
+	await expect(inspector.locator('[data-slot="inspector-record"]').first()).toHaveAttribute(
+		'aria-label',
+		/^peth · 7-8 Sep · 2026-09-0[78] \d{2}:\d{2} ET$/,
 	);
-	await expect(page.getByRole('tooltip')).toContainText('Click to pin');
-
-	await page.mouse.click(x, box.y + box.height * 0.5);
-	const dialog = page.getByRole('dialog', {
-		name: /^Pinned bar · peth · 7-8 Sep · .* ET · 4h bar$/,
-	});
-	await expect(dialog).toBeVisible();
-	const list = dialog.getByRole('group', { name: /^Records · peth · 7-8 Sep/ });
-	await expect(list).toBeFocused();
-	expect(await list.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
-	const listBox = await list.boundingBox();
-	if (!listBox) throw new Error('record list has no box');
-	await page.mouse.move(listBox.x + listBox.width / 2, listBox.y + listBox.height / 2);
-	await page.mouse.wheel(0, 400);
-	await expect.poll(() => list.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
-	// The pinned bar stays while the pointer is elsewhere on the chart.
-	await page.mouse.move(box.x + 10, box.y + box.height * 0.5);
-	await expect(dialog).toBeVisible();
+	await expect(page.locator('[data-slot="pinned-pill"]')).toContainText(
+		/^Pinned: peth · 7-8 Sep/,
+	);
+	await expect(figure.locator('[data-slot="pinned-line"]')).toBeVisible();
+	const first = await heading.textContent();
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height + 60);
+	await page.keyboard.press(']');
+	await expect(heading).not.toHaveText(first ?? '');
+	await page.keyboard.press('[');
+	await expect(heading).toHaveText(first ?? '');
 	const results = await new AxeBuilder({ page }).analyze();
 	expect(results.violations.map((violation) => violation.id)).toEqual([]);
-
 	await page.keyboard.press('Escape');
-	await expect(dialog).toBeHidden();
+	await expect(inspector).toContainText('nothing pinned');
+	await expect(page.locator('[data-slot="pinned-pill"]')).toHaveCount(0);
+});
+
+test('workbench: table tabs, search and row pin; cycle filter in the URL', async ({ page }) => {
+	await stubApi(page);
+	await page.goto(chartUrl());
+	await expect(page.getByRole('figure', { name: /5 candles/ })).toBeVisible();
+	const shown = page.locator('[data-slot="marker-shown"]');
+	await expect(shown).toHaveText(/^(\d+) of \1 rows$/);
+	await page
+		.getByRole('button', { name: /^Cycle \d+$/ })
+		.last()
+		.click();
+	await expect(page).toHaveURL(/[?&]layer=cycle(&|$)/);
+	const rows = page.locator('[data-slot="marker-row"]');
+	await expect(rows.first()).toHaveAttribute('data-kind', 'cycle');
+	await page.getByRole('searchbox', { name: 'Search markers' }).fill('MCEND');
+	await expect(page).toHaveURL(/[?&]q=MCEND(&|$)/);
+	await expect(rows.first()).toContainText('MCEND');
+	await rows.first().click();
+	await expect(rows.first()).toHaveAttribute('data-pinned', 'true');
+	await expect(
+		page
+			.getByRole('complementary', { name: 'Pinned bar inspector' })
+			.locator('[data-slot="inspector-heading"]'),
+	).toHaveText(/^peth · 7-8 Sep · /);
+
+	const filter = page.getByLabel('Cycle event type');
+	const values = await filter
+		.locator('option')
+		.evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
+	expect(values[0]).toBe('all');
+	if (values.length > 1) {
+		await filter.selectOption(values[1]);
+		await expect(page).toHaveURL(new RegExp(`[?&]cycle=${values[1]}(&|$)`));
+	}
 });

@@ -1,5 +1,5 @@
 import type { ChartId } from '@/config/charts';
-import type { ChartMarker, MarkerField, MarkerKind } from '@/lib/chart-view/markers';
+import type { ChartMarker, MarkerField, MarkerKind, MarkerOrigin } from '@/lib/chart-view/markers';
 import { clockMs } from '@/lib/chart-view/time-axis';
 import { maxCapOf } from '@/lib/max-cap';
 import { labelOf, tradingDayOf } from '@/lib/trading-day';
@@ -82,8 +82,28 @@ export function sstMarkersOf(chart: ChartId, records: readonly SstMarkerSource[]
 	});
 }
 
-/** Pipeline columns the bar tooltip lists for a PIPE record, after the transaction text. */
-const PIPE_COLUMNS = ['AQGTAtype', 'MR', 'TpPdLnum', 'TpPdLtime', 'DomainName', 'AQnum'] as const;
+/** Pipeline columns the bar inspector lists for a PIPE record, after the transaction text. */
+const PIPE_COLUMNS = [
+	'MC_id',
+	'MR',
+	'TpPdLnum',
+	'TpPdLtime',
+	'AQGTAtype',
+	'DomainName',
+	'AQnum',
+] as const;
+
+/** Field label of a pipeline column in the inspector (`MC_id` reads as MC). */
+const PIPE_LABEL: Readonly<Partial<Record<(typeof PIPE_COLUMNS)[number], string>>> = {
+	MC_id: 'MC',
+};
+
+/** The TpPdL origin of a pipeline row: its TpPdLtime clock (ET as stored) and TpPdLnum; null when TpPdLtime is empty. */
+export function originOf(cells: Readonly<Record<string, string>>): MarkerOrigin | null {
+	const clock = (cells.TpPdLtime ?? '').trim();
+	if (clock === '') return null;
+	return { clock, ms: clockMs(clock), num: (cells.TpPdLnum ?? '').trim() };
+}
 
 /** PIPE markers of `chart` from the TSP Log rows (transaction rows with MC ownership and grey applied). */
 export function pipeMarkersOf(chart: ChartId, rows: readonly TspRow[]): ChartMarker[] {
@@ -105,9 +125,14 @@ export function pipeMarkersOf(chart: ChartId, rows: readonly TspRow[]): ChartMar
 				text,
 				detail: cells.AQnum ?? '',
 				grey: row.grey,
+				mc: cells.MC_id ?? '',
+				mr: cells.MR ?? '',
+				origin: originOf(cells),
 				fields: [
 					fieldOf('transaction', text),
-					...PIPE_COLUMNS.map((column) => fieldOf(column, cells[column])),
+					...PIPE_COLUMNS.map((column) =>
+						fieldOf(PIPE_LABEL[column] ?? column, cells[column]),
+					),
 				],
 			};
 		});

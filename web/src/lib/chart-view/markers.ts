@@ -2,7 +2,7 @@ import type { ChartId } from '@/config/charts';
 
 export type MarkerKind = 'sst' | 'pipe' | 'cycle';
 
-/** One named value of a record for the bar tooltip; every value is text exactly as stored. */
+/** One named value of a record for the bar inspector; every value is text exactly as stored. */
 export interface MarkerField {
 	readonly name: string;
 	/** One entry per token (a glossary holds several); '—' when the cell is empty. */
@@ -10,10 +10,20 @@ export interface MarkerField {
 }
 
 /**
- * One story record on the chart: an sst record (SST marker above the bar), a pipeline transaction
- * row (PIPE marker below the bar) or a cycle event of the pipeline (Cycle marker above the bar:
- * TpPdL, MRnE, MRn+0, MCEND, cMCE). `ms` is null when the stored time does not parse: the record is
- * then listed in the marker table only, never dropped. `text` is the token text exactly as stored.
+ * The TpPdL origin a pipeline row or cycle event points to: its TpPdLtime clock as stored (ET,
+ * D19), the parsed instant (null when it does not parse) and the TpPdLnum text ('' when empty).
+ */
+export interface MarkerOrigin {
+	readonly clock: string;
+	readonly ms: number | null;
+	readonly num: string;
+}
+
+/**
+ * One story record on the chart: an sst record (SST), a pipeline transaction row (PIPE) or a cycle
+ * event of the pipeline (Cycle: TpPdL, MRnE, MRn+0, MCEND, cMCE). `ms` is null when the stored
+ * time does not parse: the record is then listed in the marker table only, never dropped. `text`
+ * is the token text exactly as stored.
  */
 export interface ChartMarker {
 	readonly id: string;
@@ -28,8 +38,14 @@ export interface ChartMarker {
 	readonly text: string;
 	/** Verbatim status (sst), AQ text (pipe) or MC id + TpPdLnum (cycle); '' when none. */
 	readonly detail?: string;
-	/** The values the bar tooltip lists for this record, in display order. */
+	/** The values the bar inspector lists for this record, in display order. */
 	readonly fields?: readonly MarkerField[];
 	/** Pipeline row of a chart that is not in Prezone yet (neutral marker). */
 	readonly grey: boolean;
+	/** MC_id of the pipeline row or cycle event as stored ('' or absent when none). */
+	readonly mc?: string;
+	/** MR cell of the pipeline row as stored ('' or absent when none). */
+	readonly mr?: string;
+	/** TpPdL origin (pipeline rows and cycle events that carry a TpPdLtime). */
+	readonly origin?: MarkerOrigin | null;
 }

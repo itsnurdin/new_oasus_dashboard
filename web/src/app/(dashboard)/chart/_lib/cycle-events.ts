@@ -3,7 +3,7 @@ import type { ChartMarker } from '@/lib/chart-view/markers';
 import { clockMs } from '@/lib/chart-view/time-axis';
 import type { TradingDay } from '@/lib/trading-day';
 import type { PipelineRow } from '@/types/pipeline';
-import { dayAndRef, fieldOf } from './chart-markers';
+import { dayAndRef, fieldOf, originOf } from './chart-markers';
 
 /**
  * Cycle events of one chart, derived from its pipeline rows (user decision B, 2026-12-01):
@@ -26,6 +26,7 @@ const MR_END = /^MR(\d+)END$/;
 const MR_PLUS_ZERO = /^MR\d+\+0$/;
 const AQ_PART_SEPARATOR = ' | ';
 const CMCE = 'cMCE';
+export const TPPDL = 'TpPdL';
 const MINUTE_LENGTH = 16;
 
 const minuteOf = (clock: string) => clock.trim().slice(0, MINUTE_LENGTH);
@@ -44,7 +45,7 @@ export function cycleEventsOf(cells: Readonly<Record<string, string>>): CycleEve
 	const time = cells.time ?? '';
 	const events: CycleEvent[] = [];
 	const tpPdLtime = (cells.TpPdLtime ?? '').trim();
-	if (tpPdLtime !== '') events.push({ label: 'TpPdL', clock: tpPdLtime, key: tpPdLtime });
+	if (tpPdLtime !== '') events.push({ label: TPPDL, clock: tpPdLtime, key: tpPdLtime });
 	const mr = mrLabel((cells.MR ?? '').trim());
 	if (mr !== null) events.push({ label: mr, clock: time, key: minuteOf(time) });
 	for (const part of (cells.AQGTAtype ?? '').split(AQ_PART_SEPARATOR)) {
@@ -67,6 +68,8 @@ export function cycleMarkersOf(
 			const id = `cycle#${chart}#${mcId}#${event.label}#${event.key}`;
 			if (byId.has(id)) continue;
 			const ms = clockMs(event.clock);
+			// A TpPdL anchor belongs to the MC, not to the MR of the row it was read from.
+			const mr = event.label === TPPDL ? '' : (row.cells.MR ?? '');
 			const context = dayAndRef(chart, ms, event.clock);
 			if (ms !== null && (context.tradingDay < range.from || context.tradingDay > range.to)) {
 				continue;
@@ -80,10 +83,15 @@ export function cycleMarkersOf(
 				text: event.label,
 				detail: `MC ${mcId === '' ? '—' : mcId} · TpPdLnum ${tpPdLnum === '' ? '—' : tpPdLnum}`,
 				grey: false,
+				mc: mcId,
+				mr,
+				origin: originOf(row.cells),
 				fields: [
 					fieldOf('event', event.label),
 					fieldOf('MC', mcId),
+					fieldOf('MR', mr),
 					fieldOf('TpPdLnum', tpPdLnum),
+					fieldOf('TpPdLtime', row.cells.TpPdLtime),
 				],
 			});
 		}

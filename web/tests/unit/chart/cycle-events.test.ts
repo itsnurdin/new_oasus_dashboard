@@ -107,8 +107,13 @@ describe('cycleMarkersOf (one chart)', () => {
 		expect(marker.fields).toEqual([
 			{ name: 'event', values: ['MR2E'] },
 			{ name: 'MC', values: ['d515e9fe-1234'] },
+			{ name: 'MR', values: ['MR2END'] },
 			{ name: 'TpPdLnum', values: ['C7'] },
+			{ name: 'TpPdLtime', values: ['—'] },
 		]);
+		expect(marker.mc).toBe('d515e9fe-1234');
+		expect(marker.mr).toBe('MR2END');
+		expect(marker.origin).toBeNull();
 		expect(marker.ref).not.toContain('UTC');
 	});
 

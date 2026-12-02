@@ -30,6 +30,16 @@ export const PAIR_STRIPE_CLASS: Readonly<Record<ChartId, string>> = {
 	abtc: 'border-l-pair-abtc',
 };
 
+/** Border in the pair colour (Chart lane pills and counts). Identity only. */
+export const PAIR_BORDER_CLASS: Readonly<Record<ChartId, string>> = {
+	peth: 'border-pair-peth',
+	pbtc: 'border-pair-pbtc',
+	fxeth: 'border-pair-fxeth',
+	fxbtc: 'border-pair-fxbtc',
+	aeth: 'border-pair-aeth',
+	abtc: 'border-pair-abtc',
+};
+
 /** Header band of a chart card (Set Story by-chart): the pair tint, no underline. Identity only. */
 export const PAIR_HEAD_CLASS: Readonly<Record<ChartId, string>> = {
 	peth: 'bg-pair-peth/15',

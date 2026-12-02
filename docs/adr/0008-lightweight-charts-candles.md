@@ -47,3 +47,14 @@ Sept 2026.
   at `/api/v1`).
 - The chart is empty (state "Price feed not loaded · chart · trading day") until the Go API serves the route and the
   candle load ran on the VM.
+
+## Amendment 2026-12-02 (D28, detection workbench)
+
+- The candle series carries no series marker any more. The records sit in two empty panes added with
+  `chart.addPane(true)` (relative heights by `setStretchFactor`, 400 / 82 / 52), drawn as a DOM overlay at
+  `timeScale().timeToCoordinate(bar)`; the overlay re-measures on visible-range change, size change and a
+  ResizeObserver. The chart container is its own stacking context (`z-0`), so the overlay (`z-10`) paints above the
+  library canvases. Crosshair, wheel zoom, drag pan and click keep working on the lanes (the overlay takes no
+  pointer events).
+- A record or an in-span TpPdL origin inside a gap gets a whitespace slot, so its lane mark and its pin line keep its
+  own bar instead of the nearest earlier one (this supersedes the "nearest earlier bar" consequence above).

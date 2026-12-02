@@ -1,51 +1,57 @@
-import type { BarOhlc } from './bar-tooltip';
-
 /**
- * Hover and pin state of the bar tooltip (council fix 1, 2026-12-01). The crosshair moves the
- * hovered bar; a click on a bar pins it (the pinned tooltip takes pointer events and scrolls); a
- * click off any bar, Escape, the close button or a click outside unpins. A pinned tooltip ignores
- * the crosshair. `reset` drops both when the chart, the candle size or the data set changes.
+ * Hover and pin state of the Chart workbench (D28). The crosshair moves the hovered bar (hover
+ * card, OHLCV readout); a click on a bar pins it (docked inspector). A pin from outside the plot
+ * (marker table row, Prev / Next, `[` `]`, jump to a TpPdL origin) also asks the chart to bring the
+ * bar into view: `focus.seq` grows on every such request, so the same bar can be focused twice. A
+ * click off any bar keeps the pin; Escape, the inspector's close button and `reset` (new chart,
+ * candle size or data set) drop it.
  */
 export interface BarHover {
 	/** Bar open (chart seconds). */
 	readonly time: number;
-	readonly ohlc: BarOhlc | null;
-	/** Crosshair x inside the figure, px. */
+	/** Crosshair point inside the figure, px. */
 	readonly x: number;
-	/** Figure width, px. */
+	readonly y: number;
+	/** Figure size, px. */
 	readonly width: number;
+	readonly height: number;
 }
 
-export interface TooltipState {
+export interface WorkbenchState {
 	readonly hover: BarHover | null;
-	readonly pinned: BarHover | null;
+	readonly pinned: number | null;
+	readonly focus: { readonly time: number; readonly seq: number } | null;
 }
 
-export type TooltipAction =
+export type WorkbenchAction =
 	| { readonly type: 'move'; readonly hover: BarHover | null }
-	| { readonly type: 'click'; readonly hover: BarHover | null }
+	| { readonly type: 'click'; readonly time: number | null }
+	| { readonly type: 'pin'; readonly time: number }
 	| { readonly type: 'unpin' }
 	| { readonly type: 'reset' };
 
-export const INITIAL_TOOLTIP: TooltipState = { hover: null, pinned: null };
+export const INITIAL_WORKBENCH: WorkbenchState = { hover: null, pinned: null, focus: null };
 
-export function tooltipReducer(state: TooltipState, action: TooltipAction): TooltipState {
+export function workbenchReducer(state: WorkbenchState, action: WorkbenchAction): WorkbenchState {
 	switch (action.type) {
 		case 'move':
-			return { ...state, hover: action.hover };
+			return state.hover === action.hover ? state : { ...state, hover: action.hover };
 		case 'click':
-			return { hover: action.hover, pinned: action.hover };
+			return action.time === null ? state : { ...state, pinned: action.time };
+		case 'pin':
+			return {
+				...state,
+				pinned: action.time,
+				focus: { time: action.time, seq: (state.focus?.seq ?? 0) + 1 },
+			};
 		case 'unpin':
 			return state.pinned === null ? state : { ...state, pinned: null };
 		case 'reset':
-			return INITIAL_TOOLTIP;
+			return INITIAL_WORKBENCH;
 	}
 }
 
-/** The bar the tooltip shows: the pinned one first, else the hovered one. */
-export function shownBar(
-	state: TooltipState,
-): { readonly bar: BarHover; readonly pinned: boolean } | null {
-	if (state.pinned) return { bar: state.pinned, pinned: true };
-	return state.hover ? { bar: state.hover, pinned: false } : null;
+/** The bar the OHLCV readout shows: the hovered one first, else the pinned one. */
+export function readoutBar(state: WorkbenchState): number | null {
+	return state.hover?.time ?? state.pinned;
 }

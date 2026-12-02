@@ -2,7 +2,7 @@ import { PAIR_DOT_CLASS } from '@/components/pair-filter/pair-style';
 import type { ChartId } from '@/config/charts';
 import { cn } from '@/lib/utils';
 
-/** What the markers on the candle chart mean (user decision C, 2026-12-01). */
+/** What the lanes under the candles mean (D27, D28). */
 export function ChartLegend({ chart }: { chart: ChartId }) {
 	return (
 		<ul
@@ -10,15 +10,18 @@ export function ChartLegend({ chart }: { chart: ChartId }) {
 			data-slot="chart-legend"
 			className="m-0 flex list-none flex-wrap items-center gap-x-4 gap-y-1 p-0 text-xs text-muted-foreground"
 		>
+			<li>Candles stay clean; every record sits in the lanes below them</li>
+			<li>
+				Cycle lane = TpPdL / MRnE / MRn+0 / MCEND / cMCE (dashed = TpPdL anchor, bold = MC
+				end)
+			</li>
 			<li>
 				<span aria-hidden>● </span>SST = Set Story record (System C)
 			</li>
 			<li>
 				<span aria-hidden>■ </span>PIPE = Single Story pipeline row (System B)
 			</li>
-			<li>
-				<span aria-hidden>▼ </span>Cycle = TpPdL / MRnE / MRn+0 / MCEND / cMCE
-			</li>
+			<li>number = records on that bar</li>
 			<li className="inline-flex items-center gap-1.5">
 				<span aria-hidden className={cn('size-2 rounded-full', PAIR_DOT_CLASS[chart])} />
 				colour = chart identity ({chart})
@@ -27,8 +30,14 @@ export function ChartLegend({ chart }: { chart: ChartId }) {
 				<span aria-hidden className="size-2 rounded-full bg-not-in-prezone" />
 				grey = not in Prezone yet
 			</li>
-			<li>number = records on that bar (SST, PIPE); Cycle shows event names</li>
-			<li>Hover a bar for details</li>
+			<li className="inline-flex items-center gap-1.5">
+				<span aria-hidden className="h-3 w-px bg-primary" />
+				pinned bar
+			</li>
+			<li className="inline-flex items-center gap-1.5">
+				<span aria-hidden className="h-3 w-0 border-l border-dashed border-foreground/50" />
+				TpPdL origin of the active bar
+			</li>
 		</ul>
 	);
 }

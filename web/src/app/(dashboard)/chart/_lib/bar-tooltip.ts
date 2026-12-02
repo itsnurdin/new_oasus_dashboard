@@ -7,8 +7,8 @@ import { stampOf } from './chart-markers';
 import { TF_LABEL } from './timeframe';
 
 /**
- * Content of the bar tooltip of the Chart page (user decision A, 2026-12-01), as pure data: the
- * hovered bar's context (chart · trading day · YYYY-MM-DD HH:MM ET), its OHLC, then EVERY record
+ * Content of the pinned-bar inspector of the Chart page (user decision A, 2026-12-01; D28), as pure
+ * data: the bar's context (chart · trading day · YYYY-MM-DD HH:MM ET), its OHLC, then EVERY record
  * of the bar, grouped SST, Cycle, PIPE. The bar is the bucket of the current candle size, the same
  * bucketing the markers use. Nothing is dropped; token text stays as stored.
  */
@@ -73,20 +73,4 @@ export function barTooltipOf(
 		return members.length === 0 ? [] : [{ kind, title, records: members }];
 	});
 	return { heading: barHeading(chart, time, tf), ohlc, total: records.length, groups };
-}
-
-/** Widest tooltip and its margin to the figure edges / gap to the cursor, px. */
-export const TOOLTIP_MAX_WIDTH = 320;
-const TOOLTIP_MARGIN = 8;
-const CURSOR_GAP = 16;
-
-/**
- * Left offset and width of the tooltip inside a figure of `figureWidth` px: right of the cursor in
- * the left half, left of it in the right half, always clamped inside the figure (left anchor only).
- */
-export function tooltipBox(x: number, figureWidth: number): { left: number; width: number } {
-	const width = Math.min(TOOLTIP_MAX_WIDTH, figureWidth - 2 * TOOLTIP_MARGIN);
-	const preferred = x <= figureWidth / 2 ? x + CURSOR_GAP : x - CURSOR_GAP - width;
-	const max = Math.max(TOOLTIP_MARGIN, figureWidth - width - TOOLTIP_MARGIN);
-	return { left: Math.min(Math.max(preferred, TOOLTIP_MARGIN), max), width };
 }

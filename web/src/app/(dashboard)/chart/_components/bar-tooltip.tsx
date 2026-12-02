@@ -1,162 +1,94 @@
-import { XIcon } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { ChartMarker, MarkerField } from '@/lib/chart-view/markers';
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { MarkerKind } from '@/lib/chart-view/markers';
 import { cn } from '@/lib/utils';
-import type { BarTooltip } from '../_lib/bar-tooltip';
-import { stampOf } from '../_lib/chart-markers';
-
-/** A record built without tooltip fields still shows its text and detail. */
-function fieldsOf(record: ChartMarker): readonly MarkerField[] {
-	if (record.fields) return record.fields;
-	const detail = record.detail ? [{ name: 'detail', values: [record.detail] }] : [];
-	return [{ name: 'text', values: [record.text] }, ...detail];
-}
-
-function RecordItem({ record }: { record: ChartMarker }) {
-	const time = stampOf(record.ms)?.slice(11) ?? '';
-	return (
-		<li
-			data-slot="tooltip-record"
-			className="flex flex-col gap-0.5 border-t border-border pt-1 first:border-t-0 first:pt-0"
-		>
-			<span className="font-mono text-muted-foreground tabular-nums">{time} ET</span>
-			<dl className="m-0 grid grid-cols-[auto_1fr] gap-x-2">
-				{fieldsOf(record).map((field) => (
-					<div key={field.name} className="contents">
-						<dt className="text-muted-foreground">{field.name}</dt>
-						<dd className="m-0 font-mono break-all">
-							{field.values.map((value, index) => (
-								// biome-ignore lint/suspicious/noArrayIndexKey: a glossary may repeat a token.
-								<span key={index} className="block">
-									{value}
-								</span>
-							))}
-						</dd>
-					</div>
-				))}
-			</dl>
-		</li>
-	);
-}
-
-/** Records whose box ends inside the visible part of the (unscrolled) list; all of them when it fits. */
-function useVisibleCount(list: HTMLElement | null, total: number, deps: unknown): number {
-	const [visible, setVisible] = useState(total);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when the content changes.
-	useLayoutEffect(() => {
-		if (!list || list.scrollHeight <= list.clientHeight) {
-			setVisible(total);
-			return;
-		}
-		const bottom = list.getBoundingClientRect().top + list.clientHeight;
-		const items = Array.from(list.querySelectorAll('[data-slot="tooltip-record"]'));
-		setVisible(items.filter((item) => item.getBoundingClientRect().bottom <= bottom).length);
-	}, [list, total, deps]);
-	return visible;
-}
-
-export interface BarTooltipViewProps {
-	readonly tooltip: BarTooltip;
-	readonly box: { readonly left: number; readonly width: number };
-	readonly pinned: boolean;
-	readonly onClose: () => void;
-}
+import type { PairCandle } from '@/types/pairs';
+import { type HoverSummary, hoverCardBox } from '../_lib/hover-summary';
+import { KIND_LABEL } from '../_lib/marker-filter';
 
 /**
- * The bar tooltip, a DOM overlay inside the chart figure. Hovering: it never takes pointer events
- * (the crosshair keeps working under it) and, when the records do not fit, says how many it shows.
- * Pinned (click on a bar): a non-modal dialog that takes pointer events, with a focusable scrollable
- * record list, closed by Escape, its close button or a click outside. Its height is capped to the
- * figure, so the figure never clips it. Every record of the bar is listed; none is dropped.
+ * Stage 1 of the workbench (D28): a small card next to the cursor while a bar with records is
+ * hovered. It names the bar (chart · trading day · date time ET · candle size), its close and
+ * volume, the TpPdL origin it links to, the counts per layer and the first detections with their
+ * verbatim text; "+N more" names what it does not list. It never takes pointer events, so the
+ * crosshair keeps working; clicking the bar pins it in the inspector, which lists every record.
  */
-export function BarTooltipView({ tooltip, box, pinned, onClose }: BarTooltipViewProps) {
-	const [list, setList] = useState<HTMLDivElement | null>(null);
-	const listRef = useRef<HTMLDivElement | null>(null);
-	const visible = useVisibleCount(pinned ? null : list, tooltip.total, tooltip);
-	const { ohlc } = tooltip;
+const KIND_ORDER: readonly MarkerKind[] = ['sst', 'cycle', 'pipe'];
 
-	useEffect(() => {
-		if (pinned) listRef.current?.focus({ preventScroll: true });
-	}, [pinned]);
+export interface HoverCardProps {
+	readonly heading: string;
+	readonly summary: HoverSummary;
+	readonly candle: PairCandle | null;
+	readonly origin: string | null;
+	readonly point: { readonly x: number; readonly y: number };
+	readonly figure: { readonly width: number; readonly height: number };
+}
 
+export function HoverCard({ heading, summary, candle, origin, point, figure }: HoverCardProps) {
+	const ref = useRef<HTMLDivElement>(null);
+	const [height, setHeight] = useState(140);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when the content changes.
+	useLayoutEffect(() => {
+		if (ref.current) setHeight(ref.current.offsetHeight);
+	}, [heading, summary]);
+	const box = hoverCardBox(point.x, point.y, figure, height);
 	return (
 		<div
-			{...(pinned
-				? { role: 'dialog', 'aria-label': `Pinned bar · ${tooltip.heading}` }
-				: { role: 'tooltip' })}
+			ref={ref}
+			role="tooltip"
 			data-slot="bar-tooltip"
-			data-pinned={pinned || undefined}
-			style={{ left: box.left, width: box.width }}
-			className={cn(
-				'absolute top-2 z-10 flex max-h-[calc(100%-16px)] flex-col gap-1.5 rounded-md border bg-popover p-2 text-xs text-popover-foreground shadow-md',
-				pinned ? 'pointer-events-auto border-primary' : 'pointer-events-none border-border',
-			)}
+			style={{ left: box.left, top: box.top, width: box.width }}
+			className="pointer-events-none absolute z-20 flex flex-col gap-1.5 rounded-md border border-border bg-popover p-2 text-xs text-popover-foreground shadow-md"
 		>
-			<div className="flex items-start justify-between gap-2">
-				<p className="m-0 font-mono font-semibold tabular-nums">{tooltip.heading}</p>
-				{pinned ? (
-					<button
-						type="button"
-						aria-label="Close pinned bar details"
-						onClick={onClose}
-						className="inline-flex size-6 shrink-0 items-center justify-center rounded-sm outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
-					>
-						<XIcon aria-hidden className="size-3.5" />
-					</button>
-				) : null}
-			</div>
-			{ohlc ? (
-				<p className="m-0 font-mono tabular-nums">
-					O {ohlc.open} · H {ohlc.high} · L {ohlc.low} · C {ohlc.close}
+			<p className="m-0 font-mono text-[11px] font-semibold tabular-nums">{heading}</p>
+			{summary.events.length > 0 ? (
+				<p className="m-0 flex flex-wrap gap-1">
+					{summary.events.map((event) => (
+						<span
+							key={event}
+							className="rounded-sm border border-border bg-raised px-1 font-mono text-[10.5px]"
+						>
+							{event}
+						</span>
+					))}
 				</p>
-			) : (
-				<p className="m-0 text-muted-foreground">No candle in this bar</p>
-			)}
-			{tooltip.total > 0 ? (
-				<>
-					<p className="m-0 text-muted-foreground">
-						{tooltip.total} {tooltip.total === 1 ? 'record' : 'records'} on this bar
-						{pinned ? ' · Escape or × to close' : ' · Click to pin'}
-					</p>
-					{!pinned && visible < tooltip.total ? (
-						<p data-slot="tooltip-overflow" className="m-0 font-semibold">
-							Showing {visible} of {tooltip.total} · click the bar to pin and scroll ·
-							all in the marker table
-						</p>
-					) : null}
-					<div
-						ref={(node) => {
-							listRef.current = node;
-							setList(node);
-						}}
-						{...(pinned
-							? {
-									role: 'group',
-									'aria-label': `Records · ${tooltip.heading}`,
-									tabIndex: 0,
-								}
-							: {})}
-						data-slot="tooltip-records"
-						className={cn(
-							'min-h-0 shrink outline-none focus-visible:ring-2 focus-visible:ring-ring',
-							pinned ? 'overflow-y-auto' : 'overflow-hidden',
-						)}
-					>
-						{tooltip.groups.map((group) => (
-							<section key={group.kind} className="flex flex-col gap-1 pt-1">
-								<p className="m-0 text-xs font-semibold">
-									{group.title} ({group.records.length})
-								</p>
-								<ul className="m-0 flex list-none flex-col gap-1 p-0">
-									{group.records.map((record) => (
-										<RecordItem key={record.id} record={record} />
-									))}
-								</ul>
-							</section>
-						))}
-					</div>
-				</>
 			) : null}
+			<dl className="m-0 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[11px]">
+				{origin ? (
+					<>
+						<dt className="text-muted-foreground">TpPdL origin</dt>
+						<dd className="m-0 text-right font-mono tabular-nums">{origin}</dd>
+					</>
+				) : null}
+				<dt className="text-muted-foreground">Close / Vol</dt>
+				<dd className="m-0 text-right font-mono tabular-nums">
+					{candle ? `${candle.close} · ${candle.volume ?? '—'}` : 'no candle in this bar'}
+				</dd>
+			</dl>
+			<p className="m-0 flex flex-wrap gap-1">
+				{KIND_ORDER.filter((kind) => summary.counts[kind] > 0).map((kind) => (
+					<span
+						key={kind}
+						className="rounded-sm border border-border px-1 font-mono text-[10px] tabular-nums"
+					>
+						{summary.counts[kind]} {KIND_LABEL[kind]}
+					</span>
+				))}
+			</p>
+			<ul className="m-0 flex list-none flex-col gap-0.5 border-t border-border p-0 pt-1">
+				{summary.lines.map((line) => (
+					<li key={line.id} className="grid grid-cols-[auto_1fr] gap-x-1.5">
+						<span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+							{KIND_LABEL[line.kind]} {line.time}
+						</span>
+						<span className="font-mono text-[11px] break-words">{line.text}</span>
+					</li>
+				))}
+			</ul>
+			<p className={cn('m-0 border-t border-border pt-1 text-[10px] text-muted-foreground')}>
+				{summary.more > 0 ? `+${summary.more} more · ` : ''}
+				{summary.total} {summary.total === 1 ? 'record' : 'records'} on this bar · click to
+				pin and inspect all
+			</p>
 		</div>
 	);
 }

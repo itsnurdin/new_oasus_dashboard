@@ -129,21 +129,24 @@ describe('barTooltipOf', () => {
 	it('shows the PIPE columns verbatim', () => {
 		expect(tooltip.groups[2].records[0].fields).toEqual([
 			{ name: 'transaction', values: ['xPip · AC'] },
-			{ name: 'AQGTAtype', values: ['Blue vGVA xPip | cMCE'] },
+			{ name: 'MC', values: ['d515e9fe'] },
 			{ name: 'MR', values: ['MR1END'] },
 			{ name: 'TpPdLnum', values: ['C5'] },
 			{ name: 'TpPdLtime', values: ['2026-09-08 01:58:00'] },
+			{ name: 'AQGTAtype', values: ['Blue vGVA xPip | cMCE'] },
 			{ name: 'DomainName', values: ['eGVA'] },
 			{ name: 'AQnum', values: ['0.4'] },
 		]);
 	});
 
-	it('shows the cycle events with label, short MC id and TpPdLnum', () => {
+	it('shows the cycle events with label, MC id, MR and the TpPdL origin', () => {
 		expect(tooltip.groups[1].records.map((m) => m.text)).toEqual(['cMCE', 'MR1E']);
 		expect(tooltip.groups[1].records[1].fields).toEqual([
 			{ name: 'event', values: ['MR1E'] },
 			{ name: 'MC', values: ['d515e9fe'] },
+			{ name: 'MR', values: ['MR1END'] },
 			{ name: 'TpPdLnum', values: ['C5'] },
+			{ name: 'TpPdLtime', values: ['2026-09-08 01:58:00'] },
 		]);
 	});
 
