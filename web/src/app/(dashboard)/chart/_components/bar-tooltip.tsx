@@ -1,20 +1,23 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import type { ChartId } from '@/config/charts';
 import type { MarkerKind } from '@/lib/chart-view/markers';
 import { cn } from '@/lib/utils';
 import type { PairCandle } from '@/types/pairs';
 import { type HoverSummary, hoverCardBox } from '../_lib/hover-summary';
 import { KIND_LABEL } from '../_lib/marker-filter';
+import { spreadText } from '../_lib/spread';
 
 /**
  * Stage 1 of the workbench (D28): a small card next to the cursor while a bar with records is
- * hovered. It names the bar (chart · trading day · date time ET · candle size), its close and
- * volume, the TpPdL origin it links to, the counts per layer and the first detections with their
+ * hovered. It names the bar (chart · trading day · date time ET · candle size), its close,
+ * volume and spread (D29), the TpPdL origin it links to, the counts per layer and the first detections with their
  * verbatim text; "+N more" names what it does not list. It never takes pointer events, so the
  * crosshair keeps working; clicking the bar pins it in the inspector, which lists every record.
  */
 const KIND_ORDER: readonly MarkerKind[] = ['sst', 'cycle', 'pipe'];
 
 export interface HoverCardProps {
+	readonly chart: ChartId;
 	readonly heading: string;
 	readonly summary: HoverSummary;
 	readonly candle: PairCandle | null;
@@ -23,7 +26,15 @@ export interface HoverCardProps {
 	readonly figure: { readonly width: number; readonly height: number };
 }
 
-export function HoverCard({ heading, summary, candle, origin, point, figure }: HoverCardProps) {
+export function HoverCard({
+	chart,
+	heading,
+	summary,
+	candle,
+	origin,
+	point,
+	figure,
+}: HoverCardProps) {
 	const ref = useRef<HTMLDivElement>(null);
 	const [height, setHeight] = useState(140);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when the content changes.
@@ -63,6 +74,14 @@ export function HoverCard({ heading, summary, candle, origin, point, figure }: H
 				<dd className="m-0 text-right font-mono tabular-nums">
 					{candle ? `${candle.close} · ${candle.volume ?? '—'}` : 'no candle in this bar'}
 				</dd>
+				{candle ? (
+					<>
+						<dt className="text-muted-foreground">Spread</dt>
+						<dd className="m-0 text-right font-mono tabular-nums">
+							{spreadText(chart, candle.spread)}
+						</dd>
+					</>
+				) : null}
 			</dl>
 			<p className="m-0 flex flex-wrap gap-1">
 				{KIND_ORDER.filter((kind) => summary.counts[kind] > 0).map((kind) => (

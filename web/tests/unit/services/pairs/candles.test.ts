@@ -39,6 +39,7 @@ const body = {
 			low: 999,
 			close: 1001,
 			volume: 120.5,
+			spread: null,
 		},
 		{
 			time: '2026-09-08 16:45:00',
@@ -47,6 +48,7 @@ const body = {
 			low: 1009,
 			close: 1010.5,
 			volume: null,
+			spread: 260,
 		},
 	],
 	meta: {
@@ -75,6 +77,18 @@ describe('candleSeriesWireSchema', () => {
 	});
 });
 
+describe('candle spread (D29)', () => {
+	it('reads a missing spread (API before D29) as null, and refuses a negative or fractional one', () => {
+		const { spread: _omit, ...old } = body.data[1];
+		const parsed = candleSeriesWireSchema.parse({ ...body, data: [old] });
+		expect(toPairCandles('aeth', parsed).candles[0].spread).toBeNull();
+		for (const spread of [-1, 2.5]) {
+			const bad = { ...body, data: [{ ...body.data[1], spread }] };
+			expect(candleSeriesWireSchema.safeParse(bad).success).toBe(false);
+		}
+	});
+});
+
 describe('toPairCandles', () => {
 	it('keeps every candle, maps the ET clock to chart seconds and keeps a null volume', () => {
 		const series = toPairCandles('peth', candleSeriesWireSchema.parse(body));
@@ -89,6 +103,8 @@ describe('toPairCandles', () => {
 			volume: 120.5,
 		});
 		expect(series.candles[1].volume).toBeNull();
+		expect(series.candles[0].spread).toBeNull();
+		expect(series.candles[1].spread).toBe(260);
 		expect(series.first).toBe('2026-08-31 17:00:00');
 		expect(series.last).toBeNull();
 		expect(series.total).toBe(2);

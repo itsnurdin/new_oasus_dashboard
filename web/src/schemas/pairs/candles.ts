@@ -14,6 +14,8 @@ const candleWireSchema = z.object({
 	low: z.number(),
 	close: z.number(),
 	volume: z.number().nullable(),
+	/** MT5 spread in points of the bucket's last minute (D29); null for Polygon. Absent from an API before D29. */
+	spread: z.number().int().nonnegative().nullable().default(null),
 });
 
 /** `CandleSeriesV2` of contracts/openapi.yaml: `{data, meta}`; a gap is a missing bucket, never synthesised. */

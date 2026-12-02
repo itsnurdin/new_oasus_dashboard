@@ -2,12 +2,14 @@
 
 import { ArrowLeftIcon, ArrowRightIcon, CopyIcon, CornerUpLeftIcon, XIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import type { ChartId } from '@/config/charts';
 import type { ChartMarker, MarkerField } from '@/lib/chart-view/markers';
 import { cn } from '@/lib/utils';
 import type { PairCandle } from '@/types/pairs';
 import { barOf } from '../_lib/bar-navigation';
 import type { BarTooltip } from '../_lib/bar-tooltip';
 import { EMPTY_VALUE, stampOf } from '../_lib/chart-markers';
+import { spreadText } from '../_lib/spread';
 
 /**
  * Stage 2 of the workbench (D28): the docked inspector of the pinned bar. It names the bar (chart ·
@@ -24,6 +26,7 @@ const BUTTON =
 	'inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card px-2 text-[11px] outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-11';
 
 export interface InspectorProps {
+	readonly chart: ChartId;
 	readonly content: BarTooltip | null;
 	readonly candle: PairCandle | null;
 	readonly tf: number;
@@ -174,6 +177,7 @@ function RecordCard({
 }
 
 export function BarInspector({
+	chart,
 	content,
 	candle,
 	tf,
@@ -263,9 +267,12 @@ export function BarInspector({
 						>
 							{content.heading}
 						</p>
-						<p className="m-0 font-mono text-[11px] text-muted-foreground tabular-nums">
+						<p
+							data-slot="inspector-ohlc"
+							className="m-0 font-mono text-[11px] text-muted-foreground tabular-nums"
+						>
 							{candle
-								? `O ${candle.open} · H ${candle.high} · L ${candle.low} · C ${candle.close} · Vol ${candle.volume ?? '—'}`
+								? `O ${candle.open} · H ${candle.high} · L ${candle.low} · C ${candle.close} · Vol ${candle.volume ?? '—'} · Spread ${spreadText(chart, candle.spread)}`
 								: 'No candle in this bar'}
 						</p>
 					</div>

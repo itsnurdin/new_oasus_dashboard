@@ -6,7 +6,8 @@
       "high": 1005.5,
       "low": 1004.5,
       "close": 1005.25,
-      "volume": 10.0
+      "volume": 10.0,
+      "spread": null
     },
     {
       "time": "2026-09-08 01:01:00",
@@ -14,7 +15,8 @@
       "high": 1006.0,
       "low": 1005.0,
       "close": 1005.75,
-      "volume": 12.5
+      "volume": 12.5,
+      "spread": null
     }
   ],
   "meta": {

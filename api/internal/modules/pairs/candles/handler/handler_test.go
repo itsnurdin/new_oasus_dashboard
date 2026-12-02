@@ -53,7 +53,7 @@ func TestCandlesWritesTheV2Body(t *testing.T) {
 	stub := &stubService{series: model.Series{
 		Chart: "peth", TF: 15, From: day("2026-09-08"), To: day("2026-09-08"),
 		Candles: []model.Candle{
-			{Time: "2026-09-07 17:00:00", Open: 1000, High: 1002.5, Low: 999, Close: 1001, Volume: new(120.5)},
+			{Time: "2026-09-07 17:00:00", Open: 1000, High: 1002.5, Low: 999, Close: 1001, Volume: new(120.5), Spread: new(260)},
 			{Time: "2026-09-07 17:15:00", Open: 1001, High: 1003, Low: 1000.5, Close: 1002, Volume: nil},
 		},
 		First: new("2026-08-31 17:00:00"), Last: new("2026-09-30 16:59:00"),
@@ -64,8 +64,8 @@ func TestCandlesWritesTheV2Body(t *testing.T) {
 	require.Equal(t, http.StatusOK, result.Status)
 	assert.Equal(t, "application/json", result.ContentType)
 	assert.Equal(t, service.Request{Chart: "peth", From: "2026-09-08", To: "2026-09-08", TF: new(15)}, stub.request)
-	assert.Equal(t, `{"data":[{"time":"2026-09-07 17:00:00","open":1000,"high":1002.5,"low":999,"close":1001,"volume":120.5},`+
-		`{"time":"2026-09-07 17:15:00","open":1001,"high":1003,"low":1000.5,"close":1002,"volume":null}],`+
+	assert.Equal(t, `{"data":[{"time":"2026-09-07 17:00:00","open":1000,"high":1002.5,"low":999,"close":1001,"volume":120.5,"spread":260},`+
+		`{"time":"2026-09-07 17:15:00","open":1001,"high":1003,"low":1000.5,"close":1002,"volume":null,"spread":null}],`+
 		`"meta":{"chart":"peth","tf":15,"from":"2026-09-08","to":"2026-09-08","total":2,`+
 		`"first":"2026-08-31 17:00:00","last":"2026-09-30 16:59:00"}}`, string(result.Body))
 }

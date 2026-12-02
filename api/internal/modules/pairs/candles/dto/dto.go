@@ -23,6 +23,7 @@ func (i Input) ToRequest() service.Request {
 }
 
 // CandleResponse is one bar; time is the bucket open on the ET clock and volume is null when no minute carries one.
+// spread is the MT5 spread in points of the bucket's last stored minute, null for Polygon charts (D29).
 type CandleResponse struct {
 	Time   string   `json:"time"`
 	Open   float64  `json:"open"`
@@ -30,6 +31,7 @@ type CandleResponse struct {
 	Low    float64  `json:"low"`
 	Close  float64  `json:"close"`
 	Volume *float64 `json:"volume"`
+	Spread *int     `json:"spread"`
 }
 
 // MetaResponse describes the series; first and last are the ET clock of the chart's earliest and latest stored minute.
@@ -55,7 +57,7 @@ func ToSeriesResponse(series model.Series) SeriesResponse {
 	for _, candle := range series.Candles {
 		data = append(data, CandleResponse{
 			Time: candle.Time, Open: candle.Open, High: candle.High, Low: candle.Low, Close: candle.Close,
-			Volume: candle.Volume,
+			Volume: candle.Volume, Spread: candle.Spread,
 		})
 	}
 

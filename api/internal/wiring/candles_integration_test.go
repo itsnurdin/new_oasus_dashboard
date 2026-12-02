@@ -59,7 +59,7 @@ func TestCandlesRouteAgainstARealTable(t *testing.T) {
 	status, contentType, body = getBody(t, handler, target)
 	require.Equal(t, http.StatusOK, status, body)
 	assert.Equal(t, "application/json", contentType)
-	assert.JSONEq(t, `{"data":[{"time":"2026-09-07 17:00:00","open":2420.6,"high":2430,"low":2410,"close":2421,"volume":12.5}],
+	assert.JSONEq(t, `{"data":[{"time":"2026-09-07 17:00:00","open":2420.6,"high":2430,"low":2410,"close":2421,"volume":12.5,"spread":null}],
 		"meta":{"chart":"peth","tf":15,"from":"2026-09-08","to":"2026-09-08","total":1,
 		"first":"2026-09-07 17:00:00","last":"2026-09-07 17:01:00"}}`, body)
 

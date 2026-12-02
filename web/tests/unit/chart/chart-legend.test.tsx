@@ -23,4 +23,15 @@ describe('ChartLegend', () => {
 		expect(text).toContain('TpPdL origin of the active bar');
 		expect(text).not.toContain('UTC');
 	});
+
+	it('explains the spread and credits TradingView with a link (D29, Apache-2.0 attribution)', () => {
+		render(<ChartLegend chart="aeth" />);
+		const text = screen.getByRole('list', { name: 'Marker legend' }).textContent ?? '';
+		expect(text).toContain(
+			"Spread = MT5 points of the bar's last minute (fx, amarkets); Polygon has none",
+		);
+		const credit = screen.getByRole('link', { name: 'TradingView Lightweight Charts' });
+		expect(credit.getAttribute('href')).toBe('https://www.tradingview.com/lightweight-charts/');
+		expect(credit.getAttribute('rel')).toBe('noopener noreferrer');
+	});
 });

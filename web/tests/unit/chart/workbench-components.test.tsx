@@ -105,6 +105,7 @@ describe('marker origin fields', () => {
 });
 
 const inspectorProps = {
+	chart: 'aeth' as const,
 	candle: null,
 	tf: 15,
 	position: 2,
@@ -124,6 +125,24 @@ describe('BarInspector', () => {
 		const inspector = screen.getByRole('complementary', { name: 'Pinned bar inspector' });
 		expect(inspector.textContent).toContain('nothing pinned');
 		expect(inspector.textContent).toContain('5 bars with records');
+	});
+
+	it('shows the MT5 spread of the pinned bar in points next to its OHLC (D29)', () => {
+		const content = barTooltipOf('peth', BAR, 15, null, [cycle, pipe]);
+		const pinned = {
+			clock: '2026-09-26 00:00:00',
+			time: BAR as never,
+			open: 1,
+			high: 2,
+			low: 0.5,
+			close: 1.5,
+			volume: null,
+			spread: 260,
+		};
+		render(<BarInspector {...inspectorProps} content={content} candle={pinned} />);
+		expect(document.querySelector('[data-slot="inspector-ohlc"]')?.textContent).toBe(
+			'O 1 · H 2 · L 0.5 · C 1.5 · Vol — · Spread 260 pt',
+		);
 	});
 
 	it('lists every record of the pinned bar with context, folds empty fields and says so', () => {

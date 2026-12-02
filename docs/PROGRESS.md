@@ -18,6 +18,25 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-02: v0.1.12 (api + web, prepared, not deployed) - candle spread and chart credit (D29)
+
+- User: show the latest spread per candle; Polygon has none, take it from MT5 (answer 1b: fx and amarkets shown, Polygon not
+  borrowed); move or hide the TradingView logo. Archive facts (System A Sept 2026 CSVs): peth / pbtc spread column empty;
+  fxeth 10..447, fxbtc 161..9950, aeth 260..310, abtc 0..1 (0 on 43,184 of 43,185 minutes) points.
+- DB (`new_main_dashboard`): `load_candles_m1.py` reads the MT5 `spread` (whole number >= 0, poly NULL, report "spread rows"
+  = 172,769); migration `085_add_candles_m1_spread.sql` (+ down) adds `spread integer NULL` with CHECKs; README runbook steps 7-8
+  (fill from the COPY file, refuses on row / OHLC mismatch). Local proof on a throwaway Postgres 14; NOT applied to the VM.
+- API: `spread` = the spread of the bucket's last stored minute; the column is probed per request (`pg_attribute`), so the
+  route answers before 085 (`spread: null`) and after it without a restart. Contract `CandleV2.spread` (integer | null),
+  synthetic fixtures updated, web types regenerated.
+- Web: OHLC readout, hover card and inspector show `Spread N pt`, `—` for a missing MT5 value, `no spread (Polygon)` for peth /
+  pbtc; legend explains it. In-canvas TradingView logo off; credit link "Charts by TradingView Lightweight Charts" in the legend
+  (ADR 0008 amendment).
+- Tests: migrations pytest 194 passed; Go gofmt / vet clean, golangci-lint 0 issues, `go test -race` 28 packages ok, integration
+  (`-tags=integration`, throwaway Postgres 18) ok; contract lint valid (10 old warnings), fixtures-verify PASS; Biome clean,
+  tsc clean, vitest 72 files / 886 tests, Playwright 57 / 57 (chromium + gate-on), production build OK; light + dark screenshot
+  checked (fxbtc hover card `Spread 206 pt`).
+
 ### 2026-12-02: v0.1.11 (web only, deployed 2026-12-02) - Chart detection workbench (D28)
 
 - User: implement the UX of `pipeline_detection_chart_workbench.html` on the Chart page, current theme. Built: clean candles; Cycle lane and

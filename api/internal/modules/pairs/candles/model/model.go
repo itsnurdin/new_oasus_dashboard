@@ -5,7 +5,8 @@ package model
 import "time"
 
 // Candle is one bar. Time is the bucket open on the ET clock ("YYYY-MM-DD HH:MM:SS", D19). Volume is nil when every
-// minute of the bucket has a NULL volume.
+// minute of the bucket has a NULL volume. Spread is the MT5 spread in points of the bucket's last stored minute (D29);
+// nil for Polygon charts, for a last minute without one, and before migration 085.
 type Candle struct {
 	Time   string
 	Open   float64
@@ -13,6 +14,7 @@ type Candle struct {
 	Low    float64
 	Close  float64
 	Volume *float64
+	Spread *int
 }
 
 // Series is the answer of one candles request. First and Last are the ET clock of the earliest and latest stored

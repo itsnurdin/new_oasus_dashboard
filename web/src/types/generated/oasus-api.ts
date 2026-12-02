@@ -343,7 +343,7 @@ export interface paths {
         };
         /**
          * OHLC candles of one chart (price series for the Chart page).
-         * @description Source (D23): table candles_m1 in database forex, 1-minute bars loaded from the System A archive; read with SELECT only. Times are the ET clock, the same clock as sst and pipeline rows (D19), as 'YYYY-MM-DD HH:MM:SS'. Buckets of tf minutes are aligned to the trading-day start 17:00 ET and time is the bucket open. Aggregation: first open, max high, min low, last close, sum of volume (null when every minute volume is null). A bucket with no stored minute is absent (a gap), never synthesised. Window: from and to are trading-day dates and the window is [from-1 17:00 ET, to 17:00 ET); at most 31 trading days (422 beyond; 422 also when to is before from or tf is not in the enum; an unknown chart answers 404). meta.first and meta.last are the ET clock of the earliest and latest stored minute of the chart (null when the chart has none), whatever the window. An empty window answers 200 with data []. Answers 503 'price feed not loaded' when table candles_m1 is missing. Every candle of the window is returned; nothing is sampled.
+         * @description Source (D23): table candles_m1 in database forex, 1-minute bars loaded from the System A archive; read with SELECT only. Times are the ET clock, the same clock as sst and pipeline rows (D19), as 'YYYY-MM-DD HH:MM:SS'. Buckets of tf minutes are aligned to the trading-day start 17:00 ET and time is the bucket open. Aggregation: first open, max high, min low, last close, sum of volume (null when every minute volume is null), spread of the last stored minute (D29; null for Polygon charts). A bucket with no stored minute is absent (a gap), never synthesised. Window: from and to are trading-day dates and the window is [from-1 17:00 ET, to 17:00 ET); at most 31 trading days (422 beyond; 422 also when to is before from or tf is not in the enum; an unknown chart answers 404). meta.first and meta.last are the ET clock of the earliest and latest stored minute of the chart (null when the chart has none), whatever the window. An empty window answers 200 with data []. Answers 503 'price feed not loaded' when table candles_m1 is missing. Every candle of the window is returned; nothing is sampled.
          */
         get: operations["getPairCandles"];
         put?: never;
@@ -724,6 +724,8 @@ export interface components {
             low: number;
             close: number;
             volume: number | null;
+            /** @description MT5 spread in broker points of the bucket's last stored minute (D29): fxeth, fxbtc, aeth, abtc. null for peth and pbtc (Polygon has no spread), for a last minute without one, and while candles_m1 has no spread column (before migration 085). */
+            spread: number | null;
         };
         CandleSeriesV2: {
             data: components["schemas"]["CandleV2"][];

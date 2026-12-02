@@ -8,7 +8,8 @@ import { expect, type Page, type Route, test } from '@playwright/test';
  * `contracts/fixtures/v1` (captured read-only), candles from the synthetic contract fixtures
  * (`contracts/fixtures/synthetic`, invented values). No backend and never the VM.
  * Candle stubs per chart: peth = 5 bars with a gap, pbtc = 503 "price feed not loaded",
- * aeth = empty window; every other chart answers 404 (unstubbed).
+ * aeth = empty window, fxbtc = 6 bars of 4 h with an MT5 spread (D29); every other chart answers
+ * 404 (unstubbed).
  */
 const ROOT = join(process.cwd(), '..', 'contracts', 'fixtures');
 const V1 = join(ROOT, 'v1');
@@ -44,6 +45,11 @@ const CANDLES: Record<string, { status: number; file: string; type: string }> = 
 		type: 'application/problem+json',
 	},
 	aeth: { status: 200, file: 'candles/aeth__tf60__empty-window.json', type: 'application/json' },
+	fxbtc: {
+		status: 200,
+		file: 'candles/fxbtc__tf240__null-volume.json',
+		type: 'application/json',
+	},
 };
 
 async function stubApi(page: Page, candleCalls: URL[] = []) {
@@ -100,7 +106,7 @@ test.skip(
 const DAY = '2026-09-08';
 const chartUrl = (query = '') => `/chart?start=${DAY}&end=${DAY}${query}`;
 
-test('draws the peth candles with lightweight-charts, markers, the logo and the table fallback', async ({
+test('draws the peth candles with lightweight-charts, markers, the credit link and the table fallback', async ({
 	page,
 }) => {
 	const errors: string[] = [];
@@ -115,10 +121,11 @@ test('draws the peth candles with lightweight-charts, markers, the logo and the 
 	});
 	await expect(figure).toBeVisible();
 	await expect(figure.locator('canvas').first()).toBeVisible();
-	await expect(figure.locator('a#tv-attr-logo')).toHaveAttribute(
-		'title',
-		'Charting by TradingView',
-	);
+	// D29: no in-canvas logo; the TradingView credit is a link in the legend.
+	await expect(figure.locator('a#tv-attr-logo')).toHaveCount(0);
+	await expect(
+		page.getByRole('link', { name: 'TradingView Lightweight Charts' }),
+	).toHaveAttribute('href', 'https://www.tradingview.com/lightweight-charts/');
 	await expect(page.locator('[data-slot="candle-count"]')).toHaveText('5 candles');
 	expect(calls.at(-1)?.searchParams.get('from')).toBe(DAY);
 	expect(calls.at(-1)?.searchParams.get('to')).toBe(DAY);
@@ -210,6 +217,8 @@ test('workbench: clean candles, detection lanes, legend and the hover card', asy
 	await expect(figure.locator('[data-slot="cycle-lane"]')).toBeVisible();
 	await expect(figure.locator('[data-slot="density-lane"]')).toBeVisible();
 	await expect(figure.locator('[data-slot="cycle-pill"]').first()).toBeVisible();
+	// The hover point must be inside the viewport: centre the figure first (the legend wraps).
+	await figure.evaluate((node) => node.scrollIntoView({ block: 'center' }));
 	const box = await figure.boundingBox();
 	if (!box) throw new Error('chart figure has no box');
 	const x = await findBarWithRecords(page, box);
@@ -238,6 +247,8 @@ test('workbench: click pins the bar in the inspector, [ ] step, Escape unpins', 
 	await expect(figure.locator('canvas').first()).toBeVisible();
 	const inspector = page.getByRole('complementary', { name: 'Pinned bar inspector' });
 	await expect(inspector).toContainText('nothing pinned');
+	// The hover point must be inside the viewport: centre the figure first (the legend wraps).
+	await figure.evaluate((node) => node.scrollIntoView({ block: 'center' }));
 	const box = await figure.boundingBox();
 	if (!box) throw new Error('chart figure has no box');
 	const x = await findBarWithRecords(page, box);
@@ -300,4 +311,18 @@ test('workbench: table tabs, search and row pin; cycle filter in the URL', async
 		await filter.selectOption(values[1]);
 		await expect(page).toHaveURL(new RegExp(`[?&]cycle=${values[1]}(&|$)`));
 	}
+});
+
+test('shows the MT5 spread of the last bar in points and says Polygon has none (D29)', async ({
+	page,
+}) => {
+	await stubApi(page);
+	await page.goto(`/chart?chart=fxbtc&tf=240&start=${DAY}&end=${DAY}`);
+	const readout = page.locator('[data-slot="ohlc-readout"]');
+	await expect(readout).toContainText('Spread 205 pt');
+	await expect(readout).toContainText('Vol —');
+	await page.goto(chartUrl());
+	await expect(readout).toContainText('Spread no spread (Polygon)');
+	const results = await new AxeBuilder({ page }).analyze();
+	expect(results.violations.map((violation) => violation.id)).toEqual([]);
 });

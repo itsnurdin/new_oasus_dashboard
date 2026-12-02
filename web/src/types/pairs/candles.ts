@@ -14,6 +14,8 @@ export interface PairCandle {
 	readonly close: number;
 	/** Summed volume of the bucket; null when the source has none. */
 	readonly volume: number | null;
+	/** MT5 spread in broker points of the bucket's last stored minute (D29); null for Polygon or when absent. */
+	readonly spread: number | null;
 }
 
 /** Candles of one chart over a trading-day window; every served bar is kept, gaps stay gaps. */

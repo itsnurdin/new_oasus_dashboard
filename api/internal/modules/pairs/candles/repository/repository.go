@@ -31,6 +31,7 @@ type candleRow struct {
 	Low        float64  `gorm:"column:low"`
 	Close      float64  `gorm:"column:close"`
 	Volume     *float64 `gorm:"column:volume"`
+	Spread     *int     `gorm:"column:spread"`
 }
 
 // Available reports whether table candles_m1 exists, asked per request so a later load needs no restart.
@@ -46,9 +47,28 @@ func (r *Repository) Available(ctx context.Context) (bool, error) {
 	return row.Available, nil
 }
 
+// hasSpread reports whether candles_m1 has the spread column (migration 085), asked per request like Available so
+// the migration needs no API restart.
+func (r *Repository) hasSpread(ctx context.Context) (bool, error) {
+	var row struct {
+		HasSpread bool `gorm:"column:has_spread"`
+	}
+
+	if err := r.database.WithContext(ctx).Raw(sqlHasSpread).Scan(&row).Error; err != nil {
+		return false, postgres.ReadError(err)
+	}
+
+	return row.HasSpread, nil
+}
+
 // Candles aggregates the stored minutes of query into buckets aligned to 17:00 ET.
 func (r *Repository) Candles(ctx context.Context, query service.Query) ([]model.Candle, error) {
-	statement, args := buildCandles(query)
+	withSpread, err := r.hasSpread(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	statement, args := buildCandles(query, withSpread)
 
 	var rows []candleRow
 	if err := r.database.WithContext(ctx).Raw(statement, args...).Scan(&rows).Error; err != nil {
@@ -59,7 +79,7 @@ func (r *Repository) Candles(ctx context.Context, query service.Query) ([]model.
 	for _, scanned := range rows {
 		candles = append(candles, model.Candle{
 			Time: scanned.BucketOpen, Open: scanned.Open, High: scanned.High, Low: scanned.Low, Close: scanned.Close,
-			Volume: scanned.Volume,
+			Volume: scanned.Volume, Spread: scanned.Spread,
 		})
 	}
 

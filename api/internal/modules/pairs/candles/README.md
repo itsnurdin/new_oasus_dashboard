@@ -2,10 +2,11 @@
 
 **What it holds.** The v2 price series of one chart for the Chart page: `GET /api/v2/pairs/{chart}/candles?from&to&tf`.
 Kind: adapter. The module owns no table, runs no migration and never writes. Source (D23): table `candles_m1` of
-database `forex` (`chart text, ts timestamptz, open, high, low, close, volume NULL`, primary key `(chart, ts)`),
+database `forex` (`chart text, ts timestamptz, open, high, low, close, volume NULL, source`, primary key `(chart, ts)`; since migration
+085 also `spread integer NULL`, D29),
 loaded from the System A 1-minute archive by the guarded flow in `new_main_dashboard/backend/migrations/` (R16).
 
-**Route.** `{data: [{time, open, high, low, close, volume}], meta: {chart, tf, from, to, total, first, last}}`
+**Route.** `{data: [{time, open, high, low, close, volume, spread}], meta: {chart, tf, from, to, total, first, last}}`
 (`contracts/openapi.yaml`, operation `getPairCandles`).
 
 **Rules (`service/`).**
@@ -24,7 +25,9 @@ loaded from the System A 1-minute archive by the guarded flow in `new_main_dashb
 **Aggregation (`repository/queries.go`, one SELECT).** The ET clock of a stored minute is
 `ts AT TIME ZONE 'America/New_York'`; a bucket is `date_bin(tf minutes, that clock, 17:00 origin)`, so every bucket
 starts on a multiple of `tf` after 17:00 ET (the trading-day start). Per bucket: first open and last close through
-`array_agg(... ORDER BY ts)`, max high, min low, sum volume (`null` when every volume is null). `time` is the bucket
+`array_agg(... ORDER BY ts)`, max high, min low, sum volume (`null` when every volume is null), spread of the last stored minute (`null` for
+Polygon). The spread column is read only when `pg_attribute` lists it for `candles_m1`, asked per request, so the
+route works before migration 085 (every `spread` null) and after it without a restart. `time` is the bucket
 open as `YYYY-MM-DD HH24:MI:SS` on the ET clock. A bucket with no stored minute is absent (a gap), never synthesised;
 every candle of the window is returned, nothing is sampled. The table name is a constant and every value (chart,
 tf, window) is a `?` parameter.

@@ -275,3 +275,36 @@ func TestTheServiceOverTheRealRepository(t *testing.T) {
 	assert.Equal(t, "2026-09-07 17:00:00", series.Candles[0].Time)
 	assert.Equal(t, "2026-09-07 17:00:00", *series.First)
 }
+
+// Spread (D29, migration 085): the spread of the bucket's last stored minute, read only when the column exists.
+func TestSpreadIsTheLastMinuteSpreadOnceTheColumnExists(t *testing.T) {
+	t.Parallel()
+
+	admin, reader := seed(t)
+	createTable(t, admin)
+	insert(t, admin, []minute{
+		{"aeth", "2026-09-07T21:00:00Z", 1, 2, 0.5, 1.5, nil}, // 17:00 ET
+		{"aeth", "2026-09-07T21:14:00Z", 2, 3, 1.5, 2.5, nil}, // 17:14 ET: the bucket's last minute
+		{"aeth", "2026-09-07T21:15:00Z", 3, 4, 2.5, 3.5, nil}, // 17:15 ET: next bucket, spread NULL
+	})
+
+	query := service.Query{
+		Chart: "aeth", TF: 15, Start: time.Date(2026, 9, 7, 21, 0, 0, 0, time.UTC), End: time.Date(2026, 9, 8, 21, 0, 0, 0, time.UTC),
+	}
+
+	before, err := reader.Candles(t.Context(), query)
+	require.NoError(t, err, "a table loaded before 085 still answers")
+	require.Len(t, before, 2)
+	assert.Nil(t, before[0].Spread)
+
+	require.NoError(t, admin.Exec(`ALTER TABLE candles_m1 ADD COLUMN spread integer NULL`).Error)
+	require.NoError(t, admin.Exec(`UPDATE candles_m1 SET spread = 300 WHERE ts = '2026-09-07T21:00:00Z'`).Error)
+	require.NoError(t, admin.Exec(`UPDATE candles_m1 SET spread = 260 WHERE ts = '2026-09-07T21:14:00Z'`).Error)
+
+	after, err := reader.Candles(t.Context(), query)
+	require.NoError(t, err, "asked per request: no restart after the migration")
+	require.Len(t, after, 2)
+	require.NotNil(t, after[0].Spread)
+	assert.Equal(t, 260, *after[0].Spread, "the last minute's spread, not the first or the max")
+	assert.Nil(t, after[1].Spread, "a last minute without spread stays NULL")
+}

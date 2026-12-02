@@ -90,6 +90,7 @@ function candle(clock: string): PairCandle {
 		low: 2420,
 		close: 2425.77,
 		volume: 5,
+		spread: null,
 	};
 }
 
@@ -147,7 +148,7 @@ const settle = () =>
 	});
 
 describe('PriceChart (lightweight-charts 5.3.0, workbench D28)', () => {
-	it('creates one chart with the attribution logo on and the ET crosshair label', () => {
+	it('creates one chart without the in-canvas logo (credit in the legend, D29) and the ET crosshair label', () => {
 		render(<PriceChart {...baseProps} />);
 		expect(lw.createChart).toHaveBeenCalledTimes(1);
 		const options = (lw.createChart.mock.calls[0] as unknown[])[1] as {
@@ -156,7 +157,7 @@ describe('PriceChart (lightweight-charts 5.3.0, workbench D28)', () => {
 			localization: { timeFormatter: (time: number) => string };
 		};
 		expect(options.autoSize).toBe(true);
-		expect(options.layout.attributionLogo).toBe(true);
+		expect(options.layout.attributionLogo).toBe(false);
 		expect(
 			options.localization.timeFormatter(toChartTime('2026-09-01 12:37:00') as number),
 		).toBe('2026-09-01 12:37 ET · 31 Aug-1 Sep');
@@ -492,7 +493,11 @@ describe('ChartControls', () => {
 describe('OhlcReadout', () => {
 	it('prints OHLC with the ET stamp and a dash for a missing MT5 volume', () => {
 		const { container } = render(
-			<OhlcReadout stamp="2026-09-01 12:30 ET" candle={{ ...candles[0], volume: null }} />,
+			<OhlcReadout
+				chart="peth"
+				stamp="2026-09-01 12:30 ET"
+				candle={{ ...candles[0], volume: null }}
+			/>,
 		);
 		const readout = container.querySelector('[data-slot="ohlc-readout"]');
 		expect(readout?.textContent).toContain('2026-09-01 12:30 ET');
@@ -500,8 +505,44 @@ describe('OhlcReadout', () => {
 		expect(readout?.textContent).toContain('Vol —');
 	});
 
+	it('prints the MT5 spread in points, a dash when missing, and says Polygon has none', () => {
+		const { container, rerender } = render(
+			<OhlcReadout
+				chart="aeth"
+				stamp="2026-09-01 12:30 ET"
+				candle={{ ...candles[0], spread: 260 }}
+			/>,
+		);
+		const readout = () => container.querySelector('[data-slot="ohlc-readout"]')?.textContent;
+		expect(readout()).toContain('Spread 260 pt');
+		rerender(
+			<OhlcReadout
+				chart="abtc"
+				stamp="2026-09-01 12:30 ET"
+				candle={{ ...candles[0], spread: 0 }}
+			/>,
+		);
+		expect(readout()).toContain('Spread 0 pt');
+		rerender(
+			<OhlcReadout
+				chart="fxeth"
+				stamp="2026-09-01 12:30 ET"
+				candle={{ ...candles[0], spread: null }}
+			/>,
+		);
+		expect(readout()).toContain('Spread —');
+		rerender(
+			<OhlcReadout
+				chart="peth"
+				stamp="2026-09-01 12:30 ET"
+				candle={{ ...candles[0], spread: null }}
+			/>,
+		);
+		expect(readout()).toContain('Spread no spread (Polygon)');
+	});
+
 	it('says when the bar has no candle', () => {
-		render(<OhlcReadout stamp="2026-09-01 12:40 ET" candle={null} />);
+		render(<OhlcReadout chart="peth" stamp="2026-09-01 12:40 ET" candle={null} />);
 		expect(screen.getByText('no candle in this bar')).toBeTruthy();
 	});
 });

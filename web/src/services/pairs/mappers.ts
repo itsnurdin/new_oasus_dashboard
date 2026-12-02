@@ -157,6 +157,7 @@ export function toPairCandles(chart: ChartId, body: CandleSeriesWire): PairCandl
 			low: candle.low,
 			close: candle.close,
 			volume: candle.volume,
+			spread: candle.spread,
 		})),
 	};
 }

@@ -361,6 +361,7 @@ export function ChartClient() {
 						}
 						readout={
 							<OhlcReadout
+								chart={chart}
 								stamp={
 									readoutTime === null ? null : barHeading(chart, readoutTime, tf)
 								}
@@ -420,6 +421,7 @@ export function ChartClient() {
 								)}
 							</section>
 							<Inspector
+								chart={chart}
 								content={inspectorContent}
 								candle={pinnedCandle}
 								tf={tf}

@@ -43,6 +43,7 @@ function candle(clock: string, open: number, close: number, volume: number | nul
 		low: Math.min(open, close) - 1,
 		close,
 		volume,
+		spread: null,
 	};
 }
 

@@ -58,3 +58,12 @@ Sept 2026.
   pointer events).
 - A record or an in-span TpPdL origin inside a gap gets a whitespace slot, so its lane mark and its pin line keep its
   own bar instead of the nearest earlier one (this supersedes the "nearest earlier bar" consequence above).
+
+## Amendment 2026-12-02 (D29, spread and credit)
+
+- The in-canvas TradingView logo is off (`layout.attributionLogo: false`). The library's attribution requirement is met by a
+  text link "Charts by TradingView Lightweight Charts" in the chart legend (URL in `web/src/config/credits.ts`). This
+  supersedes "the attribution logo stays on" above.
+- Each candle carries `spread` (integer points or null): the MT5 spread of the bucket's last stored minute, from the new
+  column `candles_m1.spread` (migration 085). The repository asks per request whether the column exists, like the table
+  probe, so the API answers before and after the migration without a restart.

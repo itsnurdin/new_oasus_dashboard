@@ -84,7 +84,9 @@ function themeOptions(colors: ChartColors) {
 			background: { type: ColorType.Solid, color: colors.surface },
 			textColor: colors.muted,
 			fontFamily: colors.font,
-			attributionLogo: true,
+			// The TradingView credit lives in the chart legend as a text link (D29); the license asks for
+			// attribution, not for the in-canvas logo.
+			attributionLogo: false,
 			// The lane heights are owned by the stretch factors: no separator drag (it would leave the
 			// lane overlay at stale pane positions until the next pan or zoom).
 			panes: {
@@ -459,6 +461,7 @@ export function PriceChart({
 			) : null}
 			{hover && hoverRecords.length > 0 ? (
 				<HoverCard
+					chart={chart}
 					heading={barHeading(chart, hover.time, tf)}
 					summary={hoverSummaryOf(hoverRecords)}
 					candle={candleAt(hover.time)}

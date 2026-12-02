@@ -2,10 +2,12 @@
 
 import { Maximize2Icon } from 'lucide-react';
 import { Segmented } from '@/components/segmented/segmented';
+import type { ChartId } from '@/config/charts';
 import { cn } from '@/lib/utils';
 import { CANDLE_TIMEFRAMES, type CandleTimeframe } from '@/schemas/pairs';
 import type { PairCandle } from '@/types/pairs';
 import type { FamilyOption } from '../_lib/cycle-family';
+import { spreadText } from '../_lib/spread';
 import { TF_LABEL } from '../_lib/timeframe';
 
 const TF_OPTIONS = CANDLE_TIMEFRAMES.map((tf) => ({ value: String(tf), label: TF_LABEL[tf] }));
@@ -77,12 +79,15 @@ function LayerPill({
 
 /**
  * The live OHLCV readout: the hovered bar, else the pinned bar, else the last candle. A missing
- * volume (MT5 feeds) reads '—', never 0; a bar without a candle says so.
+ * volume (MT5 feeds) reads '—', never 0; the spread is MT5 points (D29), Polygon says it has none;
+ * a bar without a candle says so.
  */
 export function OhlcReadout({
+	chart,
 	stamp,
 	candle,
 }: {
+	chart: ChartId;
 	stamp: string | null;
 	candle: PairCandle | null;
 }) {
@@ -117,6 +122,10 @@ export function OhlcReadout({
 					</span>
 					<span>
 						<span className="text-muted-foreground">Vol</span> {candle.volume ?? '—'}
+					</span>
+					<span>
+						<span className="text-muted-foreground">Spread</span>{' '}
+						{spreadText(chart, candle.spread)}
 					</span>
 				</>
 			) : (
