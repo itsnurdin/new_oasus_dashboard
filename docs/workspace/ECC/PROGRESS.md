@@ -2,6 +2,13 @@
 
 > Append-only session log. Newest session at top. Updated every session via `/checkpoint` or `/end-session`.
 
+**SST-VGVA-HEADING-20261202 (2026-12-02) - vGVA btSP only from the Lucid heading 'vGVA xPip' (C AMB-154, mode 3)**
+- User: "untuk vgva btsp hanya gunakan glossary yang dibawah judul vGVA xPip; logic vgva di atas judul di disable". Lucid s0c-eZwWGlw7 read live:
+  above the heading = {vGVA.btSP-1} / {2} / {3c} / {3d} / {4} (YES-eGVA note) / {4a} (+ side note 3KlRMnznPad~); under it = {3}..{3b}, {4}, {5a-5b}, {00}..{13}.
+- C (`new_main_aqset_story`): AMB-154 turns off BTSP-32 {3c}, BTSP-33 {3d}, BTSP-36 {4a}; {1} / {2} already off (AMB-149); {4} kept (heading copy,
+  no eGVA note = AMB-147). TDD 9 RED -> GREEN incl. a reachable-tag guard; suite 4530 passed / 54 skipped / 19 xfailed / 0 failed.
+- Sept month (31 Aug 17:00 - 30 Sep 16:59): 897 rows byte-identical to the deployed output; golden report identical. VM `sst` unchanged, no migration.
+
 **SST-SINGLE-FIXES-20261201 (2026-12-01) - user issues 1-6 (24-26 Sep): B D-7 / D-8, C AMB-147..153, deployed 2026-12-01/02 (mode 3 + mode 1)**
 - User reported 6 Set Story / Single Story defects on 24-25 / 25-26 Sep (fxeth vGVA fail RT, pink normal xPip passing RT, missing nP-1SP AQH on peth / aeth 26 Sep 04:17, FrA5 after EZreg, FHR-EZreg.1-1 / FrAxPip.atsp / vGVA.btSP-2 tokens). Root causes by a 5-cluster read-only investigation with skeptics; 12 operator answers (two AskUserQuestion batches + council follow-up), all the recommended options.
 - B (`new_main_aqsingle`): D-7 P21 amended (first POSITIVE MR1 close decides), D-8 FrA ends at the EZreg start. Suite 965 passed / 2663 skipped (prod 964), fixture `build_fixture --check` 0 cells, sheet 255 / 275 unchanged. Canonical B regenerated in place (OA-INC-11).

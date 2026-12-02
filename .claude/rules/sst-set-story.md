@@ -89,3 +89,6 @@
 - **Update 2026-11-21 (user, D-6 / AMB-131):** a plain cMCE (MC that hit an xPip) is no '0.SP pink/Blue-MCE': only the B parts `0.SP Blue MCE`
   / `0.SP pink MCE` count (no eGVA, no normal xPip, no SIM vGVA). Changes only pbtc 16-17 Sep (17 Sep 10:31 `pass RTQ - {nonP-0SP.RTQ-1}`);
   Migration 066 (applied 2026-11-21).
+- **Update 2026-12-02 (user, D-9 / AMB-154):** the vGVA btSP glossary uses only the tags under the heading 'vGVA xPip' of Lucid s0c-eZwWGlw7
+  ({3} {3a} {3aa} {3b} {4} {5a-5b} {00} {01} {6}..{13}); the part above the heading ({vGVA.btSP-1} / {2} / {3c} / {3d} / {4a}, and the
+  YES-eGVA note of its {4} copy) is disabled. No Sept row changes (C month byte-identical, 897 rows); no migration.
