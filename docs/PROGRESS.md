@@ -18,7 +18,7 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
-### 2026-12-02: v0.1.11 (web only, not deployed yet) - Chart detection workbench (D28)
+### 2026-12-02: v0.1.11 (web only, deployed 2026-12-02) - Chart detection workbench (D28)
 
 - User: implement the UX of `pipeline_detection_chart_workbench.html` on the Chart page, current theme. Built: clean candles; Cycle lane and
   SST / PIPE lane in two empty lightweight-charts panes with a DOM overlay; toolbar (candle size, live OHLCV readout, layer pills with
@@ -34,6 +34,11 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
   separators locked, memoised counts and table callbacks, pin kept while candles load, double-click no longer pins).
 - Tests: Biome clean (368 files), tsc clean, vitest 71 files / 876 tests, Playwright 56 / 56 (chromium + gate-on), production build OK.
   Local e2e note: port 3000 on this Mac is the SSH tunnel to the VM; run e2e with `E2E_PORT=3210 E2E_GATE_PORT=3211`.
+- Deploy (user "go deploy v0.1.11"): image built on the Mac (linux/amd64, tag v0.1.11 = 78fb8e6), shipped with `docker save | ssh docker
+  load`; VM checkout detached at v0.1.11; edge and api retagged v0.1.10 -> v0.1.11; `web` recreated (healthy, RestartCount 0; edge and api IDs
+  unchanged); `.release-previous` = v0.1.10, `.release-current` = v0.1.11. Smoke: public `/login` 200, `/chart` without a session 307 (to
+  login), candles without a session 401, 0 error lines in the web log.
+- Open: visual check with a real login on real (denser) VM data, touch devices.
 
 ### 2026-12-02: release v0.1.10 (web only) - Chart bar tooltip, Cycle markers, legend (D27)
 
