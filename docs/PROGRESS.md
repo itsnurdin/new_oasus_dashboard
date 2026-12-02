@@ -18,7 +18,7 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
-### 2026-12-02: v0.1.12 (api + web, prepared, not deployed) - candle spread and chart credit (D29)
+### 2026-12-02: v0.1.12 (api + web, deployed 2026-12-02) - candle spread and chart credit (D29)
 
 - User: show the latest spread per candle; Polygon has none, take it from MT5 (answer 1b: fx and amarkets shown, Polygon not
   borrowed); move or hide the TradingView logo. Archive facts (System A Sept 2026 CSVs): peth / pbtc spread column empty;
@@ -36,6 +36,21 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
   (`-tags=integration`, throwaway Postgres 18) ok; contract lint valid (10 old warnings), fixtures-verify PASS; Biome clean,
   tsc clean, vitest 72 files / 886 tests, Playwright 57 / 57 (chromium + gate-on), production build OK; light + dark screenshot
   checked (fxbtc hover card `Spread 206 pt`).
+- Deploy (user "go push / go deploy / go execute", 2026-12-02). DB first: VM preconditions (259169 rows, no spread column, oasus_ro
+  SELECT only); 085 dry-run clean, apply COMMIT; fill dry-run COPY 259169 / UPDATE 172769 / ROLLBACK (0 kept); fill COMMIT UPDATE
+  172769; verify aeth 31 Aug 22:49 ET 260, fxbtc 31 Aug 20:00 ET 204, peth NULL, 0 poly rows with spread, 0 MT5 rows without. Tag
+  v0.1.12 = b8ffdaf (annotated). Both images built on the Mac (linux/amd64, `desktop-linux` builder), shipped with `docker save | ssh
+  docker load`; VM checkout detached at v0.1.12 (`git diff v0.1.11 v0.1.12 -- deploy` empty); edge retagged v0.1.11 -> v0.1.12. `api`
+  recreated first (healthy, `postgres reachable`, 256 MiB, read-only, user 65532, restarts 0); smoke from the web container: aeth 1 Sep
+  tf 15 = 96 bars all with spread (first 260), aeth tf 1 31 Aug 22:49 ET spread 260 open 2460.24, fxbtc 31 Aug 20:00 ET 204, peth tf 1
+  = 1260 bars all spread null (12:37 ET open 2420.6 close 2425.77), abtc Sept tf 240 = 180 bars spread 0, > 31 days 422, unknown chart
+  404; fxbtc 31 Aug-1 Sep tf 15: 84 / 84 bars carry the last minute's spread (the first minute differs in 80). Then `web` recreated
+  (healthy, restarts 0; edge ID unchanged); `.release-previous` = v0.1.11, `.release-current` = v0.1.12. Edge (https, port 3000):
+  `/login` 200 (valid certificate, also from outside), `/chart` without a session 307 to login, candles without a session 401; 0 web
+  error lines, 0 api 5xx. The user saw the new legend live. Rollback: `OASUS_RELEASE_TAG=v0.1.11 docker compose -p oasus-v2 up -d
+  --no-deps --no-build api web` (user go); 085 down only with its own go (R7).
+  Note: port 3000 on this Mac answers `{"detail":"Not Found"}` for `/api/*` (the old dashboard through the SSH tunnel), so smoke the v2
+  edge at `https://<edge host>:3000` (host from `docker logs oasus-v2-edge-1`).
 
 ### 2026-12-02: v0.1.11 (web only, deployed 2026-12-02) - Chart detection workbench (D28)
 
