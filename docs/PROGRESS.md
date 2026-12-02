@@ -18,7 +18,7 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
-### 2026-12-02: v0.1.13 (web only) - Chart legend hides like the TelemetryDesk (D30)
+### 2026-12-02: v0.1.13 (web only, deployed 2026-12-02) - Chart legend hides like the TelemetryDesk (D30)
 
 - User: "buat menjadi legend yang bisa di hide seperti TelemetryDesk", "auto hide by default". The legend is a card panel ("Legend",
   X to hide), hidden by default; the chart toolbar has a "Legend" toggle; the choice persists (`localStorage` `oasus-chart-legend`).
@@ -26,6 +26,15 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 - Tests: Biome clean (372 files), tsc clean, vitest 72 files / 890 tests, Playwright 58 / 58 (new: hidden by default, toggle, X,
   kept after a reload, axe clean), production build OK (one old Turbopack warning: `process.exit` in `instrumentation.ts`); light +
   dark screenshots checked (hidden and open).
+- Deploy (user "continue sampai deploy"; then "Build di VM saja"). The Mac build failed: the Mac disk was full (126 MiB free of 460 GiB,
+  Docker Desktop stopped answering). The user chose to build on the VM: VM checkout detached at v0.1.13 (= bda069f, tag annotated);
+  capped builder `oasus-build` (cpuset 2-3) memory cap raised 2 GiB -> 4 GiB for this build (2 GiB had thrashed for web at v0.1.6), `nice
+  -n 19 ionice -c3 docker buildx build --builder oasus-build --load -f web/docker/Dockerfile -t oasus-web:v0.1.13 web`; peak load 3.67,
+  available memory never below 9.6 GiB, builder peak about 2 GiB, crypto_live healthy with 0 restarts throughout; cap set back to 2 GiB
+  afterwards. api and edge retagged v0.1.12 -> v0.1.13 (`git diff v0.1.12 v0.1.13 -- api deploy` empty); `web` recreated (healthy, restarts
+  0; api and edge IDs unchanged); `.release-previous` = v0.1.12, `.release-current` = v0.1.13. Edge smoke: `/login` 200 (valid
+  certificate), `/chart` 307, candles without a session 401, 0 web error lines; the served chunks contain `oasus-chart-legend` and "Hide
+  legend". Rollback: `OASUS_RELEASE_TAG=v0.1.12 docker compose -p oasus-v2 up -d --no-deps --no-build web` (user go).
 
 ### 2026-12-02: v0.1.12 (api + web, deployed 2026-12-02) - candle spread and chart credit (D29)
 
