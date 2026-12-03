@@ -2,6 +2,30 @@
 
 > Append-only session log. Newest session at top. Updated every session via `/checkpoint` or `/end-session`.
 
+**SST-SINGLE-FIXES-20261204 (2026-12-04) - user reports on 26-29 Sep: B D-10 (P27) / D-11 (P28), C D-12 (AMB-155) + D-10 mirror; canonical B regenerated (OA-INC-12); VM steps pending (mode 3)**
+- User reports (times ET, chart + trading day): (1) fxbtc / abtc 26-27 Sep 27 Sep 01:31 `P-offPre AQH xPip` `fail RTQ - {p-offPre.RTQ-1}`: explained by
+  Lucid r31LQQgjWTQJ, unchanged; (2) abtc 26-27 Sep 27 Sep 02:21 nMRE-Landing without the iSP dePrio: C AMB-155 (D-12); (3) peth 26-27 Sep 27 Sep 06:01
+  nP-1SP AQH after the 01:49 Blue vGVA: B P27 (D-10); (4) abtc 28-29 Sep 29 Sep 09:50 `#1-postMCE marker` without an eGVA that day: B P28 (D-11).
+  Operator answers by AskUserQuestion 2026-12-04 (records: B / C `docs/DECISIONS.md`, `Progress/07` Table 4); the regen and the VM reload were approved in
+  the same batch ("Ya, satu batch (Rek.)", "Go, reload VM (Rek.)").
+- B (`new_main_aqsingle`, uncommitted at the time of writing): P27 switch `aqh_after_vgva_block_enabled`, P28 switch `egva_day_carry_block_enabled`
+  (both True). Suite 1013 passed / 2663 skipped (1012 / 2664 with `--engine-preset=prod`); month fixture rebuilt, `build_fixture --check` 0 differing
+  cells, sheet Single Story parts 250 / 267 unchanged; P25 pins peth 16 -> 14, 45 -> 43 range minutes.
+- Canonical B (repo A `data_source/rows_sept_nmc_newaq_full_B/`) regenerated in place (R13, OA-INC-12): 5 files (fxbtc unchanged), 95 rows / 345 cells,
+  byte-identical to a fresh scratch replay, GATE A identical. Label rows: D-10 aeth / fxeth / peth 20 Sep 02:58, pbtc 21 Sep 09:02, peth 27 Sep 06:01 ->
+  `invalid-nonPersonal-1.SP AQH xPip (after vGVA)` + their FrA / landing / regSVA followers emptied; D-11 abtc 29 Sep 09:50 / 13:30, aeth and fxeth
+  19 Sep 09:03 / 14:08, pbtc 28 Sep 05:01 / 10:58 -> `cMCE` / `1.SP cMCE`.
+- C (`new_main_aqset_story`, uncommitted at the time of writing): AMB-155 (D-12) + `feed/views.is_entry_trigger` D-10 mirror. On the previous canonical B the
+  month (31 Aug 17:00 - 30 Sep 16:59, with `set_story_hardcodes.csv`) stays 897 rows with exactly 1 change (abtc 27 Sep 02:21 nMRE-Landing `None` ->
+  `#dePrio #iSP`); on the new canonical B 876 rows. Follow-on changes through Lucid rules (not new code): trading day 27-28 Sep pbtc 28 Sep 05:01 is now
+  `cMCE`, so the Set has no #1-pre/postMCE before 06:16 and {VoidRTQattempt.nonP1SP-3} voids the aeth 06:16 and fxeth 06:25 nP-1SP AQH (aeth iSP and its
+  InV FrA rows gone; abtc 28 Sep 07:19 / 07:38 InV MaxCap cum 8.7 -> 3.6, 10.4 -> 5.3); the `#Set` numbering of 18-19, 27-28 and 28-29 Sep follows the B cMCE changes. C suite:
+  see C `docs/PROGRESS.md` (4570 passed / 54 skipped / 19 xfailed before the month re-pin on the new canonical B).
+- VM (approved, NOT applied at the time of writing): Pipeline Data reload #27, `sst` migration 086 (Sept month replace 897 -> 876) and 087 (Max CAP
+  backfill). Migration 085 is `candles_m1.spread` (applied 2026-12-02, dashboard-v2 v0.1.12), so the next free number is 086.
+- Docs: repo A `docs/INCIDENTS.md` OA-INC-12, B canonical README; hub `Progress/04`, `07` (Table 4), `10`, `13`, `ECC/DECISIONS.md`, `DEPLOYMENT-PLAN.md`
+  (stale "next 085" fixed); B `docs/PROGRESS.md`, `CLAUDE.md`, `tests/README.md` counts. Mirrors synced with `sync_workspace_docs.py --apply --force`: `--apply` alone REFUSED, but all 40 mirror files (5 mirrors x 8 hub files) were byte-identical to the hub git HEAD, so the flagged "mirror-only" lines were only superseded hub text (workspace-ssot rule); `--check` = in sync.
+
 **SST-VGVA-HEADING-20261202 (2026-12-02) - vGVA btSP only from the Lucid heading 'vGVA xPip' (C AMB-154, mode 3)**
 - User: "untuk vgva btsp hanya gunakan glossary yang dibawah judul vGVA xPip; logic vgva di atas judul di disable". Lucid s0c-eZwWGlw7 read live:
   above the heading = {vGVA.btSP-1} / {2} / {3c} / {3d} / {4} (YES-eGVA note) / {4a} (+ side note 3KlRMnznPad~); under it = {3}..{3b}, {4}, {5a-5b}, {00}..{13}.

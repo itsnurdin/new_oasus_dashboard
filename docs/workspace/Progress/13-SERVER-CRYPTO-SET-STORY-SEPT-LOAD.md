@@ -621,4 +621,6 @@
 - 084 `084_backfill_sst_max_cap_sept.sql`: `max_cap` / `max_cap_cum` on 40 Sept rows (13 InV) from the after-083 COPY (`gen_sst_max_cap_backfill.py`; 083 itself writes no max_cap). `sst` stays 1167. Dry-run clean; after apply `gen_sst_max_cap_backfill.py verify` = 0 differences and `gen_sst_from_c.py compare` = 0 differences; after-copy `sst_after_084_20261201.csv`.
 - Audit: `audit_sst_standard.py` on the after-084 copy = 0 deviations on the Sept rows (the 179 deviations are all in the 270 May 2025 rows, unchanged).
 - Pipeline Data reload #26 (see `11-SEPT-2026-LOAD-AND-COMPARE.md`) was applied for the same B; the `sst` rows and the Pipeline Data rows now come from the same canonical B.
-- Next migration: 085.
+- Next migration: 086 (note 2026-12-04: 085 was taken on 2026-12-02 by `085_add_candles_m1_spread.sql`, column `candles_m1.spread`,
+  dashboard-v2 v0.1.12 / D29, `new_oasus_dashboard/docs/PROGRESS.md`; it does not touch `sst`. Reload #27 + 086 / 087 of the 2026-12-04
+  batch are pending: `10-NEXT-ACTIONS-AND-PENDING.md` V-1..V-4).

@@ -3,7 +3,7 @@
 > **Current state (2026-12-02) — read first.** Workspace = six sibling repos in a root folder that differs per PC; hub
 > `new_main_crypto` owns this tree (mirrored into every repo). Onboarding: `../START-HERE.md`. Deployment = System C
 > (`new_main_aqset_story`) Set Story rows loaded into the VM table `sst`: the whole September 2026 window is loaded from C
-> (last row load = migration 083, 2026-12-01/02: whole Sept month replaced from C (897 rows), then 084 Max CAP backfill; migrations 080-082 added the table `candles_m1` and the `sst` columns `max_cap` / `max_cap_cum`; `sst` = 1167 rows, next migration 085). The current VM state is stated only in
+> (last row load = migration 083, 2026-12-01/02: whole Sept month replaced from C (897 rows), then 084 Max CAP backfill; migrations 080-082 added the table `candles_m1` and the `sst` columns `max_cap` / `max_cap_cum`; `sst` = 1167 rows; 085 = `candles_m1.spread` (2026-12-02), next migration 086; 2026-12-04: reload #27 + 086 / 087 pending, `10` V-1..V-4). The current VM state is stated only in
 > `../DEPLOYMENT-PLAN.md` section 2 (never restated here; the 2026-11-13 figures 1538 / next 047 were superseded). Paths `docs/Progress/`, `docs/ECC/` in older text below mean `docs/workspace/Progress/`,
 > `docs/workspace/ECC/` today.
 
@@ -25,13 +25,13 @@
 | 02 | [SYSTEM-A-new_main_crypto](02-SYSTEM-A-new_main_crypto.md) | System A — `new_main_crypto` vs `reference_main_crypto2` (ref2) | 🟢 **ACTIVE** — primary System-A effort | 2026-07-25 |
 | 02b | [new_main_crypto May-2025 investigation](02b-SYSTEM-A-new_main_crypto-may2025-investigation.md) | Companion deep-dive: F-059→F-079 golden-lineage saga | 🟢 CLOSED/ground-truthed | 2026-07-25 |
 | 03 | [SYSTEM-B-main_aqsingle](03-SYSTEM-B-main_aqsingle.md) | System B — `main_aqsingle` (proven port) vs ref1 `aqsingle.py` | 🟢 **ACTIVE** — production default engine | 2026-07-25 |
-| 04 | [SYSTEM-B-new_main_aqsingle](04-SYSTEM-B-new_main_aqsingle.md) | System B — `new_main_aqsingle` (locked engine; Single Story P13-P19, hardcodes) | 🟢 **ACTIVE** — locked B; Sept Single Story changes logged | 2026-11-08 |
+| 04 | [SYSTEM-B-new_main_aqsingle](04-SYSTEM-B-new_main_aqsingle.md) | System B — `new_main_aqsingle` (locked engine; Single Story P13-P19, hardcodes) | 🟢 **ACTIVE** — locked B; Sept Single Story changes logged | 2026-12-04 |
 | 05 | [SYSTEM-C-main_aqset](05-SYSTEM-C-main_aqset.md) | System C legacy — `new_main_aqset` (Flink design) | ⚪ Reference only; the Set Story engine is `new_main_aqset_story` (own repo docs + file 13) | 2026-07-25 |
 | 06 | [PIPELINE-INTEGRATION-AND-DASHBOARD](06-PIPELINE-INTEGRATION-AND-DASHBOARD.md) | A→B pipe wiring, `AQ_ENGINE` toggle, `replay_A_into_B`, dashboard serving | 🟢 **ACTIVE** — May-2025 hybrid confirmed live on `:3000` (re-verified 2026-07-26) | 2026-07-26 |
-| 07 | [DECISIONS-LOG](07-DECISIONS-LOG.md) | Consolidated D-NNN (workspace + new_main_crypto namespaces) | 🟢 Live lookup table | 2026-07-25 |
+| 07 | [DECISIONS-LOG](07-DECISIONS-LOG.md) | Consolidated D-NNN (workspace + new_main_crypto namespaces) | 🟢 Live lookup table | 2026-12-04 |
 | 08 | [FINDINGS-INDEX](08-FINDINGS-INDEX.md) | One-liner index of all F-NNN findings (78/78 indexed) | 🟢 Live lookup table | 2026-07-25 |
 | 09 | [PARITY-RESULTS-CURRENT](09-PARITY-RESULTS-CURRENT.md) | Authoritative current parity snapshot, all 5 tracks, gate-vs-diagnostic | 🟢 Live snapshot | 2026-07-25 |
-| 10 | [NEXT-ACTIONS-AND-PENDING](10-NEXT-ACTIONS-AND-PENDING.md) | Open items, blockers, stale-doc flags | 🟢 Live checklist | 2026-07-25 |
+| 10 | [NEXT-ACTIONS-AND-PENDING](10-NEXT-ACTIONS-AND-PENDING.md) | Open items, blockers, stale-doc flags | 🟢 Live checklist | 2026-12-04 |
 | 11 | [SEPT-2026-LOAD-AND-COMPARE](11-SEPT-2026-LOAD-AND-COMPARE.md) | Sept-2026 data capture, server+local 3-way load, comparison | 🟢 DONE 2026-10-10 | 2026-10-10 |
 | 12 | [LOCKED-ENGINE-AND-PROCESS-B-SEPT45-CHECK](12-LOCKED-ENGINE-AND-PROCESS-B-SEPT45-CHECK.md) | **LOCKED: new_main_crypto + new_main_aqsingle**; similarity vs legacy; Process-B Sept 4–5 check | 🟢 superseded by 04 (P15) + `compare_all_sept.py` (status pointer 2026-10-28) | 2026-10-28 |
 | 12b | [SEPT45-LOCAL-VS-VM-TABLE](12b-SEPT45-LOCAL-VS-VM-TABLE.md) | Sept 4–5 local vs VM comparison table | 🟢 reference | 2026-10-28 |

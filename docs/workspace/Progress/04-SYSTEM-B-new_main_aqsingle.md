@@ -5,7 +5,7 @@
 > Part of the `docs/Progress/` progress-tracking set (see `00-INDEX.md`). Living document — update on every
 > session/deployment/migration/refactor/decision touching this track (see `.claude/rules/progress-docs.md`).
 > Status: ACTIVE — Definition-of-Done MET (2026-07-04/05), wired as a selectable production engine ·
-> Last updated: 2026-11-13
+> Last updated: 2026-12-04 (P27 / P28, D-10 / D-11)
 
 ## Overview
 
@@ -320,3 +320,31 @@ sheet label. Baseline for later checks: 255/275 (B `docs/TROUBLESHOOTING.md` TS-
 - Canonical B regenerated in A `7d44705` (OA-INC-11; backup `4aba838`); the 6 B CSVs were regenerated through repo A.
 - Pipeline Data reload #26 applied (197 rows: abtc 2, aeth 43, fxbtc 35, fxeth 17, pbtc 27, peth 73; only `AQGTAtype` and `DomainName`). Details: `Progress/11-SEPT-2026-LOAD-AND-COMPARE.md`.
 - `sst` migrations 083 (Sept month from C, `sst` 1139 -> 1167) and 084 (Max CAP backfill, 40 rows; `sst` 1167) applied: `Progress/13-SERVER-CRYPTO-SET-STORY-SEPT-LOAD.md`. Next migration: 085.
+
+## 2026-12-04 - P27 / D-10 (no AQH after any vGVA) + P28 / D-11 (eGVA does not carry over 17:00); canonical B regenerated (OA-INC-12)
+- Cause: user 2026-12-04 questions on peth 26-27 Sep 27 Sep 06:01 ET (`nonPersonal-1.SP AQH xPip` after the 01:49 `Blue vGVA xPip`) and abtc
+  28-29 Sep 29 Sep 09:50 ET (`#1-postMCE marker` without an eGVA of that trading day); operator answers (AskUserQuestion 2026-12-04) D-10 / D-11,
+  regen approved in the same batch. Records: B `docs/DECISIONS.md` section 2, `Progress/07` Table 4. B uncommitted at the time of writing.
+- P27 / D-10 (`RuleConfig.aqh_after_vgva_block_enabled`, True in PROD and ORACLE_PARITY): once a chart had ANY vGVA on an earlier row of the
+  trading day (17:00 -> 16:59 ET), no AQH of any kind starts later that day (Personal-off<Pre|Post>, nonPersonal-0.SP, nonPersonal-1.SP). The row
+  keeps the label `invalid-<AQH> (after vGVA)`, starts no FSP / FrA route and is no P16 entry. A vGVA never blocks its own row.
+- P28 / D-11 (`RuleConfig.egva_day_carry_block_enabled`, True): a zone eGVA status already "eGVA" when the label day changes (the P8 reset is
+  deferred while an MC runs across 17:00) is a carry and does not make the new trading day eGVA; a trigger inside the new day still does.
+- Rows changed in the canonical B (95 rows / 345 cells; abtc 2, aeth 16, fxeth 19, pbtc 25, peth 33; fxbtc 0; header and row counts unchanged):
+
+| Rule | Chart | Trading day | Time (ET) | Before -> after |
+|---|---|---|---|---|
+| P27 | aeth, fxeth, peth | 19-20 Sep | 20 Sep 02:58 | `nonPersonal-1.SP AQH xPip` -> `invalid-nonPersonal-1.SP AQH xPip (after vGVA)` (vGVA 01:31); FrA rows 03:25 / 03:37 and `FrA2-nMR AC \| nMRE-Landing \| regSVA` 03:47 emptied |
+| P27 | pbtc | 20-21 Sep | 21 Sep 09:02 | same `invalid-...` label (vGVA 01:17); 09:11 FrA1-cMR AO and 09:40 cMRE-Landing / regSVA emptied |
+| P27 | peth | 26-27 Sep | 27 Sep 06:01 | same `invalid-...` label (vGVA 01:49); FrA1..FrA3 rows 06:04-06:47, EZreg 06:48 and nMRE-Landing / regSVA 06:49 emptied |
+| P28 | abtc | 28-29 Sep | 29 Sep 09:50 / 13:30 | `#1-postMCE marker` -> `cMCE`; `#2-postMCE marker` -> `1.SP cMCE` |
+| P28 | aeth, fxeth | 18-19 Sep | 19 Sep 09:03 / 14:08 | same two changes |
+| P28 | pbtc | 27-28 Sep | 28 Sep 05:01 / 10:58 | same two changes |
+
+- Columns: SingleAction, AQGTAtype, B_SingleAction, B_AQGTAtype 35 each; DomainName, B_DomainNameDisplay 67 each; B_DomainAQ.EZregSVA 61;
+  B_FSPStart / B_FSPEnd 5 each; B_SingleActionLocked 0. Regenerated in place, byte-identical to a fresh scratch replay; GATE A identical.
+- B gates: suite 1013 passed / 2663 skipped (1012 / 2664 with `--engine-preset=prod`); month fixture rebuilt (`tests/fixtures/sept2026/expected_*.csv.gz`),
+  `build_fixture --check`: PROD replay vs canonical 0 differing cells, sheet Single Story parts 250 / 267 (unchanged), stale fixture files none;
+  P25 month pins: peth 16 -> 14 marked range minutes, total 45 -> 43 (peth 27 Sep 06:47 / 06:48 no longer EZreg-marked).
+- System C on the new canonical B: Sept month 897 -> 876 rows (with C AMB-155 / D-12 and the D-10 mirror). VM: Pipeline Data reload #27 and `sst`
+  migrations 086 (Sept month replace) / 087 (Max CAP backfill) pending in this session (`../DEPLOYMENT-PLAN.md`, `10-NEXT-ACTIONS-AND-PENDING.md`).

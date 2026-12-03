@@ -2,12 +2,23 @@
 
 > Part of the `docs/Progress/` progress-tracking set (see `00-INDEX.md`). Living document — every item here
 > should be checked off (or moved to a per-track file) as it's resolved, and new items added the moment they're
-> discovered (see `.claude/rules/progress-docs.md`). Last updated: 2026-12-01 (new dashboard items D-5 to D-7)
+> discovered (see `.claude/rules/progress-docs.md`). Last updated: 2026-12-04 (VM steps of the D-10 / D-11 / D-12 batch)
 
 Prioritized checklist of everything currently open, blocked, or stale across the workspace. Each item names why
 it matters and a next step.
 
 ---
+
+## VM steps of the 2026-12-04 batch (B P27 / P28, C AMB-155; added 2026-12-04)
+Approved by the user in the same batch ("Go, reload VM (Rek.)"); each write still after a read-only backup and a clean `BEGIN..ROLLBACK`
+dry-run (`../DEPLOYMENT-CHECKLIST.md`, `13c`). Status when written: PENDING in this session, nothing applied yet.
+
+| # | Item | Owner |
+|---|---|---|
+| V-1 | Pipeline Data reload #27 from the regenerated canonical B (OA-INC-12: 95 rows / 345 cells, 5 charts, fxbtc unchanged) | session (user go) |
+| V-2 | `sst` migration 086: Sept month window 31 Aug 17:00 .. 30 Sep 17:00 replaced from C on the new canonical B, 897 -> 876 rows | session (user go) |
+| V-3 | `sst` migration 087: Max CAP backfill for the same window (`gen_sst_max_cap_backfill.py`, item D-7 below) | session (user go) |
+| V-4 | After V-1..V-3: log them in `13`, `11` and `../DEPLOYMENT-PLAN.md` section 2; commit B, C, A (canonical B + docs) and the hub mirrors (approval-gated push) | session |
 
 ## New dashboard `new_oasus_dashboard` (added 2026-11-27)
 | # | Item | Owner |

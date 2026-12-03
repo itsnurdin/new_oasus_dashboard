@@ -2,7 +2,7 @@
 
 > Part of the `docs/Progress/` progress-tracking set (see `00-INDEX.md`). Living document — append new
 > decisions here immediately when made (see `.claude/rules/progress-docs.md`).
-> Last updated: 2026-12-01 (Table 3 added)
+> Last updated: 2026-12-04 (Table 4 added: operator decisions D-10 / D-11 / D-12 of the B + C series)
 
 ## ⚠️ Namespace note — separate D-NNN numbering sequences (two main ones, plus the dashboard-v2 log)
 
@@ -14,6 +14,7 @@ namespace has nothing to do with `D-009` in the other. Always state which namesp
 | **Workspace-level** | `docs/ECC/DECISIONS.md` | Cross-repo workspace conventions (git, secrets, monoliths, System-B parity target) | D-001–D-007 |
 | **new_oasus_dashboard** | `new_oasus_dashboard/docs/DECISIONS.md` | Dashboard-v2 decisions (indexed from D23, Table 3) | D1-D26 (no hyphen) |
 | **new_main_crypto track** | `docs/main_crypto/new_main_crypto/DECISIONS.md` | Scope/architecture deviations specific to the `new_main_crypto/` refactor of `reference_main_crypto2` | D-001–D-015 |
+| **B + C operator series** | `new_main_aqsingle/docs/DECISIONS.md` section 2 + `new_main_aqset_story/docs/DECISIONS.md` | Operator answers on Single Story (B) / Set Story (C) rules, one id series shared by both repos (D-1..D-8 2026-12-01, D-9 2026-12-02, D-10..D-12 2026-12-04); indexed from D-10 in Table 4 | D-1–D-12 |
 
 ---
 
@@ -63,6 +64,21 @@ The dashboard-v2 repo keeps its own D-numbering (D1-D26, no hyphen). Only D23-D2
 | D24 | 2026-12-01 | Chart renderer | `lightweight-charts` exactly `5.3.0` (Apache-2.0), attribution logo on; client-only; ET clock plotted as fake-UTC seconds; SST / PIPE records as series markers; the marker table stays as the accessible fallback; the custom canvas price layer and the unused `recharts` dependency are removed | DECIDED. Shipped in v0.1.9; ADR 0008 |
 | D25 | 2026-12-01 | Max CAP meaning | `max_cap` = the per-event V printed in `{MaxCap +V}` / `{InV MaxCap +Vp}`; `max_cap_cum` = the running sum right after that event, toward the goal 25p (CAP-01) or 17.5p (CAP-02, InV rows). Set Story shows V and `Sigma x / 25p` (`/ 17.5p` for InV); the CSV export appends both columns | DECIDED. System C writes both since commit 545eeb1 (15 columns) |
 | D26 | 2026-12-01 | Max CAP scope | Written by C only on the rows that print the token (34 VM rows in Sept 2026, 7 of them InV); every other row NULL, shown as a dash, never 0. Sept 2026 backfilled by migrations 081 (columns + CHECKs) and 082 (34 rows). Fields optional on the wire; `max_cap_cum` may be below `max_cap` (example: fxbtc and abtc, trading day 25-26 Sep, 26 Sep 09:22 ET, V 22.8, Sigma 0) | DECIDED. 081 + 082 applied 2026-12-01; v0.1.9 serves the values |
+
+---
+
+## Table 4 — B + C operator decision series (`new_main_aqsingle` / `new_main_aqset_story` `docs/DECISIONS.md`; added 2026-12-04)
+
+A fourth namespace: the operator answers of the Single Story / Set Story fix sessions share one id series across B and C
+(D-1..D-8 2026-12-01: B D-7 P21 first POSITIVE MR1 close, B D-8 FrA ends at the EZreg start, the rest C AMB-147..153; D-9 2026-12-02:
+C AMB-154). Not the workspace D-NNN of Table 1, not the gold-prod audit queue D-1..D-13 of 2026-11-20. Only D-10..D-12 are indexed here;
+the full text is in the repo `docs/DECISIONS.md` named in each row. Times are ET with chart + trading day (17:00 -> 16:59).
+
+| ID | Date | Title | Summary | Consequences / status |
+|---|---|---|---|---|
+| D-10 | 2026-12-04 | B P27: no AQH after any vGVA (B + C mirror) | User 2026-12-04 "harusnya tidak ada AQH setelah any vGVA untuk personal chart"; AskUserQuestion: every AQH kind, rest of the trading day, keep the row labelled `invalid-<AQH> (after vGVA)`, any vGVA counts. Once a chart had a vGVA on an earlier row of the trading day, no AQH of any kind starts later that day: no FSP / FrA route, no P16 entry. Switch `RuleConfig.aqh_after_vgva_block_enabled` (True). C mirror: `feed/views.is_entry_trigger` skips a ` (after vGVA)` part (DRV-16 / STAT-04) | CURRENT. Sept: aeth / fxeth / peth 19-20 Sep 20 Sep 02:58 (vGVA 01:31), pbtc 20-21 Sep 21 Sep 09:02 (vGVA 01:17), peth 26-27 Sep 27 Sep 06:01 (vGVA 01:49) invalid, their FrA / landing / regSVA followers emptied. Canonical B regenerated (OA-INC-12); records: B `docs/DECISIONS.md` 2026-12-04, C `docs/DECISIONS.md` 2026-12-04 |
+| D-11 | 2026-12-04 | B P28: the eGVA does not carry over 17:00 | User 2026-12-04 question on abtc 28-29 Sep 29 Sep 09:50 `#1-postMCE marker` without an eGVA that day; answer "Ya, satu batch (Rek.)". A zone eGVA status already set when the label day changes (P8 reset deferred while an MC runs across 17:00) is a carry: it does not set the chart eGVA flag of the new day; a trigger inside the new day still does. Switch `RuleConfig.egva_day_carry_block_enabled` (True). B only (C never reads the eGVA status, AMB-65) | CURRENT. Sept (8 label rows): abtc 28-29 Sep 29 Sep 09:50 -> `cMCE`, 13:30 -> `1.SP cMCE`; aeth and fxeth 18-19 Sep 19 Sep 09:03 / 14:08 and pbtc 27-28 Sep 28 Sep 05:01 / 10:58 the same. Canonical B regenerated (OA-INC-12); record: B `docs/DECISIONS.md` 2026-12-04 |
+| D-12 | 2026-12-04 | C AMB-155: InV FrA1 landing = cMRE- or nMRE-Landing | INV-17 (Lucid [FHR.InV-1] 4d0NNsBQhXsI): the auto-dePrio of the iSP also fires on an nMRE-Landing, in both branches (the FrA1 AC that is the landing; a landing after the FrA1 AO before the FrA2 AO); the cMCE-Landing never counts. `AMB_155_INV_NMRE_LANDING_AUTO_DEPRIO = True` | CURRENT. Sept on the previous canonical B: exactly 1 row, abtc 26-27 Sep 27 Sep 02:21 nMRE-Landing status `None` -> `#dePrio #iSP` (month 897 rows). Record: C `docs/DECISIONS.md` 2026-12-04 |
 
 ---
 
