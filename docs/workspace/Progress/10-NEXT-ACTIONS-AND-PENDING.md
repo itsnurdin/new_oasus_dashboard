@@ -2,23 +2,26 @@
 
 > Part of the `docs/Progress/` progress-tracking set (see `00-INDEX.md`). Living document — every item here
 > should be checked off (or moved to a per-track file) as it's resolved, and new items added the moment they're
-> discovered (see `.claude/rules/progress-docs.md`). Last updated: 2026-12-04 (VM steps of the D-10 / D-11 / D-12 batch)
+> discovered (see `.claude/rules/progress-docs.md`). Last updated: 2026-12-04 (VM steps V-1..V-4 of the D-10 / D-11 / D-12 batch DONE)
 
 Prioritized checklist of everything currently open, blocked, or stale across the workspace. Each item names why
 it matters and a next step.
 
 ---
 
-## VM steps of the 2026-12-04 batch (B P27 / P28, C AMB-155; added 2026-12-04)
-Approved by the user in the same batch ("Go, reload VM (Rek.)"); each write still after a read-only backup and a clean `BEGIN..ROLLBACK`
-dry-run (`../DEPLOYMENT-CHECKLIST.md`, `13c`). Status when written: PENDING in this session, nothing applied yet.
+## VM steps of the 2026-12-04 batch (B P27 / P28, C AMB-155; added 2026-12-04, V-1..V-4 DONE 2026-12-04)
+Applied under the user's "Go, reload VM (Rek.)" of 2026-12-04; each write after a read-only backup and a clean `BEGIN..ROLLBACK`
+dry-run (`../DEPLOYMENT-CHECKLIST.md`, `13c`). Commits (all pushed to main): B `a1667b6`, A `930bd4b`, C `40a1ac4`; mirror syncs
+new_main_dashboard `03e05b5`, new_main_aqset `3f5f9cb`, new_oasus_dashboard `df9104f`.
 
-| # | Item | Owner |
+| # | Item | Status |
 |---|---|---|
-| V-1 | Pipeline Data reload #27 from the regenerated canonical B (OA-INC-12: 95 rows / 345 cells, 5 charts, fxbtc unchanged) | session (user go) |
-| V-2 | `sst` migration 086: Sept month window 31 Aug 17:00 .. 30 Sep 17:00 replaced from C on the new canonical B, 897 -> 876 rows | session (user go) |
-| V-3 | `sst` migration 087: Max CAP backfill for the same window (`gen_sst_max_cap_backfill.py`, item D-7 below) | session (user go) |
-| V-4 | After V-1..V-3: log them in `13`, `11` and `../DEPLOYMENT-PLAN.md` section 2; commit B, C, A (canonical B + docs) and the hub mirrors (approval-gated push) | session |
+| V-1 | Pipeline Data reload #27 from the regenerated canonical B (OA-INC-12: 95 rows / 345 cells, 5 charts, fxbtc unchanged) | **DONE 2026-12-04**: tag `aqgta27_20261204`, changed rows abtc 2, aeth 16, fxbtc 0, fxeth 19, pbtc 25, peth 33 (95); md5 verified 6/6 (`11`) |
+| V-2 | `sst` migration 086: Sept month window 31 Aug 17:00 .. 30 Sep 17:00 replaced from C on the new canonical B, 897 -> 876 rows | **DONE 2026-12-04**: C 876 = VM 876, 0 differences; 270 rows outside the window byte-identical to the backup; `sst` 1167 -> 1146 (`13`) |
+| V-3 | `sst` migration 087: Max CAP backfill for the same window (`gen_sst_max_cap_backfill.py`, item D-7 below) | **DONE 2026-12-04**: 36 rows set, 9 InV (was 40 / 13); `verify` and `compare` 0 differences; `sst` stays 1146 (`13`) |
+| V-4 | After V-1..V-3: log them in `13`, `11` and `../DEPLOYMENT-PLAN.md` section 2; commit B, C, A (canonical B + docs) and the hub mirrors | **DONE 2026-12-04**: logged; B / A / C and the mirrors committed and pushed (hashes above) |
+| V-5 | Visual check of the new Sept rows on the dashboard by the operator (e.g. peth 26-27 Sep, 27 Sep 06:01 ET `invalid-nonPersonal-1.SP AQH xPip (after vGVA)`; abtc 26-27 Sep, 27 Sep 02:21 ET nMRE-Landing `#dePrio #iSP`) | open (operator) |
+| V-6 | `pipeline/sept_runners/compare_vm_sept.py` has a stale `BASE` (the old HTTP `:3000` address; `:3000` is now the HTTPS v2 edge and the pipeline endpoint answers 401 without a login): point it at the current edge and add a login, then re-run it for #27 (verified by md5 only so far) | open (session) |
 
 ## New dashboard `new_oasus_dashboard` (added 2026-11-27)
 | # | Item | Owner |
@@ -27,7 +30,7 @@ dry-run (`../DEPLOYMENT-CHECKLIST.md`, `13c`). Status when written: PENDING in t
 | D-2 | P2-P4: Set Story on the new FE against FastAPI, parallel run on VM `:3001`; every VM write user-run (R16, D11) | user + session |
 | D-3 | D13 (deferred to the last session): rotate the DB password, create a SELECT-only role, close `:6544` / `:5050` / `:8000` / `:6379` | user |
 | D-5 | v0.1.9 (2026-12-01): visual check of the Chart page (candles from `candles_m1`) and the Set Story Max CAP column with a real login | user |
-| D-6 | v1 parity golden test is red because the VM `sst` drifted (1167 rows vs the 1159-row fixture snapshot); refresh the fixtures (D-4) when the user approves, unchanged by migrations 080-084 | session |
+| D-6 | v1 parity golden test is red because the VM `sst` drifted (1146 rows vs the 1159-row fixture snapshot); refresh the fixtures (D-4) when the user approves, unchanged by migrations 080-087 | session |
 | D-7 | After re-loading a Sept day with `gen_sst_from_c.py`, re-run `gen_sst_max_cap_backfill.py` for that window (the generator writes 13 columns and no `max_cap`, `Progress/13c`) | session |
 | D-4 | After every approved `sst` load: refresh the golden fixtures with `scripts/capture-fixtures.mjs` (read-only GET); `INDEX.json.snapshot` then holds the new totals | session |
 

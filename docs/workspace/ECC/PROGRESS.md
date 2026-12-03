@@ -2,27 +2,34 @@
 
 > Append-only session log. Newest session at top. Updated every session via `/checkpoint` or `/end-session`.
 
-**SST-SINGLE-FIXES-20261204 (2026-12-04) - user reports on 26-29 Sep: B D-10 (P27) / D-11 (P28), C D-12 (AMB-155) + D-10 mirror; canonical B regenerated (OA-INC-12); VM steps pending (mode 3)**
+**SST-SINGLE-FIXES-20261204 (2026-12-04) - user reports on 26-29 Sep: B D-10 (P27) / D-11 (P28), C D-12 (AMB-155) + D-10 mirror; canonical B regenerated (OA-INC-12); VM reload #27 + 086 / 087 applied 2026-12-04 (mode 3)**
 - User reports (times ET, chart + trading day): (1) fxbtc / abtc 26-27 Sep 27 Sep 01:31 `P-offPre AQH xPip` `fail RTQ - {p-offPre.RTQ-1}`: explained by
   Lucid r31LQQgjWTQJ, unchanged; (2) abtc 26-27 Sep 27 Sep 02:21 nMRE-Landing without the iSP dePrio: C AMB-155 (D-12); (3) peth 26-27 Sep 27 Sep 06:01
   nP-1SP AQH after the 01:49 Blue vGVA: B P27 (D-10); (4) abtc 28-29 Sep 29 Sep 09:50 `#1-postMCE marker` without an eGVA that day: B P28 (D-11).
   Operator answers by AskUserQuestion 2026-12-04 (records: B / C `docs/DECISIONS.md`, `Progress/07` Table 4); the regen and the VM reload were approved in
   the same batch ("Ya, satu batch (Rek.)", "Go, reload VM (Rek.)").
-- B (`new_main_aqsingle`, uncommitted at the time of writing): P27 switch `aqh_after_vgva_block_enabled`, P28 switch `egva_day_carry_block_enabled`
+- B (`new_main_aqsingle`, commit `a1667b6`): P27 switch `aqh_after_vgva_block_enabled`, P28 switch `egva_day_carry_block_enabled`
   (both True). Suite 1013 passed / 2663 skipped (1012 / 2664 with `--engine-preset=prod`); month fixture rebuilt, `build_fixture --check` 0 differing
   cells, sheet Single Story parts 250 / 267 unchanged; P25 pins peth 16 -> 14, 45 -> 43 range minutes.
 - Canonical B (repo A `data_source/rows_sept_nmc_newaq_full_B/`) regenerated in place (R13, OA-INC-12): 5 files (fxbtc unchanged), 95 rows / 345 cells,
   byte-identical to a fresh scratch replay, GATE A identical. Label rows: D-10 aeth / fxeth / peth 20 Sep 02:58, pbtc 21 Sep 09:02, peth 27 Sep 06:01 ->
   `invalid-nonPersonal-1.SP AQH xPip (after vGVA)` + their FrA / landing / regSVA followers emptied; D-11 abtc 29 Sep 09:50 / 13:30, aeth and fxeth
   19 Sep 09:03 / 14:08, pbtc 28 Sep 05:01 / 10:58 -> `cMCE` / `1.SP cMCE`.
-- C (`new_main_aqset_story`, uncommitted at the time of writing): AMB-155 (D-12) + `feed/views.is_entry_trigger` D-10 mirror. On the previous canonical B the
+- C (`new_main_aqset_story`, commit `40a1ac4`; A canonical B commit `930bd4b`): AMB-155 (D-12) + `feed/views.is_entry_trigger` D-10 mirror. On the previous canonical B the
   month (31 Aug 17:00 - 30 Sep 16:59, with `set_story_hardcodes.csv`) stays 897 rows with exactly 1 change (abtc 27 Sep 02:21 nMRE-Landing `None` ->
   `#dePrio #iSP`); on the new canonical B 876 rows. Follow-on changes through Lucid rules (not new code): trading day 27-28 Sep pbtc 28 Sep 05:01 is now
   `cMCE`, so the Set has no #1-pre/postMCE before 06:16 and {VoidRTQattempt.nonP1SP-3} voids the aeth 06:16 and fxeth 06:25 nP-1SP AQH (aeth iSP and its
   InV FrA rows gone; abtc 28 Sep 07:19 / 07:38 InV MaxCap cum 8.7 -> 3.6, 10.4 -> 5.3); the `#Set` numbering of 18-19, 27-28 and 28-29 Sep follows the B cMCE changes. C suite:
   see C `docs/PROGRESS.md` (4570 passed / 54 skipped / 19 xfailed before the month re-pin on the new canonical B).
-- VM (approved, NOT applied at the time of writing): Pipeline Data reload #27, `sst` migration 086 (Sept month replace 897 -> 876) and 087 (Max CAP
-  backfill). Migration 085 is `candles_m1.spread` (applied 2026-12-02, dashboard-v2 v0.1.12), so the next free number is 086.
+- VM (applied 2026-12-04 under the user's "Go, reload VM (Rek.)", each write after a backup and a clean `BEGIN..ROLLBACK` dry-run): Pipeline Data reload #27
+  (tag `aqgta27_20261204`; changed rows abtc 2, aeth 16, fxbtc 0, fxeth 19, pbtc 25, peth 33 = 95; only `AQGTAtype` and `DomainName`; md5 verified 6/6; backup
+  `rows_backup_pre_aqgta27_20261204/` on the VM), `sst` migration 086 (Sept month window 31 Aug 17:00 .. 30 Sep 17:00, 897 -> 876 rows, `sst` 1167 -> 1146,
+  backup `sst_before_086_20261204.csv`, C 876 = VM 876, 0 differences, the 270 rows outside the window byte-identical; per trading day 19-20 Sep 33 -> 20,
+  20-21 Sep 38 -> 37, 26-27 Sep 54 -> 53, 27-28 Sep 49 -> 43) and 087 (Max CAP backfill: 36 rows, 9 InV, was 40 / 13; `verify` and `compare` 0 differences).
+  `audit_sst_standard.py`: 179 deviations before and after (legacy May 2025 rows only). VM health: `/api/health` 200, containers healthy. Open: the operator's
+  visual check; `compare_vm_sept.py` could not run (`:3000` is now the HTTPS v2 edge, pipeline endpoint 401 without a login, stale `BASE`): verified by md5 only.
+  Mirror syncs: new_main_dashboard `03e05b5`, new_main_aqset `3f5f9cb`, new_oasus_dashboard `df9104f`. Migration 085 is `candles_m1.spread` (applied 2026-12-02,
+  dashboard-v2 v0.1.12); next free number: 088.
 - Docs: repo A `docs/INCIDENTS.md` OA-INC-12, B canonical README; hub `Progress/04`, `07` (Table 4), `10`, `13`, `ECC/DECISIONS.md`, `DEPLOYMENT-PLAN.md`
   (stale "next 085" fixed); B `docs/PROGRESS.md`, `CLAUDE.md`, `tests/README.md` counts. Mirrors synced with `sync_workspace_docs.py --apply --force`: `--apply` alone REFUSED, but all 40 mirror files (5 mirrors x 8 hub files) were byte-identical to the hub git HEAD, so the flagged "mirror-only" lines were only superseded hub text (workspace-ssot rule); `--check` = in sync.
 

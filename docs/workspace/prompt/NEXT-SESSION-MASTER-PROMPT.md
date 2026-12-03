@@ -43,7 +43,7 @@ OASUS turns HLOC candles of 6 crypto charts into stories: A `new_main_crypto` (t
 Story per chart) -> C `new_main_aqset_story` (Set Story across the charts) -> VM table `forex.sst` (dashboard page "Crypto Set
 Story"). The current job is **deployment of the Set Story for Sept 2026, one trading day at a time**: validate a day locally
 (rules = Lucid, examples = gsheet), get the user's decisions on differences, then load it into the VM with a guarded migration
-from `new_main_dashboard/backend/migrations/`. State on 2026-12-02: the whole September window is loaded from C (last row load = migration 083, 897 rows, then 084 Max CAP backfill; migrations 080-082 added `candles_m1` and the `sst` columns `max_cap` / `max_cap_cum`; VM `sst` = 1167 rows; next migration 085).
+from `new_main_dashboard/backend/migrations/`. State on 2026-12-04: the whole September window is loaded from C (last row load = migration 086, 876 rows on the new canonical B, then 087 Max CAP backfill; migrations 080-082 added `candles_m1` and the `sst` columns `max_cap` / `max_cap_cum`; 085 = `candles_m1.spread`; VM `sst` = 1146 rows; next migration 088).
 The current state is `DEPLOYMENT-PLAN.md` section 2 only; the per-day table below is the 2026-11-13 check, kept as a query example.
 
 User: writes Indonesian (sometimes English); wants detailed, complete answers with tables; answer in Indonesian.

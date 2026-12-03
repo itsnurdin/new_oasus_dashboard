@@ -75,7 +75,7 @@ Workspace docs + shared rules are edited ONLY in the hub and mirrored (`.claude/
 | VM state per day, next step, open decisions | `DEPLOYMENT-PLAN.md` |
 | Per-day load gate | `DEPLOYMENT-CHECKLIST.md` |
 | Load procedure (exact commands) | `Progress/13c-SST-LOAD-FROM-SYSTEM-C-RUNBOOK.md` |
-| Load history (migrations 021-084) | `Progress/13-SERVER-CRYPTO-SET-STORY-SEPT-LOAD.md` |
+| Load history (migrations 021-087) | `Progress/13-SERVER-CRYPTO-SET-STORY-SEPT-LOAD.md` |
 | Server, SSH alias, DB, API, backups | `SERVER-AND-ACCESS.md` |
 | New PC | `NEW-PC-SETUP.md` |
 | Starter prompt for a new session | `prompt/NEXT-SESSION-MASTER-PROMPT.md` |

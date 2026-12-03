@@ -1,9 +1,9 @@
 # 00 — Progress Index & Status Dashboard
 
-> **Current state (2026-12-02) — read first.** Workspace = six sibling repos in a root folder that differs per PC; hub
+> **Current state (2026-12-04) — read first.** Workspace = six sibling repos in a root folder that differs per PC; hub
 > `new_main_crypto` owns this tree (mirrored into every repo). Onboarding: `../START-HERE.md`. Deployment = System C
 > (`new_main_aqset_story`) Set Story rows loaded into the VM table `sst`: the whole September 2026 window is loaded from C
-> (last row load = migration 083, 2026-12-01/02: whole Sept month replaced from C (897 rows), then 084 Max CAP backfill; migrations 080-082 added the table `candles_m1` and the `sst` columns `max_cap` / `max_cap_cum`; `sst` = 1167 rows; 085 = `candles_m1.spread` (2026-12-02), next migration 086; 2026-12-04: reload #27 + 086 / 087 pending, `10` V-1..V-4). The current VM state is stated only in
+> (last row load = migration 086, 2026-12-04: whole Sept month replaced from C on the new canonical B (897 -> 876 rows), then 087 Max CAP backfill (36 rows, 9 InV); Pipeline Data reload #27 the same day; migrations 080-082 added the table `candles_m1` and the `sst` columns `max_cap` / `max_cap_cum`; `sst` = 1146 rows; 085 = `candles_m1.spread` (2026-12-02), next migration 088; open: the operator's visual check and the `compare_vm_sept.py` BASE / login, `10` V-5 / V-6). The current VM state is stated only in
 > `../DEPLOYMENT-PLAN.md` section 2 (never restated here; the 2026-11-13 figures 1538 / next 047 were superseded). Paths `docs/Progress/`, `docs/ECC/` in older text below mean `docs/workspace/Progress/`,
 > `docs/workspace/ECC/` today.
 

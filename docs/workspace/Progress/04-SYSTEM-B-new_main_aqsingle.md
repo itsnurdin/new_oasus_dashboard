@@ -5,7 +5,7 @@
 > Part of the `docs/Progress/` progress-tracking set (see `00-INDEX.md`). Living document — update on every
 > session/deployment/migration/refactor/decision touching this track (see `.claude/rules/progress-docs.md`).
 > Status: ACTIVE — Definition-of-Done MET (2026-07-04/05), wired as a selectable production engine ·
-> Last updated: 2026-12-04 (P27 / P28, D-10 / D-11)
+> Last updated: 2026-12-04 (P27 / P28, D-10 / D-11; VM reload #27 + 086 / 087 applied)
 
 ## Overview
 
@@ -346,5 +346,7 @@ sheet label. Baseline for later checks: 255/275 (B `docs/TROUBLESHOOTING.md` TS-
 - B gates: suite 1013 passed / 2663 skipped (1012 / 2664 with `--engine-preset=prod`); month fixture rebuilt (`tests/fixtures/sept2026/expected_*.csv.gz`),
   `build_fixture --check`: PROD replay vs canonical 0 differing cells, sheet Single Story parts 250 / 267 (unchanged), stale fixture files none;
   P25 month pins: peth 16 -> 14 marked range minutes, total 45 -> 43 (peth 27 Sep 06:47 / 06:48 no longer EZreg-marked).
-- System C on the new canonical B: Sept month 897 -> 876 rows (with C AMB-155 / D-12 and the D-10 mirror). VM: Pipeline Data reload #27 and `sst`
-  migrations 086 (Sept month replace) / 087 (Max CAP backfill) pending in this session (`../DEPLOYMENT-PLAN.md`, `10-NEXT-ACTIONS-AND-PENDING.md`).
+- System C on the new canonical B: Sept month 897 -> 876 rows (with C AMB-155 / D-12 and the D-10 mirror). Commits (pushed to main): B `a1667b6`,
+  A `930bd4b` (canonical B), C `40a1ac4`. VM, applied 2026-12-04 (user "Go, reload VM (Rek.)"): Pipeline Data reload #27 (tag `aqgta27_20261204`, 95 rows:
+  abtc 2, aeth 16, fxbtc 0, fxeth 19, pbtc 25, peth 33; md5 verified 6/6) and `sst` migrations 086 (Sept month replace, 897 -> 876, `sst` 1167 -> 1146,
+  C 876 = VM 876, 0 differences) / 087 (Max CAP backfill, 36 rows, 9 InV); logs `11`, `13`, `../DEPLOYMENT-PLAN.md`, `10-NEXT-ACTIONS-AND-PENDING.md`.

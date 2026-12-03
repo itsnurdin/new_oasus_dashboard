@@ -218,3 +218,11 @@ Changed rows: abtc 2, aeth 43, fxbtc 35, fxeth 17, pbtc 27, peth 73 (197 rows). 
 New md5 prefixes: abtc 2447bfd1, aeth 1d2a6da8, fxbtc 0f658908, fxeth 9a78c2fa, pbtc a809034c, peth 45adda88.
 VM backup `/home/admin/dashboard2/data/rows_backup_pre_aqgta26_20261201/`; restore: `cp -a /home/admin/dashboard2/data/rows_backup_pre_aqgta26_20261201/. /home/admin/dashboard2/data/rows/`.
 The same day `sst` migrations 083 + 084 were applied (`Progress/13`).
+
+### Reload #27 (2026-12-04, tag `aqgta27_20261204`)
+Built with `pipeline/sept_runners/vm_pipeline_reload.py` from the new canonical B (B `a1667b6` P27 / P28 = D-10 / D-11, A `930bd4b` OA-INC-12) against a read-only copy of the 6 live VM files; the live md5 equalled the reload #26 values. Dry-run guards ok; applied under the user's "Go, reload VM (Rek.)" of 2026-12-04; md5 verified 6/6, and still the same on a later recheck.
+Changed rows vs live: abtc 2, aeth 16, fxbtc 0, fxeth 19, pbtc 25, peth 33 (95 rows). Only `AQGTAtype` (35) and `DomainName` (67) change; row counts unchanged (abtc 1700, aeth 1857, fxbtc 1714, fxeth 1819, pbtc 1923, peth 2262). Examples (ET): aeth / fxeth / peth 19-20 Sep, 20 Sep 02:58 and pbtc 20-21 Sep, 21 Sep 09:02 and peth 26-27 Sep, 27 Sep 06:01 `nonPersonal-1.SP AQH xPip` -> `invalid-nonPersonal-1.SP AQH xPip (after vGVA)` with the FrA / landing followers emptied (D-10); abtc 28-29 Sep, 29 Sep 09:50 / 13:30 `#1-postMCE marker` / `#2-postMCE marker` -> `cMCE` / `1.SP cMCE` (D-11).
+New md5 prefixes: abtc 0abf3418, aeth c984217a, fxbtc 0f658908 (unchanged), fxeth f66e4da4, pbtc cbb7711f, peth edef9ff3.
+VM backup `/home/admin/dashboard2/data/rows_backup_pre_aqgta27_20261204/`; restore: `cp -a /home/admin/dashboard2/data/rows_backup_pre_aqgta27_20261204/. /home/admin/dashboard2/data/rows/`.
+The pipeline API check (`compare_vm_sept.py`) could not run: port 3000 is now the HTTPS v2 edge and the pipeline endpoint answers 401 without a login. Verification was by md5 only, the same method as #26. Open: the script's `BASE` is stale (the old `:3000` HTTP address).
+The same day `sst` migrations 086 + 087 were applied (`Progress/13`).
