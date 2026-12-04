@@ -1,6 +1,6 @@
 # 15 — October 2026 local data archive (HLOC + spread): fetch, validation, reload commands
 > Part of the `docs/Progress/` set (see `00-INDEX.md`). Run 2026-12-04 / 05. Status: DATA + A + B DONE locally; C only to a
-> local `out/` folder; **VM `candles_m1` loaded with Oct on 2026-12-05 (section 5); `sst` and the VM rows files were not touched.**
+> local `out/` folder; **VM `candles_m1` loaded with Oct on 2026-12-05 (section 5), then the web data (VM rows files + `sst`, section 7).**
 
 ## 1. What was decided (operator, 2026-12-04)
 - Fetch now via the VM (throw-away containers of the `main_crypto-app` image; MT5 bridges are only reachable from there).
@@ -57,7 +57,22 @@ python3.10 backend/migrations/load_candles_m1.py --month oct [--report-only]
   `oasus_ro` SELECT only; `sst` still 1146 rows. No backup was needed (insert-only, no existing value changed).
 - The upload is gzip-compressed over ssh with a stall timeout (a first attempt over the unstable link hung 16 min; its transaction was never committed).
 - Scripts (outside the repos): `oct_finish.sh` (push + dry-run, retries offline) and `apply_candles_oct.sh` (guarded apply) in `SERVER_OASUS/oasus_dev/autopilot/`.
-- Not done and not planned: reload of rows or `sst` for Oct (no sheet to compare with, no old `sst` rows).
+- Rows files and `sst` for Oct: section 7 (done later the same day).
+
+## 7. Oct on the web: Pipeline Data rows + `sst` (APPLIED 2026-12-05, operator "Rows A+B + sst dari C")
+Why the web showed no Oct after section 5: the day picker lists `SELECT DISTINCT date FROM sst`, Pipeline Data / Single Story read the VM rows files (Sept only);
+the candles API reads `candles_m1` per request. So the candles alone could not be reached through a picker.
+- **Rows files** (`/home/admin/dashboard2/data/rows/*_V5_maincrypto.csv`): `vm_pipeline_reload.py --canonical <sept B> <oct B>` (new: several folders, time order checked across
+  the seam) built `Sept rows + Oct rows` per pair (abtc 1700+1531, aeth 1857+1795, fxbtc 1714+1223, fxeth 1819+1468, pbtc 1923+1561, peth 2262+1895). Each new file starts with the
+  live file byte for byte (Sept untouched). No time overlap: Oct rows start at 1 Oct 03:58-10:41 ET (cold-start warm-up), except pbtc whose first 20 Oct rows are dated 30 Sep 21:05-23:11.
+  `deploy.sh` guards (live md5 = build, uploads intact), backup `rows_backup_pre_oct2026_20261205` (6 files), atomic mv, md5 verified. Restore: `cp -a <backup>/. <rows dir>/`.
+- **`sst`**: migration 088 (D) inserted the 720 Oct rows of C (`e167cfb`, `--no-hardcodes`, B rows without single-story hardcodes), `sst` 1146 -> 1866; the 1146 old rows are unchanged
+  (compared by id). 089 set Max CAP for 72 rows (36 Sept re-set unchanged + 36 Oct; the window has to hold the Sept rows because the guards count every non-NULL row). `compare`: Oct 720 = 720,
+  Sept 876 = 876, `verify` 0 differences. Backups `sst_before_088_20261205.csv`, `sst_before_089_20261205.csv` (in `data_source/sst_server_backups/`).
+- Review: two independent read-only reviewers + skeptics (workflow) found no blocker; dry-runs (ROLLBACK) before each apply.
+- **Oct has no hardcodes and no sheet comparison**: Single Story / Set Story hardcodes are Sept-only (sheet 'sept 2026'), so Oct rows are what the engine prints, and 5 FrA AC rows have no MaxCap token (not
+  investigated). Treat Oct like a first engine pass, not a sheet-verified month.
+- The v1 parity golden test stays red (VM `sst` differs from the fixture snapshot, open item D-6 of `10-NEXT-ACTIONS-AND-PENDING.md`).
 
 ## 6. Verification state (2026-12-05)
 - Archive manifests: sept 18/18 and oct 18/18 sha256 match; `git diff` of `data_source/sept_2026/` is empty.
