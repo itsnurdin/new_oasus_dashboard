@@ -146,7 +146,15 @@ describe('McSection', () => {
 		const tags = Array.from(container.querySelectorAll('[data-slot="pipeline-row"]')).map(
 			(row) => (row.querySelector('td') as HTMLElement).textContent,
 		);
-		expect(tags.sort()).toEqual(['Postzone', 'carry · Postzone', 'not in Prezone yet']);
+		expect(tags.sort()).toEqual(['Postzone', 'carry · Postzone', 'noPZ']);
+		const abbr = container.querySelector('[data-slot="pipeline-row"] abbr') as HTMLElement;
+		expect(abbr.textContent).toBe('noPZ');
+		expect(abbr.getAttribute('title')).toBe('not in Prezone yet');
+		const summaries = Array.from(
+			container.querySelectorAll('[data-slot="mc-card"] summary'),
+			(node) => node.textContent ?? '',
+		).join(' | ');
+		expect(summaries).toContain('noPZ = not in Prezone yet 1');
 	});
 
 	it('titles the cards MC-1, MC-2 ... by order of appearance, keeps the no-MC-id card, and bolds the span', () => {
@@ -170,6 +178,55 @@ describe('McSection', () => {
 		expect(span?.className).toContain('font-bold');
 		expect(span?.className).toContain('text-sm');
 		expect(span?.textContent).toMatch(/^2026-09-02 03:00 ET -> /);
+	});
+
+	it('shows StoryChar one char per line (no " | "), the raw value as the cell title', () => {
+		const raw = 'pink normal xPip | nonPersonal-0.SP AQH xPip | FrA1-cMR AO';
+		const row: PipelineRow = {
+			id: 's',
+			cells: {
+				time: '2026-09-02 03:18:00',
+				MR: '1',
+				MC_id: 'm9',
+				action: '',
+				AQGTAtype: raw,
+			},
+		};
+		const one = buildPipelineView('abtc', [row], input, createPrezoneIndex([]), RANGE);
+		const { container } = render(
+			<McSection
+				chart="abtc"
+				groups={groupByMc(one)}
+				columns={[...COLUMNS, 'AQGTAtype']}
+				rowCount={one.length}
+			/>,
+		);
+		const cell = container.querySelector('[data-slot="story-char"]') as HTMLElement;
+		expect(cell).not.toBeNull();
+		expect(Array.from(cell.querySelectorAll('li')).map((li) => li.textContent)).toEqual([
+			'pink normal xPip',
+			'nonPersonal-0.SP AQH xPip',
+			'FrA1-cMR AO',
+		]);
+		expect(cell.textContent).not.toContain('|');
+		expect(cell.closest('td')?.getAttribute('title')).toBe(raw);
+	});
+
+	it('renders an empty StoryChar cell as nothing (no list)', () => {
+		const row: PipelineRow = {
+			id: 'e',
+			cells: { time: '2026-09-02 03:19:00', MR: '1', MC_id: 'm9', action: '', AQGTAtype: '' },
+		};
+		const one = buildPipelineView('abtc', [row], input, createPrezoneIndex([]), RANGE);
+		const { container } = render(
+			<McSection
+				chart="abtc"
+				groups={groupByMc(one)}
+				columns={[...COLUMNS, 'AQGTAtype']}
+				rowCount={one.length}
+			/>,
+		);
+		expect(container.querySelector('[data-slot="story-char"]')).toBeNull();
 	});
 
 	it('names the section "Single Story encounter list"', () => {

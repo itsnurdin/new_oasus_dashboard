@@ -11,7 +11,15 @@ import {
 	widthOf,
 } from '@/components/column-strip';
 import { WindowedList } from '@/components/windowed-list';
-import { clockHhmm, pipelineColumnsOf, pipelineTag, TAG_WIDTH } from '@/lib/pipeline-columns';
+import {
+	clockHhmm,
+	NOT_IN_PREZONE,
+	NOT_IN_PREZONE_SHORT,
+	pipelineColumnsOf,
+	pipelineTag,
+	SINGLE_STORY_TAG_WIDTH,
+	storyCharParts,
+} from '@/lib/pipeline-columns';
 import { cn } from '@/lib/utils';
 import { useViewSettings } from '@/stores/view-settings';
 import type { PipelineRow } from '@/types/pipeline';
@@ -20,19 +28,22 @@ import { type McGroup, mcGroupTitle, type PipelineViewRow } from '../_lib/pipeli
 /**
  * Single Story encounter list of one chart, grouped by Magnetic Cycle (MC): one card per MC (titled MC-1, MC-2 ...; the unique id is in the MC_id column), every row of the range inside it
  * (no cap, the page scrolls). A tag column names carry / tail rows, the grey "not in Prezone yet"
- * rows and the clock zone of every other row (grey is a tint plus a text tag, never colour alone).
+ * rows (compact `noPZ`, an abbr whose title and the card legend spell it out) and the clock zone of every other row
+ * (grey is a tint plus a text tag, never colour alone). StoryChar shows one char per line.
  * One sticky header strip above the list serves every card (see components/column-strip).
  * Cells render verbatim; Time shows HH:MM.
  */
 /** First guess of one MC card in px; the real height is measured when the card mounts. */
 const MC_CARD_ESTIMATE = 480;
+/** Pipeline key of the column Single Story labels StoryChar. */
+const STORYCHAR_KEY = 'AQGTAtype';
 
 const FOCUSABLE_SCROLL_REGION = { tabIndex: 0 } as const;
 
 /** Tag first, then the twelve pipeline columns in the Single Story order (TpPdLtime, TpPdLnum right after AQnum; AQGTAtype shown as StoryChar), then any extra served column. */
 function stripColumnsOf(served: readonly string[]): StripColumn[] {
 	return [
-		{ id: 'tag', label: 'Tag', width: TAG_WIDTH },
+		{ id: 'tag', label: 'Tag', width: SINGLE_STORY_TAG_WIDTH },
 		...pipelineColumnsOf(served, { variant: 'single-story' }).map((column) => ({
 			id: column.key,
 			label: column.label,
@@ -44,6 +55,30 @@ function stripColumnsOf(served: readonly string[]): StripColumn[] {
 const CELL_CLASS =
 	'overflow-hidden px-3 py-1.5 font-mono text-ellipsis whitespace-nowrap tabular-nums first:pl-4 last:pr-4';
 
+/** Compact Tag text; the `noPZ` part is an abbreviation whose title spells "not in Prezone yet". */
+function TagText({ text }: { text: string }) {
+	const parts = text.split(' · ');
+	return parts.map((part, index) => (
+		<span key={part}>
+			{index > 0 ? ' · ' : null}
+			{part === NOT_IN_PREZONE_SHORT ? (
+				<abbr title={NOT_IN_PREZONE} className="no-underline">
+					{part}
+				</abbr>
+			) : (
+				part
+			)}
+		</span>
+	));
+}
+
+/** The stored StoryChar text (with its separators) as the cell title, so the raw value stays one hover away. */
+function storyCharTitle(entry: PipelineViewRow<PipelineRow>, column: string): string | undefined {
+	if (column !== STORYCHAR_KEY) return undefined;
+	const value = entry.row.cells[column] ?? '';
+	return value === '' ? undefined : value;
+}
+
 function PipelineCell({ entry, column }: { entry: PipelineViewRow<PipelineRow>; column: string }) {
 	const value = entry.row.cells[column] ?? '';
 	if (column === 'time')
@@ -53,7 +88,24 @@ function PipelineCell({ entry, column }: { entry: PipelineViewRow<PipelineRow>; 
 			</time>
 		);
 	if (column === 'AQnum') return value === '' ? '—' : value;
+	if (column === STORYCHAR_KEY) return <StoryChar value={value} />;
 	return value;
+}
+
+/** StoryChar: one char per line (Set Story story-action layout), each verbatim; empty cell renders nothing. */
+function StoryChar({ value }: { value: string }) {
+	const parts = storyCharParts(value);
+	if (parts.length === 0) return null;
+	return (
+		<ul data-slot="story-char" className="m-0 list-none p-0">
+			{parts.map((part, index) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: parts are positional and may repeat
+				<li key={`${index}-${part}`} className="overflow-hidden text-ellipsis">
+					{part}
+				</li>
+			))}
+		</ul>
+	);
 }
 
 function McTable({
@@ -101,10 +153,18 @@ function McTable({
 							)}
 						>
 							<td className={CELL_CLASS}>
-								{pipelineTag(entry.kind, entry.grey, entry.input.time)}
+								<TagText
+									text={pipelineTag(entry.kind, entry.grey, entry.input.time, {
+										compact: true,
+									})}
+								/>
 							</td>
 							{columns.slice(1).map((column) => (
-								<td key={column.id} className={CELL_CLASS}>
+								<td
+									key={column.id}
+									className={CELL_CLASS}
+									title={storyCharTitle(entry, column.id)}
+								>
 									<PipelineCell entry={entry} column={column.id} />
 								</td>
 							))}
@@ -164,7 +224,7 @@ function McCard({
 				) : null}
 				{group.grey > 0 ? (
 					<span className="font-mono text-xs text-muted-foreground">
-						not in Prezone yet {group.grey}
+						{NOT_IN_PREZONE_SHORT} = {NOT_IN_PREZONE} {group.grey}
 					</span>
 				) : null}
 			</summary>

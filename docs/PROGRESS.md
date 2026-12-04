@@ -18,6 +18,18 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-05: Single Story Tag + StoryChar compact (D31, web only, not deployed yet)
+
+- User: "tail · not in Prezone yet" / "carry · not in Prezone yet" too long, pushing the other columns right; "Prezone, Postzone tidak perlu
+  di ganti"; StoryChar should not show "|" but the Set Story story-action layout (one char per line). Single Story only; TSP Log unchanged.
+- Tag: grey state `noPZ` (`abbr` title "not in Prezone yet", MC card legend `noPZ = not in Prezone yet N`); Prezone / Postzone unchanged;
+  width 264 -> 152 px. `tail · Postzone` is real: an MC that started before 17:00 and runs past 01:00 the next day (Sept: aeth MC
+  d2eba954 and fxbtc MC 0c801667, trading day 27-28 Sep, 29 Sep 01:07-06:41 ET; aeth / fxeth 21-22 Sep MCs, 23 Sep 01:15 ET).
+- StoryChar: one B char per line, names verbatim, raw value (with ` | `) as the cell title; width 560 -> 360 px. Display only.
+- Tests (TDD, RED first): Biome clean (372 files), tsc clean, vitest 72 files / 901 tests, Playwright `single-story` + `tsp-log` 19 / 19
+  on free ports (`E2E_PORT=3105 E2E_GATE_PORT=3106`: a dev server on local :3000 serving the old dashboard made the default run reuse it and
+  fail all 10 Single Story tests; not a code failure).
+
 ### 2026-12-02: v0.1.13 (web only, deployed 2026-12-02) - Chart legend hides like the TelemetryDesk (D30)
 
 - User: "buat menjadi legend yang bisa di hide seperti TelemetryDesk", "auto hide by default". The legend is a card panel ("Legend",

@@ -52,7 +52,9 @@ export function pipelineColumnsOf(
 	);
 	const rest = KNOWN.filter((column) => !SINGLE_STORY_AFTER_AQNUM.includes(column.key)).map(
 		(column) =>
-			column.key === 'AQGTAtype' ? { ...column, label: SINGLE_STORY_STORYCHAR } : column,
+			column.key === 'AQGTAtype'
+				? { ...column, label: SINGLE_STORY_STORYCHAR, width: SINGLE_STORY_STORYCHAR_WIDTH }
+				: column,
 	);
 	const at = rest.findIndex((column) => column.key === 'AQnum') + 1;
 	return [...rest.slice(0, at), ...moved, ...rest.slice(at), ...extras];
@@ -62,9 +64,40 @@ export function pipelineColumnsOf(
 const SINGLE_STORY_AFTER_AQNUM = ['TpPdLtime', 'TpPdLnum'];
 /** Single Story header of the AQGTAtype column (TSP Log keeps the stored name). */
 export const SINGLE_STORY_STORYCHAR = 'StoryChar';
+/**
+ * Single Story width of StoryChar in px: one char per line, so it fits the longest single char of Sept 2026
+ * (`invalid-nonPersonal-1.SP AQH xPip (after vGVA)`, 46 characters of 12 px mono) instead of the joined value.
+ */
+export const SINGLE_STORY_STORYCHAR_WIDTH = 360;
 
-/** Width of the Tag column in px (longest tag: "carry · not in Prezone yet"). */
+/** Separator System B writes between the chars of one AQGTAtype cell. */
+const STORYCHAR_SEPARATOR = '|';
+
+/**
+ * The chars of a stored AQGTAtype value, in order, each verbatim (Single Story shows one per line, like the
+ * Set Story story actions). Display only: the stored value, the CSV export and TSP Log keep the raw text.
+ */
+export function storyCharParts(value: string): string[] {
+	return value
+		.split(STORYCHAR_SEPARATOR)
+		.map((part) => part.trim())
+		.filter((part) => part !== '');
+}
+
+/** Width of the Tag column in px (longest tag: "carry · not in Prezone yet"); TSP Log. */
 export const TAG_WIDTH = 264;
+/** Single Story width of the Tag column in px (longest compact tag: "carry · Postzone", user 2026-12-05). */
+export const SINGLE_STORY_TAG_WIDTH = 152;
+
+/** Grey state of a pipeline row (full text: tooltip, legends, TSP Log). */
+export const NOT_IN_PREZONE = 'not in Prezone yet';
+/** Compact grey state of the Single Story Tag column; its tooltip and the card legend give the full text. */
+export const NOT_IN_PREZONE_SHORT = 'noPZ';
+
+/** Options of `pipelineTag`: `compact` writes the grey state as `noPZ` (Single Story); Prezone / Postzone stay as they are. */
+export interface PipelineTagOptions {
+	readonly compact?: boolean;
+}
 
 const CLOCK = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?::(\d{2}))?/;
 
@@ -73,8 +106,16 @@ const CLOCK = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?::(\d{2}))?/;
  * zone ("Prezone" 17:00-00:59, "Postzone" 01:00-16:59, from `zoneOf`). A tail or carry kind keeps
  * its prefix. A clock that does not parse gets no zone.
  */
-export function pipelineTag(kind: RowKind, grey: boolean, time: string): string {
-	if (grey) return [kind, 'not in Prezone yet'].filter(Boolean).join(' · ');
+export function pipelineTag(
+	kind: RowKind,
+	grey: boolean,
+	time: string,
+	options: PipelineTagOptions = {},
+): string {
+	if (grey)
+		return [kind, options.compact ? NOT_IN_PREZONE_SHORT : NOT_IN_PREZONE]
+			.filter(Boolean)
+			.join(' · ');
 	const match = CLOCK.exec(time.trim());
 	const zone = match
 		? zoneOf(`${match[1]}T${match[2]}:${match[3] ?? '00'}Z`) === 'PreZone'

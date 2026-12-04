@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+	NOT_IN_PREZONE,
+	NOT_IN_PREZONE_SHORT,
 	PIPELINE_COLUMN_KEYS,
 	PIPELINE_LABELS,
 	pipelineColumnsOf,
 	pipelineTag,
+	SINGLE_STORY_TAG_WIDTH,
+	storyCharParts,
+	TAG_WIDTH,
 } from '@/lib/pipeline-columns';
 
 const LABELS = [
@@ -103,5 +108,59 @@ describe('pipelineTag', () => {
 	});
 	it('an unparsable clock gets no zone', () => {
 		expect(pipelineTag('', false, 'oops')).toBe('');
+	});
+});
+
+describe('pipelineTag compact (Single Story Tag column, user 2026-12-05)', () => {
+	const compact = { compact: true } as const;
+	it('writes the grey state as noPZ, with and without a kind', () => {
+		expect(NOT_IN_PREZONE_SHORT).toBe('noPZ');
+		expect(NOT_IN_PREZONE).toBe('not in Prezone yet');
+		expect(pipelineTag('carry', true, '2026-09-01 18:00:00', compact)).toBe('carry · noPZ');
+		expect(pipelineTag('tail', true, '2026-09-28 18:00:00', compact)).toBe('tail · noPZ');
+		expect(pipelineTag('', true, '2026-09-01 18:00:00', compact)).toBe('noPZ');
+	});
+	it('keeps Prezone and Postzone as they are (already short)', () => {
+		expect(pipelineTag('', false, '2026-09-01 17:00:00', compact)).toBe('Prezone');
+		expect(pipelineTag('tail', false, '2026-09-29 01:07:00', compact)).toBe('tail · Postzone');
+	});
+	it('fits the longest compact tag "carry · Postzone" in a narrower column; TSP Log keeps 264', () => {
+		expect(SINGLE_STORY_TAG_WIDTH).toBe(152);
+		expect(TAG_WIDTH).toBe(264);
+	});
+});
+
+describe('storyCharParts (Single Story StoryChar, one char per line; the stored AQGTAtype stays raw)', () => {
+	it('splits the B " | " separator into its chars, in order', () => {
+		expect(
+			storyCharParts('pink normal xPip | nonPersonal-0.SP AQH xPip | FrA1-cMR AO'),
+		).toEqual(['pink normal xPip', 'nonPersonal-0.SP AQH xPip', 'FrA1-cMR AO']);
+	});
+	it('keeps a single char and its text verbatim (braces, #, case)', () => {
+		expect(storyCharParts('regSVA {EZreg range = 0 minutes}')).toEqual([
+			'regSVA {EZreg range = 0 minutes}',
+		]);
+	});
+	it('gives no part for an empty cell', () => {
+		expect(storyCharParts('')).toEqual([]);
+		expect(storyCharParts('   ')).toEqual([]);
+	});
+	it('drops nothing but empty pieces around a separator', () => {
+		expect(storyCharParts('FrA2-cMR AC |  | cMRE-Landing')).toEqual([
+			'FrA2-cMR AC',
+			'cMRE-Landing',
+		]);
+	});
+});
+
+describe('StoryChar column width', () => {
+	const width = (variant?: 'single-story' | 'tsp-log') =>
+		pipelineColumnsOf([], variant ? { variant } : {}).find((c) => c.key === 'AQGTAtype')?.width;
+	it('is narrower in Single Story (one char per line, longest char 46 characters)', () => {
+		expect(width('single-story')).toBe(360);
+	});
+	it('stays 560 in TSP Log (raw joined value)', () => {
+		expect(width()).toBe(560);
+		expect(width('tsp-log')).toBe(560);
 	});
 });
