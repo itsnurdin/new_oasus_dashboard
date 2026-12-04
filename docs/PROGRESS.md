@@ -18,12 +18,18 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
-### 2026-12-05: StoryChar as Set Story token pills (D31 follow-up, web only, not deployed yet)
+### 2026-12-05: v0.1.15 (web only, deployed 2026-12-05) - StoryChar as Set Story token pills (D31 follow-up)
 
 - User (screenshot v0.1.14): Single Story StoryChar was plain text while Set Story shows story-action pills ("di single tidak ada
   border, hanya pure text?"). StoryChar now renders each char (one per line) with the Set Story `StoryAction` component (token pills,
   `xPip` info, `#Set=N` primary ring, verbatim, full text as title); width 360 -> 400 px.
 - Tests: Biome clean, tsc clean, vitest 72 files / 901 tests, Playwright `single-story` 10 / 10 (free ports).
+- Deploy (user "yes go deploy, commit dan push"). Tag v0.1.15 = 27e34d8 (annotated); `git diff v0.1.14 v0.1.15 -- api deploy contracts`
+  empty. Built on the VM like v0.1.14 (capped `oasus-build`, 4 GiB for the build then back to 2 GiB; EXIT 0, crypto_live healthy, 0
+  restarts). api / edge retagged v0.1.14 -> v0.1.15; `web` recreated (healthy, restarts 0, 0 error lines; api and edge IDs unchanged);
+  `.release-previous` = v0.1.14, `.release-current` = v0.1.15. Edge smoke: `/login` 200, `/single-story/abtc` 307, `/api/health` 200;
+  the served chunk with `story-char` holds `token-pill`. Rollback: `OASUS_RELEASE_TAG=v0.1.14 docker compose -p oasus-v2 up -d
+  --no-deps --no-build web` (user go). Visual check pending a real login.
 
 ### 2026-12-05: v0.1.14 (web only, deployed 2026-12-05) - Single Story Tag + StoryChar compact (D31)
 
