@@ -203,22 +203,19 @@ describe('McSection', () => {
 		);
 		const cell = container.querySelector('[data-slot="story-char"]') as HTMLElement;
 		expect(cell).not.toBeNull();
-		// Same renderer as the Set Story story action: one StoryAction (token pills) per char, per line.
+		// One char = one Set Story token pill (the B separator " | " is the only split; spaces stay inside the pill).
 		const lines = Array.from(cell.querySelectorAll('li'));
 		expect(
 			lines.map((li) =>
-				li.querySelector('[data-slot="story-action"]')?.getAttribute('title'),
+				Array.from(
+					li.querySelectorAll('[data-slot="token-pill"]'),
+					(pill) => pill.textContent,
+				),
 			),
-		).toEqual(['pink normal xPip', 'nonPersonal-0.SP AQH xPip', 'FrA1-cMR AO']);
-		expect(
-			Array.from(
-				lines[2].querySelectorAll('[data-slot="token-pill"]'),
-				(pill) => pill.textContent,
-			),
-		).toEqual(['FrA1-cMR', 'AO']);
-		expect(
-			lines[0].querySelector('[data-slot="token-pill"][data-role="pip"]')?.textContent,
-		).toBe('xPip');
+		).toEqual([['pink normal xPip'], ['nonPersonal-0.SP AQH xPip'], ['FrA1-cMR AO']]);
+		expect(lines[0].querySelector('[data-slot="token-pill"]')?.getAttribute('data-role')).toBe(
+			'pip',
+		);
 		expect(cell.textContent).not.toContain('|');
 		expect(cell.closest('td')?.getAttribute('title')).toBe(raw);
 	});
