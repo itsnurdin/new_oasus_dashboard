@@ -226,3 +226,10 @@ New md5 prefixes: abtc 0abf3418, aeth c984217a, fxbtc 0f658908 (unchanged), fxet
 VM backup `/home/admin/dashboard2/data/rows_backup_pre_aqgta27_20261204/`; restore: `cp -a /home/admin/dashboard2/data/rows_backup_pre_aqgta27_20261204/. /home/admin/dashboard2/data/rows/`.
 The pipeline API check (`compare_vm_sept.py`) could not run: port 3000 is now the HTTPS v2 edge and the pipeline endpoint answers 401 without a login. Verification was by md5 only, the same method as #26. Open: the script's `BASE` is stale (the old `:3000` HTTP address).
 The same day `sst` migrations 086 + 087 were applied (`Progress/13`).
+
+### Reload #28 (2026-12-04, tag `aqgta28_20261204`)
+Built with `pipeline/sept_runners/vm_pipeline_reload.py` from the new canonical B (B `d6a1975` P29 = D-13, A `23cb5ae` OA-INC-13) from the live files; the live md5 equalled the reload #27 values. Dry-run guards ok; applied under the user's standing rule "always carry an output-changing fix to the VM"; md5 verified 6/6.
+Changed rows vs live: abtc 13 (AQGTAtype 7, DomainName 12), aeth 14 (AQGTAtype 9, DomainName 13); fxbtc, fxeth, pbtc, peth unchanged; row counts unchanged. Examples (ET): abtc 28-29 Sep, 29 Sep 04:02 `FrA2-cMR AC` -> `FrA2-cMR AC | cMRE-Landing | regSVA` with the 04:08-06:51 FrA / landing rows emptied; aeth 27-28 Sep, 28 Sep 06:53 `FrA4-cMR AC` -> `FrA4-cMR AC | cMRE-Landing | regSVA` with the 07:03-08:17 rows emptied (D-13).
+New md5 prefixes: abtc dc2bc7d8, aeth 53afec7b, fxbtc 0f658908, fxeth f66e4da4, pbtc cbb7711f, peth edef9ff3.
+VM backup `/home/admin/dashboard2/data/rows_backup_pre_aqgta28_20261204/`; restore: `cp -a /home/admin/dashboard2/data/rows_backup_pre_aqgta28_20261204/. /home/admin/dashboard2/data/rows/`.
+No `sst` migration: C is unchanged (window C 876 = VM 876, 0 differences by a read-only COPY check; Max CAP verify 0 differences). `sst` stays 1146, next migration 088. VM health: `/api/health` 200, containers healthy.

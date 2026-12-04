@@ -2,7 +2,7 @@
 
 > Part of the `docs/Progress/` progress-tracking set (see `00-INDEX.md`). Living document — every item here
 > should be checked off (or moved to a per-track file) as it's resolved, and new items added the moment they're
-> discovered (see `.claude/rules/progress-docs.md`). Last updated: 2026-12-04 (VM steps V-1..V-4 of the D-10 / D-11 / D-12 batch DONE)
+> discovered (see `.claude/rules/progress-docs.md`). Last updated: 2026-12-04 (VM steps V-1..V-4 of the D-10 / D-11 / D-12 batch DONE; D-13 / P29 done with reload #28, no open item added)
 
 Prioritized checklist of everything currently open, blocked, or stale across the workspace. Each item names why
 it matters and a next step.
@@ -22,6 +22,8 @@ new_main_dashboard `03e05b5`, new_main_aqset `3f5f9cb`, new_oasus_dashboard `df9
 | V-4 | After V-1..V-3: log them in `13`, `11` and `../DEPLOYMENT-PLAN.md` section 2; commit B, C, A (canonical B + docs) and the hub mirrors | **DONE 2026-12-04**: logged; B / A / C and the mirrors committed and pushed (hashes above) |
 | V-5 | Visual check of the new Sept rows on the dashboard by the operator (e.g. peth 26-27 Sep, 27 Sep 06:01 ET `invalid-nonPersonal-1.SP AQH xPip (after vGVA)`; abtc 26-27 Sep, 27 Sep 02:21 ET nMRE-Landing `#dePrio #iSP`) | open (operator) |
 | V-6 | `pipeline/sept_runners/compare_vm_sept.py` has a stale `BASE` (the old HTTP `:3000` address; `:3000` is now the HTTPS v2 edge and the pipeline endpoint answers 401 without a login): point it at the current edge and add a login, then re-run it for #27 (verified by md5 only so far) | open (session) |
+
+Later 2026-12-04: D-13 (B P29, every MR<n>+0 of the FrA route is an MR landing) is DONE: B `d6a1975`, canonical B regenerated in A `23cb5ae` (OA-INC-13), Pipeline Data reload #28 (tag `aqgta28_20261204`, abtc 13 + aeth 14 rows, md5 verified 6/6); C unchanged, so no `sst` migration (`sst` 1146, next migration 088). No open item was added; V-5 (the operator's visual check, which may include abtc 28-29 Sep 29 Sep 04:02 ET `FrA2-cMR AC | cMRE-Landing | regSVA`) and V-6 stay open.
 
 ## New dashboard `new_oasus_dashboard` (added 2026-11-27)
 | # | Item | Owner |

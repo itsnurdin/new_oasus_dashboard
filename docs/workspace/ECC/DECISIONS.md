@@ -150,10 +150,10 @@ System B refactor + 100% output match." Three facts forced a target redefinition
 
 ---
 
-## NOTE — B + C operator decision series D-10..D-12 (added 2026-12-04)
+## NOTE — B + C operator decision series D-10..D-13 (added 2026-12-04)
 
 > **Namespace note:** these ids belong to the operator decision series shared by System B (`new_main_aqsingle/docs/DECISIONS.md`
-> section 2) and System C (`new_main_aqset_story/docs/DECISIONS.md`): D-1..D-8 2026-12-01, D-9 2026-12-02, D-10..D-12 2026-12-04.
+> section 2) and System C (`new_main_aqset_story/docs/DECISIONS.md`): D-1..D-8 2026-12-01, D-9 2026-12-02, D-10..D-13 2026-12-04.
 > They are NOT the workspace D-001..D-007 above, NOT the `new_main_crypto` track D-001..D-015, and NOT the gold-prod audit queue
 > D-1..D-13 of 2026-11-20. Full text lives in the two repo files; lookup row per id: `Progress/07-DECISIONS-LOG.md` Table 4.
 > Times ET, with chart + trading day (17:00 -> 16:59).
@@ -163,6 +163,7 @@ System B refactor + 100% output match." Three facts forced a target redefinition
 | D-10 | 2026-12-04 | B P27 (+ C mirror): no AQH of any kind after any vGVA on an earlier row of the same chart + trading day; the row stays, labelled `invalid-<AQH> (after vGVA)`, with no FSP / FrA route and no P16 / DRV-16 entry. Switch `aqh_after_vgva_block_enabled` (True). Sept: aeth / fxeth / peth 19-20 Sep 20 Sep 02:58, pbtc 20-21 Sep 21 Sep 09:02, peth 26-27 Sep 27 Sep 06:01. |
 | D-11 | 2026-12-04 | B P28: a zone eGVA status carried over 17:00 from the previous trading day does not make the chart eGVA in the new day. Switch `egva_day_carry_block_enabled` (True). Sept: abtc 28-29 Sep 29 Sep 09:50 / 13:30, aeth and fxeth 18-19 Sep 19 Sep 09:03 / 14:08, pbtc 27-28 Sep 28 Sep 05:01 / 10:58 become `cMCE` / `1.SP cMCE`. |
 | D-12 | 2026-12-04 | C AMB-155 ([FHR.InV-1], INV-17): the iSP auto-dePrio landing is the cMRE- or the nMRE-Landing, in both branches. Sept (previous canonical B): abtc 26-27 Sep 27 Sep 02:21 nMRE-Landing `None` -> `#dePrio #iSP`. |
+| D-13 | 2026-12-04 | B P29 (user report abtc 28-29 Sep 29 Sep 04:02: "jadi setiap MR+0 seharusnya mr landing!"): every MR<n>+0 row (repo A RRPZ row, a Magnetic Route renew at MaxCap +0) of the running FrA route's MC, with n = the route target, lands the route like MR<n>END: `<kind>MRE-Landing \| regSVA` (nMRE- or cMRE-Landing, never cMCE-Landing for MR3+0). A `ResetValid` MR+0 passes its landing to the same-minute close row (one merged row `FrA2-cMR AC \| cMRE-Landing \| regSVA`); `RR Maxcap +0` lands on itself; MR<aq_mr>+0 during the FSP moves the route to the renewed MR; only the first MR+0 lands. Switch `mr_plus0_landing_enabled` (True in PROD and ORACLE_PARITY). Sept: abtc 28-29 Sep 29 Sep 04:02 (regSVA from 04:02 to 06:51), aeth 27-28 Sep 28 Sep 06:53. |
 
 Consequence: canonical B regenerated in place for D-10 / D-11 (R13, user batch answer 2026-12-04; repo A `docs/INCIDENTS.md` OA-INC-12);
-System C Sept month 897 -> 876 rows on the new canonical B.
+System C Sept month 897 -> 876 rows on the new canonical B. D-13: canonical B regenerated again (abtc + aeth, OA-INC-13), C month unchanged (876 rows byte-identical), VM Pipeline Data reload #28.

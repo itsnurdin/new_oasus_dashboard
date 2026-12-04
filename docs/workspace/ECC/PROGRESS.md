@@ -2,6 +2,28 @@
 
 > Append-only session log. Newest session at top. Updated every session via `/checkpoint` or `/end-session`.
 
+**SST-MR0-LANDING-20261204 (2026-12-04) - user report on abtc 28-29 Sep: B D-13 (P29: every MR<n>+0 of the FrA route is an MR landing); canonical B regenerated (OA-INC-13); VM reload #28 (no sst migration) applied 2026-12-04**
+- User report (times ET, chart + trading day): abtc 28-29 Sep 29 Sep 04:02: "28-29 abtc @04:02 should have a cMRE-Landing... Why does the FHR continue past MR1+0??
+  It SHould have automatically started the regSVA when MR1+0 hit signaling cMRE-Landing @04:02. jadi setiap MR+0 seharusnya mr landing!, tambahkan atau update logic tersebut".
+  Operator answers by AskUserQuestion 2026-12-04 (records: B `docs/DECISIONS.md`, `Progress/07` Table 4 D-13): scope "yes nmr landing atau cmr landing seperti logic mr landing
+  lainnya!"; same-minute AC "Gabung satu baris"; MR3+0 "nmr landing atau cmr landing" (never cMCE-Landing); MR+0 during the FSP "Pindah ke rute baru".
+- B (`new_main_aqsingle`, commit `d6a1975`): P29 switch `mr_plus0_landing_enabled` (True in PROD and ORACLE_PARITY), new module `mr_plus0.py`, 34 tests in
+  `tests/labels/test_p29_mr_plus0_landing.py`, month fixture rebuilt. Suite 1055 passed / 2663 skipped (1054 / 2664 with `--engine-preset=prod`); ruff, format, mypy and the
+  ratchet clean; sheet Single Story parts 250 / 267 unchanged (no golden day changes). Rule: an MR<n>+0 row of the running FrA route's MC with n = the route target lands the
+  route like MR<n>END (`<kind>MRE-Landing | regSVA`); a `ResetValid` MR+0 passes it to the same-minute close row, an `RR Maxcap +0` row lands on itself, fallback = the next row of
+  the MC with a WARNING; MR<aq_mr>+0 during the FSP moves the route to the renewed MR; only the first MR+0 lands. Repo A facts: 95 MR+0 rows in Sept (MR1+0 24, MR2+0 24,
+  MR3+0 47), 58 `ResetValid,RR` (always a same-minute close) and 37 `RR Maxcap +0` (no close); only 2 fall inside a running B FrA route.
+- Canonical B (repo A `data_source/rows_sept_nmc_newaq_full_B/`, A commit `23cb5ae`, R13, OA-INC-13) regenerated in place: abtc + aeth only, 27 rows / 139 cells, byte-identical
+  to the scratch replay, GATE A identical. Rows (ET): abtc 28-29 Sep, 29 Sep 04:02 `FrA2-cMR AC` -> `FrA2-cMR AC | cMRE-Landing | regSVA`, 04:08-06:01 FrA rows and the 06:51
+  MR1END landing emptied (regSVA display 04:02 to 06:51, 09:50 `cMCE` unchanged); aeth 27-28 Sep, 28 Sep 06:53 `FrA4-cMR AC` -> `FrA4-cMR AC | cMRE-Landing | regSVA`, FrA5..FrA8
+  07:03-08:17 emptied. ORACLE_PARITY-only changes: aeth 8-9 Sep 22:44, peth 8-9 Sep 22:24 (MR3+0 close rows).
+- C (`new_main_aqset_story`) unchanged: the month on the new canonical B gives 876 rows, byte-identical to the 2026-12-04 C month (sha256
+  `9d71f462889030822181331e8d3f7ba5163d5d56004fd848df1b647ba3ec80bb`); C has no FrA route on those days (abtc 29 Sep 03:18 `nP-0SP AQH` `fail RTQ`, aeth 28 Sep 06:16 `valid void`).
+- VM (done under the user's standing rule "always carry an output-changing fix to the VM", memory feedback 2026-11-21): Pipeline Data reload #28 (tag `aqgta28_20261204`;
+  changed rows abtc 13, aeth 14; fxbtc / fxeth / pbtc / peth unchanged; dry-run guards ok; md5 verified 6/6; backup `rows_backup_pre_aqgta28_20261204/` on the VM). No `sst`
+  migration because C is unchanged (read-only COPY check: window C 876 = VM 876, 0 differences; Max CAP verify 0 differences); `sst` stays 1146, next migration 088.
+  VM health: `/api/health` 200, containers healthy.
+
 **SST-SINGLE-FIXES-20261204 (2026-12-04) - user reports on 26-29 Sep: B D-10 (P27) / D-11 (P28), C D-12 (AMB-155) + D-10 mirror; canonical B regenerated (OA-INC-12); VM reload #27 + 086 / 087 applied 2026-12-04 (mode 3)**
 - User reports (times ET, chart + trading day): (1) fxbtc / abtc 26-27 Sep 27 Sep 01:31 `P-offPre AQH xPip` `fail RTQ - {p-offPre.RTQ-1}`: explained by
   Lucid r31LQQgjWTQJ, unchanged; (2) abtc 26-27 Sep 27 Sep 02:21 nMRE-Landing without the iSP dePrio: C AMB-155 (D-12); (3) peth 26-27 Sep 27 Sep 06:01

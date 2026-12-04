@@ -5,7 +5,7 @@
 > Part of the `docs/Progress/` progress-tracking set (see `00-INDEX.md`). Living document — update on every
 > session/deployment/migration/refactor/decision touching this track (see `.claude/rules/progress-docs.md`).
 > Status: ACTIVE — Definition-of-Done MET (2026-07-04/05), wired as a selectable production engine ·
-> Last updated: 2026-12-04 (P27 / P28, D-10 / D-11; VM reload #27 + 086 / 087 applied)
+> Last updated: 2026-12-04 (P29, D-13; VM reload #28; earlier the same day P27 / P28, D-10 / D-11, reload #27 + 086 / 087)
 
 ## Overview
 
@@ -350,3 +350,35 @@ sheet label. Baseline for later checks: 255/275 (B `docs/TROUBLESHOOTING.md` TS-
   A `930bd4b` (canonical B), C `40a1ac4`. VM, applied 2026-12-04 (user "Go, reload VM (Rek.)"): Pipeline Data reload #27 (tag `aqgta27_20261204`, 95 rows:
   abtc 2, aeth 16, fxbtc 0, fxeth 19, pbtc 25, peth 33; md5 verified 6/6) and `sst` migrations 086 (Sept month replace, 897 -> 876, `sst` 1167 -> 1146,
   C 876 = VM 876, 0 differences) / 087 (Max CAP backfill, 36 rows, 9 InV); logs `11`, `13`, `../DEPLOYMENT-PLAN.md`, `10-NEXT-ACTIONS-AND-PENDING.md`.
+
+## 2026-12-04 - P29 / D-13 (every MR<n>+0 of the FrA route is an MR landing); canonical B regenerated (OA-INC-13)
+- Cause: user 2026-12-04 on abtc 28-29 Sep, 29 Sep 04:02 ET: "28-29 abtc @04:02 should have a cMRE-Landing... Why does the FHR continue past MR1+0?? It SHould
+  have automatically started the regSVA when MR1+0 hit signaling cMRE-Landing @04:02. jadi setiap MR+0 seharusnya mr landing!, tambahkan atau update logic tersebut".
+  Operator answers (AskUserQuestion 2026-12-04): scope "yes nmr landing atau cmr landing seperti logic mr landing lainnya!"; same-minute AC "Gabung satu baris"
+  (merged row); MR3+0 "nmr landing atau cmr landing" (never cMCE-Landing); MR+0 during the FSP "Pindah ke rute baru". Records: B `docs/DECISIONS.md`, `Progress/07` Table 4.
+- P29 / D-13 (`RuleConfig.mr_plus0_landing_enabled`, True in PROD and ORACLE_PARITY; new module `mr_plus0.py`): an MR<n>+0 row is repo A's RRPZ row, a Magnetic
+  Route renew at MaxCap +0, after which MR n continues. When that row belongs to the running FrA route's MC and n equals the route target, it lands the route exactly
+  like MR<n>END: `<kind>MRE-Landing | regSVA`, and the regSVA display starts there. A `ResetValid` MR+0 row passes its landing to the close row of the same minute, giving
+  `FrA2-cMR AC | cMRE-Landing | regSVA`; an `RR Maxcap +0` row lands on itself. Fallback: when no close row takes the landing it goes on the next row of the MC, with a
+  WARNING. MR<aq_mr>+0 during the FSP moves the route to the renewed MR. Only the first MR+0 lands; an MR+0 outside a route is a no-op.
+- Repo A facts: 95 MR+0 rows in Sept (MR1+0 24, MR2+0 24, MR3+0 47); 58 are `ResetValid,RR` and always have a same-minute close, 37 are `RR Maxcap +0` with no close;
+  only 2 fall inside a running B FrA route.
+- Rows changed in the canonical B (PROD; abtc + aeth only, 27 rows / 139 cells; fxbtc, fxeth, pbtc, peth unchanged; header and row counts unchanged):
+
+| Rule | Chart | Trading day | Time (ET) | Before -> after |
+|---|---|---|---|---|
+| P29 | abtc | 28-29 Sep | 29 Sep 04:02 | SA(c)-1 -3.3 `FrA2-cMR AC` -> `FrA2-cMR AC \| cMRE-Landing \| regSVA` |
+| P29 | abtc | 28-29 Sep | 29 Sep 04:08, 04:13, 05:08, 06:01 | 04:08 `FrA3-cMR AO`, 04:13 `FrA4-cMR AO` + `FrA3-cMR AC`, 05:08 `FrA4-cMR AC`, 06:01 `FrA5-cMR AO` -> empty |
+| P29 | abtc | 28-29 Sep | 29 Sep 06:51 | MR1END `FrA5-cMR AC \| cMRE-Landing \| regSVA {EZreg range = 0 minutes}` -> empty; the display shows regSVA from 04:02 to 06:51; 09:50 `cMCE` unchanged |
+| P29 | aeth | 27-28 Sep | 28 Sep 06:53 | SA(c)-1 0.39 `FrA4-cMR AC` -> `FrA4-cMR AC \| cMRE-Landing \| regSVA` |
+| P29 | aeth | 27-28 Sep | 28 Sep 07:03 .. 08:17 | FrA5..FrA8 rows emptied, including the 08:17 MR1END `FrA8-cMR AC \| cMRE-Landing \| regSVA {EZreg range = 0 minutes}` |
+| P29 (ORACLE_PARITY only) | aeth, peth | 8-9 Sep | 8 Sep 22:44 (aeth), 8 Sep 22:24 (peth) | MR3+0 close rows land the route; as a result the aeth and peth MCEND at 9 Sep 00:25 loses its cMCE-Landing |
+
+- Columns: SingleAction, AQGTAtype, B_SingleAction and B_AQGTAtype 16 each; DomainName, B_DomainNameDisplay and B_DomainAQ.EZregSVA 25 each. Regenerated in place,
+  byte-identical to the scratch replay; GATE A identical.
+- B gates: commit `d6a1975` (P29, 34 tests in `tests/labels/test_p29_mr_plus0_landing.py`, month fixture rebuilt); suite 1055 passed / 2663 skipped (1054 / 2664 with
+  `--engine-preset=prod`); ruff, format, mypy and the ratchet clean; sheet Single Story parts 250 / 267 unchanged (no golden day changes).
+- System C unchanged: the Sept month on the new canonical B gives 876 rows, byte-identical to the 2026-12-04 C month (sha256
+  `9d71f462889030822181331e8d3f7ba5163d5d56004fd848df1b647ba3ec80bb`). C has no FrA route on those days: abtc 29 Sep 03:18 `nP-0SP AQH` `fail RTQ`, aeth 28 Sep 06:16 `valid void`.
+- Commits (pushed to main): B `d6a1975`, A `23cb5ae` (canonical B regen). VM, done under the user's standing rule "always carry an output-changing fix to the VM": Pipeline
+  Data reload #28 (tag `aqgta28_20261204`; abtc 13 rows, aeth 14; md5 verified 6/6; no `sst` migration, `sst` stays 1146, next migration 088); log `11`.

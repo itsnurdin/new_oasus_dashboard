@@ -3,7 +3,7 @@
 > **Current state (2026-12-04) — read first.** Workspace = six sibling repos in a root folder that differs per PC; hub
 > `new_main_crypto` owns this tree (mirrored into every repo). Onboarding: `../START-HERE.md`. Deployment = System C
 > (`new_main_aqset_story`) Set Story rows loaded into the VM table `sst`: the whole September 2026 window is loaded from C
-> (last row load = migration 086, 2026-12-04: whole Sept month replaced from C on the new canonical B (897 -> 876 rows), then 087 Max CAP backfill (36 rows, 9 InV); Pipeline Data reload #27 the same day; migrations 080-082 added the table `candles_m1` and the `sst` columns `max_cap` / `max_cap_cum`; `sst` = 1146 rows; 085 = `candles_m1.spread` (2026-12-02), next migration 088; open: the operator's visual check and the `compare_vm_sept.py` BASE / login, `10` V-5 / V-6). The current VM state is stated only in
+> (last row load = migration 086, 2026-12-04: whole Sept month replaced from C on the new canonical B (897 -> 876 rows), then 087 Max CAP backfill (36 rows, 9 InV); Pipeline Data reload #27 the same day, then reload #28 (B P29 / D-13, abtc + aeth, no `sst` migration, `sst` unchanged at 1146); migrations 080-082 added the table `candles_m1` and the `sst` columns `max_cap` / `max_cap_cum`; `sst` = 1146 rows; 085 = `candles_m1.spread` (2026-12-02), next migration 088; open: the operator's visual check and the `compare_vm_sept.py` BASE / login, `10` V-5 / V-6). The current VM state is stated only in
 > `../DEPLOYMENT-PLAN.md` section 2 (never restated here; the 2026-11-13 figures 1538 / next 047 were superseded). Paths `docs/Progress/`, `docs/ECC/` in older text below mean `docs/workspace/Progress/`,
 > `docs/workspace/ECC/` today.
 
@@ -25,10 +25,10 @@
 | 02 | [SYSTEM-A-new_main_crypto](02-SYSTEM-A-new_main_crypto.md) | System A — `new_main_crypto` vs `reference_main_crypto2` (ref2) | 🟢 **ACTIVE** — primary System-A effort | 2026-07-25 |
 | 02b | [new_main_crypto May-2025 investigation](02b-SYSTEM-A-new_main_crypto-may2025-investigation.md) | Companion deep-dive: F-059→F-079 golden-lineage saga | 🟢 CLOSED/ground-truthed | 2026-07-25 |
 | 03 | [SYSTEM-B-main_aqsingle](03-SYSTEM-B-main_aqsingle.md) | System B — `main_aqsingle` (proven port) vs ref1 `aqsingle.py` | 🟢 **ACTIVE** — production default engine | 2026-07-25 |
-| 04 | [SYSTEM-B-new_main_aqsingle](04-SYSTEM-B-new_main_aqsingle.md) | System B — `new_main_aqsingle` (locked engine; Single Story P13-P19, hardcodes) | 🟢 **ACTIVE** — locked B; Sept Single Story changes logged | 2026-12-04 |
+| 04 | [SYSTEM-B-new_main_aqsingle](04-SYSTEM-B-new_main_aqsingle.md) | System B — `new_main_aqsingle` (locked engine; Single Story P13-P19, hardcodes) | 🟢 **ACTIVE** — locked B; Sept Single Story changes logged (latest: P29 / D-13) | 2026-12-04 |
 | 05 | [SYSTEM-C-main_aqset](05-SYSTEM-C-main_aqset.md) | System C legacy — `new_main_aqset` (Flink design) | ⚪ Reference only; the Set Story engine is `new_main_aqset_story` (own repo docs + file 13) | 2026-07-25 |
 | 06 | [PIPELINE-INTEGRATION-AND-DASHBOARD](06-PIPELINE-INTEGRATION-AND-DASHBOARD.md) | A→B pipe wiring, `AQ_ENGINE` toggle, `replay_A_into_B`, dashboard serving | 🟢 **ACTIVE** — May-2025 hybrid confirmed live on `:3000` (re-verified 2026-07-26) | 2026-07-26 |
-| 07 | [DECISIONS-LOG](07-DECISIONS-LOG.md) | Consolidated D-NNN (workspace + new_main_crypto namespaces) | 🟢 Live lookup table | 2026-12-04 |
+| 07 | [DECISIONS-LOG](07-DECISIONS-LOG.md) | Consolidated D-NNN (workspace + new_main_crypto namespaces) | 🟢 Live lookup table (latest: D-13) | 2026-12-04 |
 | 08 | [FINDINGS-INDEX](08-FINDINGS-INDEX.md) | One-liner index of all F-NNN findings (78/78 indexed) | 🟢 Live lookup table | 2026-07-25 |
 | 09 | [PARITY-RESULTS-CURRENT](09-PARITY-RESULTS-CURRENT.md) | Authoritative current parity snapshot, all 5 tracks, gate-vs-diagnostic | 🟢 Live snapshot | 2026-07-25 |
 | 10 | [NEXT-ACTIONS-AND-PENDING](10-NEXT-ACTIONS-AND-PENDING.md) | Open items, blockers, stale-doc flags | 🟢 Live checklist | 2026-12-04 |
