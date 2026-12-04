@@ -39,6 +39,7 @@
 | 13b | [SST-SET-STORY-LOAD-RUNBOOK](13b-SST-SET-STORY-LOAD-RUNBOOK.md) | Runbook of the gsheet-era loads (4-7 Sep) | ⚪ superseded for C loads by 13c | 2026-10-28 |
 | 13c | [SST-LOAD-FROM-SYSTEM-C-RUNBOOK](13c-SST-LOAD-FROM-SYSTEM-C-RUNBOOK.md) | Current runbook: C output -> `gen_sst_from_c.py` -> backup -> dry-run -> go -> apply -> verify (any PC) | 🟢 current | 2026-11-12 |
 | 14 | [STANDALONE-REPOS-AND-LAPTOP2](14-STANDALONE-REPOS-AND-LAPTOP2.md) | Repo split history (2026-10-27), laptop-2 results, security incident log, 2026-11-12 five-repo layout + hub | 🟡 key rotation still open (user) | 2026-11-12 |
+| 15 | [OCT-2026-LOCAL-DATA](15-OCT-2026-LOCAL-DATA.md) | Oct 2026 local HLOC + spread archive, validation findings (fx server history, amarkets DST), reload commands, candles_m1 plan | 🟢 DONE locally 2026-12-05 | 2026-12-05 |
 
 Workspace-level docs next to this folder: `../START-HERE.md` (onboarding), `../WORKSPACE-MAP.md`, `../DEPLOYMENT-PLAN.md`,
 `../DEPLOYMENT-CHECKLIST.md`, `../SERVER-AND-ACCESS.md`, `../NEW-PC-SETUP.md`, `../memory/MEMORY.md`,
