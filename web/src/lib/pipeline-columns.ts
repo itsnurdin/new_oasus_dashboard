@@ -65,17 +65,17 @@ const SINGLE_STORY_AFTER_AQNUM = ['TpPdLtime', 'TpPdLnum'];
 /** Single Story header of the AQGTAtype column (TSP Log keeps the stored name). */
 export const SINGLE_STORY_STORYCHAR = 'StoryChar';
 /**
- * Single Story width of StoryChar in px: one char per line, so it fits the longest single char of Sept 2026
- * (`invalid-nonPersonal-1.SP AQH xPip (after vGVA)`, 46 characters of 12 px mono) instead of the joined value.
+ * Single Story width of StoryChar in px: one char per line as Set Story token pills, so it fits the longest single char of
+ * Sept 2026 (`invalid-nonPersonal-1.SP AQH xPip (after vGVA)`, 46 characters, 5 pills of 11 px mono) instead of the joined value.
  */
-export const SINGLE_STORY_STORYCHAR_WIDTH = 360;
+export const SINGLE_STORY_STORYCHAR_WIDTH = 400;
 
 /** Separator System B writes between the chars of one AQGTAtype cell. */
 const STORYCHAR_SEPARATOR = '|';
 
 /**
- * The chars of a stored AQGTAtype value, in order, each verbatim (Single Story shows one per line, like the
- * Set Story story actions). Display only: the stored value, the CSV export and TSP Log keep the raw text.
+ * The chars of a stored AQGTAtype value, in order, each verbatim (Single Story shows one per line as Set Story
+ * story-action token pills). Display only: the stored value, the CSV export and TSP Log keep the raw text.
  */
 export function storyCharParts(value: string): string[] {
 	return value

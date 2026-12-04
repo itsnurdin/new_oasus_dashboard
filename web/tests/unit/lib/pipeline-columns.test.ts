@@ -156,8 +156,8 @@ describe('storyCharParts (Single Story StoryChar, one char per line; the stored 
 describe('StoryChar column width', () => {
 	const width = (variant?: 'single-story' | 'tsp-log') =>
 		pipelineColumnsOf([], variant ? { variant } : {}).find((c) => c.key === 'AQGTAtype')?.width;
-	it('is narrower in Single Story (one char per line, longest char 46 characters)', () => {
-		expect(width('single-story')).toBe(360);
+	it('is narrower in Single Story (one char per line as token pills, longest char 46 characters)', () => {
+		expect(width('single-story')).toBe(400);
 	});
 	it('stays 560 in TSP Log (raw joined value)', () => {
 		expect(width()).toBe(560);

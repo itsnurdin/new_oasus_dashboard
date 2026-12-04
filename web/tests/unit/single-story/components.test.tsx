@@ -203,11 +203,22 @@ describe('McSection', () => {
 		);
 		const cell = container.querySelector('[data-slot="story-char"]') as HTMLElement;
 		expect(cell).not.toBeNull();
-		expect(Array.from(cell.querySelectorAll('li')).map((li) => li.textContent)).toEqual([
-			'pink normal xPip',
-			'nonPersonal-0.SP AQH xPip',
-			'FrA1-cMR AO',
-		]);
+		// Same renderer as the Set Story story action: one StoryAction (token pills) per char, per line.
+		const lines = Array.from(cell.querySelectorAll('li'));
+		expect(
+			lines.map((li) =>
+				li.querySelector('[data-slot="story-action"]')?.getAttribute('title'),
+			),
+		).toEqual(['pink normal xPip', 'nonPersonal-0.SP AQH xPip', 'FrA1-cMR AO']);
+		expect(
+			Array.from(
+				lines[2].querySelectorAll('[data-slot="token-pill"]'),
+				(pill) => pill.textContent,
+			),
+		).toEqual(['FrA1-cMR', 'AO']);
+		expect(
+			lines[0].querySelector('[data-slot="token-pill"][data-role="pip"]')?.textContent,
+		).toBe('xPip');
 		expect(cell.textContent).not.toContain('|');
 		expect(cell.closest('td')?.getAttribute('title')).toBe(raw);
 	});

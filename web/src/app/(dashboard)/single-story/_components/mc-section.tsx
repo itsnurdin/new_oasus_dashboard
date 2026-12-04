@@ -10,6 +10,7 @@ import {
 	useSyncedScrollX,
 	widthOf,
 } from '@/components/column-strip';
+import { StoryAction } from '@/components/token-pill';
 import { WindowedList } from '@/components/windowed-list';
 import {
 	clockHhmm,
@@ -92,16 +93,16 @@ function PipelineCell({ entry, column }: { entry: PipelineViewRow<PipelineRow>; 
 	return value;
 }
 
-/** StoryChar: one char per line (Set Story story-action layout), each verbatim; empty cell renders nothing. */
+/** StoryChar: one char per line, each rendered like a Set Story story action (token pills, verbatim); empty cell renders nothing. */
 function StoryChar({ value }: { value: string }) {
 	const parts = storyCharParts(value);
 	if (parts.length === 0) return null;
 	return (
-		<ul data-slot="story-char" className="m-0 list-none p-0">
+		<ul data-slot="story-char" className="m-0 flex list-none flex-col gap-1 p-0">
 			{parts.map((part, index) => (
 				// biome-ignore lint/suspicious/noArrayIndexKey: parts are positional and may repeat
-				<li key={`${index}-${part}`} className="overflow-hidden text-ellipsis">
-					{part}
+				<li key={`${index}-${part}`}>
+					<StoryAction value={part} />
 				</li>
 			))}
 		</ul>

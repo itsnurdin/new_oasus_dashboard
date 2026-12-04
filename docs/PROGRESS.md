@@ -18,6 +18,13 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-05: StoryChar as Set Story token pills (D31 follow-up, web only, not deployed yet)
+
+- User (screenshot v0.1.14): Single Story StoryChar was plain text while Set Story shows story-action pills ("di single tidak ada
+  border, hanya pure text?"). StoryChar now renders each char (one per line) with the Set Story `StoryAction` component (token pills,
+  `xPip` info, `#Set=N` primary ring, verbatim, full text as title); width 360 -> 400 px.
+- Tests: Biome clean, tsc clean, vitest 72 files / 901 tests, Playwright `single-story` 10 / 10 (free ports).
+
 ### 2026-12-05: v0.1.14 (web only, deployed 2026-12-05) - Single Story Tag + StoryChar compact (D31)
 
 - User: "tail · not in Prezone yet" / "carry · not in Prezone yet" too long, pushing the other columns right; "Prezone, Postzone tidak perlu
