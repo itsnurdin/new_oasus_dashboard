@@ -18,12 +18,18 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
-### 2026-12-05: StoryChar one pill per char (D31 follow-up 2, web only, not deployed yet)
+### 2026-12-05: v0.1.16 (web only, deployed 2026-12-05) - StoryChar one pill per char (D31 follow-up 2)
 
 - User: "char seperti FrA2-cMR AC atau 1.SP cMCE harusnya satu kesatuan, jadi dibuat satu pill; pembatasnya adalah jika sebelumnya pakai
   '|'". v0.1.15 split each char on spaces (Set Story `StoryAction`); now each char is ONE `TokenPill` (verbatim, role from the
   shared rule: a char holding `xPip` is info). Width stays 400 px (longest char 46 characters of 11 px mono fits).
 - Tests: Biome clean, tsc clean, vitest 72 files / 901 tests, Playwright `single-story` 10 / 10 (free ports).
+- Deploy (user "yes go deploy, commit dan push"). Tag v0.1.16 = 5bfa57b (annotated); `git diff v0.1.15 v0.1.16 -- api deploy contracts`
+  empty. Built on the VM like v0.1.15 (capped `oasus-build` 4 GiB for the build, back to 2 GiB; EXIT 0, crypto_live healthy, 0 restarts).
+  api / edge retagged v0.1.15 -> v0.1.16; `web` recreated (healthy, restarts 0, 0 error lines; api and edge IDs unchanged);
+  `.release-previous` = v0.1.15, `.release-current` = v0.1.16. Edge smoke: `/login` 200, `/single-story/abtc` 307, `/api/health` 200;
+  the served `story-char` chunk no longer holds `story-action` (one TokenPill per char). Rollback: `OASUS_RELEASE_TAG=v0.1.15 docker
+  compose -p oasus-v2 up -d --no-deps --no-build web` (user go). Visual check pending a real login.
 
 ### 2026-12-05: v0.1.15 (web only, deployed 2026-12-05) - StoryChar as Set Story token pills (D31 follow-up)
 

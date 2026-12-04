@@ -63,6 +63,7 @@ still shows a decision as open ("PD-n"), this table wins.
 - **v0.1.13 deployed 2026-12-02** (web only): Chart legend hides like the TelemetryDesk, hidden by default (D30). Built ON THE VM (Mac disk full) with the capped `oasus-build` builder, memory cap raised to 4 GiB for the build and set back to 2 GiB; crypto_live healthy throughout. api / edge retagged v0.1.12 -> v0.1.13, `web` recreated (healthy), release files v0.1.12 -> v0.1.13. Details in docs/PROGRESS.md.
 - **v0.1.14 deployed 2026-12-05** (web only): Single Story Tag `noPZ` and StoryChar one char per line (D31). Built on the VM with the capped `oasus-build` builder (4 GiB for the build, back to 2 GiB); api / edge retagged v0.1.13 -> v0.1.14, `web` recreated (healthy), release files v0.1.13 -> v0.1.14. Details in docs/PROGRESS.md.
 - **v0.1.15 deployed 2026-12-05** (web only): Single Story StoryChar rendered as Set Story token pills (D31 follow-up). Built on the VM with the capped builder; api / edge retagged v0.1.14 -> v0.1.15, `web` recreated (healthy), release files v0.1.14 -> v0.1.15. Details in docs/PROGRESS.md.
+- **v0.1.16 deployed 2026-12-05** (web only): Single Story StoryChar one token pill per char (only the B ` | ` splits; D31 follow-up 2). Built on the VM with the capped builder; api / edge retagged v0.1.15 -> v0.1.16, `web` recreated (healthy), release files v0.1.15 -> v0.1.16. Details in docs/PROGRESS.md.
 
 ## Still to do before any VM write
 
