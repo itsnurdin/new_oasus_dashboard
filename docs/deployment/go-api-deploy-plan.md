@@ -61,6 +61,7 @@ still shows a decision as open ("PD-n"), this table wins.
   085 + the fill ran, the web reads a missing `spread` as null. The DB step (`new_main_dashboard` migration 085, runbook steps 7-8) is a
   separate write that needs its own "go".
 - **v0.1.13 deployed 2026-12-02** (web only): Chart legend hides like the TelemetryDesk, hidden by default (D30). Built ON THE VM (Mac disk full) with the capped `oasus-build` builder, memory cap raised to 4 GiB for the build and set back to 2 GiB; crypto_live healthy throughout. api / edge retagged v0.1.12 -> v0.1.13, `web` recreated (healthy), release files v0.1.12 -> v0.1.13. Details in docs/PROGRESS.md.
+- **v0.1.14 deployed 2026-12-05** (web only): Single Story Tag `noPZ` and StoryChar one char per line (D31). Built on the VM with the capped `oasus-build` builder (4 GiB for the build, back to 2 GiB); api / edge retagged v0.1.13 -> v0.1.14, `web` recreated (healthy), release files v0.1.13 -> v0.1.14. Details in docs/PROGRESS.md.
 
 ## Still to do before any VM write
 

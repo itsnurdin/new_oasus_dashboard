@@ -18,7 +18,7 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
-### 2026-12-05: Single Story Tag + StoryChar compact (D31, web only, not deployed yet)
+### 2026-12-05: v0.1.14 (web only, deployed 2026-12-05) - Single Story Tag + StoryChar compact (D31)
 
 - User: "tail · not in Prezone yet" / "carry · not in Prezone yet" too long, pushing the other columns right; "Prezone, Postzone tidak perlu
   di ganti"; StoryChar should not show "|" but the Set Story story-action layout (one char per line). Single Story only; TSP Log unchanged.
@@ -29,6 +29,14 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 - Tests (TDD, RED first): Biome clean (372 files), tsc clean, vitest 72 files / 901 tests, Playwright `single-story` + `tsp-log` 19 / 19
   on free ports (`E2E_PORT=3105 E2E_GATE_PORT=3106`: a dev server on local :3000 serving the old dashboard made the default run reuse it and
   fail all 10 Single Story tests; not a code failure).
+- Deploy (user "yes go deploy, commit dan push"). Tag v0.1.14 = b78254f (annotated); `git diff v0.1.13 v0.1.14 -- api deploy contracts`
+  empty. Built ON THE VM like v0.1.13: checkout detached at v0.1.14, capped builder `oasus-build` (cpuset 2-3) memory cap 2 -> 4 GiB for the
+  build, `nice -n 19 ionice -c3 docker buildx build --builder oasus-build --load -f web/docker/Dockerfile -t oasus-web:v0.1.14 web` (EXIT 0,
+  peak load 4.7, available memory >= 10 GiB, crypto_live healthy, 0 restarts), cap set back to 2 GiB. api and edge retagged v0.1.13 ->
+  v0.1.14; `web` recreated (healthy, restarts 0, 0 error lines; api and edge container IDs unchanged); `.release-previous` = v0.1.13,
+  `.release-current` = v0.1.14. Edge smoke: `/login` 200, `/single-story/abtc` without a session 307, `/api/health` 200; the served
+  chunks contain `noPZ` and `story-char`. Rollback: `OASUS_RELEASE_TAG=v0.1.13 docker compose -p oasus-v2 up -d --no-deps --no-build web`
+  (user go). Visual check pending a real login.
 
 ### 2026-12-02: v0.1.13 (web only, deployed 2026-12-02) - Chart legend hides like the TelemetryDesk (D30)
 
