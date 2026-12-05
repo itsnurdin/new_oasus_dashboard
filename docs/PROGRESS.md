@@ -18,6 +18,13 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-05: Set Story RT Scan on its 0SP row (D32, web only, not deployed yet)
+
+- User (screenshot pbtc 2-3 Oct 01:39 ET): "ini RT scan belong to 0sp, jadi perbaiki tampilan"; chose the web display fix. The RT Scan
+  entry of an `RT ...` record moves (display only) to the `nP-0SP` record of the same chart and minute, before its RTQ. Applies to the
+  Set Story page and the Single Story recap; the CSV export and the API keep the stored glossary. 61 VM pairs affected (Sept 34, Oct 27).
+- Tests (TDD, RED first): Biome clean (374 files), tsc clean, vitest 73 files / 906 tests, Playwright `set-story` + `single-story` 21 / 21.
+
 ### 2026-12-05: v0.1.16 (web only, deployed 2026-12-05) - StoryChar one pill per char (D31 follow-up 2)
 
 - User: "char seperti FrA2-cMR AC atau 1.SP cMCE harusnya satu kesatuan, jadi dibuat satu pill; pembatasnya adalah jika sebelumnya pakai

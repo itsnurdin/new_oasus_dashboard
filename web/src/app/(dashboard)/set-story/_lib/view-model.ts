@@ -10,9 +10,11 @@ import {
 import type { SstRecord } from '@/schemas/sst';
 import type { SetStoryChart } from '@/types/sst';
 import { chartSelected, recordMatches, type SetStoryFilters } from './filters';
+import { rtScanOnZeroSp } from './rt-scan';
 
 /**
  * View model of one trading-day block of the Set Story page. Pure: components only render it.
+ * Records are shown with the RT Scan entry on its 0SP row (`rt-scan.ts`, display only; CSV keeps the stored text).
  * Nothing is dropped: a chart hidden by a filter becomes a collapsed section that keeps its
  * record count, and every record keeps a context ref (chart, trading day, full ET date + time).
  */
@@ -152,7 +154,7 @@ export function buildDayView({ charts, day, filters, hiddenCharts, dir }: BuildI
 		const hidden =
 			!chartSelected(entry, filters.chart) ||
 			(entry.chart !== undefined && hiddenCharts.includes(entry.chart.id));
-		const matched = entry.records
+		const matched = rtScanOnZeroSp(entry.records)
 			.filter((record) => recordMatches(record, filters))
 			.map((record) => flatOf(entry, record, day));
 		return {
