@@ -7,13 +7,14 @@ import { cn } from '@/lib/utils';
  * None is muted with a hatch; an unknown token (e.g. `iWinner-1`) gets the "legacy" outline and
  * keeps its full text in the tooltip (`title`).
  */
-/** Badge variant per class; mirrors lib/status-class STATUS_TONE (`primary` tone = `default` badge). */
+/** Badge variant per class; mirrors lib/status-class STATUS_TONE (`primary` tone = `default` badge, `neutral` = `neutral`). */
 export const STATUS_BADGE_VARIANT: Record<StatusClass, BadgeVariant> = {
 	tsp: 'success',
 	egva: 'default',
 	isp: 'info',
 	deprio: 'warning',
 	isoegva: 'violet',
+	shadowvoid: 'neutral',
 	none: 'muted',
 	legacy: 'outline',
 };

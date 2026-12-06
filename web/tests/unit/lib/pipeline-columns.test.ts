@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { storyTokenRole } from '@/lib/glossary-tokens';
 import {
 	NOT_IN_PREZONE,
 	NOT_IN_PREZONE_SHORT,
@@ -6,10 +7,12 @@ import {
 	PIPELINE_LABELS,
 	pipelineColumnsOf,
 	pipelineTag,
+	SINGLE_STORY_STORYCHAR_WIDTH,
 	SINGLE_STORY_TAG_WIDTH,
 	storyCharParts,
 	TAG_WIDTH,
 } from '@/lib/pipeline-columns';
+import { LONGEST_REAL_CHAR, STORYCHAR_CELLS } from './oct-review-shapes';
 
 const LABELS = [
 	'Time',
@@ -153,10 +156,41 @@ describe('storyCharParts (Single Story StoryChar, one char per line; the stored 
 	});
 });
 
+describe('storyCharParts on the real Oct review shapes (one pill per char, braces stay inside the char)', () => {
+	it.each(STORYCHAR_CELLS)('%s', (cell, chars) => {
+		expect(storyCharParts(cell)).toEqual(chars);
+	});
+
+	it('gives EZreg and FSP the marker role, never a pill for the separator', () => {
+		expect(storyCharParts('FrA2-cMR AC | EZreg').map(storyTokenRole)).toEqual([
+			'generic',
+			'marker',
+		]);
+		expect(storyTokenRole(storyCharParts('FSP')[0])).toBe('marker');
+		expect(storyCharParts('pink normal xPip | cMCE').map(storyTokenRole)).toEqual([
+			'pip',
+			'generic',
+		]);
+		for (const [cell] of STORYCHAR_CELLS) expect(storyCharParts(cell)).not.toContain('|');
+	});
+});
+
 describe('StoryChar column width', () => {
+	/** 11 px mono is about 7 px per char (6.6 px nominal, 6.9 px measured); a pill adds px-1.5 each side; the cell adds px-3 each side. */
+	const PILL_PX = (chars: number) => chars * 7 + 12 + 24;
+	it('fits the longest real Sept + Oct char (41 characters) with room to spare', () => {
+		expect(LONGEST_REAL_CHAR).toHaveLength(41);
+		for (const [, chars] of STORYCHAR_CELLS) {
+			for (const char of chars) {
+				expect(PILL_PX(char.length)).toBeLessThanOrEqual(SINGLE_STORY_STORYCHAR_WIDTH);
+			}
+		}
+		expect(PILL_PX(LONGEST_REAL_CHAR.length)).toBeLessThanOrEqual(SINGLE_STORY_STORYCHAR_WIDTH);
+	});
+
 	const width = (variant?: 'single-story' | 'tsp-log') =>
 		pipelineColumnsOf([], variant ? { variant } : {}).find((c) => c.key === 'AQGTAtype')?.width;
-	it('is narrower in Single Story (one char per line as token pills, longest char 46 characters)', () => {
+	it('is narrower in Single Story (one char per line as token pills, longest char 41 characters)', () => {
 		expect(width('single-story')).toBe(400);
 	});
 	it('stays 560 in TSP Log (raw joined value)', () => {

@@ -23,6 +23,7 @@ const ZERO: Record<StatusClass, number> = {
 	isp: 0,
 	deprio: 0,
 	isoegva: 0,
+	shadowvoid: 0,
 	none: 0,
 	legacy: 0,
 };

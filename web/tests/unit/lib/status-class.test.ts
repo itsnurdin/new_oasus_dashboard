@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
 	isNoneStatus,
+	STATUS_CLASS_LABEL,
 	STATUS_TONE,
 	splitStatus,
 	statusBadges,
 	statusClassesOf,
 } from '@/lib/status-class';
+import { REAL_STATUSES } from './oct-review-shapes';
 import { hasFixtures, septSstRows } from './oracle-fixtures';
 
 describe('splitStatus', () => {
@@ -23,6 +25,15 @@ describe('splitStatus', () => {
 			],
 		],
 		['#isoeGVA', [['#isoeGVA', 'isoegva']]],
+		['#shadowVoid', [['#shadowVoid', 'shadowvoid']]],
+		[
+			'#dePrio #shadowVoid',
+			[
+				['#dePrio', 'deprio'],
+				['#shadowVoid', 'shadowvoid'],
+			],
+		],
+		['#shadowvoid', [['#shadowvoid', 'legacy']]],
 		[
 			'#isoeGVA #dePrio',
 			[
@@ -75,6 +86,7 @@ describe('status classes', () => {
 			isp: 'info',
 			deprio: 'warning',
 			isoegva: 'violet',
+			shadowvoid: 'neutral',
 			none: 'muted',
 			legacy: 'outline',
 		});
@@ -123,8 +135,31 @@ describe('statusBadges: the single badge model (one badge per token, role colour
 		]);
 	});
 
+	it('gives #shadowVoid its own class, label and tone (not legacy, no tooltip)', () => {
+		expect(statusBadges('#shadowVoid')).toEqual([
+			{
+				text: '#shadowVoid',
+				statusClass: 'shadowvoid',
+				tone: 'neutral',
+				hatch: false,
+				title: undefined,
+			},
+		]);
+		expect(STATUS_CLASS_LABEL.shadowvoid).toBe('#shadowVoid');
+	});
+
+	it('knows every distinct status of the Sept + Oct C output (none is legacy)', () => {
+		for (const status of REAL_STATUSES) {
+			expect(statusClassesOf(status)).not.toContain('legacy');
+			const joined = statusBadges(status)
+				.map((badge) => badge.text)
+				.join(' ');
+			expect(joined).toBe(status);
+		}
+	});
+
 	it('maps every class to its STATUS_TONE', () => {
-		for (const badge of statusBadges('#tSP-1 #iSP #dePrio #isoeGVA x')) {
+		for (const badge of statusBadges('#tSP-1 #iSP #dePrio #isoeGVA #shadowVoid x')) {
 			expect(badge.tone).toBe(STATUS_TONE[badge.statusClass]);
 		}
 	});

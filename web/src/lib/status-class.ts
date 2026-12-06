@@ -4,15 +4,25 @@
  * verbatim text. `eGVA #tSP-N` is ONE compound token (eGVA qualifies the #tSP that follows it).
  *
  * Classes: tsp (#tSP-N), egva (eGVA #tSP-N), isp (#iSP), deprio (#dePrio), isoegva (#isoeGVA),
+ * shadowvoid (#shadowVoid, System C AMB-156: printed on every row of the chart that holds a ShadowVoid),
  * none (None / empty), legacy (anything else, e.g. `iWinner-1`; shown with its full text).
  */
-export type StatusClass = 'tsp' | 'egva' | 'isp' | 'deprio' | 'isoegva' | 'none' | 'legacy';
+export type StatusClass =
+	| 'tsp'
+	| 'egva'
+	| 'isp'
+	| 'deprio'
+	| 'isoegva'
+	| 'shadowvoid'
+	| 'none'
+	| 'legacy';
 export type StatusTone =
 	| 'success'
 	| 'primary'
 	| 'info'
 	| 'warning'
 	| 'violet'
+	| 'neutral'
 	| 'muted'
 	| 'outline';
 
@@ -31,6 +41,7 @@ export const STATUS_TONE: Record<StatusClass, StatusTone> = {
 	isp: 'info',
 	deprio: 'warning',
 	isoegva: 'violet',
+	shadowvoid: 'neutral',
 	none: 'muted',
 	legacy: 'outline',
 };
@@ -41,6 +52,7 @@ export const STATUS_CLASS_LABEL: Record<StatusClass, string> = {
 	isp: '#iSP',
 	deprio: '#dePrio',
 	isoegva: '#isoeGVA',
+	shadowvoid: '#shadowVoid',
 	none: 'None',
 	legacy: 'Legacy',
 };
@@ -50,6 +62,7 @@ function classOfToken(token: string): StatusClass {
 	if (token === '#iSP') return 'isp';
 	if (token === '#dePrio') return 'deprio';
 	if (token === '#isoeGVA') return 'isoegva';
+	if (token === '#shadowVoid') return 'shadowvoid';
 	return 'legacy';
 }
 

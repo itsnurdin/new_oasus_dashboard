@@ -220,6 +220,63 @@ describe('McSection', () => {
 		expect(cell.closest('td')?.getAttribute('title')).toBe(raw);
 	});
 
+	it.each([
+		[
+			'FrA2-cMR AC | EZreg',
+			[
+				['FrA2-cMR AC', 'generic'],
+				['EZreg', 'marker'],
+			],
+		],
+		[
+			'pink normal xPip | cMCE',
+			[
+				['pink normal xPip', 'pip'],
+				['cMCE', 'generic'],
+			],
+		],
+		[
+			'preAQ turn eGVA trigger | #2-postMCE marker',
+			[
+				['preAQ turn eGVA trigger', 'generic'],
+				['#2-postMCE marker', 'generic'],
+			],
+		],
+		['FSP', [['FSP', 'marker']]],
+		[
+			'FrA1-nMR AO {FSP range = 11 minutes}',
+			[['FrA1-nMR AO {FSP range = 11 minutes}', 'marker']],
+		],
+		['invalid-nonPersonal-1.SP AQH xPip', [['invalid-nonPersonal-1.SP AQH xPip', 'pip']]],
+	])('StoryChar %s: one pill per char with its role, no "|" pill', (raw, expected) => {
+		const row: PipelineRow = {
+			id: 'x',
+			cells: {
+				time: '2026-09-02 03:20:00',
+				MR: '1',
+				MC_id: 'm9',
+				action: '',
+				AQGTAtype: raw,
+			},
+		};
+		const one = buildPipelineView('abtc', [row], input, createPrezoneIndex([]), RANGE);
+		const { container } = render(
+			<McSection
+				chart="abtc"
+				groups={groupByMc(one)}
+				columns={[...COLUMNS, 'AQGTAtype']}
+				rowCount={one.length}
+			/>,
+		);
+		const cell = container.querySelector('[data-slot="story-char"]') as HTMLElement;
+		const pills = Array.from(cell.querySelectorAll('[data-slot="token-pill"]'));
+		expect(pills.map((pill) => [pill.textContent, pill.getAttribute('data-role')])).toEqual(
+			expected,
+		);
+		expect(cell.textContent).not.toContain('|');
+		expect(cell.closest('td')?.getAttribute('title')).toBe(raw);
+	});
+
 	it('renders an empty StoryChar cell as nothing (no list)', () => {
 		const row: PipelineRow = {
 			id: 'e',

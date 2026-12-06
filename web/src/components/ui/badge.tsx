@@ -22,6 +22,9 @@ const badgeVariants = cva(
 				destructive: 'bg-destructive/15 text-destructive',
 				info: 'bg-info/15 text-info',
 				violet: 'bg-violet/15 text-violet',
+				/* #shadowVoid: secondary surface, full-contrast ink, hairline ring (distinct from the hatched None and the dashed legacy outline) */
+				neutral:
+					'bg-secondary text-secondary-foreground ring-1 ring-foreground/40 ring-inset',
 				muted: 'bg-muted text-muted-foreground',
 				outline: 'border-border text-foreground',
 				ghost: 'hover:bg-raised hover:text-foreground',

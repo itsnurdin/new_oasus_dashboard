@@ -18,6 +18,18 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-06: Oct review tokens on the web (D33, web only, not committed, not built, not deployed; next tag would be v0.1.17)
+
+- User: "yes go hapus file sisa di VM dan perbaiki tampilan web". The Oct review batch printed tokens the web did not know: status
+  `#shadowVoid` showed as Legacy, and the Set Story `story_action` `FrA2-cMR AC | EZreg` showed a lone `|` pill. Now: `#shadowVoid`
+  is class `shadowvoid` (neutral badge, status filter, KPI count); `|` is no pill; `EZreg` / `FSP` / `{FSP range = N minutes}, {EZreg range = N minutes}`
+  have the `marker` role; a `{..}` brace is one token. StoryChar width stays 400 px (longest real char 41 characters). No status
+  legend or glossary of statuses exists in the web, so none was extended. Details and token choices: D33.
+- Real shapes checked (Sept + Oct C output, 18 distinct statuses; B `SingleAction` chars): none of them is Legacy.
+- Tests (TDD, RED first: 25 failing, then GREEN): Biome clean (375 files), tsc clean, vitest 73 files / 965 tests, Playwright
+  `set-story` + `single-story` + `tsp-log` 30 / 30 (free ports); visual check in Chromium light and dark on injected real shapes
+  (screenshots kept out of the repo), no pill overflows its 400 px StoryChar cell.
+
 ### 2026-12-05: Set Story RT Scan on its 0SP row (D32, web only, not deployed yet)
 
 - User (screenshot pbtc 2-3 Oct 01:39 ET): "ini RT scan belong to 0sp, jadi perbaiki tampilan"; chose the web display fix. The RT Scan

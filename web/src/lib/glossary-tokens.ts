@@ -84,20 +84,48 @@ export function parseGlossaryList(values: readonly string[] | null | undefined):
 	return (values ?? []).map(parseGlossary);
 }
 
-/** Visual role of one story_action token (TokenPill). The token text itself is never changed. */
-export type StoryTokenRole = 'set' | 'pip' | 'generic';
+/**
+ * Visual role of one story_action token (TokenPill). The token text itself is never changed.
+ * `marker` = a FrA marker of the Oct review batch: `EZreg` (C AMB-157, `FrA2-cMR AC | EZreg`), `FSP`, or a char that
+ * carries a `{FSP range = N minutes}` / `{EZreg range = N minutes}` brace (B FSP / EZreg labels).
+ */
+export type StoryTokenRole = 'set' | 'pip' | 'marker' | 'generic';
 
 const SET_TOKEN = /^#Set=\d+$/;
 const PIP_TOKEN = /xPip/;
+const MARKER_TOKEN = /^(?:EZreg|FSP)$/;
+const MARKER_RANGE = /\{(?:FSP|EZreg) range = \d+ minutes\}/;
 
 export function storyTokenRole(token: string): StoryTokenRole {
 	if (SET_TOKEN.test(token)) return 'set';
 	if (PIP_TOKEN.test(token)) return 'pip';
+	if (MARKER_TOKEN.test(token) || MARKER_RANGE.test(token)) return 'marker';
 	return 'generic';
 }
 
-/** Splits a story_action on whitespace for per-token pills; joining the parts with ' ' is lossless for single-spaced text. */
+/** The separator C writes between the segments of one story_action (`FrA2-cMR AC | EZreg`); never a pill. */
+const SEGMENT_SEPARATOR = '|';
+
+/**
+ * Splits a story_action into its pill tokens: on whitespace outside braces (a `{FSP range = 11 minutes}` stays ONE
+ * token), without the lone `|` segment separator. The full stored text stays in the title and the screen-reader text of
+ * `StoryAction`, so dropping the separator hides nothing. An unbalanced `{` keeps the rest as one token.
+ */
 export function splitStoryAction(value: string | null | undefined): string[] {
 	if (!value) return [];
-	return value.split(/\s+/).filter(Boolean);
+	const tokens: string[] = [];
+	let current = '';
+	let depth = 0;
+	for (const char of value) {
+		if (char === '{') depth += 1;
+		else if (char === '}' && depth > 0) depth -= 1;
+		if (depth === 0 && /\s/.test(char)) {
+			if (current !== '') tokens.push(current);
+			current = '';
+		} else {
+			current += char;
+		}
+	}
+	if (current !== '') tokens.push(current);
+	return tokens.filter((token) => token !== SEGMENT_SEPARATOR);
 }

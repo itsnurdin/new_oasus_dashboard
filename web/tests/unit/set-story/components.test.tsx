@@ -42,6 +42,7 @@ describe('StatusBadge', () => {
 
 	it.each([
 		['#tSP-2', 'text-success'],
+		['#shadowVoid', 'text-secondary-foreground'],
 		['eGVA #tSP-1', 'ring-primary/40'],
 		['#iSP', 'text-info'],
 		['None', 'hatch'],
@@ -50,6 +51,24 @@ describe('StatusBadge', () => {
 		const badge = container.querySelector('[data-status-class]');
 		expect(badge?.textContent).toBe(status);
 		expect(badge?.className).toContain(expected);
+	});
+
+	it('#shadowVoid is its own class (not legacy): neutral badge, verbatim, no legacy tooltip', () => {
+		const { container } = render(<StatusBadge status="#shadowVoid" />);
+		expect(container.querySelector('[data-status-class="legacy"]')).toBeNull();
+		const badge = container.querySelector('[data-status-class="shadowvoid"]');
+		expect(badge?.textContent).toBe('#shadowVoid');
+		expect(badge?.hasAttribute('title')).toBe(false);
+		expect(badge?.className).toContain('bg-secondary');
+		expect(badge?.className).not.toContain('border-dashed');
+	});
+
+	it('#dePrio #shadowVoid is two badges with their own roles', () => {
+		const { container } = render(<StatusBadge status="#dePrio #shadowVoid" />);
+		const classes = Array.from(container.querySelectorAll('[data-status-class]')).map((badge) =>
+			badge.getAttribute('data-status-class'),
+		);
+		expect(classes).toEqual(['deprio', 'shadowvoid']);
 	});
 
 	it('marks unknown tokens as legacy outline with the full text in the tooltip', () => {
@@ -116,6 +135,38 @@ describe('TokenPill / StoryAction', () => {
 		expect(container.querySelector('[title]')?.getAttribute('title')).toBe(
 			'RT pink normal xPip #Set=3',
 		);
+	});
+
+	it('FrA2-cMR AC | EZreg: no lone "|" pill, EZreg is ONE marker pill, full text in title and screen-reader text', () => {
+		const value = 'FrA2-cMR AC | EZreg';
+		const { container } = render(<StoryAction value={value} />);
+		const pills = Array.from(container.querySelectorAll('[data-slot="token-pill"]'));
+		expect(pills.map((pill) => [pill.textContent, pill.getAttribute('data-role')])).toEqual([
+			['FrA2-cMR', 'generic'],
+			['AC', 'generic'],
+			['EZreg', 'marker'],
+		]);
+		expect(pills.some((pill) => pill.textContent === '|')).toBe(false);
+		expect(container.querySelector('[title]')?.getAttribute('title')).toBe(value);
+		expect(container.querySelector('.sr-only')?.textContent).toBe(value);
+	});
+
+	it('keeps {FSP range = 11 minutes} as one marker pill next to its label', () => {
+		const { container } = render(<StoryAction value="FrA1-nMR AO {FSP range = 11 minutes}" />);
+		const pills = Array.from(container.querySelectorAll('[data-slot="token-pill"]'));
+		expect(pills.map((pill) => [pill.textContent, pill.getAttribute('data-role')])).toEqual([
+			['FrA1-nMR', 'generic'],
+			['AO', 'generic'],
+			['{FSP range = 11 minutes}', 'marker'],
+		]);
+	});
+
+	it('styles the marker role with tokens only (card ink, foreground ring), not the generic fill', () => {
+		expect(TOKEN_ROLE_CLASS.marker).toContain('text-foreground');
+		expect(TOKEN_ROLE_CLASS.marker).toContain('ring-foreground');
+		expect(TOKEN_ROLE_CLASS.marker).not.toBe(TOKEN_ROLE_CLASS.generic);
+		const { container } = render(<TokenPill token="FSP" />);
+		expect(container.firstElementChild?.getAttribute('data-role')).toBe('marker');
 	});
 
 	it('styles roles from the token class map', () => {

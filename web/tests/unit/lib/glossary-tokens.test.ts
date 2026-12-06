@@ -6,6 +6,7 @@ import {
 	splitStoryAction,
 	storyTokenRole,
 } from '@/lib/glossary-tokens';
+import { BATCH_GLOSSARY, EZREG_STORY_ACTIONS } from './oct-review-shapes';
 import { hasFixtures, septSstRows } from './oracle-fixtures';
 
 describe('parseGlossary: "<pass|fail|valid|invalid> <ACTION> - {tag}"', () => {
@@ -92,6 +93,80 @@ describe('story action tokens', () => {
 			'3xPip',
 		]);
 		expect(splitStoryAction(null)).toEqual([]);
+	});
+});
+
+describe('Oct review batch: story action tokens (AMB-157, FSP / EZreg labels)', () => {
+	it('drops the `|` separator: FrA2-cMR AC | EZreg gives the tokens FrA2-cMR, AC, EZreg', () => {
+		for (const value of EZREG_STORY_ACTIONS) {
+			const tokens = splitStoryAction(value);
+			expect(tokens).not.toContain('|');
+			expect(tokens.at(-1)).toBe('EZreg');
+		}
+		expect(splitStoryAction('FrA2-cMR AC | EZreg')).toEqual(['FrA2-cMR', 'AC', 'EZreg']);
+	});
+
+	it('keeps a {range} brace token as ONE token, verbatim', () => {
+		expect(splitStoryAction('FrA1-nMR AO {FSP range = 11 minutes}')).toEqual([
+			'FrA1-nMR',
+			'AO',
+			'{FSP range = 11 minutes}',
+		]);
+		expect(splitStoryAction('regSVA {EZreg range = 0 minutes}')).toEqual([
+			'regSVA',
+			'{EZreg range = 0 minutes}',
+		]);
+	});
+
+	it('keeps an unbalanced brace as one trailing token (nothing dropped)', () => {
+		expect(splitStoryAction('regSVA {EZreg range = 0')).toEqual(['regSVA', '{EZreg range = 0']);
+	});
+
+	it.each([
+		['EZreg', 'marker'],
+		['FSP', 'marker'],
+		['{FSP range = 11 minutes}', 'marker'],
+		['{EZreg range = 0 minutes}', 'marker'],
+		['FrA1-nMR AO {FSP range = 2 minutes}', 'marker'],
+		['regSVA {EZreg range = 54 minutes}', 'marker'],
+		['invalid-nonPersonal-1.SP AQH xPip', 'pip'],
+		['pink normal xPip', 'pip'],
+		['#1-postMCE marker', 'generic'],
+		['FrA2-cMR AC', 'generic'],
+		['cMCE', 'generic'],
+		['ezreg', 'generic'],
+		['EZregX', 'generic'],
+	])('%s -> %s', (token, role) => {
+		expect(storyTokenRole(token)).toBe(role);
+	});
+});
+
+describe('Oct review batch: glossary tokens', () => {
+	it.each(BATCH_GLOSSARY)('%s keeps its stored string and its verdict / plain role', (raw) => {
+		const entry = parseGlossary(raw);
+		expect(entry.raw).toBe(raw);
+		expect(entry.role).not.toBe('raw');
+	});
+
+	it('styles pass Gate success, valid void neutral, fail RT destructive, {MaxCap +7.9} plain', () => {
+		expect(parseGlossary('pass Gate - {nonP-1SP.RTQ-3}')).toMatchObject({
+			role: 'pass',
+			tone: 'success',
+			action: 'Gate',
+			tag: 'nonP-1SP.RTQ-3',
+		});
+		expect(parseGlossary('valid void - {VoidRTQattempt.nonP1SP-3}')).toMatchObject({
+			role: 'valid',
+			tone: 'neutral',
+			tag: 'VoidRTQattempt.nonP1SP-3',
+		});
+		expect(parseGlossary('fail RT - {RT Scan}')).toMatchObject({
+			role: 'fail',
+			tone: 'destructive',
+			action: 'RT',
+			tag: 'RT Scan',
+		});
+		expect(parseGlossary('{MaxCap +7.9}')).toMatchObject({ role: 'plain', tag: 'MaxCap +7.9' });
 	});
 });
 

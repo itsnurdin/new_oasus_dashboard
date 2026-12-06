@@ -9,7 +9,9 @@ Source: [DESIGN.md](../../DESIGN.md), ADR 0005 (ciora.id-derived tokens, D1).
 3. A new token is added to `tokens.css` in both `:root` and `.dark`, mapped in `@theme inline`, and covered by the
    contrast test (WCAG AA 4.5:1 for text pairs) in the same change.
 4. Orange (`primary`) marks selection, focus and the primary series only. Pass / positive = `success`; fail / negative
-   = `destructive`; `#dePrio` = `warning`; `#iSP` and `xPip` = `info`; `#isoeGVA` = `violet`; `eGVA #tSP-N` = `primary`.
+   = `destructive`; `#dePrio` = `warning`; `#iSP` and `xPip` = `info`; `#isoeGVA` = `violet`; `eGVA #tSP-N` = `primary`;
+   `#shadowVoid` = `neutral` badge (`bg-secondary text-secondary-foreground`, hairline ring); the `EZreg` / `FSP` markers
+   and the `{FSP range = N minutes}` / `{EZreg range = N minutes}` char = `marker` token pill (`bg-card text-foreground`, bold, ring).
 5. Token text renders verbatim. Never apply `uppercase`, `lowercase`, `capitalize` or `normal-case` tricks to
    `story_action`, `status`, `glossary`, chart ids, pair names or `{tag}` pills. Uppercase is allowed only on chrome
    labels (10 px table headers, sidebar section labels).

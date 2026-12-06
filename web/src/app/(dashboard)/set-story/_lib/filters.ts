@@ -26,6 +26,7 @@ export const STATUS_CLASSES: readonly StatusClass[] = [
 	'isp',
 	'deprio',
 	'isoegva',
+	'shadowvoid',
 	'none',
 	'legacy',
 ];

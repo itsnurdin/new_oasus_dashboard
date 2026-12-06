@@ -4,11 +4,14 @@ import {
 	applyFilters,
 	hasActiveRecordFilter,
 	recordMatches,
+	STATUS_CLASSES,
 	toChartFilter,
 } from '@/app/(dashboard)/set-story/_lib/filters';
 import { computeStats } from '@/app/(dashboard)/set-story/_lib/stats';
+import { chartById } from '@/config/charts';
 import { sstGroupedSchema } from '@/schemas/sst';
 import { toSetStoryCharts } from '@/services/sst/mappers';
+import type { SetStoryChart } from '@/types/sst';
 import { hasFixtures, readFixture } from './fixtures';
 
 const base = {
@@ -53,6 +56,30 @@ describe('filters', () => {
 		expect(recordMatches(base, { ...none, statuses: ['deprio'] })).toBe(true);
 		expect(recordMatches(base, { ...none, statuses: ['isoegva'] })).toBe(true);
 		expect(recordMatches(base, { ...none, statuses: ['tsp'] })).toBe(false);
+	});
+
+	it('filters and counts the #shadowVoid class (AMB-156)', () => {
+		const shadow = { ...base, status: '#shadowVoid' };
+		expect(STATUS_CLASSES).toContain('shadowvoid');
+		expect(recordMatches(shadow, { ...none, statuses: ['shadowvoid'] })).toBe(true);
+		expect(recordMatches(shadow, { ...none, statuses: ['legacy'] })).toBe(false);
+		expect(recordMatches(shadow, { ...none, q: 'shadowvoid' })).toBe(true);
+		expect(recordMatches(shadow, { ...none, withStatus: true })).toBe(true);
+		const stats = computeStats([
+			{
+				key: 'fxeth',
+				chart: chartById('fxeth'),
+				pair: 'fx-ethusd',
+				records: [
+					shadow,
+					{ ...shadow, id: 2 },
+					{ ...shadow, id: 3, status: '#dePrio #shadowVoid' },
+				],
+			} as unknown as SetStoryChart,
+		]);
+		expect(stats.byClass.shadowvoid).toBe(3);
+		expect(stats.byClass.legacy).toBe(0);
+		expect(stats.byClass.deprio).toBe(1);
 	});
 
 	it('parses the chart filter and flags active record filters', () => {

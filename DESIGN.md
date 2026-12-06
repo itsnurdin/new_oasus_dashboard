@@ -176,9 +176,9 @@ Trading components (detail in the blueprint section 6.3 and `.claude/rules/desig
 | `ZoneTabs` | counts from the zones payload; hides zone `''` |
 | `SetStoryChartGroup` | card per chart: badge, row count, pair status, collapse; empty chart = hatch strip + "No data for 7-8 Sep" |
 | `SstRow` / `SstSubRow` | one row per UTC minute (date + PreZone/PostZone chip), one sub-row per record with all fields; header `fxeth · 7-8 Sep · 2026-09-08 02:55 UTC`; sort `timestamp ASC, id ASC` |
-| `TokenPill` | story_action verbatim, mono `text-[11px]`; roles: `#Set=N` primary text, `xPip` info, else muted |
+| `TokenPill` | story_action verbatim, mono `text-[11px]`; roles: `#Set=N` primary text, `xPip` info, `EZreg` / `FSP` / `{FSP range = N minutes}` / `{EZreg range = N minutes}` marker (outlined, bold), else muted; a `{..}` brace stays one token and the `\|` segment separator is not a pill |
 | `GlossaryLine` | parses `<pass\|fail> <ACTION> - {tag}` for styling only: verdict success/destructive, ACTION in foreground, `{tag}` muted outline pill; unparseable text raw with a "raw" marker |
-| `StatusBadge` | one badge per token: `#tSP-N` success, `eGVA #tSP-N` primary, `#isoeGVA` violet, `#dePrio` warning, `#iSP` info, `None` muted; anything else "legacy" outline with full text in a tooltip |
+| `StatusBadge` | one badge per token: `#tSP-N` success, `eGVA #tSP-N` primary, `#isoeGVA` violet, `#dePrio` warning, `#iSP` info, `#shadowVoid` neutral (secondary surface), `None` muted; anything else "legacy" outline with full text in a tooltip |
 | `AqNum` | mono `tabular-nums`; `+x` success, `-x` destructive; null `—` |
 
 ## 6. Motion

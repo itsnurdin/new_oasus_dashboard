@@ -3,11 +3,13 @@ import { cn } from '@/lib/utils';
 
 /**
  * One story_action token as a mono pill, rendered VERBATIM (no re-casing, no rewriting).
- * Roles colour the pill only: `#Set=N` accent (primary ring), `xPip` info, anything else muted.
+ * Roles colour the pill only: `#Set=N` accent (primary ring), `xPip` info, `EZreg` / `FSP` marker (outlined, bold),
+ * anything else muted.
  */
 export const TOKEN_ROLE_CLASS: Record<StoryTokenRole, string> = {
 	set: 'bg-primary/15 text-foreground ring-1 ring-primary/40 ring-inset',
 	pip: 'bg-info/15 text-info',
+	marker: 'bg-card text-foreground ring-1 ring-foreground/40 ring-inset font-semibold',
 	generic: 'bg-muted text-foreground',
 };
 

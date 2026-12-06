@@ -66,7 +66,9 @@ const SINGLE_STORY_AFTER_AQNUM = ['TpPdLtime', 'TpPdLnum'];
 export const SINGLE_STORY_STORYCHAR = 'StoryChar';
 /**
  * Single Story width of StoryChar in px: one char per line as Set Story token pills, so it fits the longest single char of
- * Sept 2026 (`invalid-nonPersonal-1.SP AQH xPip (after vGVA)`, 46 characters, 5 pills of 11 px mono) instead of the joined value.
+ * Sept + Oct 2026 (`RT Blue VA2 normal xPip turn eGVA trigger`, 41 characters: 41 x 7 px of 11 px mono + 12 px pill padding
+ * + 24 px cell padding = 323 px (measured pill 296 px in Chromium); the longest FSP range char is 37 characters) instead of the joined value. The old 46-character
+ * label `... (after vGVA)` no longer occurs in the Sept or Oct B rows; 400 px stays (room for a longer char, no re-layout).
  */
 export const SINGLE_STORY_STORYCHAR_WIDTH = 400;
 

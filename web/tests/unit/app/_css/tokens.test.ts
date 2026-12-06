@@ -27,6 +27,8 @@ const TEXT_PAIRS = [
 	['muted-foreground', 'card'],
 	['muted-foreground', 'muted'],
 	['secondary-foreground', 'secondary'],
+	// #shadowVoid badge = secondary-foreground on secondary (pair above); the marker pill is text-foreground on bg-card
+	['foreground', 'card'],
 	['primary-foreground', 'primary'],
 	['sidebar-foreground', 'sidebar'],
 	['sidebar-primary-foreground', 'sidebar-primary'],

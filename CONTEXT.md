@@ -53,7 +53,7 @@ Every row the UI shows names the chart, the trading-day label and the date + tim
 | **`#Set=N`** | Nth occurrence of a Set action in the trading day across all six charts |
 | **zone** | `Zone 1` (1160 rows). One legacy row (id 55, May 2025) has `zone = ''` |
 | **detection_zone** | `Prezone` / `Postzone` as stored |
-| **status** | Short token: `#tSP-N`, `eGVA #tSP-N`, `#iSP`, `#dePrio`, `#dePrio #iSP`, `#isoeGVA`, `#isoeGVA #dePrio`, `None`. Older rows hold legacy values (`iWinner-1`, `#iso-egva`, free text): shown with a "legacy" marker, never rewritten |
+| **status** | Short token: `#tSP-N`, `eGVA #tSP-N`, `#iSP`, `#dePrio`, `#dePrio #iSP`, `#isoeGVA`, `#isoeGVA #dePrio`, `#shadowVoid` (printed on every row of a chart that holds a ShadowVoid, may combine with other tokens), `None`. Older rows hold legacy values (`iWinner-1`, `#iso-egva`, free text): shown with a "legacy" marker, never rewritten |
 | **pair status** | Status of the latest record of a chart whose status is not `None` |
 | **glossary** | Array of outcome tokens, grammar `<pass\|fail> <ACTION> - {tag}`; plain `{MaxCap +V}` / `{InV MaxCap +Vp}`; void step `valid void - {..}` / `invalid void - {..}`. Always an array |
 | **ACTION** (glossary) | `RTQ`, `btSP`, `atSP`, `RT`, `IQ`, `InV`, `interrupt`, `eGVA`, `FrA`, `Gate`, `void` |
