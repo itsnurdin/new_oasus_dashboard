@@ -315,6 +315,13 @@ sheet label. Baseline for later checks: 255/275 (B `docs/TROUBLESHOOTING.md` TS-
 - 2026-11-22 S16 (B): format debt 53 -> 0 (AST identical), ruff 905 -> 393, `data_temp` / `fra_hit` / `_observe` split under 50 lines; 6 B CSVs byte-identical. Report `PHASE-GOLDPROD-S16-REPORT.md`.
 - 2026-11-22 15-16 Sep HC1 (B): Single Story HC peth 16 Sep 03:35 AQ -1.6 -> 0.6 (`single_story_hardcodes.csv`); B natural result `Personal-offPre AQH xPip` + FrA1-3 / landing / regSVA; fixtures rebuilt; B `3e26288`, A `03aa7ca` (OA-INC-07); VM reload #18.
 
+## 2026-12-05 - D-15 (P31) FSP range marker in the Single Story label (operator finding 5 of the Oct 2026 review)
+- Operator decision 2026-12-05 (Option A) reverses the LABEL part of the 2026-11-02 P17 entry above (FSP is a range, not a label): the Single Story StoryChar shows an `FSP` pill on the empty-label rows inside an FSP range.
+  B `fsp_label_marker.apply_fsp_label_marker` (runner post-pass after the D5 EZreg marker, repo A `gen_full_columns_csv._label_range_markers`): `B_DomainNameDisplay == 'FSP'` and an empty `SingleAction` -> `FSP` in the 4 label copies;
+  xPip / FrA1 / landing rows untouched (no suffix); cold-start FSP rows are marked too. C ignores the part (Sept month byte-identical, Oct identical, measured on scratch folders).
+- Scratch regen (canonical not touched): Sept 178 rows (abtc 41, aeth 12, fxbtc 47, fxeth 34, pbtc 18, peth 26; pbtc 8 Sep 03:02 stays empty, HC6), Oct 153 rows; label cells only. Open: canonical regen, C rerun, Pipeline Data reload (operator step).
+  Repo record: B `docs/DECISIONS.md` D-15, `docs/PROGRESS.md`; mirrors not synced.
+
 ## 2026-12-01 - D-7 / D-8 (user issues 1-6 of 2026-12-01, 24-25 / 25-26 Sep) + reload #26 (applied 2026-12-01/02)
 - B `cdb5945`: D-7 P21 amended (user 2026-12-01 "Close positif pertama": the 1.SP AQH is the first POSITIVE (aq > 0) MR1 close after the first PostZone cMCE; zero / negative closes are skipped; an out-of-band positive still ends the search). D-8: a FrA route ends at the EZreg start.
 - Canonical B regenerated in A `7d44705` (OA-INC-11; backup `4aba838`); the 6 B CSVs were regenerated through repo A.
