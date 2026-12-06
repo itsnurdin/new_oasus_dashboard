@@ -2,7 +2,7 @@
 
 > Part of the `docs/Progress/` progress-tracking set (see `00-INDEX.md`). Living document — append new
 > decisions here immediately when made (see `.claude/rules/progress-docs.md`).
-> Last updated: 2026-12-06 (Table 4: operator decisions D-10 .. D-18 of the B + C series; D-14..D-18 added: pink xPip|cMCE, FSP label, FSP range text, 10-decimal rounding, blocked AQH label)
+> Last updated: 2026-12-07 (Table 4: operator decisions D-10 .. D-19 of the B + C series; D-19 added: the FSP pill only strictly inside a real FSP range; D-14..D-18 added: pink xPip|cMCE, FSP label, FSP range text, 10-decimal rounding, blocked AQH label)
 
 ## ⚠️ Namespace note — separate D-NNN numbering sequences (two main ones, plus the dashboard-v2 log)
 
@@ -71,7 +71,7 @@ The dashboard-v2 repo keeps its own D-numbering (D1-D26, no hyphen). Only D23-D2
 
 A fourth namespace: the operator answers of the Single Story / Set Story fix sessions share one id series across B and C
 (D-1..D-8 2026-12-01: B D-7 P21 first POSITIVE MR1 close, B D-8 FrA ends at the EZreg start, the rest C AMB-147..153; D-9 2026-12-02:
-C AMB-154). Not the workspace D-NNN of Table 1, not the gold-prod audit queue D-1..D-13 of 2026-11-20. Only D-10..D-18 are indexed here;
+C AMB-154). Not the workspace D-NNN of Table 1, not the gold-prod audit queue D-1..D-13 of 2026-11-20. Only D-10..D-19 are indexed here;
 the full text is in the repo `docs/DECISIONS.md` named in each row. Times are ET with chart + trading day (17:00 -> 16:59).
 
 | ID | Date | Title | Summary | Consequences / status |
@@ -85,6 +85,7 @@ the full text is in the repo `docs/DECISIONS.md` named in each row. Times are ET
 | D-16 | 2026-12-05 | B P32: `FrA1-<c\|n>MR AO {FSP range = N minutes}` | User 2026-12-05 "untuk FSP di akhir, saat first FRA, pakai juga range berapa lama, mirip logic EZ-reg"; N = inclusive minutes B_FSPStart..B_FSPEnd | B `415ce05`, C `FRA_RE` accepts the text (AO only); 8 FrA1 AO rows without an FSP range get no text; live on the VM |
 | D-17 | 2026-12-06 | Every output number is rounded to 10 decimals | User 2026-12-06 "rounding ke 10th decimal ... sepuluh angka di belakang koma" (not AMB-76, C pips stay 1 decimal) | B `output_rounding.py` (half-even, engine state raw), A `1af2400`-line regen OA-INC-15 (5986 cells in three `B_AQcnt` columns), D loader guards `round10.py`; VM needed no write |
 | D-18 | 2026-12-06 | B P33: the blocked AQH label loses ` (after vGVA)` (amends D-10) | User 2026-12-06: `invalid-nonPersonal-1.SP AQH xPip (after vGVA)` -> `invalid-nonPersonal-1.SP AQH xPip`; scope: every blocked AQH label | B `7ec4e74`, C `616d761` (exact shape `invalid-` + `AQH xPip`, legacy tail still read), A `a9ae151`; OA-INC-16; VM reload `aqgta_p33_20261206`; 7 rows |
+| D-19 | 2026-12-07 | B P34: the `FSP` pill only on empty rows STRICTLY INSIDE a real FSP range (opener minute + 1 .. closing minute - 1; narrows the scope of D-15) | Operator 2026-12-07 "fsp harusnya, 1 min after xpip, fsp 1 min before fra" | B + A uncommitted at write time (scratch regen: 331 pills -> 130, 110 inside a published range kept, 201 removed: Sept 111, Oct 90; label cells only; C byte-identical); engine log `fsp_label_rows`, record B `docs/DECISIONS.md` D-19 |
 
 ---
 

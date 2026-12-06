@@ -59,12 +59,32 @@ function Entry({ entry }: { entry: GlossaryEntry }) {
 	);
 }
 
+/** Tooltip + screen-reader text of an entry that a display rule added (no stored record carries it). */
+export const ADDED_ENTRY_NOTE =
+	'display rule D34: the RT Scan verdict of this pair is shown on the nP-0SP AQH row; this normal xPip row reads fail RT. No stored record carries this entry';
+
+/** Marker after a display-added entry, like the `raw` marker: the entry text itself stays verbatim. */
+function AddedMarker() {
+	return (
+		<span
+			data-slot="glossary-added"
+			title={ADDED_ENTRY_NOTE}
+			className="ml-1.5 rounded-full border border-border px-1.5 text-[10px] leading-4 text-muted-foreground"
+		>
+			display
+			<span className="sr-only"> ({ADDED_ENTRY_NOTE})</span>
+		</span>
+	);
+}
+
 interface GlossaryLineProps {
 	entries: readonly string[];
+	/** Indexes of the entries a display rule added (`ShownRecord.displayAdded`); each gets the marker. */
+	addedAt?: readonly number[];
 	className?: string;
 }
 
-export function GlossaryLine({ entries, className }: GlossaryLineProps) {
+export function GlossaryLine({ entries, addedAt, className }: GlossaryLineProps) {
 	if (entries.length === 0) {
 		return <span className="text-muted-foreground">—</span>;
 	}
@@ -78,6 +98,7 @@ export function GlossaryLine({ entries, className }: GlossaryLineProps) {
 				// biome-ignore lint/suspicious/noArrayIndexKey: entries can repeat; order is the identity
 				<li key={`${index}-${entry.raw}`}>
 					<Entry entry={entry} />
+					{addedAt?.includes(index) ? <AddedMarker /> : null}
 				</li>
 			))}
 		</ul>

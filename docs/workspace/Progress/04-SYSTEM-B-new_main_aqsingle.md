@@ -322,6 +322,10 @@ sheet label. Baseline for later checks: 255/275 (B `docs/TROUBLESHOOTING.md` TS-
 - Scratch regen (canonical not touched): Sept 178 rows (abtc 41, aeth 12, fxbtc 47, fxeth 34, pbtc 18, peth 26; pbtc 8 Sep 03:02 stays empty, HC6), Oct 153 rows; label cells only. Open: canonical regen, C rerun, Pipeline Data reload (operator step).
   Repo record: B `docs/DECISIONS.md` D-15, `docs/PROGRESS.md`; mirrors not synced.
 
+## 2026-12-07 - D-19 (P34) the FSP pill only strictly inside a real FSP range (operator 'fix error lagi' item 1)
+- Operator 2026-12-07: "fsp harusnya, 1 min after xpip, fsp 1 min before fra." The D-15 post-pass keyed on the display domain `FSP`, whose engine fallback is no range: 331 pills (Sept 178, Oct 153), only 110 inside a published range (`B_FSPStart` = xPip minute + 1, `B_FSPEnd` = FrA1 AO minute - 1, exact for all 70 ranges, unchanged).
+  Now B logs the rows with the tracker's `in_fsp` (`AQSingleEngine.fsp_label_rows`) and `fsp_label_marker.apply_fsp_label_marker(rows, fsp_rows)` writes the pill only on empty, shown rows later than the opener minute and earlier than the closing minute (the minute of the first row after the run). Scratch regen: 130 pills stay (Sept 67, Oct 63), 201 lose the pill; label cells only; C and every non-label column byte-identical. Repo record: B `docs/DECISIONS.md` D-19, `docs/PROGRESS.md`; mirrors not synced.
+
 ## 2026-12-01 - D-7 / D-8 (user issues 1-6 of 2026-12-01, 24-25 / 25-26 Sep) + reload #26 (applied 2026-12-01/02)
 - B `cdb5945`: D-7 P21 amended (user 2026-12-01 "Close positif pertama": the 1.SP AQH is the first POSITIVE (aq > 0) MR1 close after the first PostZone cMCE; zero / negative closes are skipped; an out-of-band positive still ends the search). D-8: a FrA route ends at the EZreg start.
 - Canonical B regenerated in A `7d44705` (OA-INC-11; backup `4aba838`); the 6 B CSVs were regenerated through repo A.

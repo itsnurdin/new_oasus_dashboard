@@ -18,6 +18,18 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-07: Set Story normal xPip row reads fail RT (D34, web only, not committed, not built, not deployed; next tag would be v0.1.17)
+
+- User (pbtc 6-7 Oct 07:08 ET, "visual issue"): "RT scan pass ini buat np-0sp. dan RT normal pink harusnya yang fail RT scan". Extends D32:
+  the `nP-0SP AQH xPip` row shows the real RT Scan verdict, the `RT ... normal xPip` row of the pair (pink and Blue VA2) reads
+  `fail RT - {RT Scan}`. The added entry is a display entry, marked with a small `display` pill and a title (D34); the stored text,
+  CSV export, API and VM data are untouched. Applies to the Set Story page and cards and the Single Story recap (one helper).
+- Real pairs (final C outputs of 2026-12-07): 64 changed (Sept 36, Oct 28): 58 pass moved, 3 stored fail moved (fxeth 6 Sep 03:02,
+  aeth 6 Sep 03:02, fxeth 13 Sep 07:18), 3 Blue VA2 with the pass already on the AQH row (peth 18 Sep 02:17, pbtc 30 Sep 04:59, aeth 31 Oct 03:17).
+- Tests (TDD, RED first: 7 + 3 failing, then GREEN): helper `tests/unit/lib/rt-scan-pairs.ts` holds the 64 real pairs;
+  Biome clean, tsc clean, vitest 75 files / 975 tests, Playwright `set-story` + `single-story` 22 / 22 on ports 3110 / 3111
+  (port 3000 held an SSH tunnel to the VM, so the default `reuseExistingServer` would have tested the VM web: use `E2E_PORT`).
+
 ### 2026-12-06: Oct review tokens on the web (D33, web only, not committed, not built, not deployed; next tag would be v0.1.17)
 
 - User: "yes go hapus file sisa di VM dan perbaiki tampilan web". The Oct review batch printed tokens the web did not know: status

@@ -97,6 +97,58 @@ test('fxeth 8 Sep 02:55 has three sub-rows and #dePrio renders verbatim', async 
 	await expect(minute.locator('[data-status-class="none"]')).toHaveCount(2);
 });
 
+test('pbtc 7 Oct 07:08: the AQH row shows the RT Scan pass, the pink normal row reads fail RT (D34)', async ({
+	page,
+}) => {
+	const record = (id: number, story: string, aq: number | null, glossary: string[]) => ({
+		id,
+		timestamp: '2026-10-07T07:08:00+00:00',
+		date: '2026-10-07',
+		story_action: story,
+		type: 'pink',
+		detection_zone: 'Postzone',
+		status: 'None',
+		pips: null,
+		aq_num: aq,
+		aq_type: null,
+		action: null,
+		glossary,
+	});
+	await stubSst(page, {
+		grouped: () => ({
+			success: true,
+			pairs_count: 1,
+			data: [
+				{
+					pair: 'poly-btcusd',
+					zone: 'Zone 1',
+					status: null,
+					count: 2,
+					records: [
+						record(1, 'RT pink normal xPip #Set=2', 2.5, ['pass RT - {RT Scan}']),
+						record(2, 'nP-0SP AQH xPip', null, ['fail RTQ - {nonP-0SP.RTQ}']),
+					],
+				},
+			],
+		}),
+	});
+	await page.goto('/set-story?day=2026-10-07');
+	const rows = page.locator('[data-chart="pbtc"] [data-slot="sst-subrow"]');
+	await expect(rows).toHaveCount(2);
+	await expect(rows.nth(0).locator('[data-slot="glossary-line"] li')).toHaveText([
+		/^fail RT - \{RT Scan\}display/,
+	]);
+	await expect(rows.nth(0).locator('[data-slot="glossary-added"]')).toHaveAttribute(
+		'title',
+		/display rule D34/,
+	);
+	await expect(rows.nth(1).locator('[data-slot="glossary-line"] li')).toHaveText([
+		'pass RT - {RT Scan}',
+		'fail RTQ - {nonP-0SP.RTQ}',
+	]);
+	await expect(rows.nth(1).locator('[data-slot="glossary-added"]')).toHaveCount(0);
+});
+
 test('an empty chart still shows "No data for 7-8 Sep"', async ({ page }) => {
 	await stubSst(page, {
 		grouped: (day) => {

@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { maxCapOf } from '@/lib/max-cap';
 import type { SstRecord } from '@/schemas/sst';
+import type { ShownRecord } from '../_lib/rt-scan';
 
 /**
  * Column order of the Set Story tables (by-chart, merged and the Single Story recap), left to right:
@@ -105,7 +106,7 @@ export function ZoneCell({ record }: { record: SstRecord }) {
 }
 
 /** The five cells after Time (and Chart): Story action, AQ #, Glossary, Status, Max CAP. */
-export function SstTailCells({ record }: { record: SstRecord }) {
+export function SstTailCells({ record }: { record: ShownRecord }) {
 	return (
 		<>
 			<TableCell className="whitespace-normal">
@@ -115,7 +116,7 @@ export function SstTailCells({ record }: { record: SstRecord }) {
 				<AqNum value={record.aq_num} />
 			</TableCell>
 			<TableCell className="min-w-64 whitespace-normal">
-				<GlossaryLine entries={record.glossary} />
+				<GlossaryLine entries={record.glossary} addedAt={record.displayAdded} />
 			</TableCell>
 			<TableCell className="whitespace-normal">
 				<StatusBadge status={record.status} />

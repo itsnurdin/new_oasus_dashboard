@@ -1,5 +1,5 @@
 import { type DayZone, formatEtTime, zoneOf } from '@/lib/trading-day';
-import type { SstRecord } from '@/schemas/sst';
+import type { ShownRecord } from './rt-scan';
 
 /**
  * Groups the records of one chart into one row per clock minute (ET, D19). Every record becomes one sub-row
@@ -17,7 +17,7 @@ export interface MinuteRow {
 	readonly zone: DayZone | null;
 	/** ISO instant of the minute start (for `<time dateTime>`), null when unparseable. */
 	readonly instant: string | null;
-	readonly records: readonly SstRecord[];
+	readonly records: readonly ShownRecord[];
 }
 
 interface MinuteParts {
@@ -44,7 +44,7 @@ function minutePartsOf(timestamp: string): MinuteParts {
 	};
 }
 
-export function groupByMinute(records: readonly SstRecord[]): MinuteRow[] {
+export function groupByMinute(records: readonly ShownRecord[]): MinuteRow[] {
 	const rows: MinuteRow[] = [];
 	const indexByKey = new Map<string, number>();
 	for (const record of records) {

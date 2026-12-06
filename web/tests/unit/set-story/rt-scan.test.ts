@@ -34,8 +34,9 @@ const ZERO_SP = rec(39956, '2026-10-03T01:39:00+00:00', 'nP-0SP AQH xPip', [
 describe('rtScanOnZeroSp (Set Story display: the RT Scan belongs to the 0SP row, user 2026-12-05)', () => {
 	it('moves the RT Scan entry of the RT row to the 0SP row of the same chart and minute, before its RTQ', () => {
 		const out = rtScanOnZeroSp([RT, ZERO_SP]);
+		// D34 (2026-12-07): the RT row then reads fail RT (a display entry), see rt-scan-normal-row.test.ts
 		expect(out.map((record) => record.glossary)).toEqual([
-			[],
+			['fail RT - {RT Scan}'],
 			['pass RT - {RT Scan}', 'fail RTQ - {nonP-0SP.RTQ}'],
 		]);
 		expect(out.map((record) => record.story_action)).toEqual([
@@ -54,7 +55,7 @@ describe('rtScanOnZeroSp (Set Story display: the RT Scan belongs to the 0SP row,
 			'pass RTQ - {nonP-0SP.RTQ-3or3}',
 		]);
 		const out = rtScanOnZeroSp([rt, zero]);
-		expect(out[0].glossary).toEqual(['pass btSP - {neutral}']);
+		expect(out[0].glossary).toEqual(['fail RT - {RT Scan}', 'pass btSP - {neutral}']);
 		expect(out[1].glossary).toEqual(['pass RT - {RT Scan}', 'pass RTQ - {nonP-0SP.RTQ-3or3}']);
 	});
 
@@ -110,7 +111,7 @@ describe('rtScanOnZeroSp (Set Story display: the RT Scan belongs to the 0SP row,
 		});
 		const rows = view.sections.find((section) => section.chartLabel === 'pbtc')?.rows ?? [];
 		expect(rows.map((row) => row.record.glossary)).toEqual([
-			[],
+			['fail RT - {RT Scan}'],
 			['pass RT - {RT Scan}', 'fail RTQ - {nonP-0SP.RTQ}'],
 		]);
 		const search = buildDayView({
@@ -120,7 +121,7 @@ describe('rtScanOnZeroSp (Set Story display: the RT Scan belongs to the 0SP row,
 			hiddenCharts: [],
 			dir: 'asc',
 		});
-		expect(search.merged.map((row) => row.record.id)).toEqual([39956]);
+		expect(search.merged.map((row) => row.record.id)).toEqual([39955, 39956]);
 		const csv = buildSetStoryCsv(applyFilters(charts, filters), '2026-10-03');
 		const pinkLine = csv
 			.split('\n')

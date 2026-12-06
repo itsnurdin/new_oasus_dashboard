@@ -10,11 +10,12 @@ import {
 import type { SstRecord } from '@/schemas/sst';
 import type { SetStoryChart } from '@/types/sst';
 import { chartSelected, recordMatches, type SetStoryFilters } from './filters';
-import { rtScanOnZeroSp } from './rt-scan';
+import { rtScanOnZeroSp, type ShownRecord } from './rt-scan';
 
 /**
  * View model of one trading-day block of the Set Story page. Pure: components only render it.
- * Records are shown with the RT Scan entry on its 0SP row (`rt-scan.ts`, display only; CSV keeps the stored text).
+ * Records are shown with the RT Scan entry on its 0SP row and `fail RT` on the normal xPip row of that pair (D32, D34,
+ * `rt-scan.ts`, display only; CSV keeps the stored text).
  * Nothing is dropped: a chart hidden by a filter becomes a collapsed section that keeps its
  * record count, and every record keeps a context ref (chart, trading day, full ET date + time).
  */
@@ -66,7 +67,7 @@ export function contextRefOf(chart: string, pageDay: TradingDay, record: SstReco
 }
 
 export interface FlatRecord {
-	readonly record: SstRecord;
+	readonly record: ShownRecord;
 	readonly chartKey: string;
 	readonly chart: ChartDef | undefined;
 	/** Chart id, or the raw pair for a pair outside the six. */
@@ -113,7 +114,7 @@ function orderOf(label: string): number {
 	return CHART_ORDER.get(label) ?? CHARTS.length;
 }
 
-function flatOf(entry: SetStoryChart, record: SstRecord, day: TradingDay): FlatRecord {
+function flatOf(entry: SetStoryChart, record: ShownRecord, day: TradingDay): FlatRecord {
 	const chartLabel = entry.chart?.id ?? entry.pair;
 	const ms = Date.parse(record.timestamp);
 	return {

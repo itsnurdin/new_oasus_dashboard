@@ -96,7 +96,10 @@ export function RecordCards({
 									<MaxCapValue record={entry.row.record} />
 								</Fact>
 							</dl>
-							<GlossaryLine entries={entry.row.record.glossary} />
+							<GlossaryLine
+								entries={entry.row.record.glossary}
+								addedAt={entry.row.record.displayAdded}
+							/>
 						</article>
 					</li>
 				),
