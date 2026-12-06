@@ -334,14 +334,14 @@ sheet label. Baseline for later checks: 255/275 (B `docs/TROUBLESHOOTING.md` TS-
   regen approved in the same batch. Records: B `docs/DECISIONS.md` section 2, `Progress/07` Table 4. B uncommitted at the time of writing.
 - P27 / D-10 (`RuleConfig.aqh_after_vgva_block_enabled`, True in PROD and ORACLE_PARITY): once a chart had ANY vGVA on an earlier row of the
   trading day (17:00 -> 16:59 ET), no AQH of any kind starts later that day (Personal-off<Pre|Post>, nonPersonal-0.SP, nonPersonal-1.SP). The row
-  keeps the label `invalid-<AQH> (after vGVA)`, starts no FSP / FrA route and is no P16 entry. A vGVA never blocks its own row.
+  keeps the label `invalid-<AQH label>` (B D-18 2026-12-06 dropped the former ` (after vGVA)` suffix), starts no FSP / FrA route and is no P16 entry. A vGVA never blocks its own row.
 - P28 / D-11 (`RuleConfig.egva_day_carry_block_enabled`, True): a zone eGVA status already "eGVA" when the label day changes (the P8 reset is
   deferred while an MC runs across 17:00) is a carry and does not make the new trading day eGVA; a trigger inside the new day still does.
 - Rows changed in the canonical B (95 rows / 345 cells; abtc 2, aeth 16, fxeth 19, pbtc 25, peth 33; fxbtc 0; header and row counts unchanged):
 
 | Rule | Chart | Trading day | Time (ET) | Before -> after |
 |---|---|---|---|---|
-| P27 | aeth, fxeth, peth | 19-20 Sep | 20 Sep 02:58 | `nonPersonal-1.SP AQH xPip` -> `invalid-nonPersonal-1.SP AQH xPip (after vGVA)` (vGVA 01:31); FrA rows 03:25 / 03:37 and `FrA2-nMR AC \| nMRE-Landing \| regSVA` 03:47 emptied |
+| P27 | aeth, fxeth, peth | 19-20 Sep | 20 Sep 02:58 | `nonPersonal-1.SP AQH xPip` -> `invalid-nonPersonal-1.SP AQH xPip` (vGVA 01:31; read `... (after vGVA)` until D-18); FrA rows 03:25 / 03:37 and `FrA2-nMR AC \| nMRE-Landing \| regSVA` 03:47 emptied |
 | P27 | pbtc | 20-21 Sep | 21 Sep 09:02 | same `invalid-...` label (vGVA 01:17); 09:11 FrA1-cMR AO and 09:40 cMRE-Landing / regSVA emptied |
 | P27 | peth | 26-27 Sep | 27 Sep 06:01 | same `invalid-...` label (vGVA 01:49); FrA1..FrA3 rows 06:04-06:47, EZreg 06:48 and nMRE-Landing / regSVA 06:49 emptied |
 | P28 | abtc | 28-29 Sep | 29 Sep 09:50 / 13:30 | `#1-postMCE marker` -> `cMCE`; `#2-postMCE marker` -> `1.SP cMCE` |

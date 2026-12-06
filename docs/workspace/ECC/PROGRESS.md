@@ -35,7 +35,7 @@
   cells, sheet Single Story parts 250 / 267 unchanged; P25 pins peth 16 -> 14, 45 -> 43 range minutes.
 - Canonical B (repo A `data_source/rows_sept_nmc_newaq_full_B/`) regenerated in place (R13, OA-INC-12): 5 files (fxbtc unchanged), 95 rows / 345 cells,
   byte-identical to a fresh scratch replay, GATE A identical. Label rows: D-10 aeth / fxeth / peth 20 Sep 02:58, pbtc 21 Sep 09:02, peth 27 Sep 06:01 ->
-  `invalid-nonPersonal-1.SP AQH xPip (after vGVA)` + their FrA / landing / regSVA followers emptied; D-11 abtc 29 Sep 09:50 / 13:30, aeth and fxeth
+  `invalid-nonPersonal-1.SP AQH xPip` (` (after vGVA)` until B D-18) + their FrA / landing / regSVA followers emptied; D-11 abtc 29 Sep 09:50 / 13:30, aeth and fxeth
   19 Sep 09:03 / 14:08, pbtc 28 Sep 05:01 / 10:58 -> `cMCE` / `1.SP cMCE`.
 - C (`new_main_aqset_story`, commit `40a1ac4`; A canonical B commit `930bd4b`): AMB-155 (D-12) + `feed/views.is_entry_trigger` D-10 mirror. On the previous canonical B the
   month (31 Aug 17:00 - 30 Sep 16:59, with `set_story_hardcodes.csv`) stays 897 rows with exactly 1 change (abtc 27 Sep 02:21 nMRE-Landing `None` ->
