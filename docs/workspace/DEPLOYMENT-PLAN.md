@@ -1,5 +1,7 @@
 # OASUS Deployment Plan — Set Story into the VM `sst` table
 
+**APPLIED 2026-12-06 (later): Pipeline Data reload `aqgta_p33_20261206`, no `sst` migration** (B D-18 / P33 + D-17 rounding; OA-INC-15/16): 7 `AQGTAtype` cells (aeth 1, fxeth 2, pbtc 1, peth 3) lost ` (after vGVA)`; backup `rows_backup_pre_aqgta_p33_20261206`, md5 guards ok, 0 files with `after vGVA`; D-17 needed no VM write (rows md5 = projection of the rounded canonical B, `sst` / `candles_m1` already clean). `sst` stays 1859 rows (C byte-identical), next migration 093.
+
 **APPLIED 2026-12-06: Oct review batch (OA-INC-14)**: Pipeline Data reload `aqgta_fsp_20261205` (Sept + Oct canonical B with B D-14..D-16: 408 rows, `AQGTAtype` only; backup `rows_backup_pre_aqgta_fsp_20261205`) and `sst` migrations 090 (Sept update 22 rows: `#shadowVoid`, ` | EZreg`, `pass Gate`), 091 (Oct replace 720 -> 713 from C `7820f42`), 092 (Max CAP 68 rows); `sst` 1859, next migration 093; `compare` Sept 876 / Oct 713 and Max CAP `verify` 0 differences. Details `Progress/15-OCT-2026-LOCAL-DATA.md` section 8.
 **APPLIED 2026-12-05: Oct 2026 on the web** (user "Rows A+B + sst dari C (Rek.)" after the `candles_m1` Oct load): Pipeline Data files = Sept canonical B + Oct canonical B (reload `oct2026_20261205`, backup `rows_backup_pre_oct2026_20261205`, the Sept part is a byte prefix of the new files), migration 088 (720 Oct rows inserted, `sst` 1146 -> 1866) and 089 (Max CAP, 72 rows). Oct = pure engine output (no hardcodes, no sheet). Details: `Progress/15-OCT-2026-LOCAL-DATA.md` section 7.
 
