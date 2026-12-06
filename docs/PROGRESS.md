@@ -49,6 +49,16 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
   Set Story page and the Single Story recap; the CSV export and the API keep the stored glossary. 61 VM pairs affected (Sept 34, Oct 27).
 - Tests (TDD, RED first): Biome clean (374 files), tsc clean, vitest 73 files / 906 tests, Playwright `set-story` + `single-story` 21 / 21.
 
+### 2026-12-07: v0.1.17 (web only, deployed 2026-12-07) - Oct review tokens (D33) + RT Scan verdict on the AQH row (D32 / D34)
+
+- User "yes go continue, implement semua fix-nya dan bawa ke VM". Tag v0.1.17 = b896afe (annotated); `git diff v0.1.16 v0.1.17 -- api deploy contracts`
+  empty. Built on the VM like v0.1.16 (capped `oasus-build` 4 GiB for the build, back to 2 GiB; EXIT 0, crypto_live healthy). api / edge retagged
+  v0.1.16 -> v0.1.17 (container IDs unchanged); `web` recreated (healthy, restarts 0, 0 error lines); `.release-previous` = v0.1.16,
+  `.release-current` = v0.1.17. Edge smoke: `/login` 200, `/single-story/abtc` 307, `/api/health` 200; the served chunks hold the `shadowvoid` class.
+  Ships D32 (RT Scan moved to the 0SP row, undeployed since 2026-12-05), D33 (`#shadowVoid` status class, EZreg / FSP marker pill, no stray `|`
+  pill) and D34 (the normal xPip row of a split pair shows `fail RT - {RT Scan}`, the AQH row the real verdict). Rollback:
+  `OASUS_RELEASE_TAG=v0.1.16 docker compose -p oasus-v2 up -d --no-deps --no-build web` (user go). Visual check pending a real login.
+
 ### 2026-12-05: v0.1.16 (web only, deployed 2026-12-05) - StoryChar one pill per char (D31 follow-up 2)
 
 - User: "char seperti FrA2-cMR AC atau 1.SP cMCE harusnya satu kesatuan, jadi dibuat satu pill; pembatasnya adalah jika sebelumnya pakai
