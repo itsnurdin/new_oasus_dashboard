@@ -18,7 +18,7 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
-### 2026-12-07: Single Story lists id-less rows with their same-minute MC (D35, web only, not committed, not built, not deployed)
+### 2026-12-07: Single Story lists id-less rows with their same-minute MC (D35, web only, deployed 2026-12-07 as v0.1.18)
 
 - Operator example: pbtc TD 30-1 `No MC id (2 rows)` and peth TD 1-2 Oct `No MC id (1 rows)`. 139 id-less pipeline rows exist in Sept + Oct 2026 (127 placeholders with an owner, 12 last-candle rows without). Display-side fix only: `lib/mc-adoption.ts` (rule R1), `mc-ownership.ts` (effective id, `adopted`), `pipeline-view.ts` (`groupId`, `adopted`, `rowCountText`, option `adopt`), `mc-section.tsx` (marker, legend, fallback note), `logic-card.tsx` (rule text). TSP Log passes `adopt: false`; CSV export keeps the raw cell. Data in A / B / VM untouched.
 - Engine root cause is inferred, not verified (tracker emits no MC_id on the bar where the AQ pass closes the MC).
@@ -37,7 +37,7 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
   Biome clean, tsc clean, vitest 75 files / 975 tests, Playwright `set-story` + `single-story` 22 / 22 on ports 3110 / 3111
   (port 3000 held an SSH tunnel to the VM, so the default `reuseExistingServer` would have tested the VM web: use `E2E_PORT`).
 
-### 2026-12-06: Oct review tokens on the web (D33, web only, not committed, not built, not deployed; next tag would be v0.1.17)
+### 2026-12-06: Oct review tokens on the web (D33, web only, deployed in v0.1.17)
 
 - User: "yes go hapus file sisa di VM dan perbaiki tampilan web". The Oct review batch printed tokens the web did not know: status
   `#shadowVoid` showed as Legacy, and the Set Story `story_action` `FrA2-cMR AC | EZreg` showed a lone `|` pill. Now: `#shadowVoid`
@@ -55,6 +55,16 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
   entry of an `RT ...` record moves (display only) to the `nP-0SP` record of the same chart and minute, before its RTQ. Applies to the
   Set Story page and the Single Story recap; the CSV export and the API keep the stored glossary. 61 VM pairs affected (Sept 34, Oct 27).
 - Tests (TDD, RED first): Biome clean (374 files), tsc clean, vitest 73 files / 906 tests, Playwright `set-story` + `single-story` 21 / 21.
+
+### 2026-12-07: v0.1.18 (web only, deployed 2026-12-07) - D35 id-less rows listed with their MC, together with the seam gap fill rows
+
+- User "yes go, bawa gap fill dan fix No MC id ke VM". Tag v0.1.18 = 11362c4 (annotated); `git diff v0.1.17 v0.1.18 -- api deploy contracts` empty.
+  Built on the VM with the capped `oasus-build` builder (4 GiB for the build, back to 2 GiB; EXIT 0). api / edge retagged v0.1.17 -> v0.1.18
+  (container IDs unchanged); `web` recreated (healthy, restarts 0, 0 error lines); `.release-previous` = v0.1.17, `.release-current` = v0.1.18.
+  Edge smoke: `/login` 200, `/single-story/abtc` 307, `/api/health` 200; the served chunks hold the new fallback note. Same day the VM rows
+  were reloaded with the seam gap fill (OA-INC-18, tag `seam_gap_20261207`, +128 rows; backup `rows_backup_pre_seam_gap_20261207`).
+  Tests 1030 passed (+5 env-gated live tests, pinned to the gap-filled rows: 141 id-less, 129 adopted, 12 in the fallback card), biome, tsc, build OK.
+  Rollback: `OASUS_RELEASE_TAG=v0.1.17 docker compose -p oasus-v2 up -d --no-deps --no-build web` (user go). Visual check pending a real login.
 
 ### 2026-12-07: v0.1.17 (web only, deployed 2026-12-07) - Oct review tokens (D33) + RT Scan verdict on the AQH row (D32 / D34)
 
