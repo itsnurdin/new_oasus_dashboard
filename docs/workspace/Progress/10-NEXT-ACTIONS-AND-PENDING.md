@@ -9,8 +9,8 @@ it matters and a next step.
 
 ---
 
-## Seam gap fill (OA-INC-18, PREPARED 2026-12-07, NOT applied)
-- [ ] **Operator go (R16)** for the VM rows reload `seam_gap_20261207`: build the package from a FRESH copy of the live rows files (`vm_pipeline_reload.py --canonical <sept> <oct> --gapfill data_source/rows_seam_gapfill_B --vm-dir <fresh copy> --out <dir> --tag seam_gap_20261207`), upload, `deploy.sh --dry-run`, `deploy.sh`; rollback = restore `rows_backup_pre_seam_gap_20261207` (see `15-OCT-2026-LOCAL-DATA.md` section 9). No sst migration, no canonical replacement.
+## Seam gap fill (OA-INC-18, APPLIED on the VM 2026-12-07)
+- [x] DONE 2026-12-07 (operator go): VM rows reload `seam_gap_20261207`: build the package from a FRESH copy of the live rows files (`vm_pipeline_reload.py --canonical <sept> <oct> --gapfill data_source/rows_seam_gapfill_B --vm-dir <fresh copy> --out <dir> --tag seam_gap_20261207`), upload, `deploy.sh --dry-run`, `deploy.sh`; rollback = restore `rows_backup_pre_seam_gap_20261207` (see `15-OCT-2026-LOCAL-DATA.md` section 9). No sst migration, no canonical replacement.
 - [ ] Decide later (not part of the fill): warm canonical Oct B / the 6 Sept first-day cycles (no data before 31 Aug) / month-end open cycles (aeth `7fdf23c8`, fxeth `f5d2f0c3`).
 
 
