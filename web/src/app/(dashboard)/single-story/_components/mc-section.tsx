@@ -24,7 +24,13 @@ import {
 import { cn } from '@/lib/utils';
 import { useViewSettings } from '@/stores/view-settings';
 import type { PipelineRow } from '@/types/pipeline';
-import { type McGroup, mcGroupTitle, type PipelineViewRow } from '../_lib/pipeline-view';
+import {
+	type McGroup,
+	mcGroupTitle,
+	type PipelineViewRow,
+	pluralise,
+	rowCountText,
+} from '../_lib/pipeline-view';
 
 /**
  * Single Story encounter list of one chart, grouped by Magnetic Cycle (MC): one card per MC (titled MC-1, MC-2 ...; the unique id is in the MC_id column), every row of the range inside it
@@ -71,6 +77,37 @@ function TagText({ text }: { text: string }) {
 			)}
 		</span>
 	));
+}
+
+/** Tag text of the marker of an adopted row (MC_id empty in the data, listed with the MC of its same-minute MCEND row). */
+export const ADOPTED_MARK = '~';
+export const ADOPTED_LEGEND = 'MC_id empty in the data, listed with this MC';
+/** Note of the fallback card: rows no MC close row in the same minute can list them with (rule R1 of mc-adoption.ts). */
+export const NO_OWNER_NOTE = 'MC_id empty, no same-minute MC close row to list it with';
+export const NO_OWNER_TITLE =
+	'Rows whose MC_id is empty and whose minute has no single MC close row (MCEND or BA(c)-n) to list them with. In the Sept + Oct 2026 data these are the last candle snapshot rows of the data files (Sept seam, 31 Oct)';
+
+function adoptedTitle(entry: PipelineViewRow<PipelineRow>): string {
+	return `MC_id is empty in the data; the row shares minute ${clockHhmm(entry.input.time)} with MC ${entry.groupId} and is listed with it`;
+}
+
+/** Tag cell: the compact tag, and for an adopted row a second line `~ <MC id>` (an abbr with the full explanation). */
+function TagCell({ entry }: { entry: PipelineViewRow<PipelineRow> }) {
+	const text = pipelineTag(entry.kind, entry.grey, entry.input.time, { compact: true });
+	return (
+		<>
+			<TagText text={text} />
+			{entry.adopted ? (
+				<abbr
+					data-slot="adopted-marker"
+					title={adoptedTitle(entry)}
+					className="block text-foreground no-underline"
+				>
+					{ADOPTED_MARK} {entry.groupId}
+				</abbr>
+			) : null}
+		</>
+	);
 }
 
 /** The stored StoryChar text (with its separators) as the cell title, so the raw value stays one hover away. */
@@ -144,6 +181,7 @@ function McTable({
 							data-slot="pipeline-row"
 							data-kind={entry.kind || 'own'}
 							data-grey={entry.grey ? 'true' : undefined}
+							data-adopted={entry.adopted ? 'true' : undefined}
 							data-chart={chart}
 							data-ref={entry.ref}
 							title={entry.ref}
@@ -154,11 +192,7 @@ function McTable({
 							)}
 						>
 							<td className={CELL_CLASS}>
-								<TagText
-									text={pipelineTag(entry.kind, entry.grey, entry.input.time, {
-										compact: true,
-									})}
-								/>
+								<TagCell entry={entry} />
 							</td>
 							{columns.slice(1).map((column) => (
 								<td
@@ -201,13 +235,16 @@ function McCard({
 			<summary className="flex min-h-12 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 outline-none focus-visible:ring-2 focus-visible:ring-ring">
 				<span
 					className="font-mono text-sm font-semibold"
-					title={group.mcId === '' ? 'Pipeline rows whose MC_id is empty' : undefined}
+					title={group.mcId === '' ? NO_OWNER_TITLE : undefined}
 				>
 					{title}
 				</span>
 				<span className="font-mono text-xs text-muted-foreground tabular-nums">
-					{group.rows.length} {group.rows.length === 1 ? 'row' : 'rows'}
+					{rowCountText(group.rows.length)}
 				</span>
+				{group.mcId === '' ? (
+					<span className="font-mono text-xs text-muted-foreground">{NO_OWNER_NOTE}</span>
+				) : null}
 				{group.mcId !== '' ? (
 					<span
 						data-slot="mc-span"
@@ -222,6 +259,11 @@ function McCard({
 				) : null}
 				{group.tail > 0 ? (
 					<span className="font-mono text-xs text-foreground">tail {group.tail}</span>
+				) : null}
+				{group.adopted > 0 ? (
+					<span className="font-mono text-xs text-muted-foreground">
+						{ADOPTED_MARK} ({rowCountText(group.adopted)}) = {ADOPTED_LEGEND}
+					</span>
 				) : null}
 				{group.grey > 0 ? (
 					<span className="font-mono text-xs text-muted-foreground">
@@ -263,7 +305,7 @@ export function McSection({
 			<h2 className="text-sm font-semibold">
 				Single Story encounter list{' '}
 				<span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">
-					{rowCount} rows · {groups.length} MC groups
+					{rowCountText(rowCount)} · {pluralise(groups.length, 'MC group')}
 				</span>
 			</h2>
 			{groups.length === 0 ? (

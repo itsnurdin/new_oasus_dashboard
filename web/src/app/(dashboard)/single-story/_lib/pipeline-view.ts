@@ -8,6 +8,9 @@ import { labelOf, type TradingDay } from '@/lib/trading-day';
  * each with its MC ownership kind (own / tail / carry), the "not in Prezone yet" grey flag and a
  * context ref; then grouped by Magnetic Cycle (MC). Pure, no cap: every row of the range appears in
  * exactly one group. Clock values are ET, as-is (D19).
+ *
+ * A row whose MC_id is empty is adopted by the MC of its same-minute MCEND row (D35, `lib/mc-adoption.ts`):
+ * `groupId` is the MC it is listed with and `adopted` flags it; `mcId` stays the stored value.
  */
 export interface PipelineInput {
 	/** Clock text "YYYY-MM-DD HH:MM[:SS]". */
@@ -28,7 +31,12 @@ export interface PipelineViewRow<T> {
 	readonly kind: RowKind;
 	/** Prezone-clock row of a chart that has not entered Prezone yet (never a Postzone row). */
 	readonly grey: boolean;
+	/** MC_id as stored; '' for an id-less row, also when it is adopted. */
 	readonly mcId: string;
+	/** MC the row is listed with: `mcId`, or the adopted MC for an id-less row; '' = no owner. */
+	readonly groupId: string;
+	/** MC_id is empty in the data and the row is listed with the MC of its same-minute MCEND row. */
+	readonly adopted: boolean;
 	readonly mcStart: string | null;
 	readonly mcEnd: string | null;
 	/** `peth · 1-2 Sep · 2026-09-01 15:27 ET`: title, aria-label and data-ref of the row. */
@@ -39,17 +47,35 @@ export interface PipelineViewRow<T> {
 
 const MINUTE = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/;
 
-function refOf(
-	chart: ChartId,
-	time: string,
-	day: TradingDay | null,
-	kind: RowKind,
-	mcId: string,
-): string {
+/** Singular or plural count text: "1 row", "2 rows". The one helper of every row count on the page. */
+export function pluralise(count: number, noun: string): string {
+	return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+export const rowCountText = (count: number): string => pluralise(count, 'row');
+
+interface RefParts {
+	readonly chart: ChartId;
+	readonly time: string;
+	readonly day: TradingDay | null;
+	readonly kind: RowKind;
+	/** MC the row is listed with. */
+	readonly mcId: string;
+	readonly adopted: boolean;
+}
+
+function refOf({ chart, time, day, kind, mcId, adopted }: RefParts): string {
 	const match = MINUTE.exec(time.trim());
 	if (!match || day === null) return `${chart} · ${time} (unparsed time)`;
 	const tag = kind === '' ? '' : ` · ${kind} of MC ${mcId}`;
-	return `${chart} · ${labelOf(day)} · ${match[1]} ${match[2]} ET${tag}`;
+	const note = adopted ? ` · MC_id empty, listed with MC ${mcId}` : '';
+	return `${chart} · ${labelOf(day)} · ${match[1]} ${match[2]} ET${tag}${note}`;
+}
+
+/** Options of `buildPipelineView`. */
+export interface PipelineViewOptions {
+	/** Adopt id-less rows into the MC of their same-minute MCEND row. Default true (TSP Log passes false). */
+	readonly adopt?: boolean;
 }
 
 /** The rows of `range` for one chart, ownership + grey applied, in time order. */
@@ -59,10 +85,17 @@ export function buildPipelineView<T>(
 	read: (row: T) => PipelineInput,
 	prezone: PrezoneIndex,
 	range: DayRange,
+	options: PipelineViewOptions = {},
 ): PipelineViewRow<T>[] {
+	const adopt = options.adopt !== false;
 	const owned = assignMcOwnership(rows, (row) => {
 		const input = read(row);
-		return { time: input.time, mcId: input.mcId, mr: input.mr };
+		return {
+			time: input.time,
+			mcId: input.mcId,
+			mr: input.mr,
+			exitType: adopt ? input.exitType : undefined,
+		};
 	});
 	// A row without a TpPdLtime of its own (an entry, exit or close row) takes the latest TpPdLtime of the
 	// same MC above it, so an MC that already entered Prezone does not turn grey again.
@@ -70,8 +103,8 @@ export function buildPipelineView<T>(
 	const tpOf = new Map<number, string>();
 	for (const entry of owned) {
 		const input = read(entry.row);
-		if (input.tpPdLtime) lastTp.set(input.mcId, input.tpPdLtime);
-		const known = input.tpPdLtime || (input.mcId ? lastTp.get(input.mcId) : undefined);
+		if (input.tpPdLtime && entry.mcId) lastTp.set(entry.mcId, input.tpPdLtime);
+		const known = input.tpPdLtime || (entry.mcId ? lastTp.get(entry.mcId) : undefined);
 		if (known) tpOf.set(entry.index, known);
 	}
 	return rowsInRange(owned, range).map(({ owned: entry, kind }) => {
@@ -88,9 +121,18 @@ export function buildPipelineView<T>(
 				tpPdLtime: tpOf.get(entry.index),
 			}),
 			mcId: input.mcId,
+			groupId: entry.mcId,
+			adopted: entry.adopted,
 			mcStart: entry.mcStart,
 			mcEnd: entry.mcEnd,
-			ref: refOf(chart, input.time, listedDay, kind, input.mcId),
+			ref: refOf({
+				chart,
+				time: input.time,
+				day: listedDay,
+				kind,
+				mcId: entry.mcId,
+				adopted: entry.adopted,
+			}),
 			index: entry.index,
 		};
 	});
@@ -110,14 +152,16 @@ export interface McGroup<T> {
 	readonly carry: number;
 	readonly tail: number;
 	readonly grey: number;
+	/** Rows listed here although their MC_id is empty in the data (same-minute adoption). */
+	readonly adopted: number;
 }
 
-/** One group per MC (first row order); rows without an MC id form one fallback group. */
+/** One group per MC (first row order); rows without an owner MC form one fallback group. */
 export function groupByMc<T>(rows: readonly PipelineViewRow<T>[]): McGroup<T>[] {
 	const order: string[] = [];
 	const byKey = new Map<string, PipelineViewRow<T>[]>();
 	for (const entry of rows) {
-		const key = entry.mcId === '' ? 'none' : entry.mcId;
+		const key = entry.groupId === '' ? 'none' : entry.groupId;
 		const bucket = byKey.get(key);
 		if (bucket) bucket.push(entry);
 		else {
@@ -141,16 +185,18 @@ export function groupByMc<T>(rows: readonly PipelineViewRow<T>[]): McGroup<T>[] 
 			carry: members.filter((member) => member.kind === 'carry').length,
 			tail: members.filter((member) => member.kind === 'tail').length,
 			grey: members.filter((member) => member.grey).length,
+			adopted: members.filter((member) => member.adopted).length,
 		};
 	});
 }
 
 /**
  * Card title: "MC-1", "MC-2" ... in the order the cycles appear in the range (the unique id stays in
- * the MC_id column). Rows without an MC id say so instead of showing an empty id (council 24).
+ * the MC_id column). Rows without an owner say so instead of showing an empty id (council 24); the
+ * row count sits next to the title (`rowCountText`).
  */
 export function mcGroupTitle<T>(group: McGroup<T>): string {
-	return group.mcId === '' ? `No MC id (${group.rows.length} rows)` : `MC-${group.ordinal}`;
+	return group.mcId === '' ? 'No MC id' : `MC-${group.ordinal}`;
 }
 
 export interface TradingDayVerdict {

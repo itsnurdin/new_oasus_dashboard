@@ -114,6 +114,68 @@ describe('rowsInRange: each physical row once per range, kind tail or carry', ()
 	});
 });
 
+describe('assignMcOwnership: a row without MC_id is adopted by its same-minute MCEND row', () => {
+	const close = (time: string, mcId: string): McRowInput => ({
+		time,
+		mcId,
+		mr: 'MCEND',
+		exitType: 'BA(c)-MCEND',
+	});
+	const rows = [
+		row('2026-09-01 16:00:00', 'a'),
+		row('2026-09-01 18:30:00', '', ''),
+		close('2026-09-01 18:30:00', 'a'),
+		row('2026-09-01 19:00:00', '', ''),
+	];
+	const owned = assignMcOwnership(rows, read);
+
+	it('gives the placeholder the effective id and the MC day rule (tail), and flags it adopted', () => {
+		expect(owned[1]).toMatchObject({ mcId: 'a', adopted: true, ownerDay: '2026-09-01' });
+		expect(owned[1]?.windowDay).toBe('2026-09-02');
+		expect(owned[1]?.mcStart).toBe('2026-09-01 16:00:00');
+		expect(owned.map((entry) => entry.adopted)).toEqual([false, true, false, false]);
+	});
+
+	it('keeps the placeholder directly before its MCEND row (data order)', () => {
+		expect(owned.map((entry) => entry.index)).toEqual([0, 1, 2, 3]);
+		expect(owned[2]?.row.mr).toBe('MCEND');
+	});
+
+	it('never lets the placeholder become the MCEND: the end is the MCEND row itself', () => {
+		expect(owned[1]?.mcEnd).toBe('2026-09-01 18:30:00');
+		expect(owned[2]?.mcEnd).toBe('2026-09-01 18:30:00');
+	});
+
+	it('leaves an id-less row of another minute as it was (window day, no MC)', () => {
+		expect(owned[3]).toMatchObject({ mcId: '', adopted: false, mcStart: null, mcEnd: null });
+		expect(owned[3]?.ownerDay).toBe('2026-09-02');
+	});
+
+	it('lists the placeholder as tail of the start day and carry of the next day', () => {
+		const kinds = (day: string) =>
+			rowsInRange(owned, { from: day, to: day }).map((entry) => entry.kind);
+		expect(kinds('2026-09-01')).toEqual(['', 'tail', 'tail']);
+		expect(kinds('2026-09-02')).toEqual(['carry', 'carry', '']);
+	});
+
+	it('does nothing without an exitType (callers that do not pass one keep the old ownership)', () => {
+		const plain = assignMcOwnership(
+			[row('2026-09-01 18:30:00', '', ''), row('2026-09-01 18:30:00', 'a', 'MCEND')],
+			read,
+		);
+		expect(plain.map((entry) => [entry.mcId, entry.adopted])).toEqual([
+			['', false],
+			['a', false],
+		]);
+	});
+
+	it('does not touch the input rows', () => {
+		const frozen = Object.freeze(rows.map((entry) => Object.freeze({ ...entry })));
+		expect(() => assignMcOwnership(frozen, read)).not.toThrow();
+		expect(rows[1]?.mcId).toBe('');
+	});
+});
+
 describe.skipIf(!hasFixtures)('oracle: Sept 2026 pipeline fixtures', () => {
 	const owned = pipelineRows('peth').map((entry) => entry);
 	const peth = assignMcOwnership(owned, (entry) => ({
@@ -170,5 +232,24 @@ describe.skipIf(!hasFixtures)('oracle: Sept 2026 pipeline fixtures', () => {
 		expect(rows.filter((entry) => entry.kind === 'tail')).toHaveLength(26);
 		expect(new Set(rows.map((entry) => entry.owned.index)).size).toBe(rows.length);
 		expect(rows).toHaveLength(55 + 71 - 26);
+	});
+});
+
+describe('assignMcOwnership: a placeholder before a non-MCEND close (BA(c)-3) does not end the MC', () => {
+	const rows: McRowInput[] = [
+		{ time: '2026-10-15 07:04:00', mcId: 'a', mr: '1' },
+		{ time: '2026-10-15 12:16:00', mcId: '', mr: '', exitType: '' },
+		{ time: '2026-10-15 12:16:00', mcId: 'a', mr: '3', exitType: 'BA(c)-3' },
+		{ time: '2026-10-15 12:40:00', mcId: 'a', mr: '3' },
+	];
+	const owned = assignMcOwnership(rows, read);
+
+	it('adopts the placeholder but leaves the MC without an end', () => {
+		expect(owned[1]).toMatchObject({ mcId: 'a', adopted: true });
+		expect(owned.map((entry) => entry.mcEnd)).toEqual([null, null, null, null]);
+	});
+
+	it('keeps the later rows of the MC on its start day', () => {
+		expect(owned[3]?.ownerDay).toBe(owned[0]?.ownerDay);
 	});
 });

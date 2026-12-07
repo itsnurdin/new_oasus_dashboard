@@ -153,6 +153,7 @@ grey) and is reviewed by eye.
   under it. A body that scrolls sideways drives the strip and its sibling cards (`useSyncedScrollX`). The strip is
   `aria-hidden`; each table keeps a visually hidden `<thead>`. Pipeline column order, labels and widths:
   `src/lib/pipeline-columns.ts`.
+- Single Story adopted row (D35): the Tag cell gets a second line `~ <MC id>` (`abbr`, `text-foreground`, tooltip "MC_id is empty in the data; the row shares minute HH:MM with MC <id> and is listed with it") and the card summary a legend `~ (N rows) = MC_id empty in the data, listed with this MC`, the same pattern as `noPZ` (D31): text, never colour alone; `foreground` on `card` and on the `--not-in-prezone` tint is covered by the contrast test. The fallback card is titled `No MC id` with its row count and the note `MC_id empty, no same-minute MC close row to list it with` (tooltip: in the Sept + Oct 2026 data these are the last candle snapshot rows).
 - Touch targets 44 px under `pointer: coarse`.
 
 ## 5. Components

@@ -25,4 +25,28 @@ describe('pipeline CSV export', () => {
 			'pipeline_peth_2026-09-01_2026-09-30.csv',
 		);
 	});
+
+	it('exports the stored MC_id of an id-less row: the Single Story adoption never reaches the file', () => {
+		const csv = toCsv(
+			['time', 'MC_id', 'MR', 'ExitType'],
+			[
+				{
+					id: 'peth#1',
+					cells: { time: '2026-10-02 12:10:00', MC_id: '', MR: '', ExitType: '' },
+				},
+				{
+					id: 'peth#2',
+					cells: {
+						time: '2026-10-02 12:10:00',
+						MC_id: '9d427b7b',
+						MR: 'MCEND',
+						ExitType: 'BA(c)-MCEND',
+					},
+				},
+			],
+		);
+		expect(csv).toBe(
+			'time,MC_id,MR,ExitType\r\n2026-10-02 12:10:00,,,\r\n2026-10-02 12:10:00,9d427b7b,MCEND,BA(c)-MCEND\r\n',
+		);
+	});
 });

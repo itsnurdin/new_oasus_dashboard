@@ -18,6 +18,13 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-07: Single Story lists id-less rows with their same-minute MC (D35, web only, not committed, not built, not deployed)
+
+- Operator example: pbtc TD 30-1 `No MC id (2 rows)` and peth TD 1-2 Oct `No MC id (1 rows)`. 139 id-less pipeline rows exist in Sept + Oct 2026 (127 placeholders with an owner, 12 last-candle rows without). Display-side fix only: `lib/mc-adoption.ts` (rule R1), `mc-ownership.ts` (effective id, `adopted`), `pipeline-view.ts` (`groupId`, `adopted`, `rowCountText`, option `adopt`), `mc-section.tsx` (marker, legend, fallback note), `logic-card.tsx` (rule text). TSP Log passes `adopt: false`; CSV export keeps the raw cell. Data in A / B / VM untouched.
+- Engine root cause is inferred, not verified (tracker emits no MC_id on the bar where the AQ pass closes the MC).
+- Replay of the real live rows, 61 trading days x 6 charts: 127 adopted, 12 remain; No MC id cards 115 -> 12; 10 tail rows added (the adopted rows that cross 17:00 ET); TSP Log numbers identical (22844 / 22621 over single days, 20748 / 20525 over the range).
+- Tests (TDD, RED first: 37 failing, then GREEN): `mc-adoption.test.ts`, `mc-ownership.test.ts`, `pipeline-view-adoption.test.ts`, `components-adoption.test.tsx`, `nomcid-excerpt.test.ts` (committed excerpt `nomcid-excerpt.json`), `nomcid-live.test.ts` (real files, set `NOMCID_LIVE_DIR`, skipped without), TSP and CSV pins. Three old title assertions updated (`No MC id`).
+
 ### 2026-12-07: Set Story normal xPip row reads fail RT (D34, web only, not committed, not built, not deployed; next tag would be v0.1.17)
 
 - User (pbtc 6-7 Oct 07:08 ET, "visual issue"): "RT scan pass ini buat np-0sp. dan RT normal pink harusnya yang fail RT scan". Extends D32:

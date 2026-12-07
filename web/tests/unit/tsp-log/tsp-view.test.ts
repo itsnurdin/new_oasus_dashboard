@@ -230,3 +230,46 @@ describe.skipIf(!hasFixtures)('oracle: Sept 2026 fixtures', () => {
 		expect(greyOf(post)).toBe(0);
 	});
 });
+
+describe('buildTspData: the same-minute adoption of Single Story does not touch the TSP Log', () => {
+	// peth: a transaction at 16:00, then an id-less same-minute placeholder + MCEND row after 17:00.
+	const byChart = {
+		...EMPTY,
+		peth: [
+			row('peth', 0, { time: '2026-09-08 16:00:00', MC_id: 'a', action: 'keepFS' }),
+			row('peth', 1, { time: '2026-09-08 17:30:00' }),
+			row('peth', 2, {
+				time: '2026-09-08 17:30:00',
+				MC_id: 'a',
+				MR: 'MCEND',
+				ExitType: 'BA(c)-MCEND',
+			}),
+		],
+	};
+
+	it('counts the pipeline rows of the first day as before (the placeholder is not listed there)', () => {
+		const first = buildTspData(byChart, NO_PREZONE, { from: '2026-09-08', to: '2026-09-08' });
+		expect(first.pipelineRowCount).toBe(2);
+		expect(first.rows.map((entry) => entry.id)).toEqual(['peth#0', 'peth#2']);
+		const second = buildTspData(byChart, NO_PREZONE, { from: '2026-09-09', to: '2026-09-09' });
+		expect(second.pipelineRowCount).toBe(2);
+		expect(second.rows.map((entry) => entry.id)).toEqual(['peth#2']);
+	});
+
+	it('keeps the stored MC_id of a listed row and the "No MC id" group semantics', () => {
+		const data = buildTspData(
+			{
+				...byChart,
+				peth: [
+					...byChart.peth,
+					row('peth', 3, { time: '2026-09-08 17:40:00', action: 'x' }),
+				],
+			},
+			NO_PREZONE,
+			{ from: '2026-09-08', to: '2026-09-09' },
+		);
+		const groups = groupTspRows(sortTspRows(data.rows, 'asc'));
+		expect(groups.map((group) => group.title)).toEqual(['MC a', 'No MC id']);
+		expect(tspKpis(data, data.rows, false).noMcId).toBe(1);
+	});
+});

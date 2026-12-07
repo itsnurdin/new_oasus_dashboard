@@ -78,7 +78,10 @@ export function buildTspData(
 	const rows: TspRow[] = [];
 	let pipelineRowCount = 0;
 	for (const chart of CHART_IDS) {
-		const view = buildPipelineView(chart, byChart[chart] ?? [], inputOf, prezone, range);
+		// The TSP Log keeps the stored ownership: Single Story's same-minute adoption (D35) never reaches it.
+		const view = buildPipelineView(chart, byChart[chart] ?? [], inputOf, prezone, range, {
+			adopt: false,
+		});
 		pipelineRowCount += view.length;
 		for (const entry of view) {
 			if (!isTransaction(entry.input)) continue;

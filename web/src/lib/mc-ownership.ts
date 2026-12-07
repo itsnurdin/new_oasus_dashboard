@@ -1,3 +1,4 @@
+import { adoptSameMinuteIds } from '@/lib/mc-adoption';
 import { type TradingDay, tradingDayOf } from '@/lib/trading-day';
 
 /**
@@ -10,6 +11,9 @@ import { type TradingDay, tradingDayOf } from '@/lib/trading-day';
  *   in the owner's range) or 'carry' (a row whose owner day lies before the range, shown on the
  *   day it falls in). Each physical row appears once per range.
  *
+ * - adopted: a row without an MC_id takes the MC of its same-minute MCEND row (`mc-adoption.ts`) for
+ *   ownership; this needs `exitType` on the input and never copies a cell.
+ *
  * Nothing is dropped: a row with an unparseable time gets day null and is listed in every range.
  */
 export type RowKind = '' | 'tail' | 'carry';
@@ -21,12 +25,18 @@ export interface McRowInput {
 	readonly mcId: string;
 	/** MR cell; the first row with `MCEND` ends its MC. */
 	readonly mr: string;
+	/** ExitType cell; without it (absent or '') no row is adopted from this one. */
+	readonly exitType?: string;
 }
 
 export interface McOwnedRow<T> {
 	readonly row: T;
 	/** Position after the stable time sort (the identity of the physical row). */
 	readonly index: number;
+	/** Effective MC id: the stored one, or the adopted one for an id-less row; '' without an MC. */
+	readonly mcId: string;
+	/** True when `mcId` was adopted (the stored MC_id is empty). */
+	readonly adopted: boolean;
 	readonly windowDay: TradingDay | null;
 	readonly ownerDay: TradingDay | null;
 	/** Clock of the MC's first row, null without an MC. */
@@ -69,15 +79,20 @@ interface McSpan {
 	end: string | null;
 }
 
-function spansOf(clocks: readonly (string | null)[], inputs: readonly McRowInput[]) {
+function spansOf(
+	clocks: readonly (string | null)[],
+	mcIds: readonly string[],
+	inputs: readonly McRowInput[],
+) {
 	const spans = new Map<string, McSpan>();
 	inputs.forEach((input, index) => {
 		const clock = clocks[index];
-		if (!input.mcId || clock === null || clock === undefined) return;
-		const span = spans.get(input.mcId) ?? { start: clock, end: null };
+		const mcId = mcIds[index];
+		if (!mcId || clock === null || clock === undefined) return;
+		const span = spans.get(mcId) ?? { start: clock, end: null };
 		if (clock < span.start) span.start = clock;
 		if (input.mr.trim() === MCEND && (span.end === null || clock < span.end)) span.end = clock;
-		spans.set(input.mcId, span);
+		spans.set(mcId, span);
 	});
 	return spans;
 }
@@ -99,10 +114,18 @@ export function assignMcOwnership<T>(
 	});
 	const inputs = decorated.map((entry) => entry.input);
 	const clocks = decorated.map((entry) => entry.clock);
-	const spans = spansOf(clocks, inputs);
+	const mcIds = adoptSameMinuteIds(
+		decorated.map((entry) => ({
+			minute: entry.clock === null ? null : entry.clock.slice(0, 16),
+			mcId: entry.input.mcId,
+			exitType: entry.input.exitType ?? '',
+		})),
+	);
+	const spans = spansOf(clocks, mcIds, inputs);
 	return decorated.map((entry, index) => {
 		const windowDay = dayOfClock(entry.clock);
-		const span = entry.input.mcId ? spans.get(entry.input.mcId) : undefined;
+		const mcId = mcIds[index] ?? '';
+		const span = mcId ? spans.get(mcId) : undefined;
 		const running =
 			span !== undefined &&
 			entry.clock !== null &&
@@ -110,6 +133,8 @@ export function assignMcOwnership<T>(
 		return {
 			row: entry.row,
 			index,
+			mcId,
+			adopted: mcId !== '' && entry.input.mcId === '',
 			windowDay,
 			ownerDay: running && span ? dayOfClock(span.start) : windowDay,
 			mcStart: span?.start ?? null,

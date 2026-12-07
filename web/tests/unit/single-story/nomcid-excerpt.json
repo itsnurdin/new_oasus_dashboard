@@ -1,0 +1,2492 @@
+{
+	"pbtc_30_1": [
+		{
+			"time": "2026-09-30 17:02:00",
+			"MR": "1",
+			"MC_id": "4594d58b",
+			"action": "TPRMS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-30 16:02:00"
+		},
+		{
+			"time": "2026-09-30 17:02:00",
+			"MR": "1",
+			"MC_id": "4594d58b",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-30 17:24:00",
+			"MR": "1",
+			"MC_id": "4594d58b",
+			"action": "RMS",
+			"EntryType": "SA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-30 17:35:00",
+			"MR": "2",
+			"MC_id": "4594d58b",
+			"action": "to F03",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-30 16:02:00"
+		},
+		{
+			"time": "2026-09-30 17:35:00",
+			"MR": "MR1END",
+			"MC_id": "4594d58b",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-MR1END",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-30 17:40:00",
+			"MR": "2",
+			"MC_id": "4594d58b",
+			"action": "RMS",
+			"EntryType": "SA(o)-2",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-30 17:56:00",
+			"MR": "2",
+			"MC_id": "4594d58b",
+			"action": "to F03",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-30 16:02:00"
+		},
+		{
+			"time": "2026-09-30 18:04:00",
+			"MR": "2",
+			"MC_id": "4594d58b",
+			"action": "HITivSTPv, invRedo next",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-30 16:02:00"
+		},
+		{
+			"time": "2026-09-30 18:15:00",
+			"MR": "2",
+			"MC_id": "4594d58b",
+			"action": "HITvSTPiv,TPRMS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-30 16:02:00"
+		},
+		{
+			"time": "2026-09-30 18:15:00",
+			"MR": "2",
+			"MC_id": "4594d58b",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-2",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-30 18:40:00",
+			"MR": "2",
+			"MC_id": "4594d58b",
+			"action": "FS",
+			"EntryType": "FSA(o)-2",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-30 19:04:00",
+			"MR": "3",
+			"MC_id": "4594d58b",
+			"action": "ResetValid,RR,TPFS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-30 16:02:00"
+		},
+		{
+			"time": "2026-09-30 19:04:00",
+			"MR": "MR2END",
+			"MC_id": "4594d58b",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "FSA(c)-MR2END",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-30 19:07:00",
+			"MR": "3",
+			"MC_id": "4594d58b",
+			"action": "RMS",
+			"EntryType": "SA(o)-3",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-30 19:15:00",
+			"MR": "3",
+			"MC_id": "4594d58b",
+			"action": "to F03",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-30 16:02:00"
+		},
+		{
+			"time": "2026-09-30 19:30:00",
+			"MR": "3",
+			"MC_id": "4594d58b",
+			"action": "HITivSTPv, invRedo next",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-30 16:02:00"
+		},
+		{
+			"time": "2026-09-30 19:42:00",
+			"MR": "3",
+			"MC_id": "4594d58b",
+			"action": "HITvSTPiv,TPRMS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-30 16:02:00"
+		},
+		{
+			"time": "2026-09-30 19:42:00",
+			"MR": "3",
+			"MC_id": "4594d58b",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-3",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-30 19:44:00",
+			"MR": "3",
+			"MC_id": "4594d58b",
+			"action": "FS",
+			"EntryType": "FSA(o)-3",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-30 19:53:00",
+			"MR": "MCEND",
+			"MC_id": "4594d58b",
+			"action": "ResetValid,RR,TPFS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-30 16:02:00"
+		},
+		{
+			"time": "2026-09-30 19:53:00",
+			"MR": "MCEND",
+			"MC_id": "4594d58b",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "FSA(c)-MCEND",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-30 19:59:00",
+			"MR": "",
+			"MC_id": "",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-30 21:05:00",
+			"MR": "1",
+			"MC_id": "848456d8",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-30 21:28:00",
+			"MR": "1",
+			"MC_id": "848456d8",
+			"action": "keepMagBuy",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-30 20:22:00"
+		},
+		{
+			"time": "2026-09-30 21:43:00",
+			"MR": "1",
+			"MC_id": "848456d8",
+			"action": "nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-30 20:22:00"
+		},
+		{
+			"time": "2026-09-30 21:47:00",
+			"MR": "1",
+			"MC_id": "848456d8",
+			"action": "TP2X+,FS,to F02FS",
+			"EntryType": "FSA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-30 21:47:00",
+			"MR": "1",
+			"MC_id": "848456d8",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-30 21:52:00",
+			"MR": "2",
+			"MC_id": "848456d8",
+			"action": "ResetValid,TPFS,RR",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-30 20:22:00"
+		},
+		{
+			"time": "2026-09-30 21:52:00",
+			"MR": "MR1END",
+			"MC_id": "848456d8",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "FSA(c)-MR1END",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-30 21:53:00",
+			"MR": "2",
+			"MC_id": "848456d8",
+			"action": "nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-30 20:22:00"
+		},
+		{
+			"time": "2026-09-30 21:57:00",
+			"MR": "2",
+			"MC_id": "848456d8",
+			"action": "MagBuy",
+			"EntryType": "BA(o)-2",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-30 21:58:00",
+			"MR": "2",
+			"MC_id": "848456d8",
+			"action": "TPMagBuy,RMS,toFO2",
+			"EntryType": "SA(o)-2",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-30 21:58:00",
+			"MR": "2",
+			"MC_id": "848456d8",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-2",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-30 22:01:00",
+			"MR": "3",
+			"MC_id": "848456d8",
+			"action": "ResetValid,RR",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-30 20:22:00"
+		},
+		{
+			"time": "2026-09-30 22:01:00",
+			"MR": "MR2END",
+			"MC_id": "848456d8",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-MR2END",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-30 22:17:00",
+			"MR": "3",
+			"MC_id": "848456d8",
+			"action": "nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-30 20:22:00"
+		},
+		{
+			"time": "2026-09-30 22:31:00",
+			"MR": "3",
+			"MC_id": "848456d8",
+			"action": "voidMagBuy",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-30 20:22:00"
+		},
+		{
+			"time": "2026-09-30 22:38:00",
+			"MR": "3",
+			"MC_id": "848456d8",
+			"action": "FS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-30 20:22:00"
+		},
+		{
+			"time": "2026-09-30 22:52:00",
+			"MR": "3",
+			"MC_id": "848456d8",
+			"action": "wait RMS n2ndC",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-30 20:22:00"
+		},
+		{
+			"time": "2026-09-30 23:06:00",
+			"MR": "3",
+			"MC_id": "848456d8",
+			"action": "to F02",
+			"EntryType": "SA(o)-3",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-30 23:11:00",
+			"MR": "MCEND",
+			"MC_id": "848456d8",
+			"action": "ResetValid,RR",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-30 20:22:00"
+		},
+		{
+			"time": "2026-09-30 23:11:00",
+			"MR": "MCEND",
+			"MC_id": "848456d8",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-MCEND",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 03:02:00",
+			"MR": "1",
+			"MC_id": "b51364bd",
+			"action": "-2ndC",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 02:48:00"
+		},
+		{
+			"time": "2026-10-01 03:06:00",
+			"MR": "1",
+			"MC_id": "b51364bd",
+			"action": "keepFS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 02:48:00"
+		},
+		{
+			"time": "2026-10-01 03:14:00",
+			"MR": "1",
+			"MC_id": "b51364bd",
+			"action": "enter SS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 02:48:00"
+		},
+		{
+			"time": "2026-10-01 03:33:00",
+			"MR": "1",
+			"MC_id": "b51364bd",
+			"action": "Void_F01",
+			"EntryType": "BA(o)END",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 03:59:00",
+			"MR": "",
+			"MC_id": "",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 03:59:00",
+			"MR": "MCEND",
+			"MC_id": "b51364bd",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-MCEND",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 09:50:00",
+			"MR": "1",
+			"MC_id": "1bea7e31",
+			"action": "+2ndC",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 09:16:00"
+		},
+		{
+			"time": "2026-10-01 10:10:00",
+			"MR": "1",
+			"MC_id": "1bea7e31",
+			"action": "right route",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 09:16:00"
+		},
+		{
+			"time": "2026-10-01 10:14:00",
+			"MR": "1",
+			"MC_id": "1bea7e31",
+			"action": "RMS",
+			"EntryType": "SA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 10:18:00",
+			"MR": "1",
+			"MC_id": "1bea7e31",
+			"action": "TPRMS,Magbuy",
+			"EntryType": "BA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 10:18:00",
+			"MR": "1",
+			"MC_id": "1bea7e31",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 10:41:00",
+			"MR": "1",
+			"MC_id": "1bea7e31",
+			"action": "TPMagBuy,RMS",
+			"EntryType": "SA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 10:41:00",
+			"MR": "1",
+			"MC_id": "1bea7e31",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 10:58:00",
+			"MR": "1",
+			"MC_id": "1bea7e31",
+			"action": "TPRMS, MagBuy",
+			"EntryType": "BA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 10:58:00",
+			"MR": "1",
+			"MC_id": "1bea7e31",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 11:10:00",
+			"MR": "1",
+			"MC_id": "1bea7e31",
+			"action": "wait",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 09:16:00"
+		},
+		{
+			"time": "2026-10-01 11:10:00",
+			"MR": "1",
+			"MC_id": "1bea7e31",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 11:16:00",
+			"MR": "1",
+			"MC_id": "1bea7e31",
+			"action": "wait RMS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 09:16:00"
+		},
+		{
+			"time": "2026-10-01 11:29:00",
+			"MR": "1",
+			"MC_id": "1bea7e31",
+			"action": "to F02RMS",
+			"EntryType": "SA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 11:47:00",
+			"MR": "MR1+0",
+			"MC_id": "1bea7e31",
+			"action": "ResetValid,RR",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 09:16:00"
+		},
+		{
+			"time": "2026-10-01 11:47:00",
+			"MR": "1",
+			"MC_id": "1bea7e31",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 12:10:00",
+			"MR": "1",
+			"MC_id": "1bea7e31",
+			"action": "nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 09:16:00"
+		},
+		{
+			"time": "2026-10-01 12:15:00",
+			"MR": "1",
+			"MC_id": "1bea7e31",
+			"action": "MagBuy",
+			"EntryType": "BA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 12:25:00",
+			"MR": "1",
+			"MC_id": "1bea7e31",
+			"action": "keepMagBuy",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 09:16:00"
+		},
+		{
+			"time": "2026-10-01 12:34:00",
+			"MR": "1",
+			"MC_id": "1bea7e31",
+			"action": "nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 09:16:00"
+		},
+		{
+			"time": "2026-10-01 12:39:00",
+			"MR": "1",
+			"MC_id": "1bea7e31",
+			"action": "TP2X+,FS,to F02FS",
+			"EntryType": "FSA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 12:39:00",
+			"MR": "1",
+			"MC_id": "1bea7e31",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 13:01:00",
+			"MR": "1",
+			"MC_id": "1bea7e31",
+			"action": "ResetInvalid",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 09:16:00"
+		},
+		{
+			"time": "2026-10-01 13:01:00",
+			"MR": "1",
+			"MC_id": "1bea7e31",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "FSA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 13:34:00",
+			"MR": "1",
+			"MC_id": "1bea7e31",
+			"action": "RMS",
+			"EntryType": "SA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 14:11:00",
+			"MR": "2",
+			"MC_id": "1bea7e31",
+			"action": "ResetValid,RR",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 09:16:00"
+		},
+		{
+			"time": "2026-10-01 14:11:00",
+			"MR": "MR1END",
+			"MC_id": "1bea7e31",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-MR1END",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 14:21:00",
+			"MR": "2",
+			"MC_id": "1bea7e31",
+			"action": "RMS",
+			"EntryType": "SA(o)-2",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 14:24:00",
+			"MR": "2",
+			"MC_id": "1bea7e31",
+			"action": "TPRMS,Magbuy",
+			"EntryType": "BA(o)-2",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 14:24:00",
+			"MR": "2",
+			"MC_id": "1bea7e31",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-2",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 14:30:00",
+			"MR": "2",
+			"MC_id": "1bea7e31",
+			"action": "TPMagBuy,RMS",
+			"EntryType": "SA(o)-2",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 14:30:00",
+			"MR": "2",
+			"MC_id": "1bea7e31",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-2",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 14:35:00",
+			"MR": "2",
+			"MC_id": "1bea7e31",
+			"action": "TPRMS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 09:16:00"
+		},
+		{
+			"time": "2026-10-01 14:35:00",
+			"MR": "2",
+			"MC_id": "1bea7e31",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-2",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 14:44:00",
+			"MR": "2",
+			"MC_id": "1bea7e31",
+			"action": "RMS",
+			"EntryType": "SA(o)-2",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 15:01:00",
+			"MR": "3",
+			"MC_id": "1bea7e31",
+			"action": "TPRMS, RR",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 09:16:00"
+		},
+		{
+			"time": "2026-10-01 15:01:00",
+			"MR": "MR2END",
+			"MC_id": "1bea7e31",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-MR2END",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 15:02:00",
+			"MR": "3",
+			"MC_id": "1bea7e31",
+			"action": "-2ndC",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 09:16:00"
+		},
+		{
+			"time": "2026-10-01 15:05:00",
+			"MR": "3",
+			"MC_id": "1bea7e31",
+			"action": "nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 09:16:00"
+		},
+		{
+			"time": "2026-10-01 15:20:00",
+			"MR": "3",
+			"MC_id": "1bea7e31",
+			"action": "nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 09:16:00"
+		},
+		{
+			"time": "2026-10-01 15:33:00",
+			"MR": "3",
+			"MC_id": "1bea7e31",
+			"action": "voidMagBuy",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 09:16:00"
+		},
+		{
+			"time": "2026-10-01 15:49:00",
+			"MR": "3",
+			"MC_id": "1bea7e31",
+			"action": "FS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 09:16:00"
+		},
+		{
+			"time": "2026-10-01 15:51:00",
+			"MR": "3",
+			"MC_id": "1bea7e31",
+			"action": "wait RMS n2ndC",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 09:16:00"
+		},
+		{
+			"time": "2026-10-01 16:13:00",
+			"MR": "3",
+			"MC_id": "1bea7e31",
+			"action": "to F02",
+			"EntryType": "SA(o)-3",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 16:23:00",
+			"MR": "MCEND",
+			"MC_id": "1bea7e31",
+			"action": "ResetValid,RR",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 09:16:00"
+		},
+		{
+			"time": "2026-10-01 16:23:00",
+			"MR": "MCEND",
+			"MC_id": "1bea7e31",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-MCEND",
+			"TpPdLtime": ""
+		}
+	],
+	"peth_1_2": [
+		{
+			"time": "2026-10-01 17:39:00",
+			"MR": "1",
+			"MC_id": "e1bf9b67",
+			"action": "-2ndC",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 17:37:00"
+		},
+		{
+			"time": "2026-10-01 17:48:00",
+			"MR": "1",
+			"MC_id": "e1bf9b67",
+			"action": "keepFS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 17:37:00"
+		},
+		{
+			"time": "2026-10-01 18:15:00",
+			"MR": "1",
+			"MC_id": "e1bf9b67",
+			"action": "RMS",
+			"EntryType": "SA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 18:38:00",
+			"MR": "2",
+			"MC_id": "e1bf9b67",
+			"action": "TPRMS,RR",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 17:37:00"
+		},
+		{
+			"time": "2026-10-01 18:38:00",
+			"MR": "MR1END",
+			"MC_id": "e1bf9b67",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-MR1END",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 18:44:00",
+			"MR": "2",
+			"MC_id": "e1bf9b67",
+			"action": "RMS",
+			"EntryType": "SA(o)-2",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 18:55:00",
+			"MR": "2",
+			"MC_id": "e1bf9b67",
+			"action": "to F03",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 17:37:00"
+		},
+		{
+			"time": "2026-10-01 19:06:00",
+			"MR": "2",
+			"MC_id": "e1bf9b67",
+			"action": "HITivSTPv, invRedo next",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 17:37:00"
+		},
+		{
+			"time": "2026-10-01 19:20:00",
+			"MR": "3",
+			"MC_id": "e1bf9b67",
+			"action": "HITivSTPv,TPRMS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 17:37:00"
+		},
+		{
+			"time": "2026-10-01 19:20:00",
+			"MR": "MR2END",
+			"MC_id": "e1bf9b67",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-MR2END",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 19:43:00",
+			"MR": "3",
+			"MC_id": "e1bf9b67",
+			"action": "nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 17:37:00"
+		},
+		{
+			"time": "2026-10-01 19:55:00",
+			"MR": "3",
+			"MC_id": "e1bf9b67",
+			"action": "MagBuy",
+			"EntryType": "BA(o)-3",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 19:56:00",
+			"MR": "3",
+			"MC_id": "e1bf9b67",
+			"action": "TPMagBuy,RMS",
+			"EntryType": "SA(o)-3",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 19:56:00",
+			"MR": "3",
+			"MC_id": "e1bf9b67",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-3",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 19:58:00",
+			"MR": "3",
+			"MC_id": "e1bf9b67",
+			"action": "TPRMS, MagBuy",
+			"EntryType": "BA(o)-3",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 19:58:00",
+			"MR": "3",
+			"MC_id": "e1bf9b67",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-3",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 20:01:00",
+			"MR": "3",
+			"MC_id": "e1bf9b67",
+			"action": "wait",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 17:37:00"
+		},
+		{
+			"time": "2026-10-01 20:01:00",
+			"MR": "3",
+			"MC_id": "e1bf9b67",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-3",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 20:13:00",
+			"MR": "3",
+			"MC_id": "e1bf9b67",
+			"action": "wait RMS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 17:37:00"
+		},
+		{
+			"time": "2026-10-01 20:28:00",
+			"MR": "3",
+			"MC_id": "e1bf9b67",
+			"action": "to F02RMS",
+			"EntryType": "SA(o)-3",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 20:42:00",
+			"MR": "3",
+			"MC_id": "e1bf9b67",
+			"action": "HITivSTPiv,TPRMS,toF03STP",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 17:37:00"
+		},
+		{
+			"time": "2026-10-01 21:03:00",
+			"MR": "3",
+			"MC_id": "e1bf9b67",
+			"action": "HITivSTPv, invRedo next",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 17:37:00"
+		},
+		{
+			"time": "2026-10-01 21:31:00",
+			"MR": "3",
+			"MC_id": "e1bf9b67",
+			"action": "HITivSTPiv",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 17:37:00"
+		},
+		{
+			"time": "2026-10-01 22:06:00",
+			"MR": "3",
+			"MC_id": "e1bf9b67",
+			"action": "Nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 17:37:00"
+		},
+		{
+			"time": "2026-10-01 22:44:00",
+			"MR": "1",
+			"MC_id": "041f5481",
+			"action": "right route",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 21:31:00"
+		},
+		{
+			"time": "2026-10-01 22:44:00",
+			"MR": "MCEND",
+			"MC_id": "e1bf9b67",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-MCEND",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 23:07:00",
+			"MR": "1",
+			"MC_id": "041f5481",
+			"action": "nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 21:31:00"
+		},
+		{
+			"time": "2026-10-01 23:32:00",
+			"MR": "1",
+			"MC_id": "041f5481",
+			"action": "MagBuy",
+			"EntryType": "BA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 23:48:00",
+			"MR": "1",
+			"MC_id": "041f5481",
+			"action": "TPMagBuy,RMS",
+			"EntryType": "SA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 23:48:00",
+			"MR": "1",
+			"MC_id": "041f5481",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 23:58:00",
+			"MR": "1",
+			"MC_id": "041f5481",
+			"action": "TPRMS, MagBuy",
+			"EntryType": "BA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-01 23:58:00",
+			"MR": "1",
+			"MC_id": "041f5481",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 00:06:00",
+			"MR": "1",
+			"MC_id": "041f5481",
+			"action": "wait",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 21:31:00"
+		},
+		{
+			"time": "2026-10-02 00:06:00",
+			"MR": "1",
+			"MC_id": "041f5481",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 00:17:00",
+			"MR": "1",
+			"MC_id": "041f5481",
+			"action": "wait RMS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 21:31:00"
+		},
+		{
+			"time": "2026-10-02 00:18:00",
+			"MR": "1",
+			"MC_id": "041f5481",
+			"action": "to F02RMS",
+			"EntryType": "SA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 00:19:00",
+			"MR": "MR1+0",
+			"MC_id": "041f5481",
+			"action": "ResetValid,RR",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 21:31:00"
+		},
+		{
+			"time": "2026-10-02 00:19:00",
+			"MR": "1",
+			"MC_id": "041f5481",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 00:35:00",
+			"MR": "1",
+			"MC_id": "041f5481",
+			"action": "nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 21:31:00"
+		},
+		{
+			"time": "2026-10-02 00:51:00",
+			"MR": "1",
+			"MC_id": "041f5481",
+			"action": "MagBuy",
+			"EntryType": "BA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 00:54:00",
+			"MR": "1",
+			"MC_id": "041f5481",
+			"action": "TPMagBuy,RMS,toFO2",
+			"EntryType": "SA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 00:54:00",
+			"MR": "1",
+			"MC_id": "041f5481",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 01:32:00",
+			"MR": "1",
+			"MC_id": "041f5481",
+			"action": "HITivSTPiv,TPRMS,toF03STP",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 21:31:00"
+		},
+		{
+			"time": "2026-10-02 01:37:00",
+			"MR": "1",
+			"MC_id": "041f5481",
+			"action": "Nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 21:31:00"
+		},
+		{
+			"time": "2026-10-02 01:45:00",
+			"MR": "1",
+			"MC_id": "041f5481",
+			"action": "HITivSTPiv",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 21:31:00"
+		},
+		{
+			"time": "2026-10-02 01:46:00",
+			"MR": "1",
+			"MC_id": "041f5481",
+			"action": "Nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 21:31:00"
+		},
+		{
+			"time": "2026-10-02 01:50:00",
+			"MR": "2",
+			"MC_id": "041f5481",
+			"action": "HITivSTPv,TPRMS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 21:31:00"
+		},
+		{
+			"time": "2026-10-02 01:50:00",
+			"MR": "MR1END",
+			"MC_id": "041f5481",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-MR1END",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 02:19:00",
+			"MR": "2",
+			"MC_id": "041f5481",
+			"action": "nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 21:31:00"
+		},
+		{
+			"time": "2026-10-02 02:23:00",
+			"MR": "2",
+			"MC_id": "041f5481",
+			"action": "MagBuy",
+			"EntryType": "BA(o)-2",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 02:31:00",
+			"MR": "2",
+			"MC_id": "041f5481",
+			"action": "nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 21:31:00"
+		},
+		{
+			"time": "2026-10-02 02:32:00",
+			"MR": "2",
+			"MC_id": "041f5481",
+			"action": "nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 21:31:00"
+		},
+		{
+			"time": "2026-10-02 02:37:00",
+			"MR": "2",
+			"MC_id": "041f5481",
+			"action": "TPMagBuy,FS,to F02FS",
+			"EntryType": "FSA(o)-2",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 02:37:00",
+			"MR": "2",
+			"MC_id": "041f5481",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-2",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 02:56:00",
+			"MR": "3",
+			"MC_id": "041f5481",
+			"action": "ResetValid,TPFS,RR",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 21:31:00"
+		},
+		{
+			"time": "2026-10-02 02:56:00",
+			"MR": "MR2END",
+			"MC_id": "041f5481",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "FSA(c)-MR2END",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 02:57:00",
+			"MR": "3",
+			"MC_id": "041f5481",
+			"action": "RMS",
+			"EntryType": "SA(o)-3",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 03:09:00",
+			"MR": "3",
+			"MC_id": "041f5481",
+			"action": "to F03",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 21:31:00"
+		},
+		{
+			"time": "2026-10-02 03:17:00",
+			"MR": "3",
+			"MC_id": "041f5481",
+			"action": "Nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 21:31:00"
+		},
+		{
+			"time": "2026-10-02 03:29:00",
+			"MR": "3",
+			"MC_id": "041f5481",
+			"action": "HITivSTPiv",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 21:31:00"
+		},
+		{
+			"time": "2026-10-02 03:31:00",
+			"MR": "3",
+			"MC_id": "041f5481",
+			"action": "Nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 21:31:00"
+		},
+		{
+			"time": "2026-10-02 03:35:00",
+			"MR": "3",
+			"MC_id": "041f5481",
+			"action": "HITivSTPiv",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 21:31:00"
+		},
+		{
+			"time": "2026-10-02 04:11:00",
+			"MR": "3",
+			"MC_id": "041f5481",
+			"action": "Nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 21:31:00"
+		},
+		{
+			"time": "2026-10-02 04:18:00",
+			"MR": "MCEND",
+			"MC_id": "041f5481",
+			"action": "HITivSTPv,TPRMS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-01 21:31:00"
+		},
+		{
+			"time": "2026-10-02 04:18:00",
+			"MR": "MCEND",
+			"MC_id": "041f5481",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-MCEND",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 10:54:00",
+			"MR": "1",
+			"MC_id": "9d427b7b",
+			"action": "-2ndC",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-02 10:41:00"
+		},
+		{
+			"time": "2026-10-02 11:10:00",
+			"MR": "1",
+			"MC_id": "9d427b7b",
+			"action": "keepFS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-02 10:41:00"
+		},
+		{
+			"time": "2026-10-02 11:38:00",
+			"MR": "1",
+			"MC_id": "9d427b7b",
+			"action": "enter SS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-02 10:41:00"
+		},
+		{
+			"time": "2026-10-02 11:43:00",
+			"MR": "1",
+			"MC_id": "9d427b7b",
+			"action": "Void_F01",
+			"EntryType": "BA(o)END",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 12:10:00",
+			"MR": "",
+			"MC_id": "",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 12:10:00",
+			"MR": "MCEND",
+			"MC_id": "9d427b7b",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-MCEND",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 15:15:00",
+			"MR": "1",
+			"MC_id": "0ecffdad",
+			"action": "+2ndC",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-02 14:52:00"
+		},
+		{
+			"time": "2026-10-02 15:25:00",
+			"MR": "1",
+			"MC_id": "0ecffdad",
+			"action": "right route",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-02 14:52:00"
+		},
+		{
+			"time": "2026-10-02 15:41:00",
+			"MR": "1",
+			"MC_id": "0ecffdad",
+			"action": "RMS",
+			"EntryType": "SA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 15:58:00",
+			"MR": "1",
+			"MC_id": "0ecffdad",
+			"action": "TPRMS,Magbuy",
+			"EntryType": "BA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 15:58:00",
+			"MR": "1",
+			"MC_id": "0ecffdad",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 16:10:00",
+			"MR": "1",
+			"MC_id": "0ecffdad",
+			"action": "TPMagBuy,RMS",
+			"EntryType": "SA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 16:10:00",
+			"MR": "1",
+			"MC_id": "0ecffdad",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 16:12:00",
+			"MR": "1",
+			"MC_id": "0ecffdad",
+			"action": "TPRMS, MagBuy",
+			"EntryType": "BA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 16:12:00",
+			"MR": "1",
+			"MC_id": "0ecffdad",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 16:16:00",
+			"MR": "1",
+			"MC_id": "0ecffdad",
+			"action": "wait",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-02 14:52:00"
+		},
+		{
+			"time": "2026-10-02 16:16:00",
+			"MR": "1",
+			"MC_id": "0ecffdad",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 16:24:00",
+			"MR": "1",
+			"MC_id": "0ecffdad",
+			"action": "wait RMS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-02 14:52:00"
+		},
+		{
+			"time": "2026-10-02 16:29:00",
+			"MR": "1",
+			"MC_id": "0ecffdad",
+			"action": "to F02RMS",
+			"EntryType": "SA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-10-02 16:34:00",
+			"MR": "1",
+			"MC_id": "0ecffdad",
+			"action": "HITivSTPiv,TPRMS,toF03STP",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-02 14:52:00"
+		},
+		{
+			"time": "2026-10-02 16:40:00",
+			"MR": "1",
+			"MC_id": "0ecffdad",
+			"action": "Nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-02 14:52:00"
+		},
+		{
+			"time": "2026-10-02 16:54:00",
+			"MR": "1",
+			"MC_id": "0ecffdad",
+			"action": "HITivSTPiv",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-02 14:52:00"
+		},
+		{
+			"time": "2026-10-02 16:56:00",
+			"MR": "1",
+			"MC_id": "0ecffdad",
+			"action": "Nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-10-02 14:52:00"
+		}
+	],
+	"pbtc_27_28": [
+		{
+			"time": "2026-09-27 17:25:00",
+			"MR": "3",
+			"MC_id": "14642f26",
+			"action": "FS",
+			"EntryType": "FSA(o)-3",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-27 17:46:00",
+			"MR": "3",
+			"MC_id": "14642f26",
+			"action": "ResetInvalid,waitRMS,TPFS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-27 14:14:00"
+		},
+		{
+			"time": "2026-09-27 17:46:00",
+			"MR": "3",
+			"MC_id": "14642f26",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "FSA(c)-3",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-27 18:02:00",
+			"MR": "3",
+			"MC_id": "14642f26",
+			"action": "RMS,to F02RMS",
+			"EntryType": "SA(o)-3",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-27 18:20:00",
+			"MR": "MCEND",
+			"MC_id": "14642f26",
+			"action": "ResetInvalid,DoubleHIT,TPRMS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-27 14:14:00"
+		},
+		{
+			"time": "2026-09-27 18:20:00",
+			"MR": "MCEND",
+			"MC_id": "14642f26",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-MCEND",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-27 18:33:00",
+			"MR": "1",
+			"MC_id": "4913470f",
+			"action": "-2ndC",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-27 18:20:00"
+		},
+		{
+			"time": "2026-09-27 18:50:00",
+			"MR": "1",
+			"MC_id": "4913470f",
+			"action": "keepFS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-27 18:20:00"
+		},
+		{
+			"time": "2026-09-27 19:09:00",
+			"MR": "1",
+			"MC_id": "4913470f",
+			"action": "enter SS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-27 18:20:00"
+		},
+		{
+			"time": "2026-09-27 19:14:00",
+			"MR": "MCEND",
+			"MC_id": "4913470f",
+			"action": "Void_F01",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-27 18:20:00"
+		},
+		{
+			"time": "2026-09-28 03:08:00",
+			"MR": "1",
+			"MC_id": "0d981c52",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 03:08:00"
+		},
+		{
+			"time": "2026-09-28 03:09:00",
+			"MR": "1",
+			"MC_id": "0d981c52",
+			"action": "+2ndC",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 03:08:00"
+		},
+		{
+			"time": "2026-09-28 03:20:00",
+			"MR": "1",
+			"MC_id": "0d981c52",
+			"action": "left route",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 03:08:00"
+		},
+		{
+			"time": "2026-09-28 03:23:00",
+			"MR": "1",
+			"MC_id": "0d981c52",
+			"action": "FS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 03:08:00"
+		},
+		{
+			"time": "2026-09-28 03:36:00",
+			"MR": "1",
+			"MC_id": "0d981c52",
+			"action": "nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 03:08:00"
+		},
+		{
+			"time": "2026-09-28 03:40:00",
+			"MR": "1",
+			"MC_id": "0d981c52",
+			"action": "RMS",
+			"EntryType": "SA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 03:42:00",
+			"MR": "1",
+			"MC_id": "0d981c52",
+			"action": "to F03",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 03:08:00"
+		},
+		{
+			"time": "2026-09-28 03:42:00",
+			"MR": "1",
+			"MC_id": "0d981c52",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 04:00:00",
+			"MR": "1",
+			"MC_id": "0d981c52",
+			"action": "FS",
+			"EntryType": "FSA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 04:02:00",
+			"MR": "1",
+			"MC_id": "0d981c52",
+			"action": "ResetInvalid,waitRMS,TPFS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 03:08:00"
+		},
+		{
+			"time": "2026-09-28 04:02:00",
+			"MR": "1",
+			"MC_id": "0d981c52",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "FSA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 04:09:00",
+			"MR": "1",
+			"MC_id": "0d981c52",
+			"action": "RMS,to F02RMS",
+			"EntryType": "SA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 04:11:00",
+			"MR": "2",
+			"MC_id": "0d981c52",
+			"action": "ResetValid,RR",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 03:08:00"
+		},
+		{
+			"time": "2026-09-28 04:11:00",
+			"MR": "MR1END",
+			"MC_id": "0d981c52",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-MR1END",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 04:12:00",
+			"MR": "2",
+			"MC_id": "0d981c52",
+			"action": "RMS",
+			"EntryType": "SA(o)-2",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 04:33:00",
+			"MR": "2",
+			"MC_id": "0d981c52",
+			"action": "to F03",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 03:08:00"
+		},
+		{
+			"time": "2026-09-28 04:33:00",
+			"MR": "2",
+			"MC_id": "0d981c52",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-2",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 04:40:00",
+			"MR": "2",
+			"MC_id": "0d981c52",
+			"action": "FS",
+			"EntryType": "FSA(o)-2",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 04:43:00",
+			"MR": "3",
+			"MC_id": "0d981c52",
+			"action": "ResetValid,RR,TPFS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 03:08:00"
+		},
+		{
+			"time": "2026-09-28 04:43:00",
+			"MR": "MR2END",
+			"MC_id": "0d981c52",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "FSA(c)-MR2END",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 04:46:00",
+			"MR": "3",
+			"MC_id": "0d981c52",
+			"action": "nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 03:08:00"
+		},
+		{
+			"time": "2026-09-28 04:47:00",
+			"MR": "3",
+			"MC_id": "0d981c52",
+			"action": "MagBuy",
+			"EntryType": "BA(o)-3",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 05:00:00",
+			"MR": "3",
+			"MC_id": "0d981c52",
+			"action": "TPMagBuy,RMS,toFO2",
+			"EntryType": "SA(o)-3",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 05:00:00",
+			"MR": "3",
+			"MC_id": "0d981c52",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-3",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 05:01:00",
+			"MR": "MCEND",
+			"MC_id": "0d981c52",
+			"action": "ResetValid,RR",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 03:08:00"
+		},
+		{
+			"time": "2026-09-28 05:01:00",
+			"MR": "MCEND",
+			"MC_id": "0d981c52",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-MCEND",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 05:27:00",
+			"MR": "1",
+			"MC_id": "b82d57b2",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 05:32:00",
+			"MR": "1",
+			"MC_id": "b82d57b2",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 05:15:00"
+		},
+		{
+			"time": "2026-09-28 05:34:00",
+			"MR": "1",
+			"MC_id": "b82d57b2",
+			"action": "nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 05:15:00"
+		},
+		{
+			"time": "2026-09-28 05:45:00",
+			"MR": "1",
+			"MC_id": "b82d57b2",
+			"action": "voidMagBuy",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 05:15:00"
+		},
+		{
+			"time": "2026-09-28 05:57:00",
+			"MR": "1",
+			"MC_id": "b82d57b2",
+			"action": "FS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 05:15:00"
+		},
+		{
+			"time": "2026-09-28 05:58:00",
+			"MR": "1",
+			"MC_id": "b82d57b2",
+			"action": "RR",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 05:15:00"
+		},
+		{
+			"time": "2026-09-28 06:00:00",
+			"MR": "1",
+			"MC_id": "b82d57b2",
+			"action": "nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 05:15:00"
+		},
+		{
+			"time": "2026-09-28 06:01:00",
+			"MR": "1",
+			"MC_id": "b82d57b2",
+			"action": "MagBuy",
+			"EntryType": "BA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 06:11:00",
+			"MR": "1",
+			"MC_id": "b82d57b2",
+			"action": "TPMagBuy,RMS,toFO2",
+			"EntryType": "SA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 06:11:00",
+			"MR": "1",
+			"MC_id": "b82d57b2",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 06:13:00",
+			"MR": "1",
+			"MC_id": "b82d57b2",
+			"action": "HITvSTPiv,TPRMS,toF03Hit",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 05:15:00"
+		},
+		{
+			"time": "2026-09-28 06:13:00",
+			"MR": "1",
+			"MC_id": "b82d57b2",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 06:21:00",
+			"MR": "1",
+			"MC_id": "b82d57b2",
+			"action": "FS",
+			"EntryType": "FSA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 06:26:00",
+			"MR": "2",
+			"MC_id": "b82d57b2",
+			"action": "ResetValid,RR,TPFS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 05:15:00"
+		},
+		{
+			"time": "2026-09-28 06:26:00",
+			"MR": "MR1END",
+			"MC_id": "b82d57b2",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "FSA(c)-MR1END",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 06:48:00",
+			"MR": "2",
+			"MC_id": "b82d57b2",
+			"action": "nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 05:15:00"
+		},
+		{
+			"time": "2026-09-28 06:54:00",
+			"MR": "2",
+			"MC_id": "b82d57b2",
+			"action": "MagBuy",
+			"EntryType": "BA(o)-2",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 06:58:00",
+			"MR": "2",
+			"MC_id": "b82d57b2",
+			"action": "TPMagBuy,RMS",
+			"EntryType": "SA(o)-2",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 06:58:00",
+			"MR": "2",
+			"MC_id": "b82d57b2",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-2",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 07:03:00",
+			"MR": "2",
+			"MC_id": "b82d57b2",
+			"action": "TPRMS, MagBuy",
+			"EntryType": "BA(o)-2",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 07:03:00",
+			"MR": "2",
+			"MC_id": "b82d57b2",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-2",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 07:09:00",
+			"MR": "2",
+			"MC_id": "b82d57b2",
+			"action": "wait",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 05:15:00"
+		},
+		{
+			"time": "2026-09-28 07:09:00",
+			"MR": "2",
+			"MC_id": "b82d57b2",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-2",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 07:18:00",
+			"MR": "2",
+			"MC_id": "b82d57b2",
+			"action": "wait RMS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 05:15:00"
+		},
+		{
+			"time": "2026-09-28 07:19:00",
+			"MR": "2",
+			"MC_id": "b82d57b2",
+			"action": "to F02RMS",
+			"EntryType": "SA(o)-2",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 07:34:00",
+			"MR": "2",
+			"MC_id": "b82d57b2",
+			"action": "HITvSTPiv,TPRMS,toF03Hit",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 05:15:00"
+		},
+		{
+			"time": "2026-09-28 07:34:00",
+			"MR": "2",
+			"MC_id": "b82d57b2",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-2",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 07:47:00",
+			"MR": "2",
+			"MC_id": "b82d57b2",
+			"action": "FS",
+			"EntryType": "FSA(o)-2",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 07:58:00",
+			"MR": "3",
+			"MC_id": "b82d57b2",
+			"action": "ResetValid,RR,TPFS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 05:15:00"
+		},
+		{
+			"time": "2026-09-28 07:58:00",
+			"MR": "MR2END",
+			"MC_id": "b82d57b2",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "FSA(c)-MR2END",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 08:16:00",
+			"MR": "3",
+			"MC_id": "b82d57b2",
+			"action": "nothing",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 05:15:00"
+		},
+		{
+			"time": "2026-09-28 08:47:00",
+			"MR": "3",
+			"MC_id": "b82d57b2",
+			"action": "MagBuy",
+			"EntryType": "BA(o)-3",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 09:02:00",
+			"MR": "3",
+			"MC_id": "b82d57b2",
+			"action": "TPMagBuy,RMS",
+			"EntryType": "SA(o)-3",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 09:02:00",
+			"MR": "3",
+			"MC_id": "b82d57b2",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-3",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 09:21:00",
+			"MR": "3",
+			"MC_id": "b82d57b2",
+			"action": "TPRMS, MagBuy",
+			"EntryType": "BA(o)-3",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 09:21:00",
+			"MR": "3",
+			"MC_id": "b82d57b2",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-3",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 09:37:00",
+			"MR": "3",
+			"MC_id": "b82d57b2",
+			"action": "wait",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 05:15:00"
+		},
+		{
+			"time": "2026-09-28 09:37:00",
+			"MR": "3",
+			"MC_id": "b82d57b2",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-3",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 09:39:00",
+			"MR": "3",
+			"MC_id": "b82d57b2",
+			"action": "wait RMS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 05:15:00"
+		},
+		{
+			"time": "2026-09-28 09:50:00",
+			"MR": "3",
+			"MC_id": "b82d57b2",
+			"action": "to F02RMS",
+			"EntryType": "SA(o)-3",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 10:22:00",
+			"MR": "3",
+			"MC_id": "b82d57b2",
+			"action": "HITvSTPiv,TPRMS,toF03Hit",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 05:15:00"
+		},
+		{
+			"time": "2026-09-28 10:22:00",
+			"MR": "3",
+			"MC_id": "b82d57b2",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-3",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 10:29:00",
+			"MR": "3",
+			"MC_id": "b82d57b2",
+			"action": "FS",
+			"EntryType": "FSA(o)-3",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 10:37:00",
+			"MR": "3",
+			"MC_id": "b82d57b2",
+			"action": "ResetInvalid,waitRMS,TPFS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 05:15:00"
+		},
+		{
+			"time": "2026-09-28 10:37:00",
+			"MR": "3",
+			"MC_id": "b82d57b2",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "FSA(c)-3",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 10:43:00",
+			"MR": "3",
+			"MC_id": "b82d57b2",
+			"action": "RMS,to F02RMS",
+			"EntryType": "SA(o)-3",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 10:58:00",
+			"MR": "MCEND",
+			"MC_id": "b82d57b2",
+			"action": "ResetInvalid,DoubleHIT,TPRMS",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 05:15:00"
+		},
+		{
+			"time": "2026-09-28 10:58:00",
+			"MR": "MCEND",
+			"MC_id": "5012cb07",
+			"action": "Void_F01",
+			"EntryType": "BA(o)END",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 10:22:00"
+		},
+		{
+			"time": "2026-09-28 10:58:00",
+			"MR": "MCEND",
+			"MC_id": "b82d57b2",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-MCEND",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 11:16:00",
+			"MR": "",
+			"MC_id": "",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 11:16:00",
+			"MR": "MCEND",
+			"MC_id": "5012cb07",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-MCEND",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 16:18:00",
+			"MR": "1",
+			"MC_id": "22c84fa9",
+			"action": "+2ndC",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 15:46:00"
+		},
+		{
+			"time": "2026-09-28 16:37:00",
+			"MR": "1",
+			"MC_id": "22c84fa9",
+			"action": "right route",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 15:46:00"
+		},
+		{
+			"time": "2026-09-28 16:38:00",
+			"MR": "1",
+			"MC_id": "22c84fa9",
+			"action": "RMS",
+			"EntryType": "SA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 16:40:00",
+			"MR": "1",
+			"MC_id": "22c84fa9",
+			"action": "TPRMS,Magbuy",
+			"EntryType": "BA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 16:40:00",
+			"MR": "1",
+			"MC_id": "22c84fa9",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "SA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 16:44:00",
+			"MR": "1",
+			"MC_id": "22c84fa9",
+			"action": "TPMAgBuy",
+			"EntryType": "",
+			"ExitType": "",
+			"TpPdLtime": "2026-09-28 15:46:00"
+		},
+		{
+			"time": "2026-09-28 16:44:00",
+			"MR": "1",
+			"MC_id": "22c84fa9",
+			"action": "",
+			"EntryType": "",
+			"ExitType": "BA(c)-1",
+			"TpPdLtime": ""
+		},
+		{
+			"time": "2026-09-28 16:57:00",
+			"MR": "1",
+			"MC_id": "22c84fa9",
+			"action": "reenter magbuy",
+			"EntryType": "BA(o)-1",
+			"ExitType": "",
+			"TpPdLtime": ""
+		}
+	]
+}

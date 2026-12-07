@@ -90,7 +90,8 @@ describe('McSection', () => {
 		);
 		expect(container.querySelectorAll('[data-slot="mc-card"]')).toHaveLength(2);
 		expect(screen.getByText('MC-1')).toBeTruthy();
-		expect(screen.getByText('No MC id (2 rows)')).toBeTruthy();
+		expect(screen.getByText('No MC id')).toBeTruthy();
+		expect(screen.getByText('2 rows')).toBeTruthy();
 		const rows = container.querySelectorAll('[data-slot="pipeline-row"]');
 		expect(rows).toHaveLength(3);
 		for (const row of rows) {
@@ -172,7 +173,7 @@ describe('McSection', () => {
 		const titles = Array.from(
 			container.querySelectorAll('[data-slot="mc-card"] summary span:first-child'),
 		).map((node) => node.textContent);
-		expect(titles).toEqual(['MC-1', 'No MC id (1 rows)', 'MC-2']);
+		expect(titles).toEqual(['MC-1', 'No MC id', 'MC-2']);
 		expect(container.innerHTML).not.toContain('MC m1');
 		const span = container.querySelector('[data-slot="mc-span"]');
 		expect(span?.className).toContain('font-bold');

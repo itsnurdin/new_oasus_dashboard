@@ -67,6 +67,8 @@ Every row the UI shows names the chart, the trading-day label and the date + tim
 | **pipeline row** | One row of `{chart}_V5_maincrypto.csv` (System B output). All values are strings |
 | **display columns** | 12 on the VM today (`time .. AQGTAtype`), 13 in the repo (`+ DomainName`), up to 100 with `PIPELINE_ALL_COLUMNS=1` |
 | **date range** | `date_from` / `date_to` compare as strings on `time[:10]`; each chart sorted ASC, then capped by `limit` (max 5000) |
+| **adopted row** | A pipeline row whose `MC_id` is empty in the data and that Single Story lists with the MC of its same-minute MCEND row (D35). Shown with the Tag marker `~ <MC id>`; the stored cells stay as they are |
+| **No MC id card** | Single Story fallback card for id-less rows with no same-minute MC close row to be listed with (in Sept + Oct 2026: the 12 last candle snapshot rows of the data files). Not a Magnetic Cycle |
 
 ## Systems and repos
 
