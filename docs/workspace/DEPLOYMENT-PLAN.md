@@ -1,5 +1,7 @@
 # OASUS Deployment Plan — Set Story into the VM `sst` table
 
+**PREPARED 2026-12-07 (not applied): seam gap fill, OA-INC-18**: additive rows between the last Sept row and the first printed Oct row (128 rows: aeth 27, abtc 10, peth 40, pbtc 4, fxeth 42, fxbtc 5) in `data_source/rows_seam_gapfill_*`; VM rows only through `vm_pipeline_reload.py --gapfill` (add-only, fail closed), no canonical replacement, no `sst` change. Waits for the operator's go (R16). Details `Progress/15-OCT-2026-LOCAL-DATA.md` section 9.
+
 **APPLIED 2026-12-06 (later): Pipeline Data reload `aqgta_p33_20261206`, no `sst` migration** (B D-18 / P33 + D-17 rounding; OA-INC-15/16): 7 `AQGTAtype` cells (aeth 1, fxeth 2, pbtc 1, peth 3) lost ` (after vGVA)`; backup `rows_backup_pre_aqgta_p33_20261206`, md5 guards ok, 0 files with `after vGVA`; D-17 needed no VM write (rows md5 = projection of the rounded canonical B, `sst` / `candles_m1` already clean). `sst` stays 1859 rows (C byte-identical), next migration 093.
 
 **APPLIED 2026-12-06: Oct review batch (OA-INC-14)**: Pipeline Data reload `aqgta_fsp_20261205` (Sept + Oct canonical B with B D-14..D-16: 408 rows, `AQGTAtype` only; backup `rows_backup_pre_aqgta_fsp_20261205`) and `sst` migrations 090 (Sept update 22 rows: `#shadowVoid`, ` | EZreg`, `pass Gate`), 091 (Oct replace 720 -> 713 from C `7820f42`), 092 (Max CAP 68 rows); `sst` 1859, next migration 093; `compare` Sept 876 / Oct 713 and Max CAP `verify` 0 differences. Details `Progress/15-OCT-2026-LOCAL-DATA.md` section 8.
