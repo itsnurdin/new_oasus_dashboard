@@ -1,11 +1,11 @@
 import { AqNum } from '@/components/aq-num';
 import { GlossaryLine } from '@/components/glossary-line';
-import { StatusBadge } from '@/components/status-badge';
 import { StoryAction } from '@/components/token-pill';
 import { cn } from '@/lib/utils';
 import { type FlatRecord, withDateSeparators } from '../_lib/view-model';
 import { pairRowClass } from './merged-table';
 import { PairChip } from './pair-chip';
+import { ShownStatus } from './shown-status';
 import { refAttributes } from './sst-row';
 import { MaxCapValue } from './sst-subrow';
 
@@ -82,7 +82,7 @@ export function RecordCards({
 										label={entry.row.chartLabel}
 									/>
 								) : null}
-								<StatusBadge status={entry.row.record.status} />
+								<ShownStatus record={entry.row.record} />
 							</header>
 							<StoryAction value={entry.row.record.story_action} />
 							<dl className="m-0 grid grid-cols-3 gap-x-3 gap-y-1">
@@ -99,6 +99,8 @@ export function RecordCards({
 							<GlossaryLine
 								entries={entry.row.record.glossary}
 								addedAt={entry.row.record.displayAdded}
+								copiedAt={entry.row.record.displayCopied}
+								copiedFrom={entry.row.record.displayFrom}
 							/>
 						</article>
 					</li>

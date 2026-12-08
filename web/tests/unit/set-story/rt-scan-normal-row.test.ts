@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildSetStoryCsv } from '@/app/(dashboard)/set-story/_lib/csv';
-import { applyFilters } from '@/app/(dashboard)/set-story/_lib/filters';
 import { rtScanOnZeroSp, type ShownRecord } from '@/app/(dashboard)/set-story/_lib/rt-scan';
-import { buildDayView } from '@/app/(dashboard)/set-story/_lib/view-model';
+import { buildDayView, storedVisibleCharts } from '@/app/(dashboard)/set-story/_lib/view-model';
 import { tradingDayOf } from '@/lib/trading-day';
 import type { SstRecord } from '@/schemas/sst';
 import { toSetStoryCharts } from '@/services/sst/mappers';
@@ -73,7 +72,13 @@ describe('D34: the normal xPip row of an RT Scan pair reads fail RT (user 2026-1
 		const out = rtScanOnZeroSp([pink, zero]);
 		expect(out[0].glossary).toEqual([FAIL, 'fail btSP - {AQH.btSP-1a}', 'fail IQ - {IQ}']);
 		expect(addedOf(out[0])).toEqual([FAIL]);
-		expect(out[1].glossary).toEqual(['pass RT - {RT Scan}', 'pass RTQ - {nonP-0SP.RTQ-3or3}']);
+		// D37 (2026-12-08): the chain entries of the normal row are also displayed on the AQH row, after its RTQ
+		expect(out[1].glossary).toEqual([
+			'pass RT - {RT Scan}',
+			'pass RTQ - {nonP-0SP.RTQ-3or3}',
+			'fail btSP - {AQH.btSP-1a}',
+			'fail IQ - {IQ}',
+		]);
 	});
 
 	it('(b) a stored fail RT: both rows read fail, the normal row copy is a display entry', () => {
@@ -176,9 +181,13 @@ describe('D34: the normal xPip row of an RT Scan pair reads fail RT (user 2026-1
 			expect(normal.story_action, label).toBe(pair.story);
 			expect(normal.status, label).toBe(pair.status);
 			expect(normal.aq_num, label).toBe(Number(pair.aq));
-			// the AQH row: the stored verdict of the candidate, then its RTQ
+			// the AQH row: the stored verdict of the candidate, then its RTQ, then (D37) the displayed chain entries
 			const zeroRest = pair.zero.filter((entry) => !entry.includes('{RT Scan}'));
-			expect(zero.glossary, label).toEqual([storedVerdict, ...zeroRest]);
+			const copies = (zero.displayCopied ?? []).map((at) => zero.glossary[at]);
+			expect(zero.glossary, label).toEqual([storedVerdict, ...zeroRest, ...copies]);
+			expect(copies, label).toEqual(
+				rest.filter((entry) => / (?:btSP|atSP|interrupt|IQ|InV) - /.test(entry)),
+			);
 			expect(zero.displayAdded, label).toBeUndefined();
 		});
 	});
@@ -205,7 +214,10 @@ describe('D34: the normal xPip row of an RT Scan pair reads fail RT (user 2026-1
 		]);
 		const search = buildDayView({ ...input, filters: { ...filters, q: 'RT Scan' } });
 		expect(search.merged.map((row) => row.record.id)).toEqual([100_000, 100_001]);
-		const csv = buildSetStoryCsv(applyFilters(charts, filters), '2026-10-07');
+		const csv = buildSetStoryCsv(
+			storedVisibleCharts(buildDayView({ ...input, filters })),
+			'2026-10-07',
+		);
 		const pinkLine = csv
 			.split('\n')
 			.find((line) => line.includes('RT pink normal xPip #Set=2'));

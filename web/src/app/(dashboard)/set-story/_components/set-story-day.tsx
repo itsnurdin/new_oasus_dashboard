@@ -14,7 +14,13 @@ import type { SetStoryChart } from '@/types/sst';
 import { buildSetStoryCsv, csvFileName } from '../_lib/csv';
 import { hasActiveRecordFilter, type SetStoryFilters } from '../_lib/filters';
 import { computeKpis } from '../_lib/stats';
-import { buildDayView, type SortDir, type ViewLayout, type ViewMode } from '../_lib/view-model';
+import {
+	buildDayView,
+	type SortDir,
+	storedVisibleCharts,
+	type ViewLayout,
+	type ViewMode,
+} from '../_lib/view-model';
 import { setStorySearchParams, setStoryUrlOptions } from '../search-params';
 import { HiddenChartHeader, SetStoryChartGroup } from './chart-group';
 import { FilterStatus } from './filter-status';
@@ -102,16 +108,8 @@ export function SetStoryDay({
 	const dayLabel = labelOf(day);
 	const filtered =
 		hasActiveRecordFilter(filters) || url.chart !== 'all' || hiddenCharts.length > 0;
-	const visible = useMemo(
-		() =>
-			view.sections
-				.filter((section) => section.state !== 'hidden')
-				.map((section) => ({
-					entry: section.entry,
-					records: section.rows.map((row) => row.record),
-				})),
-		[view.sections],
-	);
+	// CSV == stored sst values: the display rewrites of D34 / D37 never reach the export.
+	const visible = useMemo(() => storedVisibleCharts(view), [view]);
 
 	// A new bulk command (Expand all / Collapse all / auto-expand) clears the per-group overrides.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: epoch is the trigger

@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildSetStoryCsv } from '@/app/(dashboard)/set-story/_lib/csv';
-import { applyFilters } from '@/app/(dashboard)/set-story/_lib/filters';
 import { rtScanOnZeroSp } from '@/app/(dashboard)/set-story/_lib/rt-scan';
-import { buildDayView } from '@/app/(dashboard)/set-story/_lib/view-model';
+import { buildDayView, storedVisibleCharts } from '@/app/(dashboard)/set-story/_lib/view-model';
 import type { SstRecord } from '@/schemas/sst';
 import { toSetStoryCharts } from '@/services/sst/mappers';
 
@@ -56,7 +55,12 @@ describe('rtScanOnZeroSp (Set Story display: the RT Scan belongs to the 0SP row,
 		]);
 		const out = rtScanOnZeroSp([rt, zero]);
 		expect(out[0].glossary).toEqual(['fail RT - {RT Scan}', 'pass btSP - {neutral}']);
-		expect(out[1].glossary).toEqual(['pass RT - {RT Scan}', 'pass RTQ - {nonP-0SP.RTQ-3or3}']);
+		// D37 (2026-12-08): the btSP is also displayed on the AQH row after its RTQ (rt-scan-chain.test.ts)
+		expect(out[1].glossary).toEqual([
+			'pass RT - {RT Scan}',
+			'pass RTQ - {nonP-0SP.RTQ-3or3}',
+			'pass btSP - {neutral}',
+		]);
 	});
 
 	it('leaves rows alone without a 0SP RTQ sibling in the same minute', () => {
@@ -122,10 +126,11 @@ describe('rtScanOnZeroSp (Set Story display: the RT Scan belongs to the 0SP row,
 			dir: 'asc',
 		});
 		expect(search.merged.map((row) => row.record.id)).toEqual([39955, 39956]);
-		const csv = buildSetStoryCsv(applyFilters(charts, filters), '2026-10-03');
+		const csv = buildSetStoryCsv(storedVisibleCharts(view), '2026-10-03');
 		const pinkLine = csv
 			.split('\n')
 			.find((line) => line.includes('RT pink normal xPip #Set=2'));
 		expect(pinkLine).toContain('pass RT - {RT Scan}');
+		expect(pinkLine).not.toContain('fail RT - {RT Scan}');
 	});
 });

@@ -1,12 +1,12 @@
 import { AqNum } from '@/components/aq-num';
 import { GlossaryLine } from '@/components/glossary-line';
-import { StatusBadge } from '@/components/status-badge';
 import { StoryAction } from '@/components/token-pill';
 import { Badge } from '@/components/ui/badge';
 import { TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { maxCapOf } from '@/lib/max-cap';
 import type { SstRecord } from '@/schemas/sst';
 import type { ShownRecord } from '../_lib/rt-scan';
+import { ShownStatus } from './shown-status';
 
 /**
  * Column order of the Set Story tables (by-chart, merged and the Single Story recap), left to right:
@@ -116,10 +116,15 @@ export function SstTailCells({ record }: { record: ShownRecord }) {
 				<AqNum value={record.aq_num} />
 			</TableCell>
 			<TableCell className="min-w-64 whitespace-normal">
-				<GlossaryLine entries={record.glossary} addedAt={record.displayAdded} />
+				<GlossaryLine
+					entries={record.glossary}
+					addedAt={record.displayAdded}
+					copiedAt={record.displayCopied}
+					copiedFrom={record.displayFrom}
+				/>
 			</TableCell>
 			<TableCell className="whitespace-normal">
-				<StatusBadge status={record.status} />
+				<ShownStatus record={record} />
 			</TableCell>
 			<TableCell className="text-right">
 				<MaxCapValue record={record} />

@@ -1,3 +1,4 @@
+import { DisplayPill } from '@/components/display-pill';
 import { type GlossaryEntry, parseGlossaryList } from '@/lib/glossary-tokens';
 import { cn } from '@/lib/utils';
 
@@ -63,28 +64,30 @@ function Entry({ entry }: { entry: GlossaryEntry }) {
 export const ADDED_ENTRY_NOTE =
 	'display rule D34: the RT Scan verdict of this pair is shown on the nP-0SP AQH row; this normal xPip row reads fail RT. No stored record carries this entry';
 
-/** Marker after a display-added entry, like the `raw` marker: the entry text itself stays verbatim. */
-function AddedMarker() {
-	return (
-		<span
-			data-slot="glossary-added"
-			title={ADDED_ENTRY_NOTE}
-			className="ml-1.5 rounded-full border border-border px-1.5 text-[10px] leading-4 text-muted-foreground"
-		>
-			display
-			<span className="sr-only"> ({ADDED_ENTRY_NOTE})</span>
-		</span>
-	);
+/** Tooltip + screen-reader text of an entry D37 copied onto an AQH row: the stored text and the row it is stored on. */
+export function copiedEntryNote(entry: string, from: string | undefined): string {
+	const source = from ? `the ${from} row of this minute` : 'the normal xPip row of this minute';
+	return `display rule D37: copy of an entry stored on ${source}; this row does not store it. Stored text: ${entry}`;
 }
 
 interface GlossaryLineProps {
 	entries: readonly string[];
 	/** Indexes of the entries a display rule added (`ShownRecord.displayAdded`); each gets the marker. */
 	addedAt?: readonly number[];
+	/** Indexes of the entries D37 copied from the pink row (`ShownRecord.displayCopied`); each gets its own marker. */
+	copiedAt?: readonly number[];
+	/** `story_action` of the pink row the copies come from (`ShownRecord.displayFrom`), named in the marker title. */
+	copiedFrom?: string;
 	className?: string;
 }
 
-export function GlossaryLine({ entries, addedAt, className }: GlossaryLineProps) {
+export function GlossaryLine({
+	entries,
+	addedAt,
+	copiedAt,
+	copiedFrom,
+	className,
+}: GlossaryLineProps) {
 	if (entries.length === 0) {
 		return <span className="text-muted-foreground">—</span>;
 	}
@@ -98,7 +101,16 @@ export function GlossaryLine({ entries, addedAt, className }: GlossaryLineProps)
 				// biome-ignore lint/suspicious/noArrayIndexKey: entries can repeat; order is the identity
 				<li key={`${index}-${entry.raw}`}>
 					<Entry entry={entry} />
-					{addedAt?.includes(index) ? <AddedMarker /> : null}
+					{addedAt?.includes(index) ? (
+						<DisplayPill slot="glossary-added" note={ADDED_ENTRY_NOTE} />
+					) : null}
+					{copiedAt?.includes(index) ? (
+						<DisplayPill
+							slot="glossary-copied"
+							note={copiedEntryNote(entry.raw, copiedFrom)}
+							srNote={`display copy of the ${copiedFrom ?? 'normal xPip'} row`}
+						/>
+					) : null}
 				</li>
 			))}
 		</ul>

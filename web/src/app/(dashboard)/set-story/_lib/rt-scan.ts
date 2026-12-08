@@ -1,10 +1,20 @@
 import type { SstRecord } from '@/schemas/sst';
 
 /**
- * A record as the page shows it: the stored record, plus `displayAdded` = the indexes of the `glossary` entries that the
- * display rules below added (the stored record has no such entry). The CSV export and the API never see this field.
+ * A record as the page shows it: the stored record, plus the marks of the display rules below. The CSV export and the
+ * API never see these fields.
+ * - `displayAdded`: indexes of the shown `glossary` entries that D34 added (the stored record has no such entry).
+ * - `displayCopied`: indexes of the shown `glossary` entries that D37 copied from the pink row of the pair (stored on
+ *   the pink row only). Search skips them (it reads the stored text).
+ * - `displayStatus`: status tokens of the pink row shown as a badge on the AQH row (D37; `status` stays the stored value).
+ * - `displayFrom`: the `story_action` of the pink row the D37 copies come from.
  */
-export type ShownRecord = SstRecord & { readonly displayAdded?: readonly number[] };
+export type ShownRecord = SstRecord & {
+	readonly displayAdded?: readonly number[];
+	readonly displayCopied?: readonly number[];
+	readonly displayStatus?: string;
+	readonly displayFrom?: string;
+};
 
 /**
  * Set Story display rules for a `RT ... normal xPip` row and the `nP-0SP AQH xPip` row of the same chart and minute.
@@ -18,6 +28,14 @@ export type ShownRecord = SstRecord & { readonly displayAdded?: readonly number[
  * xPip never passes the RT Scan) reads `fail RT - {RT Scan}`. That entry is a display addition: it is listed in
  * `displayAdded` so the page can mark it; the stored text is not rewritten.
  *
+ * D37 (operator 2026-12-08, "chain tokens and status badge on the AQH row"): the AQH row of a pair reads RT -> Gate -> RTQ
+ * -> btSP -> atSP -> IQ. The chain entries of the normal row after its RT Scan (` btSP - `, ` atSP - `, ` interrupt - `,
+ * ` IQ - `, ` InV - `, stored order) are COPIED onto the AQH row right after its last RTQ entry, and the status tokens
+ * of the normal row (`#tSP-N`, `#isoeGVA`, ...) that the AQH row does not store are shown there as a badge. The normal
+ * row is NOT changed by D37: it keeps every stored token visible (nothing hidden); the AQH copies are marked
+ * (`displayCopied`, `displayStatus`, `displayFrom`). Stored text, status, search, status filter, CSV, TSP and KPI counts
+ * keep reading the stored values.
+ *
  * Display only: nothing is dropped, the API, the stored glossary and the CSV export keep the raw text. Records of ONE
  * chart in; a new array of the same length and order out. A row outside a pair is returned as the same object.
  */
@@ -25,6 +43,8 @@ const RT_SCAN = '{RT Scan}';
 export const FAIL_RT_SCAN = `fail RT - ${RT_SCAN}`;
 const RTQ = / RTQ - /;
 const ZERO_SP = /\b0SP\b/;
+/** D37 chain entries of the pink row: btSP / atSP / interrupt / IQ / InV (the action word sits between spaces). */
+const CHAIN_ENTRY = /\s(?:btSP|atSP|interrupt|IQ|InV) - /;
 const NORMAL_XPIP = /^RT .+ normal xPip(?! turn eGVA trigger)/;
 
 const hasRtScan = (record: SstRecord): boolean =>
@@ -79,21 +99,65 @@ function failedNormalRow(record: SstRecord): ShownRecord {
 	return { ...record, glossary, displayAdded };
 }
 
+/** D37: the chain entries stored on the normal row after its RT Scan entry (all of them when it has none, Blue VA2). */
+function chainEntriesOf(record: SstRecord): string[] {
+	const scanAt = record.glossary.findIndex((entry) => entry.includes(RT_SCAN));
+	return record.glossary.filter((entry, at) => at > scanAt && CHAIN_ENTRY.test(entry));
+}
+
+const statusTokens = (status: string | null): string[] =>
+	(status ?? '').split(/\s+/).filter((token) => token !== '' && token.toLowerCase() !== 'none');
+
+/** D37: the status tokens of the normal row that the AQH row does not store itself. */
+function statusToShow(normal: SstRecord, zero: SstRecord): string | undefined {
+	const own = new Set(statusTokens(zero.status));
+	const tokens = statusTokens(normal.status).filter((token) => !own.has(token));
+	return tokens.length > 0 ? tokens.join(' ') : undefined;
+}
+
+function lastRtqAt(glossary: readonly string[]): number {
+	for (let at = glossary.length - 1; at >= 0; at -= 1) if (RTQ.test(glossary[at])) return at;
+	return glossary.length - 1;
+}
+
+/** The AQH row: the moved RT Scan first (D32), the D37 copies right after its last RTQ entry, then its own rest. */
+function zeroSpRow(
+	record: SstRecord,
+	moved: readonly string[],
+	normal: SstRecord | undefined,
+): ShownRecord {
+	const entries = normal ? chainEntriesOf(normal) : [];
+	const displayStatus = normal ? statusToShow(normal, record) : undefined;
+	if (moved.length === 0 && entries.length === 0 && displayStatus === undefined) return record;
+	const base = [...moved, ...record.glossary];
+	if (entries.length === 0 && displayStatus === undefined) return { ...record, glossary: base };
+	const at = lastRtqAt(base) + 1;
+	const glossary = [...base.slice(0, at), ...entries, ...base.slice(at)];
+	return {
+		...record,
+		glossary,
+		...(entries.length > 0 ? { displayCopied: entries.map((_, i) => at + i) } : {}),
+		...(displayStatus === undefined ? {} : { displayStatus }),
+		displayFrom: normal?.story_action ?? undefined,
+	};
+}
+
 export function rtScanOnZeroSp(records: readonly SstRecord[]): ShownRecord[] {
 	const pairs = pairsOf(records);
 	if (pairs.size === 0) return [...records];
-	const incoming = new Map<number, string[]>();
+	const incoming = new Map<number, { moved: string[]; from: SstRecord }>();
 	for (const [from, { to, kind }] of pairs) {
-		if (kind === 'moved') {
-			incoming.set(
-				to,
-				records[from].glossary.filter((entry) => entry.includes(RT_SCAN)),
-			);
-		}
+		incoming.set(to, {
+			moved:
+				kind === 'moved'
+					? records[from].glossary.filter((entry) => entry.includes(RT_SCAN))
+					: [],
+			from: records[from],
+		});
 	}
 	return records.map((record, index) => {
 		if (pairs.has(index)) return failedNormalRow(record);
-		const moved = incoming.get(index);
-		return moved ? { ...record, glossary: [...moved, ...record.glossary] } : record;
+		const pair = incoming.get(index);
+		return pair ? zeroSpRow(record, pair.moved, pair.from) : record;
 	});
 }

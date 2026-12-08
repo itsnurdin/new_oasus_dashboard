@@ -18,6 +18,14 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-08: split pair shows its chain tokens and status on the AQH row (D37, web only, NOT committed, no release tag, NOT deployed)
+
+- Operator decision D-4b / D-4c (2026-12-08, with System C AMB-161..164): on a split pair the AQH row reads RT -> Gate -> RTQ -> btSP -> atSP -> IQ and also shows the status badge of the pair. Display only (`set-story/_lib/rt-scan.ts`): the chain entries of the normal row after its RT Scan are copied after the last RTQ of the AQH row; the status tokens the AQH row lacks are shown as a badge. The normal row keeps its stored tokens (nothing hidden); the AQH copies carry the `display` pill (`components/display-pill`). Next web release v0.1.19 = D36 + D37.
+- Stored values unchanged: `status` is never replaced; search skips the copies; status filter, TSP / KPI counts and CSV read the stored values (tests). The CSV export is built from the stored records (`storedVisibleCharts`: page rows -> record id -> `entry.records`, same row filter and order), so the D34 rewrite and the D37 copies never reach it; tested through `buildDayView` for the fxeth 14 Oct shape and all 64 real pairs. API, contract, VM `sst` untouched; no migration.
+- Real data (64 pairs): 20 pairs change (Sept 10, Oct 10: chain_report TABLE 1 / 2), 44 are byte-identical to D34.
+- Tests (TDD, RED first, 10 + 4 failing before the code): `tests/unit/set-story/rt-scan-chain.test.ts` (64 real pairs, golden g2-05 / g2-17, fxeth 14 Oct 03:46 shape after AMB-161, Blue VA2 own pair, AQH row with own tokens, stored-value proofs), `rt-scan-chain-display.test.tsx`; the D34 / D32 tests that listed the AQH glossary were updated. Gates: biome, tsc, vitest, build green.
+- Open: the D37 copy shows the tokens on two adjacent rows (marked); if the operator wants the normal row to carry a marker instead, that is a follow-up.
+
 ### 2026-12-08: MC without MCEND reads "closed without MCEND" (D36, web only, NOT committed, no release tag, NOT deployed)
 
 - Operator: "Label di web saja". Three mid-file MCs never got an MCEND row (fxeth `3d82ee22` Sept, aeth `637f8ad6` Oct, abtc `1c0ae6a6` Oct) and read "still running" on the Single Story card and in the TSP Log group header. Rule S (display only): an MC without MCEND that a later MC of the chart follows reads `closed without MCEND, last row ...`, plus `, replaced by <MC id>` when the next MC starts within 15 min (fxeth 6 min, aeth 7 min, abtc 318 min = neutral text). Code: `lib/mc-closure.ts` (new, one pass per chart), `pipeline-view.ts` (`mcClosure`, `closure`, option `closure`), `mc-section.tsx`, `logic-card.tsx`, `tsp-view.ts`, `tsp-table.tsx`; `mc-ownership.ts` only exports two helpers (logic unchanged). No row, B, C, sst, VM or ownership change.
@@ -61,7 +69,7 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 - User (screenshot pbtc 2-3 Oct 01:39 ET): "ini RT scan belong to 0sp, jadi perbaiki tampilan"; chose the web display fix. The RT Scan
   entry of an `RT ...` record moves (display only) to the `nP-0SP` record of the same chart and minute, before its RTQ. Applies to the
-  Set Story page and the Single Story recap; the CSV export and the API keep the stored glossary. 61 VM pairs affected (Sept 34, Oct 27).
+  Set Story page and the Single Story recap; the CSV export (built from the stored records, `storedVisibleCharts`) and the API keep the stored glossary. 61 VM pairs affected (Sept 34, Oct 27).
 - Tests (TDD, RED first): Biome clean (374 files), tsc clean, vitest 73 files / 906 tests, Playwright `set-story` + `single-story` 21 / 21.
 
 ### 2026-12-07: v0.1.18 (web only, deployed 2026-12-07) - D35 id-less rows listed with their MC, together with the seam gap fill rows

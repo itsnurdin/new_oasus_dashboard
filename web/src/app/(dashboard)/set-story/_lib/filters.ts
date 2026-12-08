@@ -3,6 +3,7 @@ import { type StatusClass, statusClassesOf } from '@/lib/status-class';
 import { zoneOf } from '@/lib/trading-day';
 import type { SstRecord } from '@/schemas/sst';
 import type { SetStoryChart } from '@/types/sst';
+import type { ShownRecord } from './rt-scan';
 
 /**
  * Toolbar filters of the Set Story page. Filtering is an explicit user view: the toolbar shows how
@@ -31,8 +32,12 @@ export const STATUS_CLASSES: readonly StatusClass[] = [
 	'legacy',
 ];
 
-/** Search haystack: story_action, status, glossary, type, aq_type and action (verbatim text). */
-function haystackOf(record: SstRecord): string {
+/**
+ * Search haystack: story_action, status, glossary, type, aq_type and action (verbatim text). The D37 copies on an AQH
+ * row (`displayCopied`) and its display status are not part of it: search reads the stored text.
+ */
+function haystackOf(record: ShownRecord): string {
+	const copied = new Set(record.displayCopied);
 	return [
 		record.story_action,
 		record.status,
@@ -40,7 +45,7 @@ function haystackOf(record: SstRecord): string {
 		record.aq_type,
 		record.action,
 		record.detection_zone,
-		...record.glossary,
+		...record.glossary.filter((_, at) => !copied.has(at)),
 	]
 		.filter((value): value is string => typeof value === 'string')
 		.join('\n')
@@ -62,7 +67,7 @@ export function hasStatus(status: string | null | undefined): boolean {
 	return text !== '' && text !== 'none';
 }
 
-export function recordMatches(record: SstRecord, filters: SetStoryFilters): boolean {
+export function recordMatches(record: ShownRecord, filters: SetStoryFilters): boolean {
 	if (filters.zone && zoneKindOf(record) !== filters.zone) return false;
 	if (filters.withStatus && !hasStatus(record.status)) return false;
 	const needle = filters.q.trim().toLocaleLowerCase('en');

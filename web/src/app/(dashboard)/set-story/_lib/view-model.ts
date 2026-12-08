@@ -9,13 +9,13 @@ import {
 } from '@/lib/trading-day';
 import type { SstRecord } from '@/schemas/sst';
 import type { SetStoryChart } from '@/types/sst';
-import { chartSelected, recordMatches, type SetStoryFilters } from './filters';
+import { chartSelected, recordMatches, type SetStoryFilters, type VisibleChart } from './filters';
 import { rtScanOnZeroSp, type ShownRecord } from './rt-scan';
 
 /**
  * View model of one trading-day block of the Set Story page. Pure: components only render it.
  * Records are shown with the RT Scan entry on its 0SP row and `fail RT` on the normal xPip row of that pair (D32, D34,
- * `rt-scan.ts`, display only; CSV keeps the stored text).
+ * `rt-scan.ts`, display only; the CSV export is built from the stored records, `storedVisibleCharts`).
  * Nothing is dropped: a chart hidden by a filter becomes a collapsed section that keeps its
  * record count, and every record keeps a context ref (chart, trading day, full ET date + time).
  */
@@ -179,6 +179,22 @@ export function buildDayView({ charts, day, filters, hiddenCharts, dir }: BuildI
 		total,
 		empty: total === 0 ? 'no-records' : merged.length === 0 ? 'no-match' : 'none',
 	};
+}
+
+/**
+ * The visible rows of a day view as STORED records (CSV export): same sections, same row filter and order, but each row
+ * is looked up by record id in the chart's raw `entry.records`, so no D34 / D37 display rewrite or copy reaches the CSV.
+ * Hidden charts are left out; a row whose id is not found keeps its shown record (never dropped).
+ */
+export function storedVisibleCharts(view: DayView): VisibleChart[] {
+	return view.sections
+		.filter((section) => section.state !== 'hidden')
+		.map(({ entry, rows }) => {
+			const byId = new Map<number, SstRecord>();
+			for (const record of entry.records)
+				if (!byId.has(record.id)) byId.set(record.id, record);
+			return { entry, records: rows.map((row) => byId.get(row.record.id) ?? row.record) };
+		});
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
