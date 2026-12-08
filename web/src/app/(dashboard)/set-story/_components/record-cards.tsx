@@ -101,6 +101,7 @@ export function RecordCards({
 								addedAt={entry.row.record.displayAdded}
 								copiedAt={entry.row.record.displayCopied}
 								copiedFrom={entry.row.record.displayFrom}
+								moved={entry.row.record.displayMoved}
 							/>
 						</article>
 					</li>

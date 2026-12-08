@@ -34,7 +34,8 @@ export const STATUS_CLASSES: readonly StatusClass[] = [
 
 /**
  * Search haystack: story_action, status, glossary, type, aq_type and action (verbatim text). The D37 copies on an AQH
- * row (`displayCopied`) and its display status are not part of it: search reads the stored text.
+ * row (`displayCopied`) and its display status are not part of it: search reads the stored text. The entries D38
+ * moved off the normal row (`displayMoved`) are part of it again (their stored text), so a search still finds the pair.
  */
 function haystackOf(record: ShownRecord): string {
 	const copied = new Set(record.displayCopied);
@@ -46,6 +47,7 @@ function haystackOf(record: ShownRecord): string {
 		record.action,
 		record.detection_zone,
 		...record.glossary.filter((_, at) => !copied.has(at)),
+		...(record.displayMoved?.entries ?? []),
 	]
 		.filter((value): value is string => typeof value === 'string')
 		.join('\n')

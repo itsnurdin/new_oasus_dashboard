@@ -86,7 +86,7 @@ describe('D37 display of the copied chain entries (glossary column)', () => {
 });
 
 describe('D37 table rows and cards', () => {
-	it('the AQH row shows the copies and a display status badge; the pink row keeps its stored tokens and status, no D37 mark', () => {
+	it('the AQH row shows the copies and a display status badge; the pink row shows a D38 moved marker, keeps its status, no D37 mark', () => {
 		const [pink, zero] = rtScanOnZeroSp(recordsOfPair(PAIR, 0));
 		const { container } = render(
 			<Table>
@@ -101,9 +101,14 @@ describe('D37 table rows and cards', () => {
 			</Table>,
 		);
 		const [pinkRow, zeroRow] = Array.from(container.querySelectorAll('tr'));
-		// pink row: stored tokens visible, stored status badge, no D37 pill
-		expect(pinkRow.textContent).toContain('pass btSP - {AQH.btSP-2}');
-		expect(pinkRow.textContent).toContain('pass interrupt - {SVA.3-1regSVA}');
+		// pink row (D38): no chain entry as a visible glossary item, one moved marker holds the stored text, stored
+		// status badge, no D37 pill
+		expect(
+			Array.from(pinkRow.querySelectorAll('[data-kind]')).map((el) => el.textContent),
+		).toEqual(['fail RT - {RT Scan}']);
+		expect(
+			pinkRow.querySelector('[data-slot="glossary-moved"]')?.getAttribute('title'),
+		).toContain('pass btSP - {AQH.btSP-2}; pass interrupt - {SVA.3-1regSVA}');
 		expect(pinkRow.querySelector('[data-slot="glossary-copied"]')).toBeNull();
 		expect(pinkRow.querySelector('[data-slot="status-display"]')).toBeNull();
 		expect(pinkRow.querySelector('[data-slot="status-badge"]')?.textContent).toBe('#tSP-2');

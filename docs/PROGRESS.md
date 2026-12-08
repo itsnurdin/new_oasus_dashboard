@@ -18,6 +18,12 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-09: split pair chain entries MOVE to the AQH row, the normal row shows a `moved` marker (D38, web only, committed locally, NOT pushed, NOT deployed)
+
+- Operator (fxeth 14 Oct 03:46 ET, after v0.1.19): the normal xPip row still lists `pass btSP - {AQH.btSP-2aSVyes}`; the operator had chosen MOVE on 2026-12-08 and D37 implemented a COPY (alternative (3) rejected without asking). D38 restores the choice: D37 (b) copy -> move, D37 alternative (3) and 'the normal row is NOT changed' superseded (history kept in DECISIONS).
+- Display only (`set-story/_lib/rt-scan.ts`, `components/glossary-line`, `components/display-pill`): the normal row lists `fail RT` [display] + its non-chain entries + ONE `moved` pill (title / sr-only text = the verbatim stored entries). The AQH row, the status badges (both rows), search (the normal row keeps the stored text of the moved entries), status filter, KPI / TSP counts, CSV, API, contract, VM `sst`: unchanged. 44 of the 64 real pairs byte-identical to D34 / D37.
+- Tests (TDD, RED first): `rt-scan-moved.test.ts`, `rt-scan-moved-display.test.tsx`; the D32 / D34 / D37 tests that pinned 'the normal row keeps every stored token' were re-pinned with a D38 comment.
+
 ### 2026-12-08: split pair shows its chain tokens and status on the AQH row (D37, web only, NOT committed, no release tag, NOT deployed)
 
 - Operator decision D-4b / D-4c (2026-12-08, with System C AMB-161..164): on a split pair the AQH row reads RT -> Gate -> RTQ -> btSP -> atSP -> IQ and also shows the status badge of the pair. Display only (`set-story/_lib/rt-scan.ts`): the chain entries of the normal row after its RT Scan are copied after the last RTQ of the AQH row; the status tokens the AQH row lacks are shown as a badge. The normal row keeps its stored tokens (nothing hidden); the AQH copies carry the `display` pill (`components/display-pill`). Next web release v0.1.19 = D36 + D37.

@@ -45,7 +45,7 @@ describe('rtScanOnZeroSp (Set Story display: the RT Scan belongs to the 0SP row,
 		expect(RT.glossary).toEqual(['pass RT - {RT Scan}']);
 	});
 
-	it('keeps every other entry of the RT row (peth 1-2 Sep 04:56: btSP stays)', () => {
+	it('moves the btSP of the RT row to the AQH row (peth 1-2 Sep 04:56, D38)', () => {
 		const rt = rec(38318, '2026-09-02T04:56:00+00:00', 'RT pink normal xPip #Set=1', [
 			'pass RT - {RT Scan}',
 			'pass btSP - {neutral}',
@@ -54,8 +54,10 @@ describe('rtScanOnZeroSp (Set Story display: the RT Scan belongs to the 0SP row,
 			'pass RTQ - {nonP-0SP.RTQ-3or3}',
 		]);
 		const out = rtScanOnZeroSp([rt, zero]);
-		expect(out[0].glossary).toEqual(['fail RT - {RT Scan}', 'pass btSP - {neutral}']);
-		// D37 (2026-12-08): the btSP is also displayed on the AQH row after its RTQ (rt-scan-chain.test.ts)
+		// D38 (2026-12-09): the btSP is moved off the normal row (one marker holds its stored text) ...
+		expect(out[0].glossary).toEqual(['fail RT - {RT Scan}']);
+		expect(out[0].displayMoved).toEqual({ at: 1, entries: ['pass btSP - {neutral}'] });
+		// ... and displayed on the AQH row after its RTQ (D37, rt-scan-chain.test.ts)
 		expect(out[1].glossary).toEqual([
 			'pass RT - {RT Scan}',
 			'pass RTQ - {nonP-0SP.RTQ-3or3}',

@@ -13,7 +13,8 @@ import { REAL_RT_PAIRS, type RealRtPair, recordsOfPair } from '../lib/rt-scan-pa
  * D37 (operator 2026-12-08, D-4b / D-4c): on a split pair (pink `RT ... normal xPip` row + `nP-0SP AQH xPip` row, D34) the
  * chain entries of the pink row after the RT Scan (btSP / atSP / interrupt / IQ / InV, stored order) are DISPLAYED on the
  * AQH row right after its RTQ, and the status of the pair is displayed there as a badge. Display only: stored values
- * (search, status filter, CSV, KPI, TSP counts) do not change.
+ * (search, status filter, CSV, KPI, TSP counts) do not change. D38 (2026-12-09) amends the pink row from copy to move
+ * (rt-scan-moved.test.ts); the AQH side pinned below is unchanged.
  * Lucid block of the pink rows: stage4_singlestory.md group_51 / 5YxYiNszdAbC (the btSP / IQ chain of the pink normal xPip).
  * Real pairs: chain_report TABLE 1 (Sept 10) and TABLE 2 (Oct 10).
  */
@@ -79,9 +80,14 @@ describe('D37: the 64 real pairs (chain_report TABLE 1 + TABLE 2)', () => {
 			expect(zero.displayFrom, label).toBe(chain.length > 0 ? pair.story : undefined);
 			// the stored status of the AQH row is untouched
 			expect(zero.status, label).toBe('None');
-			// the pink row keeps every stored token visible (nothing hidden) and carries no D37 field
-			const rest = pair.normal.filter((entry) => !entry.includes('{RT Scan}'));
+			// D38 (2026-12-09): the pink row lists only its non-chain entries (the chain entries are moved to the AQH
+			// row, one marker holds their stored text) and carries no D37 field
+			const scanAt = pair.normal.findIndex((entry) => entry.includes('{RT Scan}'));
+			const rest = pair.normal.filter(
+				(entry, at) => !entry.includes('{RT Scan}') && !(at > scanAt && CHAIN.test(entry)),
+			);
 			expect(normal.glossary, label).toEqual(['fail RT - {RT Scan}', ...rest]);
+			expect(normal.displayMoved?.entries ?? [], label).toEqual(chain);
 			expect(normal.status, label).toBe(pair.status);
 			expect(normal.displayCopied, label).toBeUndefined();
 			expect(normal.displayStatus, label).toBeUndefined();
@@ -148,7 +154,9 @@ describe('D37: synthetic shapes', () => {
 		]);
 		expect(out[1].displayCopied).toEqual([2]);
 		expect(out[1].displayStatus).toBe('#tSP-3');
-		expect(out[0].glossary).toEqual(['fail RT - {RT Scan}', 'pass btSP - {AQH.btSP-2aSVyes}']);
+		// D38: moved off the normal row, one marker holds the stored text
+		expect(out[0].glossary).toEqual(['fail RT - {RT Scan}']);
+		expect(out[0].displayMoved).toEqual({ at: 1, entries: ['pass btSP - {AQH.btSP-2aSVyes}'] });
 	});
 
 	it('copies atSP, interrupt, IQ and InV entries in stored order; other entries stay on the pink row only', () => {
@@ -177,6 +185,7 @@ describe('D37: synthetic shapes', () => {
 			'pass InV - {InV.nonP-1SP.AQH}',
 			'pass interrupt - {SVA.3-1regSVA}',
 		]);
+		// D38: MaxCap and eGVA entries stay on the normal row (rt-scan-moved.test.ts pins the moved ones)
 		expect(out[0].glossary).toContain('{MaxCap +1.2}');
 		expect(out[0].glossary).toContain('pass eGVA - {eGVA.1}');
 	});
@@ -211,7 +220,9 @@ describe('D37: synthetic shapes', () => {
 		]);
 		expect(out[1].displayCopied).toEqual([2]);
 		expect(out[1].displayStatus).toBe('#isoeGVA');
-		expect(out[0].glossary).toEqual(['fail RT - {RT Scan}', 'fail btSP - {VA2.btSP-1}']);
+		// D38: the Blue chain entry is moved off the normal row
+		expect(out[0].glossary).toEqual(['fail RT - {RT Scan}']);
+		expect(out[0].displayMoved).toEqual({ at: 1, entries: ['fail btSP - {VA2.btSP-1}'] });
 	});
 
 	it('an empty Blue VA2 own pair copies nothing and shows no status', () => {

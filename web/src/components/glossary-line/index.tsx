@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { DisplayPill } from '@/components/display-pill';
 import { type GlossaryEntry, parseGlossaryList } from '@/lib/glossary-tokens';
 import { cn } from '@/lib/utils';
@@ -70,6 +71,29 @@ export function copiedEntryNote(entry: string, from: string | undefined): string
 	return `display rule D37: copy of an entry stored on ${source}; this row does not store it. Stored text: ${entry}`;
 }
 
+/**
+ * Tooltip + screen-reader text of the D38 marker: the entries stored on the normal xPip row that the page shows on the
+ * nP-0SP AQH row, with their stored text verbatim (nothing is hidden from hover or assistive technology).
+ */
+export function movedEntriesNote(entries: readonly string[]): string {
+	const count = entries.length === 1 ? '1 entry' : `${entries.length} entries`;
+	const verb = entries.length === 1 ? 'is' : 'are';
+	return `display rule D38: ${count} stored on this row ${verb} displayed on the nP-0SP AQH row of this minute. Stored text: ${entries.join('; ')}`;
+}
+
+/** The D38 `moved` marker: one list item, the pill carries the stored entries in its title and sr-only text. */
+function MovedMarker({ moved }: { moved: { readonly entries: readonly string[] } }) {
+	return (
+		<li>
+			<DisplayPill
+				slot="glossary-moved"
+				label="moved"
+				note={movedEntriesNote(moved.entries)}
+			/>
+		</li>
+	);
+}
+
 interface GlossaryLineProps {
 	entries: readonly string[];
 	/** Indexes of the entries a display rule added (`ShownRecord.displayAdded`); each gets the marker. */
@@ -78,6 +102,8 @@ interface GlossaryLineProps {
 	copiedAt?: readonly number[];
 	/** `story_action` of the pink row the copies come from (`ShownRecord.displayFrom`), named in the marker title. */
 	copiedFrom?: string;
+	/** D38 (`ShownRecord.displayMoved`): the stored entries shown on the AQH row; one `moved` marker stands at index `at`. */
+	moved?: { readonly at: number; readonly entries: readonly string[] };
 	className?: string;
 }
 
@@ -86,9 +112,10 @@ export function GlossaryLine({
 	addedAt,
 	copiedAt,
 	copiedFrom,
+	moved,
 	className,
 }: GlossaryLineProps) {
-	if (entries.length === 0) {
+	if (entries.length === 0 && !moved) {
 		return <span className="text-muted-foreground">—</span>;
 	}
 	const parsed = parseGlossaryList(entries);
@@ -99,20 +126,24 @@ export function GlossaryLine({
 		>
 			{parsed.map((entry, index) => (
 				// biome-ignore lint/suspicious/noArrayIndexKey: entries can repeat; order is the identity
-				<li key={`${index}-${entry.raw}`}>
-					<Entry entry={entry} />
-					{addedAt?.includes(index) ? (
-						<DisplayPill slot="glossary-added" note={ADDED_ENTRY_NOTE} />
-					) : null}
-					{copiedAt?.includes(index) ? (
-						<DisplayPill
-							slot="glossary-copied"
-							note={copiedEntryNote(entry.raw, copiedFrom)}
-							srNote={`display copy of the ${copiedFrom ?? 'normal xPip'} row`}
-						/>
-					) : null}
-				</li>
+				<Fragment key={`${index}-${entry.raw}`}>
+					{moved?.at === index ? <MovedMarker moved={moved} /> : null}
+					<li>
+						<Entry entry={entry} />
+						{addedAt?.includes(index) ? (
+							<DisplayPill slot="glossary-added" note={ADDED_ENTRY_NOTE} />
+						) : null}
+						{copiedAt?.includes(index) ? (
+							<DisplayPill
+								slot="glossary-copied"
+								note={copiedEntryNote(entry.raw, copiedFrom)}
+								srNote={`display copy of the ${copiedFrom ?? 'normal xPip'} row`}
+							/>
+						) : null}
+					</li>
+				</Fragment>
 			))}
+			{moved && moved.at >= parsed.length ? <MovedMarker moved={moved} /> : null}
 		</ul>
 	);
 }

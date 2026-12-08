@@ -121,6 +121,7 @@ export function SstTailCells({ record }: { record: ShownRecord }) {
 					addedAt={record.displayAdded}
 					copiedAt={record.displayCopied}
 					copiedFrom={record.displayFrom}
+					moved={record.displayMoved}
 				/>
 			</TableCell>
 			<TableCell className="whitespace-normal">

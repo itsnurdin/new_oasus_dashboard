@@ -60,7 +60,7 @@ describe('D34: the normal xPip row of an RT Scan pair reads fail RT (user 2026-1
 		expect(tradingDayOf(Date.parse(pink.timestamp))).toBe('2026-10-07');
 	});
 
-	it('keeps the other entries of the normal row where they are (btSP, IQ, interrupt tokens)', () => {
+	it('keeps the non-chain entries of the normal row; the chain entries (btSP, IQ, ...) are moved to the AQH row (D38)', () => {
 		const pink = stored(1, '2026-09-02T04:56:00+00:00', 'RT pink normal xPip #Set=1', [
 			'pass RT - {RT Scan}',
 			'fail btSP - {AQH.btSP-1a}',
@@ -70,7 +70,12 @@ describe('D34: the normal xPip row of an RT Scan pair reads fail RT (user 2026-1
 			'pass RTQ - {nonP-0SP.RTQ-3or3}',
 		]);
 		const out = rtScanOnZeroSp([pink, zero]);
-		expect(out[0].glossary).toEqual([FAIL, 'fail btSP - {AQH.btSP-1a}', 'fail IQ - {IQ}']);
+		// D38 (2026-12-09): moved, not listed on the normal row; one marker holds the stored text
+		expect(out[0].glossary).toEqual([FAIL]);
+		expect(out[0].displayMoved).toEqual({
+			at: 1,
+			entries: ['fail btSP - {AQH.btSP-1a}', 'fail IQ - {IQ}'],
+		});
 		expect(addedOf(out[0])).toEqual([FAIL]);
 		// D37 (2026-12-08): the chain entries of the normal row are also displayed on the AQH row, after its RTQ
 		expect(out[1].glossary).toEqual([
@@ -174,9 +179,17 @@ describe('D34: the normal xPip row of an RT Scan pair reads fail RT (user 2026-1
 			const [normal, zero] = rtScanOnZeroSp(input);
 			const label = `${pair.pair} ${pair.ts}`;
 			const storedVerdict = pair.shape === 'moved' ? pair.normal[0] : pair.zero[0];
-			// the normal row: the RT Scan entry reads fail, every other stored entry keeps its place
+			// the normal row: the RT Scan entry reads fail, every other stored entry keeps its place, except the chain
+			// entries after the RT Scan (D38: moved to the AQH row, listed in displayMoved)
 			const rest = pair.normal.filter((entry) => !entry.includes('{RT Scan}'));
-			expect(normal.glossary, label).toEqual([FAIL, ...rest]);
+			const chainOnly = rest.filter((entry) =>
+				/ (?:btSP|atSP|interrupt|IQ|InV) - /.test(entry),
+			);
+			expect(normal.glossary, label).toEqual([
+				FAIL,
+				...rest.filter((entry) => !chainOnly.includes(entry)),
+			]);
+			expect(normal.displayMoved?.entries ?? [], label).toEqual(chainOnly);
 			expect(addedOf(normal), label).toEqual([FAIL]);
 			expect(normal.story_action, label).toBe(pair.story);
 			expect(normal.status, label).toBe(pair.status);

@@ -8,12 +8,21 @@ import type { SstRecord } from '@/schemas/sst';
  *   the pink row only). Search skips them (it reads the stored text).
  * - `displayStatus`: status tokens of the pink row shown as a badge on the AQH row (D37; `status` stays the stored value).
  * - `displayFrom`: the `story_action` of the pink row the D37 copies come from.
+ * - `displayMoved`: D38, the normal row only: the stored chain entries that the page shows on the AQH row instead
+ *   (`entries`, stored text and order) and the index in the shown `glossary` where the one `moved` marker stands
+ *   (`at`, the place of the first moved entry). Search still reads their stored text.
  */
+export type MovedEntries = {
+	readonly at: number;
+	readonly entries: readonly string[];
+};
+
 export type ShownRecord = SstRecord & {
 	readonly displayAdded?: readonly number[];
 	readonly displayCopied?: readonly number[];
 	readonly displayStatus?: string;
 	readonly displayFrom?: string;
+	readonly displayMoved?: MovedEntries;
 };
 
 /**
@@ -31,10 +40,15 @@ export type ShownRecord = SstRecord & {
  * D37 (operator 2026-12-08, "chain tokens and status badge on the AQH row"): the AQH row of a pair reads RT -> Gate -> RTQ
  * -> btSP -> atSP -> IQ. The chain entries of the normal row after its RT Scan (` btSP - `, ` atSP - `, ` interrupt - `,
  * ` IQ - `, ` InV - `, stored order) are COPIED onto the AQH row right after its last RTQ entry, and the status tokens
- * of the normal row (`#tSP-N`, `#isoeGVA`, ...) that the AQH row does not store are shown there as a badge. The normal
- * row is NOT changed by D37: it keeps every stored token visible (nothing hidden); the AQH copies are marked
- * (`displayCopied`, `displayStatus`, `displayFrom`). Stored text, status, search, status filter, CSV, TSP and KPI counts
- * keep reading the stored values.
+ * of the normal row (`#tSP-N`, `#isoeGVA`, ...) that the AQH row does not store are shown there as a badge. The AQH
+ * copies are marked (`displayCopied`, `displayStatus`, `displayFrom`). Stored text, status, search, status filter, CSV,
+ * TSP and KPI counts keep reading the stored values.
+ *
+ * D38 (operator 2026-12-09, "kenapa normal xpip masih ada pass btsp"; amends D37 from COPY to MOVE): the chain entries
+ * that D37 copies are no longer listed on the normal row. Its glossary reads its remaining entries (`fail RT`, entries
+ * stored before the RT Scan, `{MaxCap +V}`, eGVA, ...) and ONE `moved` marker (`displayMoved`) where the first moved
+ * entry stood; the marker carries the stored text. The status stays visible on both rows. Search keeps reading the
+ * stored text of the moved entries.
  *
  * Display only: nothing is dropped, the API, the stored glossary and the CSV export keep the raw text. Records of ONE
  * chart in; a new array of the same length and order out. A row outside a pair is returned as the same object.
@@ -85,24 +99,48 @@ function pairsOf(records: readonly SstRecord[]): Map<number, { to: number; kind:
 	return pairs;
 }
 
-/** The normal row: every RT Scan entry reads `fail RT` (same place), else one `fail RT` entry leads. */
-function failedNormalRow(record: SstRecord): ShownRecord {
-	if (!hasRtScan(record)) {
-		return { ...record, glossary: [FAIL_RT_SCAN, ...record.glossary], displayAdded: [0] };
-	}
-	const displayAdded: number[] = [];
-	const glossary = record.glossary.map((entry, at) => {
-		if (!entry.includes(RT_SCAN)) return entry;
-		displayAdded.push(at);
-		return FAIL_RT_SCAN;
+/** D37 / D38: indexes of the chain entries stored on the normal row after its RT Scan entry (all of them when it has none, Blue VA2). */
+function chainIndexesOf(record: SstRecord): number[] {
+	const scanAt = record.glossary.findIndex((entry) => entry.includes(RT_SCAN));
+	const indexes: number[] = [];
+	record.glossary.forEach((entry, at) => {
+		if (at > scanAt && CHAIN_ENTRY.test(entry)) indexes.push(at);
 	});
-	return { ...record, glossary, displayAdded };
+	return indexes;
 }
 
-/** D37: the chain entries stored on the normal row after its RT Scan entry (all of them when it has none, Blue VA2). */
-function chainEntriesOf(record: SstRecord): string[] {
-	const scanAt = record.glossary.findIndex((entry) => entry.includes(RT_SCAN));
-	return record.glossary.filter((entry, at) => at > scanAt && CHAIN_ENTRY.test(entry));
+const chainEntriesOf = (record: SstRecord): string[] =>
+	chainIndexesOf(record).map((at) => record.glossary[at]);
+
+/**
+ * The normal row: every RT Scan entry reads `fail RT` (same place), else one `fail RT` entry leads (D34). The chain
+ * entries are left out and one marker records them where the first stood (D38).
+ */
+function failedNormalRow(record: SstRecord): ShownRecord {
+	const movedAt = new Set(chainIndexesOf(record));
+	const glossary: string[] = [];
+	const displayAdded: number[] = [];
+	const entries: string[] = [];
+	let markerAt = -1;
+	if (!hasRtScan(record)) {
+		glossary.push(FAIL_RT_SCAN);
+		displayAdded.push(0);
+	}
+	record.glossary.forEach((entry, at) => {
+		if (movedAt.has(at)) {
+			if (markerAt === -1) markerAt = glossary.length;
+			entries.push(entry);
+			return;
+		}
+		if (entry.includes(RT_SCAN)) displayAdded.push(glossary.length);
+		glossary.push(entry.includes(RT_SCAN) ? FAIL_RT_SCAN : entry);
+	});
+	return {
+		...record,
+		glossary,
+		displayAdded,
+		...(entries.length > 0 ? { displayMoved: { at: markerAt, entries } } : {}),
+	};
 }
 
 const statusTokens = (status: string | null): string[] =>
