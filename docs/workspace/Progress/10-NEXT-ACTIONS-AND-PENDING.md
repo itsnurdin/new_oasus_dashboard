@@ -2,12 +2,19 @@
 
 > Part of the `docs/Progress/` progress-tracking set (see `00-INDEX.md`). Living document — every item here
 > should be checked off (or moved to a per-track file) as it's resolved, and new items added the moment they're
-> discovered (see `.claude/rules/progress-docs.md`). Last updated: 2026-12-07 (OA-INC-18 seam gap fill PREPARED, waits for the operator go, see section below); previous: 2026-12-06 (D-18 / P33 DONE and live on the VM; Oct review batch OA-INC-14, D-17 rounding OA-INC-15 and D-18 OA-INC-16 closed; final audit 2026-12-06 found no output defect)
+> discovered (see `.claude/rules/progress-docs.md`). Last updated: 2026-12-08 (decision batch OA-INC-19 prepared locally, VM waits for the go; before: 2026-12-07 OA-INC-18 seam gap fill PREPARED, waits for the operator go, see section below); previous: 2026-12-06 (D-18 / P33 DONE and live on the VM; Oct review batch OA-INC-14, D-17 rounding OA-INC-15 and D-18 OA-INC-16 closed; final audit 2026-12-06 found no output defect)
 
 Prioritized checklist of everything currently open, blocked, or stale across the workspace. Each item names why
 it matters and a next step.
 
 ---
+
+## Decision batch 2026-12-08 (pink vGVA label, AMB-161..164, AMB-165, web D37; OA-INC-19) - VM rows reload + 094 / 095 APPLIED 2026-12-08, 096 APPLIED 2026-12-09
+- [x] DONE locally 2026-12-08: B D-20 (pink vGVA label), canonical Oct peth (1 row), C AMB-161..164 (Sept 879 / Oct 719 rows), web D37, migrations 094 / 095 (delta), peth rows package `aqgta_pinkvgva_20261208`, OA-INC-19.
+- [x] APPLIED 2026-12-08 (operator go): VM rows reload `aqgta_pinkvgva_20261208` (peth, 1 cell), `sst` 094 then 095 (`sst` 1858 -> 1868; backup of the state after 095 `sst_before_096_20261208.csv`, md5 `8daefe1699c334f6ddd45c3eb9285403`). Web v0.1.19: see DEPLOYMENT-PLAN.
+- [x] APPLIED 2026-12-09 (operator go, dry-run + commit, live == C output, 0 diffs): `sst` migration 096 (`096_update_sst_oct2026_amb165_isp_carry.sql`, C AMB-165: fxeth 17 Oct 09:48 `0SP pink cMCE #Set=1` `None` -> `#dePrio #iSP`; 1 group, 1 row out / 1 in, `sst` stays 1868, `max_cap` rows stay 68; prepared, simulated on a PostgreSQL 14 scratch copy, 0 differences vs C incl. Max CAP). Steps in `../DEPLOYMENT-PLAN.md` (top entry).
+- [x] RESOLVED 2026-12-08: F-1 (fxeth 16 Oct 09:43 `Inversion-nP-1SP #iSP` never closed) by C AMB-165 (the iSP holder record crosses the day roll and ends at its own MC's 0.SP pink MCE, 17 Oct 09:48). The AMB-163 fxbtc 28 Sep 06:59 side effect (`fail IQ - {InV-Qual.1}`) and the two AMB-164 exceptions (HOLDER_ISO `{FSP.2-1}` without btSP, FrA-xPip `FHR-EZreg` takes) are ACCEPTED by the operator 2026-12-08.
+- [ ] Open Blue findings (not approved to change): no Blue VA1 `>= 89.5p -> eGVA`; Blue vGVA MaxCap handling (B zeroes at AQ >= 10, Lucid voids >= 15p / divides by 2 at >= 9.5; 13 rows 10 <= AQ < 15 in Sept + Oct).
 
 ## Seam gap fill (OA-INC-18, APPLIED on the VM 2026-12-07)
 - [x] DONE 2026-12-07 (operator go): VM rows reload `seam_gap_20261207`: build the package from a FRESH copy of the live rows files (`vm_pipeline_reload.py --canonical <sept> <oct> --gapfill data_source/rows_seam_gapfill_B --vm-dir <fresh copy> --out <dir> --tag seam_gap_20261207`), upload, `deploy.sh --dry-run`, `deploy.sh`; rollback = restore `rows_backup_pre_seam_gap_20261207` (see `15-OCT-2026-LOCAL-DATA.md` section 9). No sst migration, no canonical replacement.
