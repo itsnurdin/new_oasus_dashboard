@@ -2,12 +2,17 @@
 
 > Part of the `docs/Progress/` progress-tracking set (see `00-INDEX.md`). Living document — every item here
 > should be checked off (or moved to a per-track file) as it's resolved, and new items added the moment they're
-> discovered (see `.claude/rules/progress-docs.md`). Last updated: 2026-12-08 (decision batch OA-INC-19 prepared locally, VM waits for the go; before: 2026-12-07 OA-INC-18 seam gap fill PREPARED, waits for the operator go, see section below); previous: 2026-12-06 (D-18 / P33 DONE and live on the VM; Oct review batch OA-INC-14, D-17 rounding OA-INC-15 and D-18 OA-INC-16 closed; final audit 2026-12-06 found no output defect)
+> discovered (see `.claude/rules/progress-docs.md`). Last updated: 2026-12-09 (cMCE label fix OA-INC-20 APPLIED on the VM 2026-12-09; before: 2026-12-08 decision batch OA-INC-19 prepared locally, VM waits for the go; before: 2026-12-07 OA-INC-18 seam gap fill PREPARED, waits for the operator go, see section below); previous: 2026-12-06 (D-18 / P33 DONE and live on the VM; Oct review batch OA-INC-14, D-17 rounding OA-INC-15 and D-18 OA-INC-16 closed; final audit 2026-12-06 found no output defect)
 
 Prioritized checklist of everything currently open, blocked, or stale across the workspace. Each item names why
 it matters and a next step.
 
 ---
+
+## cMCE label fix in B, MR 3 companion rows (B P36 / D-21; OA-INC-20) - local DONE 2026-12-09, VM waits for the operator go
+- [x] DONE locally 2026-12-09: B P36 / D-21 (commit `29d2442`), canonical B 5 files / 7 rows, C row-count pins (commit `359c260`; Sept 881 / Oct 721 rows), `sst` migrations 097 (Oct) and 098 (Sept) with simulation (0 differences), rows package `aqgta_cmce_mr3_20261209` (peth, pbtc, fxeth; 7 cells), OA-INC-20. Details `Progress/15-OCT-2026-LOCAL-DATA.md` section 11.
+- [x] APPLIED 2026-12-09 (operator go), in this order: (1) rows reload `aqgta_cmce_mr3_20261209` (`deploy.sh --dry-run`, then apply); (2) `sst` 097 (dry-run, apply, `compare --max-cap` Oct 721 = 0); (3) `sst` 098 (fresh backup first, dry-run, apply, compare Sept 881 / Oct 721 = 0). Runbook: `DEPLOYMENT-PLAN.md` top entry.
+- [ ] Hub mirrors (`sync_workspace_docs.py --apply`) after the operator go; not run on 2026-12-09.
 
 ## Decision batch 2026-12-08 (pink vGVA label, AMB-161..164, AMB-165, web D37; OA-INC-19) - VM rows reload + 094 / 095 APPLIED 2026-12-08, 096 APPLIED 2026-12-09
 - [x] DONE locally 2026-12-08: B D-20 (pink vGVA label), canonical Oct peth (1 row), C AMB-161..164 (Sept 879 / Oct 719 rows), web D37, migrations 094 / 095 (delta), peth rows package `aqgta_pinkvgva_20261208`, OA-INC-19.
