@@ -12,6 +12,7 @@ import {
 } from '@/components/column-strip';
 import { TokenPill } from '@/components/token-pill';
 import { WindowedList } from '@/components/windowed-list';
+import { mcClosureTitle, mcEndText } from '@/lib/mc-closure';
 import {
 	clockHhmm,
 	NOT_IN_PREZONE,
@@ -248,10 +249,11 @@ function McCard({
 				{group.mcId !== '' ? (
 					<span
 						data-slot="mc-span"
+						title={group.closure ? mcClosureTitle(chart, group.closure) : undefined}
 						className="font-mono text-sm font-bold text-foreground tabular-nums"
 					>
 						{group.start ? `${group.start.slice(0, 16)} ET` : 'start unknown'} {'->'}{' '}
-						{group.end ? `${group.end.slice(0, 16)} ET` : 'still running'}
+						{mcEndText(group.end, group.closure)}
 					</span>
 				) : null}
 				{group.carry > 0 ? (

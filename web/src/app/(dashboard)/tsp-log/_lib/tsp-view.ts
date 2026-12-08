@@ -1,4 +1,5 @@
 import { CHART_IDS, type ChartId } from '@/config/charts';
+import type { McClosure } from '@/lib/mc-closure';
 import type { RowKind } from '@/lib/mc-ownership';
 import type { PrezoneIndex } from '@/lib/prezone-grey';
 import type { TradingDay } from '@/lib/trading-day';
@@ -34,6 +35,8 @@ export interface TspRow {
 	readonly mcId: string;
 	readonly mcStart: string | null;
 	readonly mcEnd: string | null;
+	/** Rule S (D36): no MCEND row, but a later MC of the chart follows; display only. */
+	readonly mcClosure: McClosure | null;
 	readonly action: string;
 	readonly entry: string;
 	readonly exit: string;
@@ -99,6 +102,7 @@ export function buildTspData(
 				mcId: entry.mcId,
 				mcStart: entry.mcStart,
 				mcEnd: entry.mcEnd,
+				mcClosure: entry.mcClosure,
 				action: entry.input.action,
 				entry: entry.input.entryType,
 				exit: entry.input.exitType,
@@ -158,6 +162,8 @@ export interface TspGroup {
 	readonly end: string;
 	/** The MC has no MCEND row yet. */
 	readonly running: boolean;
+	/** Rule S: no MCEND row, but a later MC follows; null for every other group. */
+	readonly closure: McClosure | null;
 	readonly carry: number;
 	readonly tail: number;
 	readonly grey: number;
@@ -190,6 +196,7 @@ export function groupTspRows(rows: readonly TspRow[]): TspGroup[] {
 			start: first?.hhmm ?? '',
 			end: last?.hhmm ?? '',
 			running: mcId !== '' && first?.mcEnd === null,
+			closure: mcId === '' ? null : (first?.mcClosure ?? null),
 			carry: members.filter((member) => member.kind === 'carry').length,
 			tail: members.filter((member) => member.kind === 'tail').length,
 			grey: members.filter((member) => member.grey).length,

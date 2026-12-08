@@ -59,13 +59,13 @@ const MCEND = 'MCEND';
 /** Clock text normalised to "YYYY-MM-DD HH:MM:SS" so string order equals time order. */
 const CLOCK = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/;
 
-function normaliseClock(time: string): string | null {
+export function normaliseClock(time: string): string | null {
 	const match = CLOCK.exec(time.trim());
 	if (!match) return null;
 	return `${match[1]} ${match[2]}:${match[3]}:${match[4] ?? '00'}`;
 }
 
-function dayOfClock(clock: string | null): TradingDay | null {
+export function dayOfClock(clock: string | null): TradingDay | null {
 	if (clock === null) return null;
 	try {
 		return tradingDayOf(`${clock.slice(0, 10)}T${clock.slice(11)}Z`);

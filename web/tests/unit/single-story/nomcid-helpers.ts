@@ -53,8 +53,9 @@ export function rangeView(
 	rows: readonly PipelineRow[],
 	range: { readonly from: string; readonly to: string },
 	adopt = true,
+	closure = true,
 ): PipelineViewRow<PipelineRow>[] {
-	return buildPipelineView(chart, rows, inputOf, NO_INDEX, range, { adopt });
+	return buildPipelineView(chart, rows, inputOf, NO_INDEX, range, { adopt, closure });
 }
 
 export function dayView(
@@ -62,6 +63,7 @@ export function dayView(
 	rows: readonly PipelineRow[],
 	day: string,
 	adopt = true,
+	closure = true,
 ): PipelineViewRow<PipelineRow>[] {
 	return buildPipelineView(
 		chart,
@@ -69,7 +71,7 @@ export function dayView(
 		inputOf,
 		NO_INDEX,
 		{ from: day, to: day },
-		{ adopt },
+		{ adopt, closure },
 	);
 }
 

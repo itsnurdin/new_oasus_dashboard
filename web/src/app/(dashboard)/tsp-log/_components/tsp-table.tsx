@@ -5,6 +5,7 @@ import { useCallback, useMemo } from 'react';
 import { PAIR_STRIPE_CLASS, PAIR_TINT_CLASS } from '@/components/pair-filter/pair-style';
 import { type RowAttributes, type VirtualColumn, VirtualTable } from '@/components/virtual-table';
 import { chartById } from '@/config/charts';
+import { mcClosureTitle, mcEndText } from '@/lib/mc-closure';
 import {
 	type PipelineColumn,
 	pipelineColumnsOf,
@@ -167,8 +168,16 @@ export function TspTable({
 									{group.rows.length} {group.rows.length === 1 ? 'row' : 'rows'}
 								</span>
 								{group.running ? (
-									<span className="font-mono text-xs text-foreground">
-										still running
+									<span
+										data-slot="mc-end"
+										title={
+											group.closure
+												? mcClosureTitle(group.chart, group.closure)
+												: undefined
+										}
+										className="font-mono text-xs text-foreground"
+									>
+										{mcEndText(null, group.closure)}
 									</span>
 								) : null}
 								{group.carry > 0 ? (

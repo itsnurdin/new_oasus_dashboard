@@ -18,6 +18,14 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-08: MC without MCEND reads "closed without MCEND" (D36, web only, NOT committed, no release tag, NOT deployed)
+
+- Operator: "Label di web saja". Three mid-file MCs never got an MCEND row (fxeth `3d82ee22` Sept, aeth `637f8ad6` Oct, abtc `1c0ae6a6` Oct) and read "still running" on the Single Story card and in the TSP Log group header. Rule S (display only): an MC without MCEND that a later MC of the chart follows reads `closed without MCEND, last row ...`, plus `, replaced by <MC id>` when the next MC starts within 15 min (fxeth 6 min, aeth 7 min, abtc 318 min = neutral text). Code: `lib/mc-closure.ts` (new, one pass per chart), `pipeline-view.ts` (`mcClosure`, `closure`, option `closure`), `mc-section.tsx`, `logic-card.tsx`, `tsp-view.ts`, `tsp-table.tsx`; `mc-ownership.ts` only exports two helpers (logic unchanged). No row, B, C, sst, VM or ownership change.
+- Cause: byte-proven only for the Sept fxeth case (engine supersede rule, the server script output is byte-identical); INFERRED for aeth (same rule) and abtc (MRCEnd order-count rule on an unclosed order).
+- Replay of the real live rows (6 charts x 61 trading days + whole range, 1720 cards): exactly 3 cards change; the 2 month-end MCs (aeth `7fdf23c8`, fxeth `f5d2f0c3`) stay "still running"; every other card, count, carry, tail, grey, adopted and ordinal equals the rule-S-off result; TSP Log numbers identical (22989 / 22763). Per-card before / after list: scratch `after_report.md` (not committed).
+- Tests (TDD, RED first): `tests/unit/lib/mc-closure.test.ts`, `components-closure.test.tsx`, `mc-closure-excerpt.test.ts` (committed `mc-closure-excerpt.json`), `mc-closure-live.test.ts` (real files, set `MCCLOSURE_LIVE_DIR` or `NOMCID_LIVE_DIR`, skipped without), a TSP header case in `tsp-table.test.tsx`.
+- Open: Chart page MCEND marker for the three MCs (deferred); a successor beyond the fetched span (TD-2 .. TD+1) is not seen.
+
 ### 2026-12-07: Single Story lists id-less rows with their same-minute MC (D35, web only, deployed 2026-12-07 as v0.1.18)
 
 - Operator example: pbtc TD 30-1 `No MC id (2 rows)` and peth TD 1-2 Oct `No MC id (1 rows)`. 139 id-less pipeline rows exist in Sept + Oct 2026 (127 placeholders with an owner, 12 last-candle rows without). Display-side fix only: `lib/mc-adoption.ts` (rule R1), `mc-ownership.ts` (effective id, `adopted`), `pipeline-view.ts` (`groupId`, `adopted`, `rowCountText`, option `adopt`), `mc-section.tsx` (marker, legend, fallback note), `logic-card.tsx` (rule text). TSP Log passes `adopt: false`; CSV export keeps the raw cell. Data in A / B / VM untouched.

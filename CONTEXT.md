@@ -69,6 +69,7 @@ Every row the UI shows names the chart, the trading-day label and the date + tim
 | **date range** | `date_from` / `date_to` compare as strings on `time[:10]`; each chart sorted ASC, then capped by `limit` (max 5000) |
 | **adopted row** | A pipeline row whose `MC_id` is empty in the data and that Single Story lists with the MC of its same-minute MCEND row (D35). Shown with the Tag marker `~ <MC id>`; the stored cells stay as they are |
 | **No MC id card** | Single Story fallback card for id-less rows with no same-minute MC close row to be listed with (in Sept + Oct 2026: the 12 last candle snapshot rows of the data files). Not a Magnetic Cycle |
+| **closed without MCEND** | A Magnetic Cycle with no MCEND row that a later MC of the same chart follows (D36). Single Story and TSP Log show `closed without MCEND, last row YYYY-MM-DD HH:MM ET` (plus `, replaced by <MC id>` when that MC starts within 15 min) instead of `still running`; display only, no row or count changes. An MC with no later MC (month-end cut) stays `still running` |
 
 ## Systems and repos
 

@@ -150,3 +150,37 @@ describe('TspTable', () => {
 		expect(screen.getByText('No data')).toBeTruthy();
 	});
 });
+
+describe('TspTable: group header of an MC without MCEND (rule S)', () => {
+	const closed: PipelineRow[] = [
+		{ id: 'fxeth#0', cells: { time: '2026-09-28 06:14:00', MC_id: 'old', action: 'a' } },
+		{
+			id: 'fxeth#1',
+			cells: { time: '2026-09-28 06:29:00', MC_id: 'old', EntryType: 'SA(o)-1' },
+		},
+		{ id: 'fxeth#2', cells: { time: '2026-09-28 06:35:00', MC_id: 'new', action: 'b' } },
+	];
+	const closedData = buildTspData(
+		{ peth: [], pbtc: [], fxeth: closed, fxbtc: [], aeth: [], abtc: [] },
+		createPrezoneIndex([]),
+		{ from: '2026-09-28', to: '2026-09-28' },
+	);
+
+	it('prints the closed label instead of still running, and keeps the counts', async () => {
+		const groups = groupTspRows(closedData.rows);
+		renderTable(groupedItems(groups, new Set()));
+		const text = (await screen.findAllByRole('button', { expanded: true })).map(
+			(button) => button.textContent,
+		);
+		expect(text).toHaveLength(2);
+		expect(text[0]).toContain('06:14 - 06:29 ET');
+		expect(text[0]).toContain('2 rows');
+		expect(text[0]).toContain(
+			'closed without MCEND, last row 2026-09-28 06:29 ET, replaced by new',
+		);
+		expect(text[0]).not.toContain('still running');
+		expect(text[1]).toContain('still running');
+		expect(closedData.rows).toHaveLength(3);
+		expect(closedData.pipelineRowCount).toBe(3);
+	});
+});

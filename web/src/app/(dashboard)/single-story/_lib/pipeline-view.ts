@@ -1,4 +1,5 @@
 import type { ChartId } from '@/config/charts';
+import { closuresOf, type McClosure } from '@/lib/mc-closure';
 import { assignMcOwnership, type DayRange, type RowKind, rowsInRange } from '@/lib/mc-ownership';
 import { isGreyRow, type PrezoneIndex } from '@/lib/prezone-grey';
 import { labelOf, type TradingDay } from '@/lib/trading-day';
@@ -11,6 +12,9 @@ import { labelOf, type TradingDay } from '@/lib/trading-day';
  *
  * A row whose MC_id is empty is adopted by the MC of its same-minute MCEND row (D35, `lib/mc-adoption.ts`):
  * `groupId` is the MC it is listed with and `adopted` flags it; `mcId` stays the stored value.
+ *
+ * An MC without MCEND that a LATER MC of the same chart follows carries `mcClosure` (rule S, D36,
+ * `lib/mc-closure.ts`): a display label only. `mcEnd`, `running`, ownership and every count stay as they were.
  */
 export interface PipelineInput {
 	/** Clock text "YYYY-MM-DD HH:MM[:SS]". */
@@ -39,6 +43,8 @@ export interface PipelineViewRow<T> {
 	readonly adopted: boolean;
 	readonly mcStart: string | null;
 	readonly mcEnd: string | null;
+	/** Rule S: the MC has no MCEND row but a later MC follows (searched in every row of the chart table given); else null. */
+	readonly mcClosure: McClosure | null;
 	/** `peth · 1-2 Sep · 2026-09-01 15:27 ET`: title, aria-label and data-ref of the row. */
 	readonly ref: string;
 	/** Position after the stable time sort. */
@@ -76,6 +82,8 @@ function refOf({ chart, time, day, kind, mcId, adopted }: RefParts): string {
 export interface PipelineViewOptions {
 	/** Adopt id-less rows into the MC of their same-minute MCEND row. Default true (TSP Log passes false). */
 	readonly adopt?: boolean;
+	/** Compute rule S (closed without MCEND). Default true; false gives `mcClosure` null everywhere. */
+	readonly closure?: boolean;
 }
 
 /** The rows of `range` for one chart, ownership + grey applied, in time order. */
@@ -97,6 +105,11 @@ export function buildPipelineView<T>(
 			exitType: adopt ? input.exitType : undefined,
 		};
 	});
+	// Rule S looks at every row of the chart table given, not only at the rows of `range`.
+	const closures =
+		options.closure === false
+			? new Map<string, McClosure>()
+			: closuresOf(owned, (row) => read(row).time);
 	// A row without a TpPdLtime of its own (an entry, exit or close row) takes the latest TpPdLtime of the
 	// same MC above it, so an MC that already entered Prezone does not turn grey again.
 	const lastTp = new Map<string, string>();
@@ -125,6 +138,7 @@ export function buildPipelineView<T>(
 			adopted: entry.adopted,
 			mcStart: entry.mcStart,
 			mcEnd: entry.mcEnd,
+			mcClosure: entry.mcEnd === null ? (closures.get(entry.mcId) ?? null) : null,
 			ref: refOf({
 				chart,
 				time: input.time,
@@ -149,6 +163,8 @@ export interface McGroup<T> {
 	readonly end: string | null;
 	/** No MCEND row yet. */
 	readonly running: boolean;
+	/** Rule S: no MCEND row, but a later MC follows; null for every other group. */
+	readonly closure: McClosure | null;
 	readonly carry: number;
 	readonly tail: number;
 	readonly grey: number;
@@ -182,6 +198,7 @@ export function groupByMc<T>(rows: readonly PipelineViewRow<T>[]): McGroup<T>[] 
 			start: mcId === '' ? null : (members[0]?.mcStart ?? null),
 			end: mcId === '' ? null : (members[0]?.mcEnd ?? null),
 			running: mcId !== '' && (members[0]?.mcEnd ?? null) === null,
+			closure: mcId === '' ? null : (members[0]?.mcClosure ?? null),
 			carry: members.filter((member) => member.kind === 'carry').length,
 			tail: members.filter((member) => member.kind === 'tail').length,
 			grey: members.filter((member) => member.grey).length,

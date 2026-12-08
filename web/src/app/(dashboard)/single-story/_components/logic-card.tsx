@@ -1,3 +1,4 @@
+import { mcEndText } from '@/lib/mc-closure';
 import { cn } from '@/lib/utils';
 import { type McGroup, mcGroupTitle, type TradingDayVerdict } from '../_lib/pipeline-view';
 
@@ -10,7 +11,7 @@ export const TRADING_DAY_RULE =
 
 function span(group: McGroup<unknown>): string {
 	if (group.start === null) return 'start unknown';
-	return `${group.start.slice(0, 16)} ET -> ${group.end ? `${group.end.slice(0, 16)} ET` : 'still running'}`;
+	return `${group.start.slice(0, 16)} ET -> ${mcEndText(group.end, group.closure)}`;
 }
 
 export function LogicCard({
