@@ -18,13 +18,13 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
-### 2026-12-09: `data gap` pill on MCs and Set Story rows that touch a documented candle hole (D39, web only, committed locally, NOT pushed, NOT deployed)
+### 2026-12-09: `data gap` pill on MCs and Set Story rows that touch a documented candle hole (D39, web only, DEPLOYED 2026-12-09 as v0.1.21: tag `v0.1.21`, commit `63410f8`, `oasus-web:v0.1.21` healthy on the VM, previous v0.1.20)
 
 - Operator: "yes go tambahkan penanda yang kena". The Oct 2026 archive of fxeth / fxbtc has candle holes (hub `data_source/oct_2026/GAPS.csv`), so the MCs that span them (fxeth `9b6b902a`, `ca2d34dc`, fxbtc `dc048ef6`) have an artefact length and end; the Set Story iSP opened fxeth 16 Oct 09:43 is closed only by the 17 Oct 09:48 `0SP pink cMCE` row because of that. D39 marks what is affected; it does not change data.
 - Display only (`lib/data-gaps.ts`, `components/display-pill/data-gap-pill.tsx`, `buildPipelineView`, `buildDayView`): one `data gap` pill per affected MC (Single Story card, Trading day result list, TSP Log group header) and on the Set Story rows inside a hole plus the documented rows (fxeth 16 Oct 09:43 `Inversion-nP-1SP`, fxeth 17 Oct 09:48, fxeth 4 Oct 21:14 and fxbtc 11 Oct 22:33 `cMCE`). Counts, ownership, filters, search, CSV, API, contract, VM `sst`: unchanged. Not covered: MC opening rows, the rows between, the first row after a hole, Chart page (see D39).
 - Tests (TDD, RED first): `tests/unit/lib/data-gaps.test.ts` (table pinned to GAPS.csv, boundaries), `set-story/data-gap.test.tsx`, `single-story/data-gap.test.tsx`, `tsp-log/data-gap.test.tsx`.
 
-### 2026-12-09: split pair chain entries MOVE to the AQH row, the normal row shows a `moved` marker (D38, web only, committed locally, NOT pushed, NOT deployed)
+### 2026-12-09: split pair chain entries MOVE to the AQH row, the normal row shows a `moved` marker (D38, web only, DEPLOYED 2026-12-09 as v0.1.20)
 
 - Operator (fxeth 14 Oct 03:46 ET, after v0.1.19): the normal xPip row still lists `pass btSP - {AQH.btSP-2aSVyes}`; the operator had chosen MOVE on 2026-12-08 and D37 implemented a COPY (alternative (3) rejected without asking). D38 restores the choice: D37 (b) copy -> move, D37 alternative (3) and 'the normal row is NOT changed' superseded (history kept in DECISIONS).
 - Display only (`set-story/_lib/rt-scan.ts`, `components/glossary-line`, `components/display-pill`): the normal row lists `fail RT` [display] + its non-chain entries + ONE `moved` pill (title / sr-only text = the verbatim stored entries). The AQH row, the status badges (both rows), search (the normal row keeps the stored text of the moved entries), status filter, KPI / TSP counts, CSV, API, contract, VM `sst`: unchanged. 44 of the 64 real pairs byte-identical to D34 / D37.
