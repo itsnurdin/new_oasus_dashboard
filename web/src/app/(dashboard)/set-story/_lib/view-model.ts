@@ -1,5 +1,6 @@
 import type { ChartDef, ChartId } from '@/config/charts';
 import { CHARTS } from '@/config/charts';
+import { gapMarkOfRecord } from '@/lib/data-gaps';
 import {
 	formatEtDateTime,
 	formatEtTime,
@@ -114,15 +115,23 @@ function orderOf(label: string): number {
 	return CHART_ORDER.get(label) ?? CHARTS.length;
 }
 
+/** D39: the record with its `data gap` mark when it lies in a documented candle hole or is the iSP / MC row of an MC that spans one. */
+function withGapMark(chart: string, record: ShownRecord, ref: RecordRef): ShownRecord {
+	if (ref.date === '') return record;
+	const mark = gapMarkOfRecord(chart, `${ref.date} ${ref.time}`, record.story_action);
+	return mark === null ? record : { ...record, displayGap: mark };
+}
+
 function flatOf(entry: SetStoryChart, record: ShownRecord, day: TradingDay): FlatRecord {
 	const chartLabel = entry.chart?.id ?? entry.pair;
 	const ms = Date.parse(record.timestamp);
+	const ref = contextRefOf(chartLabel, day, record);
 	return {
-		record,
+		record: withGapMark(chartLabel, record, ref),
 		chartKey: entry.key,
 		chart: entry.chart,
 		chartLabel,
-		ref: contextRefOf(chartLabel, day, record),
+		ref,
 		ms: Number.isNaN(ms) ? null : ms,
 	};
 }

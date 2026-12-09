@@ -1,3 +1,4 @@
+import type { DataGapMark } from '@/lib/data-gaps';
 import type { SstRecord } from '@/schemas/sst';
 
 /**
@@ -11,6 +12,8 @@ import type { SstRecord } from '@/schemas/sst';
  * - `displayMoved`: D38, the normal row only: the stored chain entries that the page shows on the AQH row instead
  *   (`entries`, stored text and order) and the index in the shown `glossary` where the one `moved` marker stands
  *   (`at`, the place of the first moved entry). Search still reads their stored text.
+ * - `displayGap`: D39, set by `buildDayView` (it knows the chart): the row lies inside a documented candle hole, or is
+ *   the iSP opening / MC close row of an MC that spans one; the page shows one `data gap` pill. Nothing stored changes.
  */
 export type MovedEntries = {
 	readonly at: number;
@@ -23,6 +26,7 @@ export type ShownRecord = SstRecord & {
 	readonly displayStatus?: string;
 	readonly displayFrom?: string;
 	readonly displayMoved?: MovedEntries;
+	readonly displayGap?: DataGapMark;
 };
 
 /**

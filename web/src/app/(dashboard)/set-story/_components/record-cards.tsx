@@ -1,4 +1,5 @@
 import { AqNum } from '@/components/aq-num';
+import { DataGapPill } from '@/components/display-pill/data-gap-pill';
 import { GlossaryLine } from '@/components/glossary-line';
 import { StoryAction } from '@/components/token-pill';
 import { cn } from '@/lib/utils';
@@ -84,7 +85,12 @@ export function RecordCards({
 								) : null}
 								<ShownStatus record={entry.row.record} />
 							</header>
-							<StoryAction value={entry.row.record.story_action} />
+							<div>
+								<StoryAction value={entry.row.record.story_action} />
+								{entry.row.record.displayGap ? (
+									<DataGapPill note={entry.row.record.displayGap.note} />
+								) : null}
+							</div>
 							<dl className="m-0 grid grid-cols-3 gap-x-3 gap-y-1">
 								<Fact label="Detection zone">
 									{dash(entry.row.record.detection_zone)}

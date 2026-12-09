@@ -10,6 +10,7 @@ import {
 	useSyncedScrollX,
 	widthOf,
 } from '@/components/column-strip';
+import { DataGapPill } from '@/components/display-pill/data-gap-pill';
 import { TokenPill } from '@/components/token-pill';
 import { WindowedList } from '@/components/windowed-list';
 import { mcClosureTitle, mcEndText } from '@/lib/mc-closure';
@@ -256,6 +257,7 @@ function McCard({
 						{mcEndText(group.end, group.closure)}
 					</span>
 				) : null}
+				{group.gapNote ? <DataGapPill note={group.gapNote} /> : null}
 				{group.carry > 0 ? (
 					<span className="font-mono text-xs text-foreground">carry {group.carry}</span>
 				) : null}

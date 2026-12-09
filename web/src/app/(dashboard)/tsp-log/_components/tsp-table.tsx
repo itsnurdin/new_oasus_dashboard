@@ -2,6 +2,7 @@
 
 import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react';
 import { useCallback, useMemo } from 'react';
+import { DataGapPill } from '@/components/display-pill/data-gap-pill';
 import { PAIR_STRIPE_CLASS, PAIR_TINT_CLASS } from '@/components/pair-filter/pair-style';
 import { type RowAttributes, type VirtualColumn, VirtualTable } from '@/components/virtual-table';
 import { chartById } from '@/config/charts';
@@ -180,6 +181,7 @@ export function TspTable({
 										{mcEndText(null, group.closure)}
 									</span>
 								) : null}
+								{group.gapNote ? <DataGapPill note={group.gapNote} /> : null}
 								{group.carry > 0 ? (
 									<span className="font-mono text-xs text-foreground">
 										carry {group.carry}

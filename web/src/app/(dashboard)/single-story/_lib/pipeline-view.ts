@@ -1,6 +1,14 @@
 import type { ChartId } from '@/config/charts';
+import { type DataGap, mcGapOf } from '@/lib/data-gaps';
 import { closuresOf, type McClosure } from '@/lib/mc-closure';
-import { assignMcOwnership, type DayRange, type RowKind, rowsInRange } from '@/lib/mc-ownership';
+import {
+	assignMcOwnership,
+	type DayRange,
+	type McOwnedRow,
+	normaliseClock,
+	type RowKind,
+	rowsInRange,
+} from '@/lib/mc-ownership';
 import { isGreyRow, type PrezoneIndex } from '@/lib/prezone-grey';
 import { labelOf, type TradingDay } from '@/lib/trading-day';
 
@@ -15,6 +23,9 @@ import { labelOf, type TradingDay } from '@/lib/trading-day';
  *
  * An MC without MCEND that a LATER MC of the same chart follows carries `mcClosure` (rule S, D36,
  * `lib/mc-closure.ts`): a display label only. `mcEnd`, `running`, ownership and every count stay as they were.
+ *
+ * An MC whose interval [first row, MCEND or last row] overlaps a documented candle hole of the chart carries `mcGaps`
+ * (D39, `lib/data-gaps.ts`): a display pill only, same guarantees.
  */
 export interface PipelineInput {
 	/** Clock text "YYYY-MM-DD HH:MM[:SS]". */
@@ -45,6 +56,9 @@ export interface PipelineViewRow<T> {
 	readonly mcEnd: string | null;
 	/** Rule S: the MC has no MCEND row but a later MC follows (searched in every row of the chart table given); else null. */
 	readonly mcClosure: McClosure | null;
+	/** D39: documented candle holes the MC spans (empty for most MCs) and the pill note; display only. */
+	readonly mcGaps: readonly DataGap[];
+	readonly mcGapNote: string | null;
 	/** `peth · 1-2 Sep · 2026-09-01 15:27 ET`: title, aria-label and data-ref of the row. */
 	readonly ref: string;
 	/** Position after the stable time sort. */
@@ -86,6 +100,28 @@ export interface PipelineViewOptions {
 	readonly closure?: boolean;
 }
 
+/** MC id -> holes + pill note, for the MCs whose [first row, MCEND or last row] overlaps a hole of `chart` (D39). */
+function gapsOfMcs<T>(chart: ChartId, owned: readonly McOwnedRow<T>[], timeOf: (row: T) => string) {
+	const last = new Map<string, string>();
+	for (const entry of owned) {
+		const clock = entry.mcId === '' ? null : normaliseClock(timeOf(entry.row));
+		if (clock !== null && clock > (last.get(entry.mcId) ?? '')) last.set(entry.mcId, clock);
+	}
+	const found = new Map<string, NonNullable<ReturnType<typeof mcGapOf>>>();
+	for (const entry of owned) {
+		if (entry.mcId === '' || found.has(entry.mcId) || entry.mcStart === null) continue;
+		const gap = mcGapOf(
+			chart,
+			entry.mcStart,
+			entry.mcEnd ?? last.get(entry.mcId) ?? entry.mcStart,
+		);
+		if (gap) found.set(entry.mcId, gap);
+	}
+	return found;
+}
+
+const NO_GAPS: readonly DataGap[] = [];
+
 /** The rows of `range` for one chart, ownership + grey applied, in time order. */
 export function buildPipelineView<T>(
 	chart: ChartId,
@@ -110,6 +146,7 @@ export function buildPipelineView<T>(
 		options.closure === false
 			? new Map<string, McClosure>()
 			: closuresOf(owned, (row) => read(row).time);
+	const mcGaps = gapsOfMcs(chart, owned, (row) => read(row).time);
 	// A row without a TpPdLtime of its own (an entry, exit or close row) takes the latest TpPdLtime of the
 	// same MC above it, so an MC that already entered Prezone does not turn grey again.
 	const lastTp = new Map<string, string>();
@@ -139,6 +176,8 @@ export function buildPipelineView<T>(
 			mcStart: entry.mcStart,
 			mcEnd: entry.mcEnd,
 			mcClosure: entry.mcEnd === null ? (closures.get(entry.mcId) ?? null) : null,
+			mcGaps: mcGaps.get(entry.mcId)?.gaps ?? NO_GAPS,
+			mcGapNote: mcGaps.get(entry.mcId)?.note ?? null,
 			ref: refOf({
 				chart,
 				time: input.time,
@@ -165,6 +204,9 @@ export interface McGroup<T> {
 	readonly running: boolean;
 	/** Rule S: no MCEND row, but a later MC follows; null for every other group. */
 	readonly closure: McClosure | null;
+	/** D39: documented candle holes the MC spans, and the pill note (null when none). */
+	readonly gaps: readonly DataGap[];
+	readonly gapNote: string | null;
 	readonly carry: number;
 	readonly tail: number;
 	readonly grey: number;
@@ -199,6 +241,8 @@ export function groupByMc<T>(rows: readonly PipelineViewRow<T>[]): McGroup<T>[] 
 			end: mcId === '' ? null : (members[0]?.mcEnd ?? null),
 			running: mcId !== '' && (members[0]?.mcEnd ?? null) === null,
 			closure: mcId === '' ? null : (members[0]?.mcClosure ?? null),
+			gaps: mcId === '' ? NO_GAPS : (members[0]?.mcGaps ?? NO_GAPS),
+			gapNote: mcId === '' ? null : (members[0]?.mcGapNote ?? null),
 			carry: members.filter((member) => member.kind === 'carry').length,
 			tail: members.filter((member) => member.kind === 'tail').length,
 			grey: members.filter((member) => member.grey).length,

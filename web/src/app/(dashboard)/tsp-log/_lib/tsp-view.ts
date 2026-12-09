@@ -1,4 +1,5 @@
 import { CHART_IDS, type ChartId } from '@/config/charts';
+import type { DataGap } from '@/lib/data-gaps';
 import type { McClosure } from '@/lib/mc-closure';
 import type { RowKind } from '@/lib/mc-ownership';
 import type { PrezoneIndex } from '@/lib/prezone-grey';
@@ -37,6 +38,9 @@ export interface TspRow {
 	readonly mcEnd: string | null;
 	/** Rule S (D36): no MCEND row, but a later MC of the chart follows; display only. */
 	readonly mcClosure: McClosure | null;
+	/** D39: documented candle holes the MC spans and the pill note; display only. */
+	readonly mcGaps: readonly DataGap[];
+	readonly mcGapNote: string | null;
 	readonly action: string;
 	readonly entry: string;
 	readonly exit: string;
@@ -103,6 +107,8 @@ export function buildTspData(
 				mcStart: entry.mcStart,
 				mcEnd: entry.mcEnd,
 				mcClosure: entry.mcClosure,
+				mcGaps: entry.mcGaps,
+				mcGapNote: entry.mcGapNote,
 				action: entry.input.action,
 				entry: entry.input.entryType,
 				exit: entry.input.exitType,
@@ -164,6 +170,9 @@ export interface TspGroup {
 	readonly running: boolean;
 	/** Rule S: no MCEND row, but a later MC follows; null for every other group. */
 	readonly closure: McClosure | null;
+	/** D39: documented candle holes the MC spans, and the pill note (null when none). */
+	readonly gaps: readonly DataGap[];
+	readonly gapNote: string | null;
 	readonly carry: number;
 	readonly tail: number;
 	readonly grey: number;
@@ -197,6 +206,8 @@ export function groupTspRows(rows: readonly TspRow[]): TspGroup[] {
 			end: last?.hhmm ?? '',
 			running: mcId !== '' && first?.mcEnd === null,
 			closure: mcId === '' ? null : (first?.mcClosure ?? null),
+			gaps: mcId === '' ? [] : (first?.mcGaps ?? []),
+			gapNote: mcId === '' ? null : (first?.mcGapNote ?? null),
 			carry: members.filter((member) => member.kind === 'carry').length,
 			tail: members.filter((member) => member.kind === 'tail').length,
 			grey: members.filter((member) => member.grey).length,

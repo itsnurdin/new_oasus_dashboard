@@ -1,3 +1,4 @@
+import { DataGapPill } from '@/components/display-pill/data-gap-pill';
 import { mcEndText } from '@/lib/mc-closure';
 import { cn } from '@/lib/utils';
 import { type McGroup, mcGroupTitle, type TradingDayVerdict } from '../_lib/pipeline-view';
@@ -45,6 +46,7 @@ export function LogicCard({
 							<li key={group.key} className="font-mono text-xs text-foreground">
 								{mcGroupTitle(group)} · {group.mcId} · {span(group)} · tail{' '}
 								{group.tail} · carry {group.carry}
+								{group.gapNote ? <DataGapPill note={group.gapNote} /> : null}
 							</li>
 						))}
 					</ul>
