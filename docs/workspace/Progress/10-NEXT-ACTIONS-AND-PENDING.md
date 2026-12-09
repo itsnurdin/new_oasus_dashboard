@@ -2,12 +2,18 @@
 
 > Part of the `docs/Progress/` progress-tracking set (see `00-INDEX.md`). Living document — every item here
 > should be checked off (or moved to a per-track file) as it's resolved, and new items added the moment they're
-> discovered (see `.claude/rules/progress-docs.md`). Last updated: 2026-12-09 (cMCE label fix OA-INC-20 APPLIED on the VM 2026-12-09; before: 2026-12-08 decision batch OA-INC-19 prepared locally, VM waits for the go; before: 2026-12-07 OA-INC-18 seam gap fill PREPARED, waits for the operator go, see section below); previous: 2026-12-06 (D-18 / P33 DONE and live on the VM; Oct review batch OA-INC-14, D-17 rounding OA-INC-15 and D-18 OA-INC-16 closed; final audit 2026-12-06 found no output defect)
+> discovered (see `.claude/rules/progress-docs.md`). Last updated: 2026-12-09 (fx candle holes finding + web D39 marker pending, items below; before: cMCE label fix OA-INC-20 APPLIED on the VM 2026-12-09; before: 2026-12-08 decision batch OA-INC-19 prepared locally, VM waits for the go; before: 2026-12-07 OA-INC-18 seam gap fill PREPARED, waits for the operator go, see section below); previous: 2026-12-06 (D-18 / P33 DONE and live on the VM; Oct review batch OA-INC-14, D-17 rounding OA-INC-15 and D-18 OA-INC-16 closed; final audit 2026-12-06 found no output defect)
 
 Prioritized checklist of everything currently open, blocked, or stale across the workspace. Each item names why
 it matters and a next step.
 
 ---
+
+## fx candle holes (finding 2026-12-09; `Progress/15-OCT-2026-LOCAL-DATA.md` section 12) - nothing changed in data, `sst` or API
+- [ ] **Operator 2026-12-09: 'gunakan saja langsung hardcode!, pastikan detection setelahnya tidak berubah!'**: hardcode the missing detections of the fxeth gap 16 Oct 16:53 .. 17 Oct 06:49 (last row before / first row after the hole) directly; rows from 06:49 on must stay unchanged. The CONTENT of the hardcode (which rows, from which evidence) is still to be decided with the operator; additive file like the seam gap fill (OA-INC-18), no canonical file overwritten, R13 incident + R16 go before any VM write.
+- [ ] Real fx bars for fxeth / fxbtc: 16 Oct 21:00 UTC .. 17 Oct 10:33 UTC (boundary hole) and the weekends 2-4 Oct and 9-11 Oct (ET 17:00 .. 16:59). Ask the operator for a source; the rescaled Polygon proxy was measured against the live log and rejected (cross +-1 recall 0.66 / precision 0.37). With real bars: rerun A / B / C, dry-run, migration under R16.
+- [ ] Decide the iSP rule at an unlabelled PreZone MCEND (fxeth 16 Oct 09:43 iSP is closed only at 17 Oct 09:48 by AMB-165 because the MC `9b6b902a` spans the hole).
+- [ ] Web D39 (marker on rows hit by a candle hole, display only, decision in the web repo): deploy waits for the operator go.
 
 ## cMCE label fix in B, MR 3 companion rows (B P36 / D-21; OA-INC-20) - local DONE 2026-12-09, VM waits for the operator go
 - [x] DONE locally 2026-12-09: B P36 / D-21 (commit `29d2442`), canonical B 5 files / 7 rows, C row-count pins (commit `359c260`; Sept 881 / Oct 721 rows), `sst` migrations 097 (Oct) and 098 (Sept) with simulation (0 differences), rows package `aqgta_cmce_mr3_20261209` (peth, pbtc, fxeth; 7 cells), OA-INC-20. Details `Progress/15-OCT-2026-LOCAL-DATA.md` section 11.
