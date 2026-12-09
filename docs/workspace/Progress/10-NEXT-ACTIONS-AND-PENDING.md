@@ -2,7 +2,7 @@
 
 > Part of the `docs/Progress/` progress-tracking set (see `00-INDEX.md`). Living document — every item here
 > should be checked off (or moved to a per-track file) as it's resolved, and new items added the moment they're
-> discovered (see `.claude/rules/progress-docs.md`). Last updated: 2026-12-09 (fx candle holes finding + web D39 marker pending, items below; before: cMCE label fix OA-INC-20 APPLIED on the VM 2026-12-09; before: 2026-12-08 decision batch OA-INC-19 prepared locally, VM waits for the go; before: 2026-12-07 OA-INC-18 seam gap fill PREPARED, waits for the operator go, see section below); previous: 2026-12-06 (D-18 / P33 DONE and live on the VM; Oct review batch OA-INC-14, D-17 rounding OA-INC-15 and D-18 OA-INC-16 closed; final audit 2026-12-06 found no output defect)
+> discovered (see `.claude/rules/progress-docs.md`). Last updated: 2026-12-09 (fxeth cMCE hardcoded to 06:55 OA-INC-21, prepared, VM waits for the go; before: fx candle holes finding + web D39 marker pending, items below; before: cMCE label fix OA-INC-20 APPLIED on the VM 2026-12-09; before: 2026-12-08 decision batch OA-INC-19 prepared locally, VM waits for the go; before: 2026-12-07 OA-INC-18 seam gap fill PREPARED, waits for the operator go, see section below); previous: 2026-12-06 (D-18 / P33 DONE and live on the VM; Oct review batch OA-INC-14, D-17 rounding OA-INC-15 and D-18 OA-INC-16 closed; final audit 2026-12-06 found no output defect)
 
 Prioritized checklist of everything currently open, blocked, or stale across the workspace. Each item names why
 it matters and a next step.
@@ -11,9 +11,15 @@ it matters and a next step.
 
 ## fx candle holes (finding 2026-12-09; `Progress/15-OCT-2026-LOCAL-DATA.md` section 12) - nothing changed in data, `sst` or API
 - [ ] **Operator 2026-12-09: 'gunakan saja langsung hardcode!, pastikan detection setelahnya tidak berubah!'**: hardcode the missing detections of the fxeth gap 16 Oct 16:53 .. 17 Oct 06:49 (last row before / first row after the hole) directly; rows from 06:49 on must stay unchanged. The CONTENT of the hardcode (which rows, from which evidence) is still to be decided with the operator; additive file like the seam gap fill (OA-INC-18), no canonical file overwritten, R13 incident + R16 go before any VM write.
+- [x] DECIDED + DONE locally 2026-12-09 (operator: 'hardcode agar cmce di 06:55'): the content of that hardcode = the fxeth MC `9b6b902a` MCEND rows moved 17 Oct 09:48 -> 06:55 (OA-INC-21, section below); no gap rows are added.
 - [ ] Real fx bars for fxeth / fxbtc: 16 Oct 21:00 UTC .. 17 Oct 10:33 UTC (boundary hole) and the weekends 2-4 Oct and 9-11 Oct (ET 17:00 .. 16:59). Ask the operator for a source; the rescaled Polygon proxy was measured against the live log and rejected (cross +-1 recall 0.66 / precision 0.37). With real bars: rerun A / B / C, dry-run, migration under R16.
 - [ ] Decide the iSP rule at an unlabelled PreZone MCEND (fxeth 16 Oct 09:43 iSP is closed only at 17 Oct 09:48 by AMB-165 because the MC `9b6b902a` spans the hole).
 - [ ] Web D39 (marker on rows hit by a candle hole, display only, decision in the web repo): deploy waits for the operator go.
+
+## fxeth cMCE hardcoded to 06:55 (OA-INC-21; `Progress/15-OCT-2026-LOCAL-DATA.md` section 12 update) - local DONE 2026-12-09, VM waits for the operator go
+- [x] DONE locally 2026-12-09: time-hardcode mode `row_earlier_mc` + month scoping + `gen_full_columns_csv.py --time-hardcodes-only` + `vm_pipeline_reload.py --time-moved` (tests first), hardcode row, canonical Oct fxeth (2 rows, time cell), C Oct 721 rows (1 row: fx-ethusd 0SP pink cMCE 17 Oct 09:48 -> 06:55), migration 099, rows package `aqgta_fxeth_cmce0655_20261209`, scratch PostgreSQL simulation 0 differences, OA-INC-21.
+- [ ] VM, each step needs the operator's fresh go (R16), order: (1) rows reload (fresh read-only copy of the live fxeth file, md5 must be `e9594fb655b8491e4ca0c88ff54fedb8`; `deploy.sh --dry-run`, then apply), (2) fresh `sst` backup (must equal `sst_before_099_20261209.csv`, md5 `058e2707b6af66e892200cbf201a4e1f`), dry-run + apply `099`, `compare --max-cap`. Runbook: `DEPLOYMENT-PLAN.md` top entry.
+- [ ] Hub mirrors (`sync_workspace_docs.py --apply`) after the operator go; not run on 2026-12-09.
 
 ## cMCE label fix in B, MR 3 companion rows (B P36 / D-21; OA-INC-20) - local DONE 2026-12-09, VM waits for the operator go
 - [x] DONE locally 2026-12-09: B P36 / D-21 (commit `29d2442`), canonical B 5 files / 7 rows, C row-count pins (commit `359c260`; Sept 881 / Oct 721 rows), `sst` migrations 097 (Oct) and 098 (Sept) with simulation (0 differences), rows package `aqgta_cmce_mr3_20261209` (peth, pbtc, fxeth; 7 cells), OA-INC-20. Details `Progress/15-OCT-2026-LOCAL-DATA.md` section 11.
