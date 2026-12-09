@@ -9,6 +9,11 @@ it matters and a next step.
 
 ---
 
+## InV-Qual.4a same chart only (C AMB-166; `Progress/15-OCT-2026-LOCAL-DATA.md` section 14) - local DONE 2026-12-10, NOT applied on the VM
+- [x] DONE locally 2026-12-10 (operator 'hanya personal chart, tidak cek another chart', web row aeth 17 Oct 08:11): C flag `AMB_166_IQ4A_SAME_CHART_ONLY` (True), tests RED first, Sept 881 byte-identical, Oct 722 -> 727 rows (aeth 17 Oct 08:11 `pass InV #iSP` chain, abtc 17 Oct 09:22 `fail InV-Qual.3`), migration 101 + simulated backup `sst_before_101_20261210.csv`, scratch PostgreSQL simulation (100 then 101) 0 differences.
+- [ ] VM, each step needs the operator's fresh go (R16), strictly after migration 100: fresh backup COPY (first 1873 lines md5 `ec582deb70f8ddcb65e0b26a26ccd5a5`, 1873 rows), dry-run, apply `101_update_sst_oct2026_iq4a_same_chart.sql`, `compare --max-cap` Oct 727 / Sept 881 = 0. Runbook: `DEPLOYMENT-PLAN.md` top entry. No Pipeline Data rows reload is needed for 101 (no B change).
+- [ ] Open (operator): whether a same-chart personal tSP that was dePrio'd earlier should still count for 4a ('yes-historical'; kept as is). After the VM apply sync the hub mirrors (the lead).
+
 ## Pink vGVA xPip FSP / FrA route (B P37 / D-22; OA-INC-22; `Progress/15-OCT-2026-LOCAL-DATA.md` section 13) - local DONE 2026-12-10, NOT applied on the VM
 - [x] DONE locally 2026-12-10 (operator 2026-12-09 'sama seperti logic biasanya FSP, FrA dan lainnya!'): B P37 / D-22 (commit `66c22b4`), canonical Oct peth (17 rows), C measured (Oct 721 -> 722: poly-ethusd 14 Oct 01:19 `FrA1-cMR AO`; Sept 881 identical; no C change), migration 100 + backup `sst_before_100_20261209.csv` + scratch PostgreSQL simulation 0 differences, peth rows package `aqgta_pinkvgva_route_20261209`, OA-INC-22.
 - [ ] VM, each step needs the operator's fresh go (R16): (1) rows reload `aqgta_pinkvgva_route_20261209` (fresh scp copy of the live peth rows, md5 must be `f63a2ff1402a35818fee6fe31702d7b2`; `bash deploy.sh --dry-run`, then apply); (2) `sst` migration 100 (fresh backup COPY, md5 must be `ec582deb70f8ddcb65e0b26a26ccd5a5` else regenerate; dry-run, apply, `compare --max-cap` Oct 722 / Sept 881 = 0). Runbook: `DEPLOYMENT-PLAN.md` top entry.
