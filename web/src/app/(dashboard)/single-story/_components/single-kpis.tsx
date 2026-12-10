@@ -3,17 +3,18 @@ import type { SetStoryKpis } from '../../set-story/_lib/stats';
 
 /**
  * Four left-aligned stat tiles of one chart (D22): records, active status, Magnetic Cycles (MC)
- * with the carry-over note, last record. No icon badges, no filler tile.
+ * with the 17:00 crossing note (D41: a row is listed on its owner day only, so no MC is carried over), last record.
+ * No icon badges, no filler tile.
  */
 export function SingleKpis({
 	kpis,
 	mcCount,
-	carried,
+	crossing,
 }: {
 	kpis: SetStoryKpis;
 	mcCount: number;
-	/** MCs that started before the range and still own rows in it. */
-	carried: number;
+	/** MCs of the range that own a row past 17:00 ET (tail). */
+	crossing: number;
 }) {
 	return (
 		<dl
@@ -34,7 +35,7 @@ export function SingleKpis({
 			<Tile
 				label="Magnetic Cycles (MC)"
 				value={String(mcCount)}
-				sub={carried === 0 ? 'none carried over' : `${carried} carried over`}
+				sub={crossing === 0 ? 'none cross 17:00 ET' : `${crossing} cross 17:00 ET`}
 			/>
 			<Tile
 				label="Last record"

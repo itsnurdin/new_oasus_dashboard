@@ -9,8 +9,10 @@ import { type TradingDay, tradingDayOf } from '@/lib/trading-day';
  *   before D40 the MC ended at its first MCEND row, so later rows of the same id fell to the window day).
  *   Only a row without an MC id takes the window day. The next MC of the chart starts its own day.
  * - kind, relative to a requested day range: '' (own day), 'tail' (an own-MC row past 17:00, shown
- *   in the owner's range) or 'carry' (a row whose owner day lies before the range, shown on the
- *   day it falls in). Each physical row appears once per range.
+ *   in the owner's range) or 'carry' (a row whose owner day lies before the range and whose clock falls
+ *   in it). Since D41 `rowsInRange` does NOT list a `carry` row by default: a row is shown only in the
+ *   range of its owner day (it moves, it never disappears); `{ carry: 'list' }` lists it as before.
+ *   Each physical row appears once per range.
  *
  * - adopted: a row without an MC_id takes the MC of its same-minute MCEND row (`mc-adoption.ts`) for
  *   ownership; this needs `exitType` on the input and never copies a cell.
@@ -46,6 +48,8 @@ export interface McOwnedRow<T> {
 	readonly mcEnd: string | null;
 	/** Clock of the last row carrying the MC id (an adopted row counts), null without an MC. */
 	readonly mcLast: string | null;
+	/** Clock of the last row of the MC whose MR is not MCEND; null without an MC or when every row is an MCEND row. */
+	readonly mcLastNonEnd: string | null;
 }
 
 export interface DayRange {
@@ -81,6 +85,7 @@ interface McSpan {
 	start: string;
 	end: string | null;
 	last: string;
+	lastNonEnd: string | null;
 }
 
 function spansOf(
@@ -93,10 +98,13 @@ function spansOf(
 		const clock = clocks[index];
 		const mcId = mcIds[index];
 		if (!mcId || clock === null || clock === undefined) return;
-		const span = spans.get(mcId) ?? { start: clock, end: null, last: clock };
+		const span = spans.get(mcId) ?? { start: clock, end: null, last: clock, lastNonEnd: null };
 		if (clock < span.start) span.start = clock;
 		if (clock > span.last) span.last = clock;
-		if (input.mr.trim() === MCEND && (span.end === null || clock < span.end)) span.end = clock;
+		const isEnd = input.mr.trim() === MCEND;
+		if (isEnd && (span.end === null || clock < span.end)) span.end = clock;
+		if (!isEnd && (span.lastNonEnd === null || clock > span.lastNonEnd))
+			span.lastNonEnd = clock;
 		spans.set(mcId, span);
 	});
 	return spans;
@@ -142,6 +150,7 @@ export function assignMcOwnership<T>(
 			mcStart: span?.start ?? null,
 			mcEnd: span?.end ?? null,
 			mcLast: span?.last ?? null,
+			mcLastNonEnd: span?.lastNonEnd ?? null,
 		};
 	});
 }
@@ -155,10 +164,26 @@ export function kindInRange<T>(owned: McOwnedRow<T>, range: DayRange): RowKind |
 	return null;
 }
 
+export interface RowsInRangeOptions {
+	/**
+	 * `hide` (default, D41): a row is listed only in the range that holds its owner day, so a row of an MC that
+	 * started before the range (kind `carry`) is NOT listed again on the later day; it stays on its owner day
+	 * (as own or tail). `list` keeps the pre-D41 behaviour and lists those rows as `carry` too (the Chart
+	 * page plots rows by clock time and needs them next to their candles).
+	 */
+	readonly carry?: 'hide' | 'list';
+}
+
 /** The rows listed for a range, each physical row at most once, in time order. */
-export function rowsInRange<T>(owned: readonly McOwnedRow<T>[], range: DayRange): RangedRow<T>[] {
+export function rowsInRange<T>(
+	owned: readonly McOwnedRow<T>[],
+	range: DayRange,
+	options: RowsInRangeOptions = {},
+): RangedRow<T>[] {
+	const hideCarry = options.carry !== 'list';
 	return owned.flatMap((entry) => {
 		const kind = kindInRange(entry, range);
-		return kind === null ? [] : [{ owned: entry, kind }];
+		if (kind === null || (kind === 'carry' && hideCarry)) return [];
+		return [{ owned: entry, kind }];
 	});
 }

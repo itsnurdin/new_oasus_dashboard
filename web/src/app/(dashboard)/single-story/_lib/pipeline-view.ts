@@ -1,6 +1,12 @@
 import type { ChartId } from '@/config/charts';
 import { type DataGap, mcGapOf } from '@/lib/data-gaps';
-import { closuresOf, type McClosure } from '@/lib/mc-closure';
+import {
+	closuresOf,
+	type McClosure,
+	mcAfterEnd,
+	mcAfterEndTitle,
+	mcClosureTitle,
+} from '@/lib/mc-closure';
 import {
 	assignMcOwnership,
 	type DayRange,
@@ -22,7 +28,12 @@ import { labelOf, type TradingDay } from '@/lib/trading-day';
  * `groupId` is the MC it is listed with and `adopted` flags it; `mcId` stays the stored value.
  *
  * Every row that carries the MC_id is listed with the day the MC started, also the rows that follow its MCEND row (D40):
- * `mcEnd` stays the first MCEND minute, `mcLast` / `last` is the last row of the MC.
+ * `mcEnd` stays the first MCEND minute, `mcLast` / `last` is the last row of the MC, `mcLastNonEnd` / `lastNonEnd` the
+ * last row that is not an MCEND row (the header note "MCEND <minute>" needs such a row after the first MCEND).
+ *
+ * A row is listed only in the range that holds its owner day (D41): a row of an MC from an earlier day is NOT listed
+ * again as `carry` on the later day, it stays on its owner day. `options.carry = 'list'` brings the old listing back
+ * (the Chart page, which plots rows by clock time).
  *
  * An MC without MCEND that a LATER MC of the same chart follows carries `mcClosure` (rule S, D36,
  * `lib/mc-closure.ts`): a display label only. `mcEnd`, `running`, ownership and every count stay as they were.
@@ -59,6 +70,8 @@ export interface PipelineViewRow<T> {
 	readonly mcEnd: string | null;
 	/** Clock of the last row of the MC (D40: rows of the same MC_id may follow its MCEND row); null without an MC. */
 	readonly mcLast: string | null;
+	/** Clock of the last row of the MC that is not an MCEND row; null when there is none. */
+	readonly mcLastNonEnd: string | null;
 	/** Rule S: the MC has no MCEND row but a later MC follows (searched in every row of the chart table given); else null. */
 	readonly mcClosure: McClosure | null;
 	/** D39: documented candle holes the MC spans (empty for most MCs) and the pill note; display only. */
@@ -103,6 +116,8 @@ export interface PipelineViewOptions {
 	readonly adopt?: boolean;
 	/** Compute rule S (closed without MCEND). Default true; false gives `mcClosure` null everywhere. */
 	readonly closure?: boolean;
+	/** `hide` (default, D41) lists a row only on its owner day; `list` also lists rows of an earlier day's MC as carry. */
+	readonly carry?: 'hide' | 'list';
 }
 
 /** MC id -> holes + pill note, for the MCs whose [first row, MCEND or last row] overlaps a hole of `chart` (D39). */
@@ -115,10 +130,12 @@ function gapsOfMcs<T>(chart: ChartId, owned: readonly McOwnedRow<T>[], timeOf: (
 	const found = new Map<string, NonNullable<ReturnType<typeof mcGapOf>>>();
 	for (const entry of owned) {
 		if (entry.mcId === '' || found.has(entry.mcId) || entry.mcStart === null) continue;
+		// The interval ends where the card header ends: the last row when non-MCEND rows follow the MCEND (D40).
+		const until = mcAfterEnd(entry.mcEnd, entry.mcLast, entry.mcLastNonEnd)?.last;
 		const gap = mcGapOf(
 			chart,
 			entry.mcStart,
-			entry.mcEnd ?? last.get(entry.mcId) ?? entry.mcStart,
+			until ?? entry.mcEnd ?? last.get(entry.mcId) ?? entry.mcStart,
 		);
 		if (gap) found.set(entry.mcId, gap);
 	}
@@ -162,7 +179,7 @@ export function buildPipelineView<T>(
 		const known = input.tpPdLtime || (entry.mcId ? lastTp.get(entry.mcId) : undefined);
 		if (known) tpOf.set(entry.index, known);
 	}
-	return rowsInRange(owned, range).map(({ owned: entry, kind }) => {
+	return rowsInRange(owned, range, { carry: options.carry }).map(({ owned: entry, kind }) => {
 		const input = read(entry.row);
 		const listedDay = kind === 'carry' ? entry.windowDay : entry.ownerDay;
 		return {
@@ -181,6 +198,7 @@ export function buildPipelineView<T>(
 			mcStart: entry.mcStart,
 			mcEnd: entry.mcEnd,
 			mcLast: entry.mcLast,
+			mcLastNonEnd: entry.mcLastNonEnd,
 			mcClosure: entry.mcEnd === null ? (closures.get(entry.mcId) ?? null) : null,
 			mcGaps: mcGaps.get(entry.mcId)?.gaps ?? NO_GAPS,
 			mcGapNote: mcGaps.get(entry.mcId)?.note ?? null,
@@ -209,6 +227,8 @@ export interface McGroup<T> {
 	readonly end: string | null;
 	/** Clock of the last row of the MC; later than `end` when rows of the same MC_id follow the MCEND row (D40). */
 	readonly last: string | null;
+	/** Clock of the last row of the MC that is not an MCEND row (a later second MCEND row is no note); null when none. */
+	readonly lastNonEnd: string | null;
 	/** No MCEND row yet. */
 	readonly running: boolean;
 	/** Rule S: no MCEND row, but a later MC follows; null for every other group. */
@@ -249,6 +269,7 @@ export function groupByMc<T>(rows: readonly PipelineViewRow<T>[]): McGroup<T>[] 
 			start: mcId === '' ? null : (members[0]?.mcStart ?? null),
 			end: mcId === '' ? null : (members[0]?.mcEnd ?? null),
 			last: mcId === '' ? null : (members[0]?.mcLast ?? null),
+			lastNonEnd: mcId === '' ? null : (members[0]?.mcLastNonEnd ?? null),
 			running: mcId !== '' && (members[0]?.mcEnd ?? null) === null,
 			closure: mcId === '' ? null : (members[0]?.mcClosure ?? null),
 			gaps: mcId === '' ? NO_GAPS : (members[0]?.mcGaps ?? NO_GAPS),
@@ -262,6 +283,18 @@ export function groupByMc<T>(rows: readonly PipelineViewRow<T>[]): McGroup<T>[] 
 }
 
 /**
+ * Title of the span text of an MC (card header and Trading day result list item, one text): the rule S closure
+ * sentence, or the D40 sentence naming the day the MC started when rows follow its MCEND row; undefined otherwise.
+ */
+export function mcSpanTitle<T>(chart: string, group: McGroup<T>): string | undefined {
+	if (group.closure) return mcClosureTitle(chart, group.closure);
+	const after = mcAfterEnd(group.end, group.last, group.lastNonEnd);
+	return after && group.start !== null
+		? mcAfterEndTitle(chart, group.start, after.end, after.last)
+		: undefined;
+}
+
+/**
  * Card title: "MC-1", "MC-2" ... in the order the cycles appear in the range (the unique id stays in
  * the MC_id column). Rows without an owner say so instead of showing an empty id (council 24); the
  * row count sits next to the title (`rowCountText`).
@@ -271,7 +304,7 @@ export function mcGroupTitle<T>(group: McGroup<T>): string {
 }
 
 export interface TradingDayVerdict {
-	/** MCs that cross 17:00 ET: they own a tail or a carry row in this range. */
+	/** MCs that cross 17:00 ET: they own a tail row in this range (a carry row only with `carry: 'list'`, D41). */
 	readonly crossing: number;
 	readonly text: string;
 }

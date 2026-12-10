@@ -84,7 +84,7 @@ describe.skipIf(!hasLive)('real live rows: rule S, closed without MCEND (Sept + 
 		expect([...seen].sort()).toEqual(Object.keys(CLOSED).sort());
 	});
 
-	it('all other cards, counts, carry, tail, grey, adopted and ordinals equal rule S off (6 charts, 61 days + whole range: 1720 cards)', () => {
+	it('all other cards, counts, carry, tail, grey, adopted and ordinals equal rule S off (6 charts, 61 days + whole range: 1600 cards, 1720 before D41)', () => {
 		let cards = 0;
 		for (const chart of CHART_IDS) {
 			for (const day of [...days, undefined]) {
@@ -106,7 +106,8 @@ describe.skipIf(!hasLive)('real live rows: rule S, closed without MCEND (Sept + 
 				}
 			}
 		}
-		expect(cards).toBe(1720);
+		// D41: 120 cards held only carry rows (an MC listed on a later day with nothing but its carried rows) and are gone.
+		expect(cards).toBe(1600);
 	});
 
 	it('TSP Log output is unchanged: same pipeline row count and transaction rows as before D36', () => {
@@ -117,6 +118,7 @@ describe.skipIf(!hasLive)('real live rows: rule S, closed without MCEND (Sept + 
 			pipe += data.pipelineRowCount;
 			rows += data.rows.length;
 		}
-		expect([pipe, rows]).toEqual([22989, 22763]);
+		// 22,989 / 22,763 before D41 counted the 2,113 carry listings a second time; see hide-carry-live.test.ts.
+		expect([pipe, rows]).toEqual([20876, 20650]);
 	});
 });

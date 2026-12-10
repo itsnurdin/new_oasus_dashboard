@@ -121,12 +121,20 @@ export function closuresOf<T>(
 
 const minuteOf = (clock: string): string => `${clock.slice(0, 16)} ET`;
 
-/** The MCEND and last-row clocks when a row of the MC lies in a later minute than its first MCEND row (D40); else null. */
+/**
+ * The MCEND and last-row clocks when a row of the MC that is NOT an MCEND row lies in a later minute than its first
+ * MCEND row (D40); else null. `lastNonEnd` is the clock of the last such row (`mcLastNonEnd`; it defaults to `last`).
+ * A second MCEND row after the first (pbtc 5012cb07) is no row "after the MCEND": the note stays off.
+ */
 export function mcAfterEnd(
 	end: string | null,
 	last: string | null,
+	lastNonEnd: string | null | undefined = last,
 ): { readonly end: string; readonly last: string } | null {
-	return end !== null && last !== null && last.slice(0, 16) > end.slice(0, 16)
+	return end !== null &&
+		last !== null &&
+		lastNonEnd !== null &&
+		lastNonEnd.slice(0, 16) > end.slice(0, 16)
 		? { end, last }
 		: null;
 }
@@ -140,8 +148,9 @@ export function mcEndText(
 	end: string | null,
 	closure: McClosure | null,
 	last: string | null = null,
+	lastNonEnd: string | null | undefined = last,
 ): string {
-	const after = mcAfterEnd(end, last);
+	const after = mcAfterEnd(end, last, lastNonEnd);
 	if (after) return `${minuteOf(after.last)}, MCEND ${minuteOf(after.end)}`;
 	if (end !== null) return minuteOf(end);
 	if (closure === null) return 'still running';
@@ -149,11 +158,14 @@ export function mcEndText(
 	return `closed without MCEND, last row ${minuteOf(closure.lastRow)}${replaced}`;
 }
 
-/** Tooltip of the span of an MC whose rows follow its MCEND row: chart, trading day of the MCEND, both clocks (ET). */
-export function mcAfterEndTitle(chart: string, end: string, last: string): string {
-	const day = dayOfClock(end);
+/**
+ * Tooltip of the span of an MC whose rows follow its MCEND row: chart, the trading day the MC STARTED (its owner day,
+ * not the day of the MCEND row), and the full date + time (ET) of the start, the MCEND row and the last row.
+ */
+export function mcAfterEndTitle(chart: string, start: string, end: string, last: string): string {
+	const day = dayOfClock(normaliseClock(start));
 	const where = day === null ? chart : `${chart} · ${labelOf(day)}`;
-	return `${where} · MCEND row ${minuteOf(end)}; rows of the same MC_id follow it until ${minuteOf(last)} and stay in the trading day the MC started`;
+	return `${where} · MC started ${minuteOf(start)}; MCEND row ${minuteOf(end)}; rows of the same MC_id follow it until ${minuteOf(last)} and stay in the trading day the MC started`;
 }
 
 /** Tooltip of that text: chart, trading day, date + time (ET) of the last row and of the next MC. */

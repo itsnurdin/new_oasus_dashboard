@@ -6,6 +6,7 @@ import { assignMcOwnership, dayOfClock } from '@/lib/mc-ownership';
 import {
 	dayView,
 	inputOf,
+	rangeView,
 	readLiveRows,
 	toPipelineRows,
 	tradingDaysOfSeptOct,
@@ -65,7 +66,7 @@ describe.skipIf(!hasLive)('real live rows: rows of an MC id after its first MCEN
 		}
 	});
 
-	it('fxeth 15-16 Oct = 98 rows (9b6b902a: 68 rows, 17 of them tail), 16-17 Oct = 23 (6 own + 17 carry)', () => {
+	it('fxeth 15-16 Oct = 98 rows (9b6b902a: 68 rows, 17 of them tail), 16-17 Oct = 6 rows from 11:37 (D41: the 17 carry rows are not listed again)', () => {
 		const days = tradingDaysOfSeptOct();
 		expect(days).toContain('2026-10-16');
 		const first = dayView('fxeth', tables.fxeth, '2026-10-16');
@@ -79,13 +80,12 @@ describe.skipIf(!hasLive)('real live rows: rows of an MC id after its first MCEN
 			last: '2026-10-17 09:37:00',
 		});
 		const second = dayView('fxeth', tables.fxeth, '2026-10-17');
-		expect(second).toHaveLength(23);
-		expect(second.filter((entry) => entry.kind === 'carry')).toHaveLength(17);
+		expect(second).toHaveLength(6);
+		expect(second.filter((entry) => entry.kind === 'carry')).toHaveLength(0);
 		expect(second.filter((entry) => entry.kind === '')).toHaveLength(6);
-		expect(
-			second
-				.filter((entry) => entry.kind === '')
-				.every((entry) => entry.groupId !== '9b6b902a'),
-		).toBe(true);
+		expect(second.every((entry) => entry.groupId === '31470553')).toBe(true);
+		expect(second[0]?.input.time.slice(0, 16)).toBe('2026-10-17 11:37');
+		const both = rangeView('fxeth', tables.fxeth, { from: '2026-10-16', to: '2026-10-17' });
+		expect(both).toHaveLength(104);
 	});
 });

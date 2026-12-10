@@ -83,7 +83,7 @@ describe('assignMcOwnership: window day, owner day, MC start and end', () => {
 	});
 });
 
-describe('rowsInRange: each physical row once per range, kind tail or carry', () => {
+describe('rowsInRange: each physical row once per range, listed only in the range of its owner day (D41)', () => {
 	const rows = [
 		row('2026-09-01 16:00:00', 'a'),
 		row('2026-09-01 18:00:00', 'a'),
@@ -98,8 +98,49 @@ describe('rowsInRange: each physical row once per range, kind tail or carry', ()
 		expect(kinds('2026-09-01', '2026-09-01')).toEqual(['', 'tail', 'tail']);
 	});
 
-	it('the next day shows those rows as carry, then its own rows', () => {
-		expect(kinds('2026-09-02', '2026-09-02')).toEqual(['carry', 'carry', '']);
+	it('the next day lists only its own row: the rows of the MC from the day before stay on their owner day (D41)', () => {
+		expect(kinds('2026-09-02', '2026-09-02')).toEqual(['']);
+	});
+
+	it('a row of an MC from the previous day is listed once, on its owner day, as tail', () => {
+		const all = [1, 2].map((day) =>
+			rowsInRange(owned, { from: `2026-09-0${day}`, to: `2026-09-0${day}` }).map(
+				(entry) => entry.owned.index,
+			),
+		);
+		expect(all).toEqual([[0, 1, 2], [3]]);
+		expect(all.flat().sort()).toEqual([0, 1, 2, 3]);
+	});
+
+	it('an MC fully inside its day is unchanged: own rows only, no tail, no carry', () => {
+		const inside = assignMcOwnership(
+			[
+				row('2026-09-01 09:00:00', 'a'),
+				row('2026-09-01 12:00:00', 'a', 'MCEND'),
+				row('2026-09-01 13:00:00', 'b'),
+			],
+			read,
+		);
+		for (const carry of ['hide', 'list'] as const)
+			expect(
+				rowsInRange(inside, { from: '2026-09-01', to: '2026-09-01' }, { carry }).map(
+					(entry) => entry.kind,
+				),
+			).toEqual(['', '', '']);
+		expect(rowsInRange(inside, { from: '2026-09-02', to: '2026-09-02' })).toEqual([]);
+	});
+
+	it('the explicit option carry list keeps the pre-D41 listing (rows tagged carry on the next day)', () => {
+		expect(
+			rowsInRange(owned, { from: '2026-09-02', to: '2026-09-02' }, { carry: 'list' }).map(
+				(entry) => entry.kind,
+			),
+		).toEqual(['carry', 'carry', '']);
+		expect(
+			rowsInRange(owned, { from: '2026-09-01', to: '2026-09-01' }, { carry: 'list' }).map(
+				(entry) => entry.kind,
+			),
+		).toEqual(['', 'tail', 'tail']);
 	});
 
 	it('a range holding both days lists every row once, as tail never carry', () => {
@@ -151,11 +192,11 @@ describe('assignMcOwnership: a row without MC_id is adopted by its same-minute M
 		expect(owned[3]?.ownerDay).toBe('2026-09-02');
 	});
 
-	it('lists the placeholder as tail of the start day and carry of the next day', () => {
+	it('lists the placeholder as tail of the start day only, not again on the next day (D41)', () => {
 		const kinds = (day: string) =>
 			rowsInRange(owned, { from: day, to: day }).map((entry) => entry.kind);
 		expect(kinds('2026-09-01')).toEqual(['', 'tail', 'tail']);
-		expect(kinds('2026-09-02')).toEqual(['carry', 'carry', '']);
+		expect(kinds('2026-09-02')).toEqual(['']);
 	});
 
 	it('does nothing without an exitType (callers that do not pass one keep the old ownership)', () => {
@@ -214,9 +255,14 @@ describe('assignMcOwnership: rows of an MC id after its first MCEND stay in the 
 		expect(owned[7]).toMatchObject({ mcEnd: null, mcLast: '2026-10-17 11:37:00' });
 	});
 
-	it('lists them as own / tail on the start day and as carry on the next day', () => {
+	it('lists them as own / tail on the start day and NOT on the next day: that day holds only the next MC (D41)', () => {
 		expect(kinds('2026-10-16')).toEqual(['', '', 'tail', 'tail', 'tail', 'tail', 'tail']);
-		expect(kinds('2026-10-17')).toEqual(['carry', 'carry', 'carry', 'carry', 'carry', '']);
+		expect(kinds('2026-10-17')).toEqual(['']);
+		expect(
+			rowsInRange(owned, { from: '2026-10-17', to: '2026-10-17' }, { carry: 'list' }).map(
+				(entry) => entry.kind,
+			),
+		).toEqual(['carry', 'carry', 'carry', 'carry', 'carry', '']);
 	});
 
 	it('a range holding both days lists every physical row once, none as own of the second day', () => {
@@ -233,6 +279,29 @@ describe('assignMcOwnership: rows of an MC id after its first MCEND stay in the 
 			'tail',
 			'',
 		]);
+	});
+
+	it('mcLastNonEnd is the last row that is not an MCEND row: after the MCEND minute here, before it for a regular MC', () => {
+		for (const entry of owned.slice(0, 7))
+			expect(entry.mcLastNonEnd).toBe('2026-10-17 09:37:00');
+		const regular = assignMcOwnership(
+			[
+				row('2026-09-01 16:00:00', 'a'),
+				row('2026-09-01 18:00:00', 'a', 'MCEND'),
+				row('2026-09-01 18:20:00', 'a', 'MCEND'),
+			],
+			read,
+		);
+		expect(regular.map((entry) => [entry.mcLast, entry.mcLastNonEnd])).toEqual([
+			['2026-09-01 18:20:00', '2026-09-01 16:00:00'],
+			['2026-09-01 18:20:00', '2026-09-01 16:00:00'],
+			['2026-09-01 18:20:00', '2026-09-01 16:00:00'],
+		]);
+		const only = assignMcOwnership([row('2026-09-01 18:00:00', 'z', 'MCEND')], read);
+		expect(only[0]).toMatchObject({ mcLast: '2026-09-01 18:00:00', mcLastNonEnd: null });
+		expect(
+			assignMcOwnership([row('2026-09-01 18:00:00', '')], read)[0]?.mcLastNonEnd,
+		).toBeNull();
 	});
 
 	it('a regular MC is unchanged: rows up to its MCEND stay, the next MC starts its own day', () => {
@@ -333,12 +402,14 @@ describe.skipIf(!hasFixtures)('oracle: Sept 2026 pipeline fixtures', () => {
 		expect(new Set(tail.map((entry) => entry.owned.row.MC_id))).toEqual(new Set(['d95ad096']));
 	});
 
-	it('peth 2026-09-02: 71 rows, 26 of them carry of d95ad096', () => {
+	it('peth 2026-09-02: 45 rows (71 before D41), the 26 carry rows of d95ad096 stay on 09-01', () => {
 		const rows = view('2026-09-02');
-		expect(rows).toHaveLength(71);
-		const carry = rows.filter((entry) => entry.kind === 'carry');
-		expect(carry).toHaveLength(26);
-		expect(new Set(carry.map((entry) => entry.owned.row.MC_id))).toEqual(new Set(['d95ad096']));
+		expect(rows).toHaveLength(45);
+		expect(rows.filter((entry) => entry.kind === 'carry')).toHaveLength(0);
+		expect(rows.some((entry) => entry.owned.row.MC_id === 'd95ad096')).toBe(false);
+		const old = rowsInRange(peth, { from: '2026-09-02', to: '2026-09-02' }, { carry: 'list' });
+		expect(old).toHaveLength(71);
+		expect(old.filter((entry) => entry.kind === 'carry')).toHaveLength(26);
 	});
 
 	it('peth 2026-09-08: 47 rows, no tail or carry', () => {

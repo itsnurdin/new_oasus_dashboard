@@ -98,7 +98,8 @@ describe('TspTable: group header pill', () => {
 		expect(title).toContain(
 			'display rule D39: candle data of fxeth is missing from 2026-10-16 17:00 to 2026-10-17 06:33 ET (814 minutes, fx_history_boundary_hole); this MC spans the gap, so its length and end are an artefact of the archive, not market behaviour.',
 		);
-		expect(title).toContain('fxeth · 15-16 Oct · 2026-10-16 08:38 ET -> 2026-10-17 06:55 ET');
+		// the note ends at the last row of the MC like the card header (rows of the id follow the 06:55 MCEND until 09:37)
+		expect(title).toContain('fxeth · 15-16 Oct · 2026-10-16 08:38 ET -> 2026-10-17 09:37 ET');
 		expect(pill.querySelector('.sr-only')?.textContent).toBe(` (${title})`);
 		expect(pill.closest('button')).not.toBeNull();
 	});

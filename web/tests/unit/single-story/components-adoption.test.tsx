@@ -150,12 +150,20 @@ describe('LogicCard: the rule text names the adoption', () => {
 		expect(TRADING_DAY_RULE).toContain('also the rows that follow its first MCEND row');
 	});
 
+	it('says that a row is listed only in its own day and never dropped (D41), with no carry tag', () => {
+		expect(TRADING_DAY_RULE).toContain(
+			'does not list the rows of the MC from the day before again',
+		);
+		expect(TRADING_DAY_RULE).toContain('a row moves to its own day, it is never dropped');
+		expect(TRADING_DAY_RULE).not.toMatch(/tagged carry/);
+	});
+
 	it('says that an id-less row of the same minute is listed with the MC of its MCEND row', () => {
 		expect(TRADING_DAY_RULE).toContain('MC_id is empty');
 		expect(TRADING_DAY_RULE).toContain('shares its minute');
 		const groups = renderRows(ROWS).groups;
 		const { container } = render(
-			<LogicCard verdict={verdictOf('peth', groups)} crossing={[]} />,
+			<LogicCard chart="peth" verdict={verdictOf('peth', groups)} crossing={[]} />,
 		);
 		expect(container.textContent).toContain('shares its minute');
 	});

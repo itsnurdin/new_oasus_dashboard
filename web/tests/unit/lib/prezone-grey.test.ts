@@ -127,7 +127,7 @@ describe.skipIf(!hasFixtures)('oracle: Sept 2026 fixtures', () => {
 
 	it.each([
 		['2026-09-01', 55, 26],
-		['2026-09-02', 71, 26],
+		['2026-09-02', 45, 0],
 		['2026-09-08', 47, 1],
 	])('peth %s: %i rows, %i grey', (day, rows, grey) => {
 		const result = view('peth', day);
@@ -137,7 +137,7 @@ describe.skipIf(!hasFixtures)('oracle: Sept 2026 fixtures', () => {
 
 	it.each([
 		['2026-09-01', 181, 36],
-		['2026-09-02', 231, 36],
+		['2026-09-02', 195, 0],
 		['2026-09-08', 455, 4],
 	])('transaction rows of all charts %s: %i rows, %i grey', (day, rows, grey) => {
 		const tx = CHART_IDS.flatMap((chart) => view(chart, day)).filter((entry) =>

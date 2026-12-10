@@ -44,18 +44,20 @@ const COUNT_CHECKS = {
 	},
 	async 'single-story'(page) {
 		const failures = [];
-		const label = await page.getByText('231 rows', { exact: true }).count();
-		if (label < 1) failures.push('Single Story 2026-09-02: label "231 rows" not shown');
+		// D41: the 36 carry rows of 1 Sep MCs are listed on 1 Sep only; 195 transaction rows are left on 2 Sep (231 before).
+		const label = await page.getByText('195 rows', { exact: true }).count();
+		if (label < 1) failures.push('Single Story 2026-09-02: label "195 rows" not shown');
 		const rows = await countAcrossWindows(page, 'tr[data-slot="tsp-row"]');
-		if (rows !== 231) failures.push(`Single Story 2026-09-02 transaction rows = ${rows}, expected 231`);
+		if (rows !== 195) failures.push(`Single Story 2026-09-02 transaction rows = ${rows}, expected 195`);
 		const grey = await countAcrossWindows(page, 'tr[data-slot="tsp-row"][data-grey="true"]');
-		if (grey !== 36) failures.push(`Single Story 2026-09-02 grey rows = ${grey}, expected 36`);
+		if (grey !== 0) failures.push(`Single Story 2026-09-02 grey rows = ${grey}, expected 0`);
 		return failures;
 	},
 	async 'tsp-log/peth'(page) {
 		const failures = [];
 		const grey = await countAcrossWindows(page, '[data-slot="pipeline-row"][data-grey="true"]');
-		if (grey !== 26) failures.push(`TSP Log peth 2026-09-02 grey carry rows = ${grey}, expected 26`);
+		// D41: the 26 grey carry rows of peth MC d95ad096 belong to 1 Sep and are no longer listed on 2 Sep.
+		if (grey !== 0) failures.push(`TSP Log peth 2026-09-02 grey rows = ${grey}, expected 0`);
 		return failures;
 	},
 };

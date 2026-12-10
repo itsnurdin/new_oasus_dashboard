@@ -13,7 +13,7 @@ import {
 import { DataGapPill } from '@/components/display-pill/data-gap-pill';
 import { TokenPill } from '@/components/token-pill';
 import { WindowedList } from '@/components/windowed-list';
-import { mcAfterEnd, mcAfterEndTitle, mcClosureTitle, mcEndText } from '@/lib/mc-closure';
+import { mcEndText } from '@/lib/mc-closure';
 import {
 	clockHhmm,
 	NOT_IN_PREZONE,
@@ -29,6 +29,7 @@ import type { PipelineRow } from '@/types/pipeline';
 import {
 	type McGroup,
 	mcGroupTitle,
+	mcSpanTitle,
 	type PipelineViewRow,
 	pluralise,
 	rowCountText,
@@ -227,7 +228,6 @@ function McCard({
 	onScroll: React.UIEventHandler<HTMLElement>;
 }) {
 	const title = mcGroupTitle(group);
-	const after = mcAfterEnd(group.end, group.last);
 	return (
 		<details
 			open
@@ -251,17 +251,11 @@ function McCard({
 				{group.mcId !== '' ? (
 					<span
 						data-slot="mc-span"
-						title={
-							group.closure
-								? mcClosureTitle(chart, group.closure)
-								: after
-									? mcAfterEndTitle(chart, after.end, after.last)
-									: undefined
-						}
+						title={mcSpanTitle(chart, group)}
 						className="font-mono text-sm font-bold text-foreground tabular-nums"
 					>
 						{group.start ? `${group.start.slice(0, 16)} ET` : 'start unknown'} {'->'}{' '}
-						{mcEndText(group.end, group.closure, group.last)}
+						{mcEndText(group.end, group.closure, group.last, group.lastNonEnd)}
 					</span>
 				) : null}
 				{group.gapNote ? <DataGapPill note={group.gapNote} /> : null}

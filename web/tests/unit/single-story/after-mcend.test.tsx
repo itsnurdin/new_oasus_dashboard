@@ -17,6 +17,7 @@ afterEach(cleanup);
 /**
  * D40: rows of an MC id that follow its first MCEND row stay in the trading day the MC started. The shape is the
  * live fxeth MC 9b6b902a after the OA-INC-21 hardcode (MCEND at 17 Oct 06:55, rows of the same MC_id until 09:37).
+ * D41: those rows are listed on that day only; the next day no longer lists them as carry.
  */
 const COLUMNS = ['time', 'MR', 'MC_id'] as const;
 const rowOf = (id: string, time: string, mcId: string, mr = '1'): PipelineRow => ({
@@ -49,6 +50,9 @@ const BOTH = { from: '2026-10-16', to: '2026-10-17' };
 const viewOf = (range: { from: string; to: string }) =>
 	buildPipelineView('fxeth', ROWS, input, createPrezoneIndex([]), range);
 const SPAN = '2026-10-16 08:38 ET -> 2026-10-17 09:37 ET, MCEND 2026-10-17 06:55 ET';
+/** F3: chart + the trading day the MC STARTED (15-16, not the day of the MCEND row) + full date and time of MCEND and last row. */
+const TITLE =
+	'fxeth · 15-16 Oct · MC started 2026-10-16 08:38 ET; MCEND row 2026-10-17 06:55 ET; rows of the same MC_id follow it until 2026-10-17 09:37 ET and stay in the trading day the MC started';
 
 describe('pipeline view: every row of the MC id belongs to the start day', () => {
 	it('trading day 15-16 lists all 8 rows of the MC (3 own, 5 tail) and nothing of the next MC', () => {
@@ -65,17 +69,13 @@ describe('pipeline view: every row of the MC id belongs to the start day', () =>
 		]);
 	});
 
-	it('trading day 16-17 lists those rows only as carry, then the next MC as own rows (no own row of 9b6b902a)', () => {
+	it('trading day 16-17 lists only the next MC, as own rows: no row of 9b6b902a, not even as carry (D41)', () => {
 		const view = viewOf(D1617);
 		expect(view.map((entry) => [entry.row.id, entry.kind])).toEqual([
-			['a4', 'carry'],
-			['a5', 'carry'],
-			['a6', 'carry'],
-			['a7', 'carry'],
-			['a8', 'carry'],
 			['b1', ''],
 			['b2', ''],
 		]);
+		expect(view.some((entry) => entry.groupId === '9b6b902a')).toBe(false);
 	});
 
 	it('the range 15-17 lists every physical row once: 8 + 2, the 5 late rows as tail', () => {
@@ -101,26 +101,22 @@ describe('pipeline view: every row of the MC id belongs to the start day', () =>
 		});
 		expect(group?.rows).toHaveLength(8);
 		expect(next).toBeUndefined();
-		const [carried, own] = groupByMc(viewOf(D1617));
-		expect(carried).toMatchObject({
-			mcId: '9b6b902a',
-			ordinal: 1,
-			carry: 5,
-			tail: 0,
-			last: '2026-10-17 09:37:00',
-		});
+		const [own, none] = groupByMc(viewOf(D1617));
+		expect(none).toBeUndefined();
 		expect(own).toMatchObject({
 			mcId: '31470553',
-			ordinal: 2,
+			ordinal: 1,
 			carry: 0,
 			end: '2026-10-17 12:10:00',
 			last: '2026-10-17 12:10:00',
 		});
 	});
 
-	it('the trading day result counts the MC as crossing 17:00 in both views', () => {
+	it('the trading day result counts the MC as crossing 17:00 on its owner day only (D41)', () => {
 		expect(verdictOf('fxeth', groupByMc(viewOf(D1516))).crossing).toBe(1);
-		expect(verdictOf('fxeth', groupByMc(viewOf(D1617))).crossing).toBe(1);
+		const next = verdictOf('fxeth', groupByMc(viewOf(D1617)));
+		expect(next.crossing).toBe(0);
+		expect(next.text).toBe('fxeth cuts cleanly at 17:00 ET in this range');
 	});
 });
 
@@ -133,9 +129,7 @@ describe('McSection and LogicCard: the span reads first row -> last row, the MCE
 		);
 		const span = container.querySelector('[data-slot="mc-span"]') as HTMLElement;
 		expect(span.textContent).toBe(SPAN);
-		expect(span.getAttribute('title')).toBe(
-			'fxeth · 16-17 Oct · MCEND row 2026-10-17 06:55 ET; rows of the same MC_id follow it until 2026-10-17 09:37 ET and stay in the trading day the MC started',
-		);
+		expect(span.getAttribute('title')).toBe(TITLE);
 		expect(container.innerHTML).not.toMatch(/uppercase|capitalize|dark:/);
 	});
 
@@ -158,11 +152,69 @@ describe('McSection and LogicCard: the span reads first row -> last row, the MCE
 		expect(span.hasAttribute('title')).toBe(false);
 	});
 
-	it('the crossing list of the trading day result shows the same span', () => {
+	it('the crossing list of the trading day result shows the same span with the same title (F2)', () => {
 		const groups = groupByMc(viewOf(D1516));
 		const { container } = render(
-			<LogicCard verdict={verdictOf('fxeth', groups)} crossing={groups} />,
+			<LogicCard chart="fxeth" verdict={verdictOf('fxeth', groups)} crossing={groups} />,
 		);
 		expect(container.textContent).toContain(SPAN);
+		const item = container.querySelector('li') as HTMLElement;
+		expect(item.getAttribute('title')).toBe(TITLE);
+		expect(item.textContent).not.toMatch(/carry/);
+	});
+
+	it('the list item of a plain crossing MC has no title', () => {
+		const rows = [
+			rowOf('p1', '2026-10-15 16:00:00', 'p'),
+			rowOf('p2', '2026-10-15 18:00:00', 'p', 'MCEND'),
+		];
+		const view = buildPipelineView('fxeth', rows, input, createPrezoneIndex([]), {
+			from: '2026-10-15',
+			to: '2026-10-15',
+		});
+		const groups = groupByMc(view);
+		const { container } = render(
+			<LogicCard chart="fxeth" verdict={verdictOf('fxeth', groups)} crossing={groups} />,
+		);
+		expect(container.querySelector('li')?.hasAttribute('title')).toBe(false);
+	});
+
+	it('pbtc 28 Sep: a second MCEND row after the first is NOT a row after the MCEND: plain MCEND clock, no note, no title', () => {
+		const second = [
+			rowOf('c1', '2026-09-28 09:00:00', '5012cb07'),
+			rowOf('c2', '2026-09-28 10:58:00', '5012cb07', 'MCEND'),
+			rowOf('c3', '2026-09-28 11:16:00', '5012cb07', 'MCEND'),
+		];
+		const view = buildPipelineView('pbtc', second, input, createPrezoneIndex([]), {
+			from: '2026-09-28',
+			to: '2026-09-28',
+		});
+		const [group] = groupByMc(view);
+		expect(group).toMatchObject({ end: '2026-09-28 10:58:00', last: '2026-09-28 11:16:00' });
+		const { container } = render(
+			<McSection chart="pbtc" groups={groupByMc(view)} columns={COLUMNS} rowCount={3} />,
+		);
+		const span = container.querySelector('[data-slot="mc-span"]') as HTMLElement;
+		expect(span.textContent).toBe('2026-09-28 09:00 ET -> 2026-09-28 10:58 ET');
+		expect(span.hasAttribute('title')).toBe(false);
+	});
+
+	it('a non-MCEND row after a second MCEND row still gets the note (last row, MCEND minute of the first)', () => {
+		const mixed = [
+			rowOf('d1', '2026-09-28 09:00:00', 'm'),
+			rowOf('d2', '2026-09-28 10:58:00', 'm', 'MCEND'),
+			rowOf('d3', '2026-09-28 11:16:00', 'm', 'MCEND'),
+			rowOf('d4', '2026-09-28 11:30:00', 'm', '3'),
+		];
+		const view = buildPipelineView('pbtc', mixed, input, createPrezoneIndex([]), {
+			from: '2026-09-28',
+			to: '2026-09-28',
+		});
+		const { container } = render(
+			<McSection chart="pbtc" groups={groupByMc(view)} columns={COLUMNS} rowCount={4} />,
+		);
+		expect(container.querySelector('[data-slot="mc-span"]')?.textContent).toBe(
+			'2026-09-28 09:00 ET -> 2026-09-28 11:30 ET, MCEND 2026-09-28 10:58 ET',
+		);
 	});
 });

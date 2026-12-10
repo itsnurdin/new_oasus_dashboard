@@ -108,7 +108,7 @@ describe('LogicCard: the crossing list uses the same end label', () => {
 		const crossing = groups.filter((group) => group.carry > 0 || group.tail > 0);
 		expect(crossing.length).toBeGreaterThan(0);
 		const { container } = render(
-			<LogicCard verdict={verdictOf('fxeth', groups)} crossing={crossing} />,
+			<LogicCard chart="fxeth" verdict={verdictOf('fxeth', groups)} crossing={crossing} />,
 		);
 		expect(container.textContent).toContain(
 			'closed without MCEND, last row 2026-09-28 17:30 ET, replaced by y',

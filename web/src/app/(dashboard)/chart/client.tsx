@@ -121,10 +121,13 @@ export function ChartClient() {
 				}));
 			}),
 		);
-		const data = buildTspData(pipeline.data.byChart, index, {
-			from: range.start,
-			to: range.end,
-		});
+		// The Chart plots every row next to its candle by clock time, so it keeps the carry rows (D41 hides them in the lists).
+		const data = buildTspData(
+			pipeline.data.byChart,
+			index,
+			{ from: range.start, to: range.end },
+			{ carry: 'list' },
+		);
 		const records = sst.charts
 			.filter((entry) => entry.chart?.id === chart)
 			.flatMap((entry) => entry.records);

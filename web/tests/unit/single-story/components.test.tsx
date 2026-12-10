@@ -38,6 +38,8 @@ const input = (row: PipelineRow): PipelineInput => ({
 	exitType: '',
 });
 const RANGE = { from: '2026-09-02', to: '2026-09-02' };
+/** Both days: since D41 the rows of MC m1 are listed only on its owner day (09-01), so a range holds both. */
+const BOTH_DAYS = { from: '2026-09-01', to: '2026-09-02' };
 const ROWS = [
 	pipelineRow('a', '2026-09-01 15:27:00', 'm1'),
 	pipelineRow('b', '2026-09-02 03:00:00', 'm1', 'MCEND'),
@@ -61,11 +63,12 @@ describe('ChartSwitcher', () => {
 
 describe('LogicCard', () => {
 	it('shows the verdict, keeps the rule closed and lists the crossing MCs inside', () => {
-		const view = buildPipelineView('peth', ROWS, input, createPrezoneIndex([]), RANGE);
+		const view = buildPipelineView('peth', ROWS, input, createPrezoneIndex([]), BOTH_DAYS);
 		const groups = groupByMc(view);
 		const verdict = verdictOf('peth', groups);
 		const { container } = render(
 			<LogicCard
+				chart="peth"
 				verdict={verdict}
 				crossing={groups.filter((group) => group.mcId === 'm1')}
 			/>,
@@ -81,7 +84,7 @@ describe('LogicCard', () => {
 });
 
 describe('McSection', () => {
-	const view = buildPipelineView('peth', ROWS, input, createPrezoneIndex([]), RANGE);
+	const view = buildPipelineView('peth', ROWS, input, createPrezoneIndex([]), BOTH_DAYS);
 	const groups = groupByMc(view);
 
 	it('renders every MC card, a fallback card for rows without MC id, tags and context refs', () => {
@@ -91,14 +94,15 @@ describe('McSection', () => {
 		expect(container.querySelectorAll('[data-slot="mc-card"]')).toHaveLength(2);
 		expect(screen.getByText('MC-1')).toBeTruthy();
 		expect(screen.getByText('No MC id')).toBeTruthy();
-		expect(screen.getByText('2 rows')).toBeTruthy();
+		expect(screen.getAllByText('2 rows')).toHaveLength(2);
 		const rows = container.querySelectorAll('[data-slot="pipeline-row"]');
-		expect(rows).toHaveLength(3);
+		expect(rows).toHaveLength(4);
 		for (const row of rows) {
-			expect(row.getAttribute('data-ref')).toMatch(/^peth · \d+-\d+ \w+ · /);
+			expect(row.getAttribute('data-ref')).toMatch(/^peth · \d+(?: \w+)?-\d+ \w+ · /);
 			expect(row.getAttribute('title')).toBe(row.getAttribute('data-ref'));
 		}
-		expect(container.querySelector('[data-kind="carry"]')).not.toBeNull();
+		expect(container.querySelector('[data-kind="tail"]')).not.toBeNull();
+		expect(container.querySelector('[data-kind="carry"]')).toBeNull();
 		expect(container.querySelector('[data-grey="true"]')).not.toBeNull();
 		expect(container.innerHTML).not.toMatch(/Mother/i);
 	});
@@ -147,7 +151,7 @@ describe('McSection', () => {
 		const tags = Array.from(container.querySelectorAll('[data-slot="pipeline-row"]')).map(
 			(row) => (row.querySelector('td') as HTMLElement).textContent,
 		);
-		expect(tags.sort()).toEqual(['Postzone', 'carry · Postzone', 'noPZ']);
+		expect(tags.sort()).toEqual(['Postzone', 'Postzone', 'noPZ', 'tail · Postzone']);
 		const abbr = container.querySelector('[data-slot="pipeline-row"] abbr') as HTMLElement;
 		expect(abbr.textContent).toBe('noPZ');
 		expect(abbr.getAttribute('title')).toBe('not in Prezone yet');
@@ -308,16 +312,18 @@ describe('McSection', () => {
 });
 
 describe('SingleKpis', () => {
-	it('shows four tiles with the carry-over note and no icon badges', () => {
-		const { container } = render(
-			<SingleKpis
-				kpis={{ total: 9, shown: 9, active: 4, pre: 3, post: 6, last: null }}
-				mcCount={3}
-				carried={1}
-			/>,
-		);
+	const kpis = { total: 9, shown: 9, active: 4, pre: 3, post: 6, last: null };
+
+	it('shows four tiles with the 17:00 crossing note (D41: no carried-over MCs) and no icon badges', () => {
+		const { container } = render(<SingleKpis kpis={kpis} mcCount={3} crossing={1} />);
 		expect(container.querySelectorAll('[data-slot="kpi-tile"]')).toHaveLength(4);
-		expect(screen.getByText('1 carried over')).toBeTruthy();
+		expect(screen.getByText('1 cross 17:00 ET')).toBeTruthy();
+		expect(container.textContent).not.toMatch(/carried/);
 		expect(container.querySelector('svg')).toBeNull();
+	});
+
+	it('says none cross 17:00 ET when no MC of the range passes the cut', () => {
+		render(<SingleKpis kpis={kpis} mcCount={3} crossing={0} />);
+		expect(screen.getByText('none cross 17:00 ET')).toBeTruthy();
 	});
 });

@@ -49,7 +49,7 @@ const ROWS: PipelineRow[] = [
 ];
 
 const NOTE =
-	'display rule D39: candle data of fxeth is missing from 2026-10-16 17:00 to 2026-10-17 06:33 ET (814 minutes, fx_history_boundary_hole); this MC spans the gap, so its length and end are an artefact of the archive, not market behaviour. fxeth · 15-16 Oct · 2026-10-16 08:38 ET -> 2026-10-17 06:55 ET';
+	'display rule D39: candle data of fxeth is missing from 2026-10-16 17:00 to 2026-10-17 06:33 ET (814 minutes, fx_history_boundary_hole); this MC spans the gap, so its length and end are an artefact of the archive, not market behaviour. fxeth · 15-16 Oct · 2026-10-16 08:38 ET -> 2026-10-17 09:37 ET';
 
 function renderCards(chart: ChartId, rows: PipelineRow[]) {
 	const view = buildPipelineView(chart, rows, input, createPrezoneIndex([]), RANGE);
@@ -177,9 +177,26 @@ describe('McSection: one data gap pill per affected MC card', () => {
 					(hole) => hole.chart === 'fxeth' && hole.start === '2026-10-16 17:00',
 				) ?? DATA_GAPS[0],
 				'2026-10-16 08:38:00',
-				'2026-10-17 06:55:00',
+				'2026-10-17 09:37:00',
 			),
 		);
+	});
+
+	it('the pill note ends where the card header ends: the last row when non-MCEND rows follow the MCEND, the MCEND minute when only a second MCEND row does', () => {
+		const second = [
+			rowOf('q1', '2026-10-16 08:38:00', 'qqqqqqqq'),
+			rowOf('q2', '2026-10-17 06:55:00', 'qqqqqqqq', 'MCEND'),
+			rowOf('q3', '2026-10-17 07:10:00', 'qqqqqqqq', 'MCEND'),
+		];
+		const { pills, container } = renderCards('fxeth', second);
+		expect(pills[0]?.getAttribute('title')).toMatch(
+			/2026-10-16 08:38 ET -> 2026-10-17 06:55 ET$/,
+		);
+		expect(container.querySelector('[data-slot="mc-span"]')?.textContent).toBe(
+			'2026-10-16 08:38 ET -> 2026-10-17 06:55 ET',
+		);
+		const open = renderCards('fxeth', ROWS);
+		expect(open.pills[0]?.getAttribute('title')).toMatch(/-> 2026-10-17 09:37 ET$/);
 	});
 
 	it('shows the MC span (first row -> last row, MCEND minute named) and keeps the row count', () => {
@@ -203,7 +220,7 @@ describe('LogicCard: the crossing list shows the same pill', () => {
 		const crossing = groups.filter((group) => group.carry > 0 || group.tail > 0);
 		expect(crossing.length).toBeGreaterThan(0);
 		const { container } = render(
-			<LogicCard verdict={verdictOf('fxeth', groups)} crossing={crossing} />,
+			<LogicCard chart="fxeth" verdict={verdictOf('fxeth', groups)} crossing={crossing} />,
 		);
 		const pills = container.querySelectorAll('[data-slot="data-gap-pill"]');
 		expect(pills).toHaveLength(crossing.filter((group) => group.gaps.length > 0).length);

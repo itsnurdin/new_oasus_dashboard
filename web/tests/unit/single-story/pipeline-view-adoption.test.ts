@@ -161,15 +161,13 @@ describe('buildPipelineView: adoption feeds the day rule and the TpPdLtime carry
 		close('2026-09-08 18:30:00', 'aaaa'),
 	];
 
-	it('the start day lists the adopted row as tail, the next day as carry, inside the MC group', () => {
+	it('the start day lists the adopted row as tail inside the MC group; the next day lists nothing of it (D41)', () => {
 		const first = groupByMc(view(rows));
 		expect(first[0]?.rows.map((entry) => entry.kind)).toEqual(['', 'tail', 'tail']);
 		expect(first[0]?.tail).toBe(2);
 		const next = groupByMc(view(rows, { from: '2026-09-09', to: '2026-09-09' }));
-		expect(next.map((group) => group.mcId)).toEqual(['aaaa']);
-		expect(next[0]?.rows.map((entry) => entry.kind)).toEqual(['carry', 'carry']);
-		expect(next[0]?.carry).toBe(2);
-		expect(verdictOf('peth', next).crossing).toBe(1);
+		expect(next).toEqual([]);
+		expect(verdictOf('peth', next).crossing).toBe(0);
 	});
 
 	it('the adopted row takes the latest TpPdLtime of its MC, so it is not grey', () => {

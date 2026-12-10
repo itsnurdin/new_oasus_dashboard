@@ -1,24 +1,32 @@
 import { DataGapPill } from '@/components/display-pill/data-gap-pill';
 import { mcEndText } from '@/lib/mc-closure';
 import { cn } from '@/lib/utils';
-import { type McGroup, mcGroupTitle, type TradingDayVerdict } from '../_lib/pipeline-view';
+import {
+	type McGroup,
+	mcGroupTitle,
+	mcSpanTitle,
+	type TradingDayVerdict,
+} from '../_lib/pipeline-view';
 
 /**
  * "Trading day result": the one-line verdict for this chart and range is always visible;
  * the rule text and the list of the MCs that cross 17:00 ET sit in a closed `<details>`.
  */
 export const TRADING_DAY_RULE =
-	'A trading day starts at 17:00 ET (Prezone 17:00-00:59, Postzone 01:00-16:59). A Magnetic Cycle (MC) keeps every row that carries its MC_id in the day it started, also the rows that follow its first MCEND row; the next MC of that chart starts its own day. Rows of such an MC past 17:00 are tagged tail, rows whose MC started before the range are tagged carry. Each row appears once per range. A row whose MC_id is empty in the data is listed with the MC of the row right after it when that row shares its minute and is a close row (marked ~); otherwise it stays in the No MC id card.';
+	'A trading day starts at 17:00 ET (Prezone 17:00-00:59, Postzone 01:00-16:59). A Magnetic Cycle (MC) keeps every row that carries its MC_id in the day it started, also the rows that follow its first MCEND row; the next MC of that chart starts its own day. Rows of such an MC past 17:00 are tagged tail. A row is listed only in the day it belongs to, so the next day does not list the rows of the MC from the day before again: a row moves to its own day, it is never dropped. Each row appears once per range. A row whose MC_id is empty in the data is listed with the MC of the row right after it when that row shares its minute and is a close row (marked ~); otherwise it stays in the No MC id card.';
 
 function span(group: McGroup<unknown>): string {
 	if (group.start === null) return 'start unknown';
-	return `${group.start.slice(0, 16)} ET -> ${mcEndText(group.end, group.closure, group.last)}`;
+	return `${group.start.slice(0, 16)} ET -> ${mcEndText(group.end, group.closure, group.last, group.lastNonEnd)}`;
 }
 
 export function LogicCard({
+	chart,
 	verdict,
 	crossing,
 }: {
+	/** Chart label of the page (`peth`..`abtc`): the title of a list item names it. */
+	chart: string;
 	verdict: TradingDayVerdict;
 	crossing: readonly McGroup<unknown>[];
 }) {
@@ -43,9 +51,14 @@ export function LogicCard({
 				{crossing.length > 0 ? (
 					<ul className="m-0 flex list-none flex-col gap-1 p-0">
 						{crossing.map((group) => (
-							<li key={group.key} className="font-mono text-xs text-foreground">
+							<li
+								key={group.key}
+								title={mcSpanTitle(chart, group)}
+								className="font-mono text-xs text-foreground"
+							>
 								{mcGroupTitle(group)} · {group.mcId} · {span(group)} · tail{' '}
-								{group.tail} · carry {group.carry}
+								{group.tail}
+								{group.carry > 0 ? ` · carry ${group.carry}` : ''}
 								{group.gapNote ? <DataGapPill note={group.gapNote} /> : null}
 							</li>
 						))}

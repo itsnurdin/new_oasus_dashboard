@@ -200,7 +200,7 @@ describe.skipIf(!hasFixtures)('oracle: Sept 2026 fixtures', () => {
 
 	it.each([
 		['2026-09-01', 181, 36],
-		['2026-09-02', 231, 36],
+		['2026-09-02', 195, 0],
 		['2026-09-08', 455, 0],
 	])('transaction rows of all charts on %s: %i rows, %i grey', (iso, rows, grey) => {
 		const data = day(iso);
@@ -247,13 +247,13 @@ describe('buildTspData: the same-minute adoption of Single Story does not touch 
 		],
 	};
 
-	it('counts the pipeline rows of the first day as before (the placeholder is not listed there)', () => {
+	it('counts the pipeline rows of the first day as before (the placeholder is not listed there); the next day lists the placeholder and not the MCEND row (D41)', () => {
 		const first = buildTspData(byChart, NO_PREZONE, { from: '2026-09-08', to: '2026-09-08' });
 		expect(first.pipelineRowCount).toBe(2);
 		expect(first.rows.map((entry) => entry.id)).toEqual(['peth#0', 'peth#2']);
 		const second = buildTspData(byChart, NO_PREZONE, { from: '2026-09-09', to: '2026-09-09' });
-		expect(second.pipelineRowCount).toBe(2);
-		expect(second.rows.map((entry) => entry.id)).toEqual(['peth#2']);
+		expect(second.pipelineRowCount).toBe(1);
+		expect(second.rows.map((entry) => entry.id)).toEqual([]);
 	});
 
 	it('keeps the stored MC_id of a listed row and the "No MC id" group semantics', () => {

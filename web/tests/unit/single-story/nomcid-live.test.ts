@@ -93,32 +93,41 @@ describe.skipIf(!hasLive)('real live rows: adoption of the id-less rows (Sept + 
 		}
 	});
 
-	it('per trading day: nothing lost, nothing twice; the only new rows are the 10 tails of adopted rows', () => {
-		let extra = 0;
+	it('per trading day: nothing lost, nothing twice; the 10 adopted rows past 17:00 MOVE from their window day to the owner day of their MC as tail (D41)', () => {
+		let moved = 0;
 		let fallbackBefore = 0;
 		let fallbackAfter = 0;
 		for (const chart of CHART_IDS) {
+			const listedAfter = new Map<string, number>();
 			for (const day of days) {
 				const before = dayView(chart, tables[chart], day, false);
 				const after = dayView(chart, tables[chart], day, true);
 				const beforeIds = new Set(before.map((entry) => entry.row.id));
-				expect(new Set(after.map((entry) => entry.row.id)).size).toBe(after.length);
-				for (const id of beforeIds)
-					expect(
-						after.some((entry) => entry.row.id === id),
-						`${chart} ${day} ${id}`,
-					).toBe(true);
+				const afterIds = new Set(after.map((entry) => entry.row.id));
+				expect(afterIds.size).toBe(after.length);
+				for (const entry of after)
+					listedAfter.set(entry.row.id, (listedAfter.get(entry.row.id) ?? 0) + 1);
+				// a row of the day before adoption but not after it: an adopted row, now listed on its owner day
+				for (const entry of before.filter((item) => !afterIds.has(item.row.id))) {
+					expect(entry.kind, `${chart} ${day}`).toBe('');
+					moved += 1;
+				}
 				for (const entry of after.filter((item) => !beforeIds.has(item.row.id))) {
 					expect(entry.adopted && entry.kind === 'tail', `${chart} ${day}`).toBe(true);
-					extra += 1;
 				}
 				const group = (rows: typeof before) =>
 					groupByMc(rows).find((item) => item.mcId === '')?.rows.length ?? 0;
 				fallbackBefore += group(before);
 				fallbackAfter += group(after);
 			}
+			// D41: with adoption every physical row of the chart is listed on exactly one trading day
+			expect(listedAfter.size, chart).toBe(tables[chart].length);
+			expect(
+				[...listedAfter.values()].every((count) => count === 1),
+				chart,
+			).toBe(true);
 		}
-		expect(extra).toBe(10);
+		expect(moved).toBe(10);
 		expect(fallbackAfter).toBeLessThan(fallbackBefore);
 	});
 
@@ -130,7 +139,8 @@ describe.skipIf(!hasLive)('real live rows: adoption of the id-less rows (Sept + 
 			pipe += data.pipelineRowCount;
 			rows += data.rows.length;
 		}
-		expect([pipe, rows]).toEqual([22989, 22763]);
+		// 22,989 / 22,763 before D41 counted the 2,113 carry listings a second time (hide-carry-live.test.ts).
+		expect([pipe, rows]).toEqual([20876, 20650]);
 		const all = buildTspData(tables, NO_INDEX, WHOLE);
 		expect([all.pipelineRowCount, all.rows.length]).toEqual([20876, 20650]);
 	});

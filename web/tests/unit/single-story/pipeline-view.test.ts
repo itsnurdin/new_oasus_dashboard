@@ -140,7 +140,7 @@ describe.skipIf(!hasFixtures)('oracle: Sept 2026 fixtures', () => {
 
 	it.each([
 		['2026-09-01', 55, 26],
-		['2026-09-02', 71, 26],
+		['2026-09-02', 45, 0],
 		['2026-09-08', 47, 0],
 	])('peth %s: %i rows, %i grey', (day, rows, grey) => {
 		const result = view('peth', day);
@@ -148,19 +148,20 @@ describe.skipIf(!hasFixtures)('oracle: Sept 2026 fixtures', () => {
 		expect(result.filter((entry) => entry.grey)).toHaveLength(grey);
 	});
 
-	it('peth 09-01 lists the tail of MC d95ad096 and 09-02 its carry', () => {
+	it('peth 09-01 lists the tail of MC d95ad096; 09-02 does not list it again (D41)', () => {
 		const tail = view('peth', '2026-09-01').filter((entry) => entry.kind === 'tail');
-		const carry = view('peth', '2026-09-02').filter((entry) => entry.kind === 'carry');
-		expect(tail.length).toBeGreaterThan(0);
-		expect(carry.length).toBeGreaterThan(0);
-		expect(new Set(carry.map((entry) => entry.mcId))).toContain('d95ad096');
-		const crossing = verdictOf('peth', groupByMc(view('peth', '2026-09-02')));
+		const next = view('peth', '2026-09-02');
+		expect(tail).toHaveLength(26);
+		expect(new Set(tail.map((entry) => entry.mcId))).toEqual(new Set(['d95ad096']));
+		expect(next.some((entry) => entry.mcId === 'd95ad096')).toBe(false);
+		expect(next.filter((entry) => entry.kind === 'carry')).toHaveLength(0);
+		const crossing = verdictOf('peth', groupByMc(view('peth', '2026-09-01')));
 		expect(crossing.crossing).toBeGreaterThanOrEqual(1);
 	});
 
 	it.each([
 		['2026-09-01', 181, 36],
-		['2026-09-02', 231, 36],
+		['2026-09-02', 195, 0],
 		['2026-09-08', 455, 0],
 	])('transaction rows of all charts %s: %i rows, %i grey', (day, rows, grey) => {
 		const tx = CHART_IDS.flatMap((chart) => view(chart, day)).filter(

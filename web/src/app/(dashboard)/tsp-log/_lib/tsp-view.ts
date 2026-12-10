@@ -10,10 +10,13 @@ import { buildPipelineView, type PipelineInput } from '../../single-story/_lib/p
 
 /**
  * View model of the TSP Log: the transaction rows (action, EntryType or ExitType set) of all six
- * charts in a trading-day range. MC ownership (own / tail / carry) and the "not in Prezone yet"
+ * charts in a trading-day range. MC ownership (own / tail) and the "not in Prezone yet"
  * grey come from the Single Story pipeline view, so both pages agree. Pure and uncapped: every
  * transaction row of the range is one row here; nothing is merged, dropped or limited. Clock
  * values are ET, as stored (D19).
+ *
+ * D41: a transaction row is listed on its owner day only, never again as `carry` on the later day (the rows move,
+ * none disappears); the whole range is unchanged. `options.carry = 'list'` keeps the old listing (the Chart page).
  */
 export type KindFilter = 'all' | 'entry' | 'exit' | 'action';
 export type SortDir = 'asc' | 'desc';
@@ -77,10 +80,16 @@ function inputOf(row: PipelineRow): PipelineInput {
 const isTransaction = (input: PipelineInput) =>
 	input.action !== '' || input.entryType !== '' || input.exitType !== '';
 
+export interface TspDataOptions {
+	/** `hide` (default, D41) or `list`: see `buildPipelineView`. */
+	readonly carry?: 'hide' | 'list';
+}
+
 export function buildTspData(
 	byChart: Readonly<Record<ChartId, readonly PipelineRow[]>>,
 	prezone: PrezoneIndex,
 	range: { readonly from: TradingDay; readonly to: TradingDay },
+	options: TspDataOptions = {},
 ): TspData {
 	const rows: TspRow[] = [];
 	let pipelineRowCount = 0;
@@ -88,6 +97,7 @@ export function buildTspData(
 		// The TSP Log keeps the stored ownership: Single Story's same-minute adoption (D35) never reaches it.
 		const view = buildPipelineView(chart, byChart[chart] ?? [], inputOf, prezone, range, {
 			adopt: false,
+			carry: options.carry,
 		});
 		pipelineRowCount += view.length;
 		for (const entry of view) {

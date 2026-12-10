@@ -139,12 +139,10 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 				<Skeleton className="h-96 w-full rounded-2xl" />
 			) : (
 				<div className="flex flex-col gap-6">
-					<SingleKpis
-						kpis={kpis}
-						mcCount={mcGroups.length}
-						carried={mcGroups.filter((group) => group.carry > 0).length}
-					/>
-					{verdict ? <LogicCard verdict={verdict} crossing={crossing} /> : null}
+					<SingleKpis kpis={kpis} mcCount={mcGroups.length} crossing={crossing.length} />
+					{verdict ? (
+						<LogicCard chart={chart.label} verdict={verdict} crossing={crossing} />
+					) : null}
 					<section
 						aria-label={`Single Story recap of ${chart.label}`}
 						className="flex flex-col gap-3"

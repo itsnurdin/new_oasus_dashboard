@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	closuresOf,
+	mcAfterEnd,
 	mcAfterEndTitle,
 	mcClosureTitle,
 	mcEndText,
@@ -270,6 +271,21 @@ describe('rows of the MC after its MCEND (D40): the MCEND minute stays visible n
 		expect(mcEndText('2026-09-28 11:26:00', null, null)).toBe('2026-09-28 11:26 ET');
 		expect(mcEndText('2026-09-28 11:26:00', null)).toBe('2026-09-28 11:26 ET');
 	});
+	it('a second MCEND row after the first is not a row after the MCEND: only a NON-MCEND row later than the MCEND minute counts (pbtc 5012cb07)', () => {
+		const lastRow = '2026-09-28 11:16:00';
+		expect(mcAfterEnd('2026-09-28 10:58:00', lastRow, '2026-09-28 10:50:00')).toBeNull();
+		expect(mcAfterEnd('2026-09-28 10:58:00', lastRow, null)).toBeNull();
+		expect(mcEndText('2026-09-28 10:58:00', null, lastRow, '2026-09-28 10:50:00')).toBe(
+			'2026-09-28 10:58 ET',
+		);
+		expect(mcEndText('2026-09-28 10:58:00', null, lastRow, '2026-09-28 11:10:00')).toBe(
+			'2026-09-28 11:16 ET, MCEND 2026-09-28 10:58 ET',
+		);
+		expect(mcAfterEnd('2026-09-28 10:58:00', lastRow, '2026-09-28 11:10:00')).toEqual({
+			end: '2026-09-28 10:58:00',
+			last: lastRow,
+		});
+	});
 	it('the closure label (rule S, no MCEND row) and "still running" ignore the last row', () => {
 		expect(mcEndText(null, null, '2026-10-31 16:58:00')).toBe('still running');
 		expect(
@@ -284,9 +300,21 @@ describe('rows of the MC after its MCEND (D40): the MCEND minute stays visible n
 			),
 		).toBe('closed without MCEND, last row 2026-10-15 12:16 ET');
 	});
-	it('the title names chart, trading day of the MCEND, both clocks (ET)', () => {
-		expect(mcAfterEndTitle('fxeth', '2026-10-17 06:55:00', '2026-10-17 09:37:00')).toBe(
-			'fxeth · 16-17 Oct · MCEND row 2026-10-17 06:55 ET; rows of the same MC_id follow it until 2026-10-17 09:37 ET and stay in the trading day the MC started',
+	it('the title names chart, the trading day the MC STARTED (not the MCEND day), full date + time of the start, the MCEND and the last row (ET)', () => {
+		expect(
+			mcAfterEndTitle(
+				'fxeth',
+				'2026-10-16 08:38:00',
+				'2026-10-17 06:55:00',
+				'2026-10-17 09:37:00',
+			),
+		).toBe(
+			'fxeth · 15-16 Oct · MC started 2026-10-16 08:38 ET; MCEND row 2026-10-17 06:55 ET; rows of the same MC_id follow it until 2026-10-17 09:37 ET and stay in the trading day the MC started',
+		);
+	});
+	it('a start that does not parse still names chart and clocks', () => {
+		expect(mcAfterEndTitle('fxeth', 'x', '2026-10-17 06:55:00', '2026-10-17 09:37:00')).toMatch(
+			/^fxeth · MC started x ET; MCEND row 2026-10-17 06:55 ET; rows of the same MC_id follow it until 2026-10-17 09:37 ET/,
 		);
 	});
 	it('the fxeth shape has no closure: rule S only reads an MC without MCEND', () => {
