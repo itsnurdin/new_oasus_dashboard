@@ -18,6 +18,14 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-10: sst records are listed on the day their MC started (D44, web only, local commits on `setstory-owner-day`, NOT deployed, no release tag)
+
+- Operator (fxeth 17 Oct 06:55 `0SP pink cMCE #Set=1` on Set Story 16-17): 'perbaiki di single maupun set! data 6:55 dan setelahnya bukan seharusnya di 16-17!'; 'its ok membawa ke next day ... jika 15-16, setelah 17:00 masih running, belum cmce, maka tetap belong to 15-16'. D40 / D41 did this for pipeline rows; D44 does it for the sst records of the Set Story page and the Single Story recap.
+- Web only: `lib/sst-owner.ts` (SAFE RULE, join chart + ET minute), `lib/sst-owner-days.ts`, `lib/pipeline-chunks.ts`, `services/sst/get-sst-owner-days.ts` (`useSstOwnerDays`), `owner-day-pill`, owner pointer lines. Counters stay as stored (pill 'clock day 16-17 Oct'). sst data, the Go API, C and the pipeline CSVs unchanged.
+- Live (sst dump after migration 102, Sept + Oct 2026, 1,614 records, 61 days): exactly six records move (38908, 38909, 39144, 39152, 39153, 42125); six day pages change count (trading-day keys): 09-22 42 -> 44, 09-23 15 -> 13, 09-28 46 -> 49, 09-29 21 -> 18, 10-16 31 -> 32, 10-17 44 -> 43.
+- Tests: vitest 1325 passed + 28 skipped without env (baseline 1263 + 19), 1353 passed with `NOMCID_LIVE_DIR` + `OWNER_SST_DUMP` (baseline 1282), same for both md5 sets; biome, tsc, `next build`, `make fixtures-verify` pass; e2e `set-story` + `single-story`: 21 passed, 1 failed that also fails on the base commit 4e5e47f (`single-story.spec.ts:111`, 'MC cross 17:00 ET in this range').
+- Open: TSP Log, Chart page, desk panel still use the clock window; an `mc_id` column in `sst` is the long-term fix; Single Story loads the pipeline twice.
+
 ### 2026-12-10: D41 amendment 2, range views (Prev / Next by the range length, Full Month) lose no row and print no false pointer (web only, local commits, NOT deployed)
 
 - Finding (second D41 review): the carry hide and `fallbackDay` were proven for single-day pages only. On range views of 3+ days a row of an MC that started before the range was hidden although no view listed it (fxeth `ca2d34dc` 27 rows 4 Oct, fxbtc `dc048ef6` 40 rows 11 Oct) and the pointer named a day that did not list it. Rule (`mayHide`, `lib/mc-ownership.ts`): a range hides a carry row only when the MC start is known in that view and the row is within owner day + 1 calendar day; otherwise the row is listed as `tail` on its window day. Single days and `carry: 'list'` unchanged.
