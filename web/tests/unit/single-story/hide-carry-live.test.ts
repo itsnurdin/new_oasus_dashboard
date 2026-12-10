@@ -1,8 +1,15 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { buildPipelineView, groupByMc } from '@/app/(dashboard)/single-story/_lib/pipeline-view';
+import {
+	buildPipelineView,
+	carryPointersOf,
+	groupByMc,
+	splitCarry,
+	verdictOf,
+} from '@/app/(dashboard)/single-story/_lib/pipeline-view';
 import { buildTspData, tspKpis } from '@/app/(dashboard)/tsp-log/_lib/tsp-view';
 import { CHART_IDS, type ChartId } from '@/config/charts';
+import { assignMcOwnership, rowsInRange } from '@/lib/mc-ownership';
 import {
 	dayRows,
 	inputOf,
@@ -118,6 +125,71 @@ describe.skipIf(!hasLive)(
 					seen.set(row.id, (seen.get(row.id) ?? 0) + 1);
 			expect(seen.size).toBe(20650);
 			expect([...seen.values()].every((count) => count === 1)).toBe(true);
+		});
+
+		it('long MCs (D41 amendment): every row is listed on at least one day page; the rows that need the fallback day are counted', () => {
+			let fallback = 0;
+			const mcs = new Set<string>();
+			for (const chart of CHART_IDS) {
+				const seen = new Set<string>();
+				for (const day of days) {
+					const page = dayRows(tables[chart], day);
+					const owned = assignMcOwnership(page, (row) => {
+						const input = inputOf(row);
+						return {
+							time: input.time,
+							mcId: input.mcId,
+							mr: input.mr,
+							exitType: input.exitType,
+						};
+					});
+					for (const entry of rowsInRange(owned, { from: day, to: day }))
+						seen.add(entry.owned.row.id);
+					for (const entry of owned)
+						if (entry.fallbackDay !== null && entry.windowDay === day) {
+							fallback += 1;
+							mcs.add(`${chart}:${entry.mcId}`);
+						}
+				}
+				expect(seen.size, chart).toBe(tables[chart].length);
+			}
+			// measured: no live MC outlives the span of its start day without a page that lists its rows
+			expect([fallback, mcs.size]).toEqual([0, 0]);
+		});
+
+		it('pointer line (D41 R3): the chart-days that hold rows of the previous day MC say so; the empty ones are the six', () => {
+			const empty: string[] = [];
+			let withPointer = 0;
+			let cutsCleanly = 0;
+			let hiddenRows = 0;
+			for (const chart of CHART_IDS)
+				for (const day of days) {
+					const { shown, hidden } = splitCarry(view(chart, day, 'list'));
+					const pointers = carryPointersOf(hidden);
+					const verdict = verdictOf(chart, groupByMc(shown), pointers.length);
+					if (pointers.length > 0) withPointer += 1;
+					hiddenRows += hidden.length;
+					// "cuts cleanly" is never said while rows of an earlier MC fall in the window
+					if (verdict.text.includes('cuts cleanly')) {
+						cutsCleanly += 1;
+						expect(pointers).toHaveLength(0);
+					}
+					expect(pointers.reduce((sum, pointer) => sum + pointer.count, 0)).toBe(
+						hidden.length,
+					);
+					if (shown.length === 0 && hidden.length > 0) empty.push(`${chart} ${day}`);
+				}
+			expect(hiddenRows).toBe(2056);
+			expect(withPointer).toBe(120);
+			expect(cutsCleanly).toBe(168);
+			expect(empty).toEqual([
+				'pbtc 2026-09-18',
+				'pbtc 2026-10-15',
+				'fxeth 2026-10-08',
+				'fxbtc 2026-09-17',
+				'abtc 2026-09-17',
+				'abtc 2026-10-26',
+			]);
 		});
 
 		it('Chart page option: carry list on one day gives the carry rows back (the consumer that keeps them)', () => {

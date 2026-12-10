@@ -172,12 +172,14 @@ describe('consumers that need the rows next to their clock keep the explicit opt
 		expect(src('app/(dashboard)/chart/client.tsx')).toMatch(/carry: 'list'/);
 	});
 
-	it('Single Story and TSP Log take the default (hide): no carry option anywhere else', () => {
-		for (const path of [
-			'app/(dashboard)/single-story/[chart]/client.tsx',
-			'app/(dashboard)/tsp-log/client.tsx',
-		])
-			expect(src(path), path).not.toMatch(/carry: 'list'/);
+	it('Single Story builds with carry list only to split the carry rows off (pointer line, D41 R3): it lists splitCarry shown rows', () => {
+		const text = src('app/(dashboard)/single-story/[chart]/client.tsx');
+		expect(text).toMatch(/splitCarry\(/);
+		expect(text).toMatch(/shown: view/);
+	});
+
+	it('the TSP Log takes the default (hide): no carry option', () => {
+		expect(src('app/(dashboard)/tsp-log/client.tsx')).not.toMatch(/carry: 'list'/);
 	});
 
 	it('the Set Story page reads no MC ownership (sst records by time): D41 cannot reach it', () => {

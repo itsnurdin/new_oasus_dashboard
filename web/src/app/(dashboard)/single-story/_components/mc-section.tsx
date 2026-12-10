@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useMemo } from 'react';
 import {
 	ColGroup,
@@ -13,6 +14,7 @@ import {
 import { DataGapPill } from '@/components/display-pill/data-gap-pill';
 import { TokenPill } from '@/components/token-pill';
 import { WindowedList } from '@/components/windowed-list';
+import { isChartId } from '@/config/charts';
 import { mcEndText } from '@/lib/mc-closure';
 import {
 	clockHhmm,
@@ -24,9 +26,13 @@ import {
 	storyCharParts,
 } from '@/lib/pipeline-columns';
 import { cn } from '@/lib/utils';
+import { routes } from '@/routes';
 import { useViewSettings } from '@/stores/view-settings';
 import type { PipelineRow } from '@/types/pipeline';
 import {
+	type CarryPointer,
+	carryPointerParts,
+	carryPointerTitle,
 	type McGroup,
 	mcGroupTitle,
 	mcSpanTitle,
@@ -289,16 +295,68 @@ function McCard({
 	);
 }
 
+const NO_POINTERS: readonly CarryPointer[] = [];
+
+/**
+ * D41 R3: one muted line per MC of the previous day whose rows fall in this clock window. They are listed under their
+ * owner day (not here), so the line says so and links that day: always shown, also above "No data".
+ */
+function CarryPointers({
+	chart,
+	context,
+	pointers,
+}: {
+	chart: string;
+	context: string;
+	pointers: readonly CarryPointer[];
+}) {
+	if (pointers.length === 0) return null;
+	return (
+		<ul data-slot="carry-pointers" className="m-0 flex list-none flex-col gap-1 p-0">
+			{pointers.map((pointer) => {
+				const { lead, label, day } = carryPointerParts(pointer);
+				return (
+					<li
+						key={pointer.mcId}
+						data-slot="carry-pointer"
+						data-mc={pointer.mcId}
+						title={carryPointerTitle(chart, context, pointer)}
+						className="font-mono text-xs text-muted-foreground"
+					>
+						{lead}
+						{isChartId(chart) ? (
+							<Link
+								href={`${routes.web.singleStory.chart(chart)}?start=${day}&end=${day}`}
+								className="text-foreground underline underline-offset-2"
+							>
+								{label}
+							</Link>
+						) : (
+							label
+						)}
+					</li>
+				);
+			})}
+		</ul>
+	);
+}
+
 export function McSection({
 	chart,
 	groups,
 	columns,
 	rowCount,
+	pointers = NO_POINTERS,
+	pointerContext = '',
 }: {
 	chart: string;
 	groups: readonly McGroup<PipelineRow>[];
 	columns: readonly string[];
 	rowCount: number;
+	/** D41 R3: the previous day MCs whose rows fall in this window (`carryPointersOf`); none by default. */
+	pointers?: readonly CarryPointer[];
+	/** `pointerContextOf(range)`: trading day + clock window, for the title of a pointer line. */
+	pointerContext?: string;
 }) {
 	const stripColumns = useMemo(() => stripColumnsOf(columns), [columns]);
 	const { stripRef, bodyRef, onBodyScroll } = useSyncedScrollX();
@@ -313,6 +371,7 @@ export function McSection({
 					{rowCountText(rowCount)} · {pluralise(groups.length, 'MC group')}
 				</span>
 			</h2>
+			<CarryPointers chart={chart} context={pointerContext} pointers={pointers} />
 			{groups.length === 0 ? (
 				<div className="hatch rounded-2xl border border-border/80 px-4 py-5">
 					<p className="text-sm font-semibold text-foreground">No data for {chart}</p>

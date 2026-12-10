@@ -1,5 +1,6 @@
 import { adoptSameMinuteIds } from '@/lib/mc-adoption';
-import { type TradingDay, tradingDayOf } from '@/lib/trading-day';
+import { addTradingDays, type TradingDay, tradingDayOf } from '@/lib/trading-day';
+import { SPAN_DAYS_AFTER, SPAN_DAYS_BEFORE } from '@/lib/trading-range';
 
 /**
  * Magnetic Cycle (MC) ownership of the pipeline rows of ONE chart. Clock values are ET, as-is (D19).
@@ -12,7 +13,8 @@ import { type TradingDay, tradingDayOf } from '@/lib/trading-day';
  *   in the owner's range) or 'carry' (a row whose owner day lies before the range and whose clock falls
  *   in it). Since D41 `rowsInRange` does NOT list a `carry` row by default: a row is shown only in the
  *   range of its owner day (it moves, it never disappears); `{ carry: 'list' }` lists it as before.
- *   Each physical row appears once per range.
+ *   Each physical row appears once per range. A page loads only `calendarSpanOf` of its range, so an MC that outlives the
+ *   span of its start day can leave a row on no page; `fallbackDay` lists such a row on the last day that loads it.
  *
  * - adopted: a row without an MC_id takes the MC of its same-minute MCEND row (`mc-adoption.ts`) for
  *   ownership; this needs `exitType` on the input and never copies a cell.
@@ -42,6 +44,15 @@ export interface McOwnedRow<T> {
 	readonly adopted: boolean;
 	readonly windowDay: TradingDay | null;
 	readonly ownerDay: TradingDay | null;
+	/**
+	 * D41 amendment: the day that lists the row when NO page lists it as an own or tail row. A page loads only the
+	 * calendar span of its range (`calendarSpanOf`), so an MC that outlives the span of its start day shows a later
+	 * page a start that is not its own: that page may class a row `carry` (hidden) while the start day's page does not
+	 * load it. For such a row `fallbackDay` is the last trading day whose page still loads it (its calendar date minus
+	 * the days a page loads after its range); the row is listed there as `tail`, so it is never listed on no day.
+	 * Null for a row some page already lists, and for a row without an MC or with an unparseable time.
+	 */
+	readonly fallbackDay: TradingDay | null;
 	/** Clock of the MC's first row, null without an MC. */
 	readonly mcStart: string | null;
 	/** Clock of the MC's first MCEND row, null without an MC or while it still runs. */
@@ -60,6 +71,8 @@ export interface DayRange {
 export interface RangedRow<T> {
 	readonly owned: McOwnedRow<T>;
 	readonly kind: RowKind;
+	/** The trading day the row is listed under in this range (its window day for a `carry` row). */
+	readonly day: TradingDay | null;
 }
 
 const MCEND = 'MCEND';
@@ -82,6 +95,8 @@ export function dayOfClock(clock: string | null): TradingDay | null {
 }
 
 interface McSpan {
+	/** Every clock of the MC, ascending. */
+	clocks: string[];
 	start: string;
 	end: string | null;
 	last: string;
@@ -98,7 +113,14 @@ function spansOf(
 		const clock = clocks[index];
 		const mcId = mcIds[index];
 		if (!mcId || clock === null || clock === undefined) return;
-		const span = spans.get(mcId) ?? { start: clock, end: null, last: clock, lastNonEnd: null };
+		const span = spans.get(mcId) ?? {
+			clocks: [],
+			start: clock,
+			end: null,
+			last: clock,
+			lastNonEnd: null,
+		};
+		span.clocks.push(clock);
 		if (clock < span.start) span.start = clock;
 		if (clock > span.last) span.last = clock;
 		const isEnd = input.mr.trim() === MCEND;
@@ -107,7 +129,25 @@ function spansOf(
 			span.lastNonEnd = clock;
 		spans.set(mcId, span);
 	});
+	for (const span of spans.values()) span.clocks.sort();
 	return spans;
+}
+
+/**
+ * The day that lists a row of an MC no page else lists (null when some page lists it). A page for trading day X loads
+ * the rows dated X-2 .. X+1 and takes the MC start from the first of them, so it lists the row as own / tail when that
+ * first row is in day X. Only the pages X of calendar date-1 .. date+2 load the row, and every one of their first rows
+ * lies between the page front and the row itself, so the rows of THIS page decide all of them.
+ */
+function fallbackDayOf(clocks: readonly string[], clock: string): TradingDay | null {
+	const date = clock.slice(0, 10);
+	for (let shift = -SPAN_DAYS_AFTER; shift <= SPAN_DAYS_BEFORE; shift++) {
+		const page = addTradingDays(date, shift);
+		const front = `${addTradingDays(page, -SPAN_DAYS_BEFORE)} 00:00:00`;
+		const first = clocks.find((value) => value >= front);
+		if (first !== undefined && dayOfClock(first) === page) return null;
+	}
+	return addTradingDays(date, -SPAN_DAYS_AFTER);
 }
 
 /** Ownership of every row of one chart; rows come back sorted by time (stable), none dropped. */
@@ -147,6 +187,10 @@ export function assignMcOwnership<T>(
 			windowDay,
 			ownerDay:
 				span !== undefined && entry.clock !== null ? dayOfClock(span.start) : windowDay,
+			fallbackDay:
+				span !== undefined && entry.clock !== null
+					? fallbackDayOf(span.clocks, entry.clock)
+					: null,
 			mcStart: span?.start ?? null,
 			mcEnd: span?.end ?? null,
 			mcLast: span?.last ?? null,
@@ -155,13 +199,26 @@ export function assignMcOwnership<T>(
 	});
 }
 
+const within = (day: TradingDay, range: DayRange) => day >= range.from && day <= range.to;
+
+/** Kind and listing day of one row for a range, or null when the row is not listed in that range. */
+function placeInRange<T>(
+	owned: McOwnedRow<T>,
+	range: DayRange,
+): { kind: RowKind; day: TradingDay | null } | null {
+	const { windowDay, ownerDay, fallbackDay } = owned;
+	if (windowDay === null || ownerDay === null) return { kind: '', day: windowDay };
+	if (within(ownerDay, range))
+		return { kind: ownerDay === windowDay ? '' : 'tail', day: ownerDay };
+	if (fallbackDay !== null && within(fallbackDay, range))
+		return { kind: 'tail', day: fallbackDay };
+	if (ownerDay < range.from && within(windowDay, range)) return { kind: 'carry', day: windowDay };
+	return null;
+}
+
 /** Kind of one row for a range, or null when the row is not listed in that range. */
 export function kindInRange<T>(owned: McOwnedRow<T>, range: DayRange): RowKind | null {
-	const { windowDay, ownerDay } = owned;
-	if (windowDay === null || ownerDay === null) return '';
-	if (ownerDay >= range.from && ownerDay <= range.to) return ownerDay === windowDay ? '' : 'tail';
-	if (ownerDay < range.from && windowDay >= range.from && windowDay <= range.to) return 'carry';
-	return null;
+	return placeInRange(owned, range)?.kind ?? null;
 }
 
 export interface RowsInRangeOptions {
@@ -182,8 +239,8 @@ export function rowsInRange<T>(
 ): RangedRow<T>[] {
 	const hideCarry = options.carry !== 'list';
 	return owned.flatMap((entry) => {
-		const kind = kindInRange(entry, range);
-		if (kind === null || (kind === 'carry' && hideCarry)) return [];
-		return [{ owned: entry, kind }];
+		const place = placeInRange(entry, range);
+		if (place === null || (place.kind === 'carry' && hideCarry)) return [];
+		return [{ owned: entry, kind: place.kind, day: place.day }];
 	});
 }

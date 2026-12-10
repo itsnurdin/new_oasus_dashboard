@@ -87,6 +87,10 @@ function addMonth(month: string): string {
 	return value === 12 ? `${year + 1}-01` : `${year}-${String(value + 1).padStart(2, '0')}`;
 }
 
+/** Calendar days a page loads before / after the trading days of its range (`calendarSpanOf`). */
+export const SPAN_DAYS_BEFORE = 2;
+export const SPAN_DAYS_AFTER = 1;
+
 /**
  * Calendar dates (inclusive) to fetch for a trading-day range. The clock rows of the range lie in
  * [start-1 17:00, end 17:00); one extra calendar day on each side makes every touching MC complete
@@ -94,5 +98,8 @@ function addMonth(month: string): string {
  * `rowsInRange` trims the surplus.
  */
 export function calendarSpanOf(range: TradingRange): { from: TradingDay; to: TradingDay } {
-	return { from: addTradingDays(range.start, -2), to: addTradingDays(range.end, 1) };
+	return {
+		from: addTradingDays(range.start, -SPAN_DAYS_BEFORE),
+		to: addTradingDays(range.end, SPAN_DAYS_AFTER),
+	};
 }

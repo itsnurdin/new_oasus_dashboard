@@ -30,7 +30,15 @@ import { LogicCard } from '../_components/logic-card';
 import { McSection } from '../_components/mc-section';
 import { SingleKpis } from '../_components/single-kpis';
 import { StoryDay } from '../_components/story-day';
-import { buildPipelineView, groupByMc, type PipelineInput, verdictOf } from '../_lib/pipeline-view';
+import {
+	buildPipelineView,
+	carryPointersOf,
+	groupByMc,
+	type PipelineInput,
+	pointerContextOf,
+	splitCarry,
+	verdictOf,
+} from '../_lib/pipeline-view';
 import { singleStorySearchParams, singleStoryUrlOptions } from '../search-params';
 
 /** First guess of one day block in px; the real height is measured when the block mounts. */
@@ -96,11 +104,18 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 				})),
 			),
 		);
-		const view = buildPipelineView(chartId, pipeline.data.byChart[chartId], inputOf, index, {
-			from: range.start,
-			to: range.end,
-		});
-		return { view, groups: groupByMc(view) };
+		// The page lists the rows it owns (D41); the carry rows of the previous day MC are only counted, for the pointer line.
+		const { shown: view, hidden } = splitCarry(
+			buildPipelineView(
+				chartId,
+				pipeline.data.byChart[chartId],
+				inputOf,
+				index,
+				{ from: range.start, to: range.end },
+				{ carry: 'list' },
+			),
+		);
+		return { view, groups: groupByMc(view), pointers: carryPointersOf(hidden) };
 	}, [range, pipeline.data, mine, chartId, sst.isPending, sst.isError]);
 
 	const kpis = useMemo(
@@ -114,7 +129,7 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 	);
 	const mcGroups = groups?.groups.filter((group) => group.mcId !== '') ?? [];
 	const crossing = mcGroups.filter((group) => group.carry > 0 || group.tail > 0);
-	const verdict = groups ? verdictOf(chartId, groups.groups) : null;
+	const verdict = groups ? verdictOf(chartId, groups.groups, groups.pointers.length) : null;
 	const compact = settings.density === 'compact';
 
 	return (
@@ -192,6 +207,8 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 								groups={groups.groups}
 								columns={pipeline.data?.columns ?? []}
 								rowCount={groups.view.length}
+								pointers={groups.pointers}
+								pointerContext={pointerContextOf(range)}
 							/>
 						</>
 					)}
