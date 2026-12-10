@@ -6,6 +6,7 @@ import {
 	splitCarry,
 } from '@/app/(dashboard)/single-story/_lib/pipeline-view';
 import { CHART_IDS, type ChartId } from '@/config/charts';
+import { addTradingDays } from '@/lib/trading-day';
 import { calendarSpanOf } from '@/lib/trading-range';
 import {
 	type ChartRow,
@@ -116,6 +117,38 @@ describe.skipIf(!hasLive)(
 				}
 			}
 		}, 120_000);
+
+		it('mayHide clause (a), live background (review P1): a dense MC injected into every live chart has no false pointer and loses no row', () => {
+			// The real rows of the chart are the background (several MCs interleave). One synthetic MC `zzinj` is added: it
+			// starts 22:01, runs 22 h to the next day's 20:06 and 22 h more to 18:11 (own rows at most 23 h apart), the
+			// shape of the review P1 chart. Without clause (a) of `mayHide` about 90% of the starts below lose their pointer.
+			const days = tradingDaysOfSeptOct();
+			const failures: string[] = [];
+			for (const chart of CHART_IDS) {
+				const rows = chartRows(chart);
+				for (let at = 1; at < days.length - 4; at += 3) {
+					const day = days[at] as string;
+					const injected: ChartRow[] = [
+						[day, '22:01:00'],
+						[addTradingDays(day, 1), '20:06:00'],
+						[addTradingDays(day, 2), '18:11:00'],
+					].map(([date, time], index) => ({
+						id: `zzinj${index}`,
+						input: {
+							time: `${date} ${time}`,
+							mcId: 'zzinj',
+							mr: index === 2 ? 'MCEND' : '1',
+						},
+					}));
+					const all = [...rows, ...injected].sort((a, b) =>
+						a.input.time < b.input.time ? -1 : a.input.time > b.input.time ? 1 : 0,
+					);
+					for (const problem of checkAllPartitions(all, FIRST, LAST, [2, 3], 2).failures)
+						if (problem.includes('zzinj')) failures.push(`${chart} ${day} ${problem}`);
+				}
+			}
+			expect(failures).toEqual([]);
+		}, 240_000);
 
 		describe('the two live MCs that span a weekend', () => {
 			const view = (chart: ChartId, from: string, to: string) => {

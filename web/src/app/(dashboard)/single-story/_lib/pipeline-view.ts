@@ -81,6 +81,8 @@ export interface PipelineViewRow<T> {
 	readonly mcGapNote: string | null;
 	/** Trading day the row is listed under (its window day for a `carry` row); null when the clock does not parse. */
 	readonly day: TradingDay | null;
+	/** The day whose page lists the row when no page lists it as own / tail (`McOwnedRow.fallbackDay`); else null. */
+	readonly fallbackDay: TradingDay | null;
 	/** `peth · 1-2 Sep · 2026-09-01 15:27 ET`: title, aria-label and data-ref of the row. */
 	readonly ref: string;
 	/** Position after the stable time sort. */
@@ -207,6 +209,7 @@ export function buildPipelineView<T>(
 				mcGaps: mcGaps.get(entry.mcId)?.gaps ?? NO_GAPS,
 				mcGapNote: mcGaps.get(entry.mcId)?.note ?? null,
 				day: listedDay,
+				fallbackDay: entry.fallbackDay,
 				ref: refOf({
 					chart,
 					time: input.time,
@@ -317,31 +320,41 @@ export function splitCarry<T>(listed: readonly PipelineViewRow<T>[]) {
 	};
 }
 
-/** Rows of ONE MC of the previous day that fall in the clock window of the range and are listed under their owner day. */
+/** Rows of ONE MC of the previous day that fall in the clock window of the range and are listed on another day. */
 export interface CarryPointer {
 	readonly mcId: string;
 	readonly count: number;
-	/** Trading day of the MC's first row: the page that lists these rows. */
+	/**
+	 * Trading day of the page that lists these rows: the day the MC started, or, for an MC that outlives the span its
+	 * start day loads, the fallback day (D41 amendment 2, P3).
+	 */
 	readonly ownerDay: TradingDay;
+	/** Clock of the MC's first row; its trading day is the day the MC started (named in the line). */
 	readonly start: string;
 	readonly first: string;
 	readonly last: string;
 }
 
-/** One pointer per MC of the hidden carry rows (time order), see `splitCarry`. */
+/** One pointer per MC and listing day of the hidden carry rows (time order), see `splitCarry`. */
 export function carryPointersOf<T>(hidden: readonly PipelineViewRow<T>[]): CarryPointer[] {
-	const byMc = new Map<string, PipelineViewRow<T>[]>();
-	for (const entry of hidden)
-		byMc.set(entry.groupId, [...(byMc.get(entry.groupId) ?? []), entry]);
-	return [...byMc.entries()].flatMap(([mcId, rows]) => {
+	const groups = new Map<
+		string,
+		{ mcId: string; ownerDay: TradingDay; rows: PipelineViewRow<T>[] }
+	>();
+	for (const entry of hidden) {
+		const ownerDay = entry.fallbackDay ?? dayOfClock(entry.mcStart);
+		if (ownerDay === null) continue;
+		const key = `${entry.groupId}|${ownerDay}`;
+		const group = groups.get(key) ?? { mcId: entry.groupId, ownerDay, rows: [] };
+		groups.set(key, { ...group, rows: [...group.rows, entry] });
+	}
+	return [...groups.values()].flatMap(({ mcId, ownerDay, rows }) => {
 		const first = rows[0];
 		const last = rows[rows.length - 1];
 		const start = first?.mcStart ?? null;
-		const ownerDay = dayOfClock(start);
 		const firstClock = first ? normaliseClock(first.input.time) : null;
 		const lastClock = last ? normaliseClock(last.input.time) : null;
-		if (start === null || ownerDay === null || firstClock === null || lastClock === null)
-			return [];
+		if (start === null || firstClock === null || lastClock === null) return [];
 		return [{ mcId, count: rows.length, ownerDay, start, first: firstClock, last: lastClock }];
 	});
 }
@@ -349,8 +362,9 @@ export function carryPointersOf<T>(hidden: readonly PipelineViewRow<T>[]): Carry
 /** The line is `lead` + `label`; `day` is the trading day `label` names (the page that lists the rows). */
 export function carryPointerParts(pointer: CarryPointer) {
 	const label = labelOf(pointer.ownerDay);
+	const started = labelOf(dayOfClock(pointer.start) ?? pointer.ownerDay);
 	return {
-		lead: `${rowCountText(pointer.count)} of MC ${pointer.mcId} (started ${label}) fall in this clock window, listed under `,
+		lead: `${rowCountText(pointer.count)} of MC ${pointer.mcId} (started ${started}) fall in this clock window, listed under `,
 		label,
 		day: pointer.ownerDay,
 	};

@@ -87,6 +87,38 @@ describe('carryPointersOf / carryPointerParts / carryPointerTitle', () => {
 		);
 	});
 
+	it('P3: a row listed on its fallback day names that day, and the line still says when the MC started', () => {
+		// lone dense MC of 2 days (hourly rows from 15 Sep 00:00): the 17 Sep 00:00 row is listed on 16 Sep, not on 15 Sep.
+		const mc = Array.from({ length: 49 }, (_, hour) =>
+			rowOf(hour, {
+				time: `2026-09-${String(15 + Math.floor(hour / 24)).padStart(2, '0')} ${String(hour % 24).padStart(2, '0')}:00:00`,
+				MC_id: 'm',
+				MR: hour === 48 ? 'MCEND' : '',
+			}),
+		);
+		const view = buildPipelineView(
+			'fxeth',
+			mc,
+			input,
+			createPrezoneIndex([]),
+			{ from: '2026-09-17', to: '2026-09-17' },
+			{ carry: 'list' },
+		);
+		const listedByFallback = splitCarry(view).hidden.filter(
+			(entry) => entry.fallbackDay !== null,
+		);
+		expect(listedByFallback.map((entry) => entry.input.time)).toEqual(['2026-09-17 00:00:00']);
+		const pointer = carryPointersOf(splitCarry(view).hidden).find(
+			(entry) => entry.ownerDay === '2026-09-16',
+		);
+		expect(pointer).toMatchObject({ mcId: 'm', count: 1, start: '2026-09-15 00:00:00' });
+		const parts = carryPointerParts(pointer as NonNullable<typeof pointer>);
+		expect(parts.lead + parts.label).toBe(
+			'1 row of MC m (started 14-15 Sep) fall in this clock window, listed under 15-16 Sep',
+		);
+		expect(parts.day).toBe('2026-09-16');
+	});
+
 	it('a day without carry rows has no pointer', () => {
 		expect(
 			carryPointersOf(splitCarry(listed({ from: '2026-10-16', to: '2026-10-16' })).hidden),

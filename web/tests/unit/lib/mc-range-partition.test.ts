@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addTradingDays } from '@/lib/trading-day';
-import { type ChartRow, chartWith, checkAllPartitions, clockAt } from './range-partition';
+import { type ChartRow, chartWith, checkAllPartitions, clockAt, viewOf } from './range-partition';
 
 /**
  * D41 amendment 2: a page loads only `calendarSpanOf` of its range and reads the MC start from its own first loaded
@@ -70,4 +70,66 @@ describe('seeded random charts: sparse gaps, weekends, several MCs per chart', (
 		}
 		expect(problems).toEqual([]);
 	});
+});
+
+describe('mayHide clause (a): the MC start date is later than the first calendar date the view loads (review P1)', () => {
+	// m1 starts 20 Sep 22:01; b3 is another MC. The range 23..24 Sep loads from 21 Sep: it reads m1 21 Sep 20:06 as the
+	// first MC row and b3 (21 Sep 04:40) proves "a row came before", so without clause (a) the 22 Sep 18:11 row is hidden
+	// with a pointer to 22 Sep, whose single-day page (it loads from 20 Sep and sees the true start) does not list it.
+	const rows: ChartRow[] = [
+		['2026-09-20 22:01:00', 'm1'],
+		['2026-09-21 04:40:00', 'b3'],
+		['2026-09-21 20:06:00', 'm1'],
+		['2026-09-22 18:11:00', 'm1'],
+	].map(([time, mcId], index) => ({ id: `r${index}`, input: { time, mcId, mr: '1' } }));
+
+	it('lists the 22 Sep 18:11 row on the range 23..24 Sep (tail) instead of hiding it', () => {
+		const listed = viewOf(rows, { start: '2026-09-23', end: '2026-09-24' });
+		expect(listed.map((entry) => [entry.owned.row.id, entry.kind])).toContainEqual([
+			'r3',
+			'tail',
+		]);
+	});
+
+	it('every partition into ranges of 2 and 3 days has no false pointer and loses no row', () => {
+		expect(checkAllPartitions(rows, '2026-09-18', '2026-09-30', [2, 3], 2).failures).toEqual(
+			[],
+		);
+	});
+
+	it('dense random charts (own rows at most 23 h apart, interleaved MCs, same-minute rows): no false pointer, no lost row', () => {
+		let seed = 20261211;
+		const next = () => {
+			seed = (seed * 1664525 + 1013904223) % 4294967296;
+			return seed / 4294967296;
+		};
+		const problems: string[] = [];
+		for (let round = 0; round < 150; round++) {
+			const mcs = 2 + Math.floor(next() * 4);
+			const rows: ChartRow[] = [];
+			const clock = new Array<number>(mcs).fill(0).map(() => Math.floor(next() * 6 * 60));
+			const rowsPerMc = 4 + Math.floor(next() * 8);
+			for (let step = 0; step < rowsPerMc; step++)
+				for (let mc = 0; mc < mcs; mc++) {
+					clock[mc] += 1 + Math.floor(next() * 23 * 60);
+					rows.push({
+						id: `r${rows.length}`,
+						input: {
+							time: clockAt('2026-09-12', clock[mc]),
+							mcId: `mc${mc}`,
+							mr: step === rowsPerMc - 1 ? 'MCEND' : '1',
+						},
+					});
+				}
+			for (const problem of checkAllPartitions(
+				rows,
+				'2026-09-10',
+				addTradingDays('2026-09-12', 20),
+				[2, 3, 5, 7],
+				2,
+			).failures)
+				problems.push(`round ${round} ${problem}`);
+		}
+		expect(problems).toEqual([]);
+	}, 120_000);
 });
