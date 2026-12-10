@@ -171,6 +171,13 @@ describe('LogicCard: the rule text names the adoption', () => {
 		expect(TRADING_DAY_RULE).not.toMatch(/tagged carry/);
 	});
 
+	it('does not claim more than is true for a range view (D41 amendment 2): a row can sit in two different views, never twice in one', () => {
+		expect(TRADING_DAY_RULE).toContain(
+			'A view of several days lists a row of an MC that started before its first day on its own clock day (tail) when that view cannot see the MC start; the same row can then appear in two different views, never twice in one.',
+		);
+		expect(TRADING_DAY_RULE).toContain('Each row appears once per range.');
+	});
+
 	it('says that an id-less row of the same minute is listed with the MC of its MCEND row', () => {
 		expect(TRADING_DAY_RULE).toContain('MC_id is empty');
 		expect(TRADING_DAY_RULE).toContain('shares its minute');
