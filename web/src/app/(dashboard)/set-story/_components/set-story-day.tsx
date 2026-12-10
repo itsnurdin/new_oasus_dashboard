@@ -111,6 +111,8 @@ export function SetStoryDay({
 	);
 	const kpis = useMemo(() => computeKpis(charts, view.shown, day), [charts, view.shown, day]);
 	const dayLabel = labelOf(day);
+	// D44: a day with no record but with pointers says it once, in the pointer block (no second empty state).
+	const movedAwayOnly = view.empty === 'no-records' && view.pointers.length > 0;
 	const filtered =
 		hasActiveRecordFilter(filters) || url.chart !== 'all' || hiddenCharts.length > 0;
 	// CSV == stored sst values: the display rewrites of D34 / D37 never reach the export.
@@ -163,8 +165,17 @@ export function SetStoryDay({
 				</p>
 			) : null}
 			{ready && mode === 'merge' && view.pointers.length > 0 ? (
-				<div className="rounded-2xl border border-border/80 bg-card px-4 py-2">
-					<OwnerPointerLines pointers={view.pointers} showChart />
+				<div className="flex flex-col gap-1 rounded-2xl border border-border/80 bg-card px-4 py-2">
+					{movedAwayOnly ? (
+						<p
+							data-slot="owner-empty"
+							className="m-0 text-sm font-semibold text-foreground"
+						>
+							No records are listed on this trading day ({dayLabel}): its clock window
+							holds only records of an earlier trading day.
+						</p>
+					) : null}
+					<OwnerPointerLines pointers={view.pointers} />
 				</div>
 			) : null}
 			{owner.status === 'error' ? (
@@ -172,7 +183,7 @@ export function SetStoryDay({
 			) : !ready ? (
 				<ChartCardsSkeleton />
 			) : mode === 'merge' ? (
-				view.empty !== 'none' ? (
+				movedAwayOnly ? null : view.empty !== 'none' ? (
 					<EmptyState
 						kind="search"
 						framed

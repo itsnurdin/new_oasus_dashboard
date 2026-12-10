@@ -54,18 +54,24 @@ function countText(shown: number, total: number, filtered: boolean): string {
 }
 
 export function HiddenChartHeader({ section }: { section: ChartSection }) {
-	const { entry, chartLabel, total } = section;
+	const { entry, chartLabel, total, pointers } = section;
 	return (
 		<section
 			data-slot="set-story-chart-hidden"
 			data-chart={chartLabel}
 			aria-label={`${chartLabel} hidden by filter`}
-			className="flex min-h-12 flex-wrap items-center gap-3 rounded-2xl border border-dashed border-border bg-card px-4 py-2"
+			className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-dashed border-border bg-card px-4 py-2"
 		>
 			<ChartBadge chart={entry.chart} pair={entry.pair} />
 			<span className="font-mono text-xs text-muted-foreground">
 				hidden by filter · {total} {total === 1 ? 'record' : 'records'}
 			</span>
+			{/* D44: the records that left this clock window stay reachable although the chart is hidden. */}
+			{pointers.length > 0 ? (
+				<div className="basis-full">
+					<OwnerPointerLines pointers={pointers} />
+				</div>
+			) : null}
 		</section>
 	);
 }

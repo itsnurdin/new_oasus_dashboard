@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ownerPointerParts, ownerPointerTitle } from '@/lib/owner-day-text';
+import { ownerPointerParts, ownerPointerSrNote, ownerPointerTitle } from '@/lib/owner-day-text';
 import type { TradingDay } from '@/lib/trading-day';
 import { routes } from '@/routes';
 import type { OwnerPointer } from '@/types/sst';
@@ -11,18 +11,15 @@ export function setStoryDayHref(day: TradingDay): string {
 
 /**
  * D44: one muted line per MC for the records of THIS clock window that an earlier owner day lists (same family as the D41
- * pointer line of the Single Story list). Nothing is hidden: the line names chart, both trading days, the MC start and
- * where to find the records. It is always shown, also above "No data" (which then does not appear) and on a collapsed card.
+ * pointer line of the Single Story list). Nothing is hidden: the line names chart, both trading days, the stored ET
+ * minute, the MC and where to find the records (the title and an sr-only note repeat it with the day keys). It is always shown, also above "No data" (which then does not appear) and on a collapsed card.
  */
 export function OwnerPointerLines({
 	pointers,
 	href = setStoryDayHref,
-	showChart = false,
 }: {
 	pointers: readonly OwnerPointer[];
 	href?: (day: TradingDay) => string;
-	/** Name the chart in the visible text (the merged view has no chart card header). */
-	showChart?: boolean;
 }) {
 	if (pointers.length === 0) return null;
 	return (
@@ -38,9 +35,6 @@ export function OwnerPointerLines({
 						title={ownerPointerTitle(pointer)}
 						className="font-mono text-xs text-muted-foreground"
 					>
-						{showChart ? (
-							<span className="text-foreground">{pointer.chartLabel} · </span>
-						) : null}
 						{lead}
 						<Link
 							href={href(day)}
@@ -49,6 +43,7 @@ export function OwnerPointerLines({
 							{label}
 						</Link>
 						{tail}
+						<span className="sr-only">{ownerPointerSrNote(pointer)}</span>
 					</li>
 				);
 			})}

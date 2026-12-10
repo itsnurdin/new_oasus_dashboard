@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CHART_IDS, type ChartId } from '@/config/charts';
-import { tradingDayOf } from '@/lib/trading-day';
+import { createOwnerIndex, OWNER_LOOKAHEAD_DAYS } from '@/lib/sst-owner';
+import { addTradingDays, tradingDayOf } from '@/lib/trading-day';
 import { readLiveRows, tradingDaysOfSeptOct } from '../single-story/nomcid-helpers';
 import {
 	chartOf,
@@ -177,5 +178,30 @@ describe.skipIf(!hasLive)('real data: the owner day of every sst record (D44)', 
 			const missing = pageOf(day, records, null);
 			expect(idsOf(missing.charts), day).toEqual(clockIds(day));
 		}
+	});
+
+	it('F1: no move reaches past the clock windows the owner page reads (every real pipeline minute taken as a record)', () => {
+		const gaps = new Map<number, number>();
+		let beyond = 0;
+		for (const chart of CHART_IDS) {
+			const rows = tables?.[chart] ?? [];
+			const index = createOwnerIndex({ rows, loadedFrom: null, truncated: false });
+			for (const entry of rows) {
+				const decision = index.decide(entry.time.replace(' ', 'T'));
+				if (decision.reason === 'kept-beyond-lookahead') beyond++;
+				if (!decision.moved || decision.clockDay === null || decision.ownerDay === null)
+					continue;
+				expect(
+					addTradingDays(decision.ownerDay, OWNER_LOOKAHEAD_DAYS) >= decision.clockDay,
+				).toBe(true);
+				const gap = Math.round(
+					(Date.parse(decision.clockDay) - Date.parse(decision.ownerDay)) / 86_400_000,
+				);
+				gaps.set(gap, (gaps.get(gap) ?? 0) + 1);
+			}
+		}
+		// Real MCs last at most 3 trading days (fxbtc dc048ef6), so the cap never bites on the live data.
+		expect(beyond).toBe(0);
+		expect(Math.max(...gaps.keys())).toBe(OWNER_LOOKAHEAD_DAYS);
 	});
 });

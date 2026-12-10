@@ -34,9 +34,16 @@ export function ownerPillSrNote(mark: OwnerMark): string {
 
 const recordNoun = (count: number) => (count === 1 ? 'record' : 'records');
 
+/** The stored ET minute(s) of a pointer: `2026-10-17 06:55 ET` or `2026-10-17 06:55 ET .. 2026-10-17 07:10 ET`. */
+const minutesOf = (pointer: OwnerPointer) =>
+	pointer.first === pointer.last
+		? minuteOf(pointer.first)
+		: `${minuteOf(pointer.first)} .. ${minuteOf(pointer.last)}`;
+
 /**
- * The pointer line is `lead` + the owner-day `label` (a link) + `tail`:
- * `1 record of this clock window belongs to 15-16 Oct (MC a started 2026-10-16 09:00 ET), listed there`.
+ * The pointer line is `lead` + the owner-day `label` (a link) + `tail`. It names the chart, the clock day, the stored ET
+ * minute(s), the owner day and the MC:
+ * `fxeth · clock day 16-17 Oct · 1 record at 2026-10-17 06:55 ET belongs to 15-16 Oct (MC a started 2026-10-16 09:00 ET), listed there`.
  */
 export function ownerPointerParts(pointer: OwnerPointer): {
 	lead: string;
@@ -45,18 +52,19 @@ export function ownerPointerParts(pointer: OwnerPointer): {
 	tail: string;
 } {
 	return {
-		lead: `${pointer.count} ${recordNoun(pointer.count)} of this clock window ${pointer.count === 1 ? 'belongs' : 'belong'} to `,
+		lead: `${pointer.chartLabel} · clock day ${labelOf(pointer.clockDay)} · ${pointer.count} ${recordNoun(pointer.count)} at ${minutesOf(pointer)} ${pointer.count === 1 ? 'belongs' : 'belong'} to `,
 		label: labelOf(pointer.ownerDay),
 		day: pointer.ownerDay,
 		tail: ` (MC ${pointer.mcId} started ${minuteOf(pointer.mcStart)}), listed there`,
 	};
 }
 
+/** Screen-reader note of a pointer line: the day keys and the counter note that only the title carried. */
+export function ownerPointerSrNote(pointer: OwnerPointer): string {
+	return `Stored on clock day ${pointer.clockDay}, listed on owner day ${pointer.ownerDay} · ${COUNTED_BY_C}`;
+}
+
 /** Title of a pointer line: chart, both trading days, the MC start and the stored minutes of the records. */
 export function ownerPointerTitle(pointer: OwnerPointer): string {
-	const span =
-		pointer.first === pointer.last
-			? minuteOf(pointer.first)
-			: `${minuteOf(pointer.first)} .. ${minuteOf(pointer.last)}`;
-	return `${pointer.chartLabel} · ${labelOf(pointer.clockDay)} (${pointer.clockDay}) · ${pointer.count} ${recordNoun(pointer.count)} at ${span} belong to ${labelOf(pointer.ownerDay)} (${pointer.ownerDay}): MC ${pointer.mcId} started ${minuteOf(pointer.mcStart)} · ${COUNTED_BY_C}`;
+	return `${pointer.chartLabel} · ${labelOf(pointer.clockDay)} (${pointer.clockDay}) · ${pointer.count} ${recordNoun(pointer.count)} at ${minutesOf(pointer)} belong to ${labelOf(pointer.ownerDay)} (${pointer.ownerDay}): MC ${pointer.mcId} started ${minuteOf(pointer.mcStart)} · ${COUNTED_BY_C}`;
 }

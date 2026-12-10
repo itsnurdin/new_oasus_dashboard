@@ -216,3 +216,69 @@ describe('ownerSpanOf', () => {
 		});
 	});
 });
+
+describe('createOwnerIndex().decide: the move is capped by the clock windows the owner day page reads (F1)', () => {
+	// MC a starts 10 Oct 10:00 (trading day 10 Oct) and runs for days. The page of 10 Oct reads the clock windows 10..13 Oct
+	// (OWNER_LOOKAHEAD_DAYS = 3), so a record of the 14 Oct window must stay on 14 Oct: 10 Oct never loads it.
+	const LONG = [
+		row('2026-10-10 10:00:00', 'a'),
+		row('2026-10-13 06:55:00', 'a'),
+		row('2026-10-14 06:55:00', 'a', 'MCEND', 'cMCE'),
+	];
+
+	it('moves a record whose clock day is exactly OWNER_LOOKAHEAD_DAYS after the owner day', () => {
+		expect(decide(LONG, '2026-10-13T06:55:00+00:00')).toMatchObject({
+			clockDay: '2026-10-13',
+			ownerDay: '2026-10-10',
+			moved: true,
+			reason: 'moved',
+		});
+	});
+
+	it('keeps a record whose gap is one day more (candidate path): clock day, reason kept-beyond-lookahead', () => {
+		expect(decide(LONG, '2026-10-14T06:55:00+00:00')).toEqual({
+			clockDay: '2026-10-14',
+			ownerDay: '2026-10-14',
+			moved: false,
+			reason: 'kept-beyond-lookahead',
+			mcId: '',
+			mcStart: null,
+		});
+	});
+
+	it('keeps it on the span path too (no pipeline row at the minute)', () => {
+		expect(decide(LONG, '2026-10-14T05:00:00+00:00')).toMatchObject({
+			ownerDay: '2026-10-14',
+			moved: false,
+			reason: 'kept-beyond-lookahead',
+		});
+		expect(decide(LONG, '2026-10-13T05:00:00+00:00')).toMatchObject({
+			ownerDay: '2026-10-10',
+			moved: true,
+		});
+	});
+});
+
+describe('createOwnerIndex().decide: the span path keeps an open start (F2 a)', () => {
+	// No pipeline row at 17 Oct 06:55, one MC span covers it, and its first row lies on the first loaded date.
+	const SPAN = [row('2026-10-16 10:00:00', 'a'), row('2026-10-17 08:00:00', 'a')];
+
+	it('keeps the clock day when the covering span starts on the first loaded date', () => {
+		expect(
+			decide(SPAN, '2026-10-17T06:55:00+00:00', { loadedFrom: '2026-10-16' }),
+		).toMatchObject({
+			moved: false,
+			reason: 'kept-open-start',
+			ownerDay: '2026-10-17',
+		});
+	});
+
+	it('moves it when the load reaches back before the MC start', () => {
+		expect(
+			decide(SPAN, '2026-10-17T06:55:00+00:00', { loadedFrom: '2026-10-15' }),
+		).toMatchObject({
+			moved: true,
+			ownerDay: '2026-10-16',
+		});
+	});
+});

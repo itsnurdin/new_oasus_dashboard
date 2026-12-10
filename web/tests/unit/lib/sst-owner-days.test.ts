@@ -228,3 +228,29 @@ describe('ownerDaysOf: every doubt falls back to the clock day', () => {
 		expect(pbtc?.records.map((record) => record.id)).toEqual([300]);
 	});
 });
+
+describe('ownerDaysOf: latest status follows the rule of the Go API (F3: model.Record.HasStatus)', () => {
+	// The API counts as "no status" exactly NULL, '' and 'None' (case and spaces matter); the page must agree with it.
+	const latestOf = (status: string | null) => {
+		const close = { ...CLOSE, status } as SstRecord;
+		const clock = new Map<string, SetStoryChart[]>([
+			[D0, day([{ pair: 'fx-ethusd', records: [OPEN], status: '#iSP' }])],
+			[D1, day([{ pair: 'fx-ethusd', records: [close], status: null }])],
+		]);
+		const result = ownerDaysOf({ ...input([D0]), clock });
+		return fx(result.get(D0)?.charts ?? []).latestStatus;
+	};
+
+	it('skips NULL, the empty string and exactly "None"', () => {
+		expect(latestOf(null)).toBe('#iSP');
+		expect(latestOf('')).toBe('#iSP');
+		expect(latestOf('None')).toBe('#iSP');
+	});
+
+	it('keeps any other text as a status, stored verbatim ("NONE", "none", " None", "  ")', () => {
+		expect(latestOf('NONE')).toBe('NONE');
+		expect(latestOf('none')).toBe('none');
+		expect(latestOf(' None')).toBe(' None');
+		expect(latestOf('  ')).toBe('  ');
+	});
+});

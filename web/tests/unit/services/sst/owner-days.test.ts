@@ -217,3 +217,23 @@ describe('resolveOwnerDays: fallback to the clock day, always said', () => {
 		expect(out.error).toBe(boom);
 	});
 });
+
+describe('resolveOwnerDays: an MC whose first loaded row is on the first loaded date may have started earlier (F2 b)', () => {
+	it('keeps the record on its clock day when the first chunk starts on the date of the MC first row', () => {
+		const base = parts();
+		// The first chunk starts on 16 Oct: MC `a` first row (16 Oct 09:00) is the edge of the load, not the proven start.
+		const chunks = [chunk(D0, '2026-10-23', ROWS)];
+		const out = resolveOwnerDays({ ...base, chunks });
+		expect(out.status).toBe('ready');
+		expect(fx(D1, out)?.records.map((record) => record.id)).toEqual([42125]);
+		expect(fx(D1, out)?.pointers).toBeUndefined();
+	});
+
+	it('moves it when the first chunk starts before the MC first row', () => {
+		const base = parts();
+		const chunks = [chunk('2026-10-15', '2026-10-23', ROWS)];
+		const out = resolveOwnerDays({ ...base, chunks });
+		expect(fx(D1, out)?.records).toEqual([]);
+		expect(fx(D1, out)?.pointers?.[0]).toMatchObject({ ownerDay: D0, recordIds: [42125] });
+	});
+});

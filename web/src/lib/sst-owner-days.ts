@@ -36,12 +36,15 @@ interface Placement {
 	readonly decision: OwnerDecision;
 }
 
-/** The status of the newest record that carries one (the rule of `latestStatus` in the API), else `None`. */
-function latestStatusOf(records: readonly SstOwnedRecord[], fallback: string): string {
+/**
+ * The status of the newest record that carries one, else `None`: the rule of the API (`model.Record.HasStatus`, Python
+ * truthiness): NULL, '' and exactly 'None' carry none; any other text is a status, stored verbatim.
+ */
+function latestStatusOf(records: readonly SstOwnedRecord[]): string {
 	for (let index = records.length - 1; index >= 0; index--) {
 		const status = records[index].status;
-		const text = (status ?? '').trim().toLocaleLowerCase('en');
-		if (text !== '' && text !== 'none') return status ?? fallback;
+		if (status !== null && status !== undefined && status !== '' && status !== 'None')
+			return status;
 	}
 	return 'None';
 }
@@ -156,7 +159,7 @@ export function ownerDaysOf(input: OwnerDaysInput): Map<TradingDay, OwnerDayResu
 			return {
 				...entry,
 				records,
-				latestStatus: latestStatusOf(records, entry.latestStatus),
+				latestStatus: latestStatusOf(records),
 				pointers: pointersOf(entry, day, gone),
 			};
 		});

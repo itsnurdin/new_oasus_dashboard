@@ -1,7 +1,10 @@
 // @vitest-environment happy-dom
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { SetStoryChartGroup } from '@/app/(dashboard)/set-story/_components/chart-group';
+import {
+	HiddenChartHeader,
+	SetStoryChartGroup,
+} from '@/app/(dashboard)/set-story/_components/chart-group';
 import { MergedTable } from '@/app/(dashboard)/set-story/_components/merged-table';
 import { RecordCards } from '@/app/(dashboard)/set-story/_components/record-cards';
 import { buildSetStoryCsv } from '@/app/(dashboard)/set-story/_lib/csv';
@@ -201,7 +204,7 @@ describe('pointer line on the clock day the record left', () => {
 		const lines = container.querySelectorAll('[data-slot="owner-pointer"]');
 		expect(lines).toHaveLength(1);
 		const text = lines[0].textContent ?? '';
-		expect(text).toContain('1 record of this clock window belongs to 15-16 Oct');
+		expect(text).toContain('1 record at 2026-10-17 06:55 ET belongs to 15-16 Oct');
 		expect(text).toContain('MC a started 2026-10-16 09:00 ET');
 		expect(text).toContain('listed there');
 		expect(lines[0].querySelector('a')?.getAttribute('href')).toBe(
@@ -212,6 +215,49 @@ describe('pointer line on the clock day the record left', () => {
 		expect(title).toContain('16-17 Oct');
 		expect(title).toContain('15-16 Oct');
 		expect(title).toContain('2026-10-17 06:55 ET');
+	});
+
+	it('(F1 d) the VISIBLE line names chart, record ET minute, clock day, owner day and MC id; title kept, sr-only note added', () => {
+		const { container } = render(
+			<SetStoryChartGroup
+				{...GROUP}
+				day={D1}
+				dayLabel="16-17 Oct"
+				section={fxSection(D1, source)}
+				open
+			/>,
+		);
+		const line = container.querySelector('[data-slot="owner-pointer"]');
+		const visible = Array.from(line?.childNodes ?? [])
+			.filter((node) => !(node instanceof Element && node.classList.contains('sr-only')))
+			.map((node) => node.textContent)
+			.join('');
+		for (const part of ['fxeth', '16-17 Oct', '2026-10-17 06:55 ET', '15-16 Oct', 'MC a']) {
+			expect(visible, part).toContain(part);
+		}
+		expect(line?.getAttribute('title')).toContain('2026-10-17 06:55 ET');
+		const note = line?.querySelector('.sr-only')?.textContent ?? '';
+		for (const part of ['2026-10-17', '2026-10-16', 'counted by C on the clock day']) {
+			expect(note, part).toContain(part);
+		}
+	});
+
+	it('shows the pointer of a chart HIDDEN by a filter on its collapsed header (nothing hide, F2 b)', () => {
+		const view = buildDayView({
+			charts: source,
+			day: D1,
+			filters: { ...NONE, zone: null, withStatus: false },
+			hiddenCharts: ['fxeth'],
+			dir: 'asc',
+		});
+		const section = view.sections.find((entry) => entry.chartLabel === 'fxeth');
+		if (!section) throw new Error('fxeth section missing');
+		expect(section.state).toBe('hidden');
+		const { container } = render(<HiddenChartHeader section={section} />);
+		expect(container.textContent).toContain('hidden by filter · 0 records');
+		const lines = container.querySelectorAll('[data-slot="owner-pointer"]');
+		expect(lines).toHaveLength(1);
+		expect(lines[0].textContent).toContain('belongs to 15-16 Oct');
 	});
 
 	it('stays visible when the card is collapsed (the pointer is part of the header area)', () => {

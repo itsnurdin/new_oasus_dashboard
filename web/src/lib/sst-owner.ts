@@ -21,8 +21,9 @@ import { addTradingDays, type TradingDay } from '@/lib/trading-day';
  *    candidates: a closing MC and a new one in one minute) they all agree on that day; or
  *  - no pipeline row of the minute carries an MC and exactly ONE MC span [first row, last row] of the chart covers it.
  * Every doubt keeps the clock day: an owner day that is not earlier, candidates that disagree, no or several covering
- * MCs, an MC whose first row lies on the first loaded date (its start may be earlier), a truncated or missing load, an
- * unparseable timestamp. A record never moves to a LATER day. The adoption of an id-less row (D35) is the one of
+ * MCs, an MC whose first row lies on the first loaded date (its start may be earlier), an owner day more than
+ * `OWNER_LOOKAHEAD_DAYS` before the clock day (the owner day page never reads that clock window), a truncated or missing
+ * load, an unparseable timestamp. A record never moves to a LATER day. The adoption of an id-less row (D35) is the one of
  * `assignMcOwnership`; no ownership rule is repeated here.
  */
 
@@ -39,6 +40,7 @@ export type OwnerReason =
 	| 'kept-no-mc'
 	| 'kept-ambiguous'
 	| 'kept-open-start'
+	| 'kept-beyond-lookahead'
 	| 'kept-truncated'
 	| 'kept-no-rows'
 	| 'kept-unparsed';
@@ -118,6 +120,10 @@ export function createOwnerIndex(input: OwnerIndexInput): OwnerIndex {
 		mcId: string,
 		mcStart: string,
 	): OwnerDecision {
+		// The page of the owner day reads the clock windows D .. D+OWNER_LOOKAHEAD_DAYS only: a record further on would be
+		// listed on no page when the pages are viewed one day at a time.
+		if (addTradingDays(ownerDay, OWNER_LOOKAHEAD_DAYS) < clockDay)
+			return keep(clockDay, 'kept-beyond-lookahead');
 		return { clockDay, ownerDay, moved: true, reason: 'moved', mcId, mcStart };
 	}
 
@@ -150,8 +156,9 @@ export function createOwnerIndex(input: OwnerIndexInput): OwnerIndex {
 		const [mcId, span] = covering[0];
 		const ownerDay = dayOfClock(span.start);
 		if (ownerDay === clockDay) return keep(clockDay, 'own');
-		if (ownerDay === null || ownerDay > clockDay)
-			return keep(clockDay, 'kept-owner-not-earlier');
+		// No `ownerDay > clockDay` case: a covering span has `first <= minute`, the trading day never decreases with the
+		// clock and the roll (17:00) lies on a minute boundary, so the start day is at most the record clock day.
+		if (ownerDay === null) return keep(clockDay, 'kept-unparsed');
 		if (openStart(span.start)) return keep(clockDay, 'kept-open-start');
 		return moveTo(clockDay, ownerDay, mcId, span.start);
 	}
