@@ -70,27 +70,40 @@ describe('McSection: an adopted row (MC_id empty, same-minute MCEND)', () => {
 		expect(screen.getByText('3 rows')).toBeTruthy();
 	});
 
-	it('marks the row twice: data-adopted and a "~ <id>" abbr in the Tag column with its tooltip', () => {
+	it('marks the row twice: data-adopted and a muted "~ <id>" abbr in the MC_id column (D43) with its tooltip and screen-reader text', () => {
 		const { container } = renderRows(ROWS);
 		const marked = container.querySelectorAll('[data-adopted="true"]');
 		expect(marked).toHaveLength(1);
-		const tag = marked[0]?.querySelector('td') as HTMLElement;
-		const abbr = tag.querySelector('abbr[data-slot="adopted-marker"]') as HTMLElement;
-		expect(abbr.textContent).toBe('~ 9d427b7b');
-		expect(abbr.getAttribute('title')).toBe(
-			'MC_id is empty in the data; the row shares minute 12:10 with MC 9d427b7b and is listed with it',
-		);
-		expect(tag.textContent).toContain('Postzone');
+		const cells = Array.from(marked[0]?.querySelectorAll('td') ?? []);
+		// Tag, then the twelve pipeline columns: time, crossnum, MR, MC_id, ...
+		const mcCell = cells[4] as HTMLElement;
+		const abbr = mcCell.querySelector('abbr[data-slot="adopted-marker"]') as HTMLElement;
+		expect(abbr.firstChild?.textContent).toBe('~ 9d427b7b');
+		const note = 'MC_id empty in the data, listed with MC 9d427b7b · peth · 1-2 Oct · 12:10 ET';
+		expect(abbr.getAttribute('title')).toBe(note);
+		expect(abbr.querySelector('.sr-only')?.textContent).toBe(` (${note})`);
+		expect(abbr.className).toMatch(/text-muted-foreground/);
+		// the Tag cell holds the tag text only
+		expect(cells[0]?.textContent).toBe('Postzone');
+		expect(cells[0]?.querySelector('abbr[data-slot="adopted-marker"]')).toBeNull();
 		expect(container.querySelectorAll('[data-slot="adopted-marker"]')).toHaveLength(1);
+	});
+
+	it('a row with its own MC_id shows the stored id and no marker in the MC_id cell', () => {
+		const { container } = renderRows(ROWS);
+		const own = container.querySelector('[data-kind="own"]:not([data-adopted])') as HTMLElement;
+		expect(own.querySelectorAll('td')[4]?.textContent).toBe('9d427b7b');
+		expect(own.querySelector('[data-slot="adopted-marker"]')).toBeNull();
 	});
 
 	it('shows the stored cells as they are: MC_id and MR stay empty on the adopted row', () => {
 		const { container } = renderRows(ROWS);
 		const row = container.querySelector('[data-adopted="true"]') as HTMLElement;
 		const texts = Array.from(row.querySelectorAll('td'), (node) => node.textContent);
-		expect(texts.slice(0, 2)).toEqual(['Postzone~ 9d427b7b', '12:10']);
-		// every other stored cell is empty (AQnum shows its dash for an empty value)
-		expect(texts.slice(2).filter((text) => text !== '' && text !== '—')).toEqual([]);
+		// Tag text only; MC_id shows the muted marker (its sr-only note follows the visible text); MR and the rest stay empty
+		expect(texts.slice(0, 4)).toEqual(['Postzone', '12:10', '', '']);
+		expect(texts[4]?.startsWith('~ 9d427b7b')).toBe(true);
+		expect(texts.slice(5).filter((text) => text !== '' && text !== '—')).toEqual([]);
 	});
 
 	it('adds a legend to the card summary, counting the adopted rows', () => {
@@ -104,8 +117,8 @@ describe('McSection: an adopted row (MC_id empty, same-minute MCEND)', () => {
 	it('uses no raw colour class and no re-casing on the marker', () => {
 		const { container } = renderRows(ROWS);
 		const abbr = container.querySelector('[data-slot="adopted-marker"]') as HTMLElement;
-		// foreground on the card (and on the grey tint): the pair is covered by the AA contrast test
-		expect(abbr.className).toMatch(/text-foreground/);
+		// muted on the card (and on the grey tint): the pair is covered by the AA contrast test
+		expect(abbr.className).toMatch(/text-muted-foreground/);
 		expect(container.innerHTML).not.toMatch(/uppercase|capitalize|dark:/);
 	});
 

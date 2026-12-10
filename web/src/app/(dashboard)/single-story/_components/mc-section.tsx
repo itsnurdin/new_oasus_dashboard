@@ -25,6 +25,7 @@ import {
 	SINGLE_STORY_TAG_WIDTH,
 	storyCharParts,
 } from '@/lib/pipeline-columns';
+import { labelOf } from '@/lib/trading-day';
 import { cn } from '@/lib/utils';
 import { routes } from '@/routes';
 import { useViewSettings } from '@/stores/view-settings';
@@ -88,34 +89,40 @@ function TagText({ text }: { text: string }) {
 	));
 }
 
-/** Tag text of the marker of an adopted row (MC_id empty in the data, listed with the MC of its same-minute MCEND row). */
+/** Marker of an adopted row (MC_id empty in the data, listed with the MC of its same-minute MCEND row), shown in its MC_id cell (D43). */
 export const ADOPTED_MARK = '~';
 export const ADOPTED_LEGEND = 'MC_id empty in the data, listed with this MC';
+const ADOPTED_RULE = 'MC_id empty in the data, listed with MC';
 /** Note of the fallback card: rows no MC close row in the same minute can list them with (rule R1 of mc-adoption.ts). */
 export const NO_OWNER_NOTE = 'MC_id empty, no same-minute MC close row to list it with';
 export const NO_OWNER_TITLE =
 	'Rows whose MC_id is empty and whose minute has no single MC close row (MCEND or BA(c)-n) to list them with. In the Sept + Oct 2026 data these are the last candle snapshot rows of the data files (Sept seam, 31 Oct)';
 
-function adoptedTitle(entry: PipelineViewRow<PipelineRow>): string {
-	return `MC_id is empty in the data; the row shares minute ${clockHhmm(entry.input.time)} with MC ${entry.groupId} and is listed with it`;
+/** Title and screen-reader text of the marker: the rule, the MC, then chart + trading day + HH:MM ET of the row. */
+export function adoptedNote(chart: string, entry: PipelineViewRow<PipelineRow>): string {
+	const day = entry.day === null ? '' : ` · ${labelOf(entry.day)}`;
+	return `${ADOPTED_RULE} ${entry.groupId} · ${chart}${day} · ${clockHhmm(entry.input.time)} ET`;
 }
 
-/** Tag cell: the compact tag, and for an adopted row a second line `~ <MC id>` (an abbr with the full explanation). */
-function TagCell({ entry }: { entry: PipelineViewRow<PipelineRow> }) {
-	const text = pipelineTag(entry.kind, entry.grey, entry.input.time, { compact: true });
+/** MC_id cell of an adopted row (D43): the stored cell is empty, the muted marker `~ <MC id>` stands in it. */
+function AdoptedMarker({ chart, entry }: { chart: string; entry: PipelineViewRow<PipelineRow> }) {
+	const note = adoptedNote(chart, entry);
 	return (
-		<>
-			<TagText text={text} />
-			{entry.adopted ? (
-				<abbr
-					data-slot="adopted-marker"
-					title={adoptedTitle(entry)}
-					className="block text-foreground no-underline"
-				>
-					{ADOPTED_MARK} {entry.groupId}
-				</abbr>
-			) : null}
-		</>
+		<abbr
+			data-slot="adopted-marker"
+			title={note}
+			className="text-muted-foreground no-underline"
+		>
+			{`${ADOPTED_MARK} ${entry.groupId}`}
+			<span className="sr-only"> ({note})</span>
+		</abbr>
+	);
+}
+
+/** Tag cell: the compact tag text only (D43: the adopted marker moved to the MC_id column). */
+function TagCell({ entry }: { entry: PipelineViewRow<PipelineRow> }) {
+	return (
+		<TagText text={pipelineTag(entry.kind, entry.grey, entry.input.time, { compact: true })} />
 	);
 }
 
@@ -126,8 +133,18 @@ function storyCharTitle(entry: PipelineViewRow<PipelineRow>, column: string): st
 	return value === '' ? undefined : value;
 }
 
-function PipelineCell({ entry, column }: { entry: PipelineViewRow<PipelineRow>; column: string }) {
+function PipelineCell({
+	entry,
+	column,
+	chart,
+}: {
+	entry: PipelineViewRow<PipelineRow>;
+	column: string;
+	chart: string;
+}) {
 	const value = entry.row.cells[column] ?? '';
+	if (column === 'MC_id' && entry.adopted && value === '')
+		return <AdoptedMarker chart={chart} entry={entry} />;
 	if (column === 'time')
 		return (
 			<time dateTime={value.replace(' ', 'T')} className="font-semibold">
@@ -209,7 +226,7 @@ function McTable({
 									className={CELL_CLASS}
 									title={storyCharTitle(entry, column.id)}
 								>
-									<PipelineCell entry={entry} column={column.id} />
+									<PipelineCell entry={entry} column={column.id} chart={chart} />
 								</td>
 							))}
 						</tr>

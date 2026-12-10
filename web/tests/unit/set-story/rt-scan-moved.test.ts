@@ -161,10 +161,12 @@ describe('D38: the normal xPip row shows a moved marker instead of the chain ent
 			},
 		);
 		const out = rtScanOnZeroSp([pink, zeroRow()]);
+		// D42: its status (#iSP) is displayed on the AQH row, so the normal row carries the status-moved flag
 		expect(out[0]).toEqual({
 			...pink,
 			glossary: [FAIL_RT_SCAN, '{MaxCap +1.2}'],
 			displayAdded: [0],
+			displayStatusMoved: true,
 		});
 		expect('displayMoved' in out[0]).toBe(false);
 		const blue = stored(3, 'RT Blue VA2 normal xPip #Set=2', []);

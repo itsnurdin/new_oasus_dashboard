@@ -36,38 +36,41 @@ export function refAttributes(ref: RecordRef, record: SstRecord) {
 export function SstRow({ row, chartLabel, day, compact, tone = 'detail' }: SstRowProps) {
 	return (
 		<tbody data-slot="sst-minute" data-minute={row.key} className="border-b border-border/60">
-			{row.records.map((record, index) => (
-				<TableRow
-					key={record.id}
-					data-slot="sst-subrow"
-					{...refAttributes(contextRefOf(chartLabel, day, record), record)}
-					className={cn(
-						'align-top',
-						compact && '[&>td]:py-1',
-						index > 0 && 'border-border/30 border-dashed',
-					)}
-				>
-					<ZoneCell record={record} />
-					{index === 0 ? (
-						<th
-							scope="rowgroup"
-							rowSpan={row.records.length}
-							className={cn(
-								'w-20 border-x border-border/40 px-3 py-2 text-left align-top font-normal',
-								tone === 'recap' ? 'bg-recap-head/40' : 'bg-raised/40',
-							)}
-						>
-							<time
-								dateTime={row.instant ?? undefined}
-								className="font-mono text-sm font-semibold text-foreground tabular-nums"
+			{row.records.map((record, index) => {
+				const ref = contextRefOf(chartLabel, day, record);
+				return (
+					<TableRow
+						key={record.id}
+						data-slot="sst-subrow"
+						{...refAttributes(ref, record)}
+						className={cn(
+							'align-top',
+							compact && '[&>td]:py-1',
+							index > 0 && 'border-border/30 border-dashed',
+						)}
+					>
+						<ZoneCell record={record} />
+						{index === 0 ? (
+							<th
+								scope="rowgroup"
+								rowSpan={row.records.length}
+								className={cn(
+									'w-20 border-x border-border/40 px-3 py-2 text-left align-top font-normal',
+									tone === 'recap' ? 'bg-recap-head/40' : 'bg-raised/40',
+								)}
 							>
-								{row.time}
-							</time>
-						</th>
-					) : null}
-					<SstTailCells record={record} />
-				</TableRow>
-			))}
+								<time
+									dateTime={row.instant ?? undefined}
+									className="font-mono text-sm font-semibold text-foreground tabular-nums"
+								>
+									{row.time}
+								</time>
+							</th>
+						) : null}
+						<SstTailCells record={record} context={ref.text} />
+					</TableRow>
+				);
+			})}
 		</tbody>
 	);
 }

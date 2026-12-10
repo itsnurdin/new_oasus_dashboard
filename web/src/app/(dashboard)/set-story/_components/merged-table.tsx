@@ -83,7 +83,10 @@ export function MergedTable({
 										label={entry.row.chartLabel}
 									/>
 								</TableCell>
-								<SstTailCells record={entry.row.record} />
+								<SstTailCells
+									record={entry.row.record}
+									context={entry.row.ref.text}
+								/>
 							</TableRow>
 						),
 					)}

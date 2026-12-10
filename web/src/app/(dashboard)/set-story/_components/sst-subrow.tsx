@@ -106,8 +106,8 @@ export function ZoneCell({ record }: { record: SstRecord }) {
 	);
 }
 
-/** The five cells after Time (and Chart): Story action, AQ #, Glossary, Status, Max CAP. */
-export function SstTailCells({ record }: { record: ShownRecord }) {
+/** The five cells after Time (and Chart): Story action, AQ #, Glossary, Status, Max CAP. `context` = the row ref text (D42 pills). */
+export function SstTailCells({ record, context }: { record: ShownRecord; context?: string }) {
 	return (
 		<>
 			<TableCell className="whitespace-normal">
@@ -127,7 +127,7 @@ export function SstTailCells({ record }: { record: ShownRecord }) {
 				/>
 			</TableCell>
 			<TableCell className="whitespace-normal">
-				<ShownStatus record={record} />
+				<ShownStatus record={record} context={context} />
 			</TableCell>
 			<TableCell className="text-right">
 				<MaxCapValue record={record} />

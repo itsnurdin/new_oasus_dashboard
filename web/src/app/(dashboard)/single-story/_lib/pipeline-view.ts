@@ -79,6 +79,8 @@ export interface PipelineViewRow<T> {
 	/** D39: documented candle holes the MC spans (empty for most MCs) and the pill note; display only. */
 	readonly mcGaps: readonly DataGap[];
 	readonly mcGapNote: string | null;
+	/** Trading day the row is listed under (its window day for a `carry` row); null when the clock does not parse. */
+	readonly day: TradingDay | null;
 	/** `peth · 1-2 Sep · 2026-09-01 15:27 ET`: title, aria-label and data-ref of the row. */
 	readonly ref: string;
 	/** Position after the stable time sort. */
@@ -204,6 +206,7 @@ export function buildPipelineView<T>(
 				mcClosure: entry.mcEnd === null ? (closures.get(entry.mcId) ?? null) : null,
 				mcGaps: mcGaps.get(entry.mcId)?.gaps ?? NO_GAPS,
 				mcGapNote: mcGaps.get(entry.mcId)?.note ?? null,
+				day: listedDay,
 				ref: refOf({
 					chart,
 					time: input.time,

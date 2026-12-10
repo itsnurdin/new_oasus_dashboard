@@ -86,7 +86,7 @@ describe('D37 display of the copied chain entries (glossary column)', () => {
 });
 
 describe('D37 table rows and cards', () => {
-	it('the AQH row shows the copies and a display status badge; the pink row shows a D38 moved marker, keeps its status, no D37 mark', () => {
+	it('the AQH row shows the copies and a display status badge in place of its None; the pink row shows a D38 moved marker and a D42 status-moved pill, no D37 mark', () => {
 		const [pink, zero] = rtScanOnZeroSp(recordsOfPair(PAIR, 0));
 		const { container } = render(
 			<Table>
@@ -111,14 +111,16 @@ describe('D37 table rows and cards', () => {
 		).toContain('pass btSP - {AQH.btSP-2}; pass interrupt - {SVA.3-1regSVA}');
 		expect(pinkRow.querySelector('[data-slot="glossary-copied"]')).toBeNull();
 		expect(pinkRow.querySelector('[data-slot="status-display"]')).toBeNull();
-		expect(pinkRow.querySelector('[data-slot="status-badge"]')?.textContent).toBe('#tSP-2');
+		// D42: the status is shown on the AQH row only; the normal row shows one moved pill and no badge
+		expect(pinkRow.querySelector('[data-slot="status-badge"]')).toBeNull();
+		expect(pinkRow.querySelectorAll('[data-slot="status-moved-pill"]')).toHaveLength(1);
 		// AQH row: RT -> RTQ -> btSP -> interrupt, two display pills
 		const lines = Array.from(zeroRow.querySelectorAll('[data-slot="glossary-line"] > li')).map(
 			(li) => li.querySelector('[data-kind]')?.textContent,
 		);
 		expect(lines).toEqual(['pass RT - {RT Scan}', 'pass RTQ - {nonP-0SP.RTQ-3or3}', ...COPIES]);
 		expect(zeroRow.querySelectorAll('[data-slot="glossary-copied"]')).toHaveLength(2);
-		// status: the stored None badge stays, the display badge is added and marked
+		// status (D42): the display badge stands in place of the stored None badge, marked
 		const shown = zeroRow.querySelector('[data-slot="status-display"]');
 		expect(shown).not.toBeNull();
 		expect(shown?.textContent).toContain('#tSP-2');
@@ -127,16 +129,16 @@ describe('D37 table rows and cards', () => {
 			shown?.querySelector('[data-slot="status-display-pill"]')?.getAttribute('title'),
 		).toContain('display rule D37');
 		expect(shown?.querySelector('[data-status-class="tsp"]')?.textContent).toBe('#tSP-2');
-		// W3: the stored badge and the display badge share one flex-col container (no stray margin)
-		const group = shown?.parentElement as HTMLElement;
-		expect(group.className).toContain('flex-col');
-		expect(group.className).toContain('gap-1');
 		expect(shown?.className).not.toContain('mt-1');
-		expect(group.querySelectorAll(':scope > [data-slot="status-badge"]')).toHaveLength(1);
+		// the stored None badge is not drawn (its text stays in the pill title), no flex-col group of two badges
 		const stored = Array.from(zeroRow.querySelectorAll('[data-slot="status-badge"]'))
 			.filter((badge) => !shown?.contains(badge))
 			.map((badge) => badge.textContent);
-		expect(stored).toEqual(['None']);
+		expect(stored).toEqual([]);
+		expect(zeroRow.querySelector('[data-slot="status-group"]')).toBeNull();
+		expect(
+			shown?.querySelector('[data-slot="status-display-pill"]')?.getAttribute('title'),
+		).toContain('Stored text of this record: None');
 	});
 
 	it('a pair without chain and without status renders as before (no D37 mark)', () => {

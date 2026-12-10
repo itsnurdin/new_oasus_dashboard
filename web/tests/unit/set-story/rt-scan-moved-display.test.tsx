@@ -102,7 +102,7 @@ describe('D38 marker (GlossaryLine)', () => {
 });
 
 describe('D38 table rows and cards (fxeth 14 Oct 03:46 shape)', () => {
-	it('the table: the normal row has fail RT + marker and no btSP entry, status stays on both rows; the AQH row keeps the copy', () => {
+	it('the table: the normal row has fail RT + marker and no btSP entry, status moves to the AQH row (D42); the AQH row keeps the copy', () => {
 		const [pink, zero] = rtScanOnZeroSp([PINK, ZERO]);
 		const { container } = render(
 			<Table>
@@ -123,7 +123,9 @@ describe('D38 table rows and cards (fxeth 14 Oct 03:46 shape)', () => {
 		expect(pinkEntries).toEqual(['fail RT - {RT Scan}']);
 		expect(pinkRow.querySelectorAll('[data-slot="glossary-moved"]')).toHaveLength(1);
 		expect(pinkRow.querySelector('[data-slot="glossary-added"]')).not.toBeNull();
-		expect(pinkRow.querySelector('[data-slot="status-badge"]')?.textContent).toBe('#tSP-3');
+		// D42: the status is shown on the AQH row only; the normal row shows one moved pill
+		expect(pinkRow.querySelector('[data-slot="status-badge"]')).toBeNull();
+		expect(pinkRow.querySelectorAll('[data-slot="status-moved-pill"]')).toHaveLength(1);
 		const zeroEntries = Array.from(zeroRow.querySelectorAll('[data-kind]')).map(
 			(el) => el.textContent,
 		);

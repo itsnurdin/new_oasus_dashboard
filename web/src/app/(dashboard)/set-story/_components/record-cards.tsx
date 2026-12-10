@@ -83,7 +83,10 @@ export function RecordCards({
 										label={entry.row.chartLabel}
 									/>
 								) : null}
-								<ShownStatus record={entry.row.record} />
+								<ShownStatus
+									record={entry.row.record}
+									context={entry.row.ref.text}
+								/>
 							</header>
 							<div>
 								<StoryAction value={entry.row.record.story_action} />

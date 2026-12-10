@@ -12,6 +12,8 @@ import type { SstRecord } from '@/schemas/sst';
  * - `displayMoved`: D38, the normal row only: the stored chain entries that the page shows on the AQH row instead
  *   (`entries`, stored text and order) and the index in the shown `glossary` where the one `moved` marker stands
  *   (`at`, the place of the first moved entry). Search still reads their stored text.
+ * - `displayStatusMoved`: D42, the normal row only: its stored status is shown on the AQH row of the pair instead (the
+ *   page shows one `moved` pill in the Status column; `status` stays the stored value).
  * - `displayGap`: D39, set by `buildDayView` (it knows the chart): the row lies inside a documented candle hole, or is
  *   the iSP opening / MC close row of an MC that spans one; the page shows one `data gap` pill. Nothing stored changes.
  */
@@ -26,6 +28,7 @@ export type ShownRecord = SstRecord & {
 	readonly displayStatus?: string;
 	readonly displayFrom?: string;
 	readonly displayMoved?: MovedEntries;
+	readonly displayStatusMoved?: true;
 	readonly displayGap?: DataGapMark;
 };
 
@@ -53,6 +56,12 @@ export type ShownRecord = SstRecord & {
  * stored before the RT Scan, `{MaxCap +V}`, eGVA, ...) and ONE `moved` marker (`displayMoved`) where the first moved
  * entry stood; the marker carries the stored text. The status stays visible on both rows. Search keeps reading the
  * stored text of the moved entries.
+ *
+ * D42 (operator 2026-12-10, "kenapa double status #tsp, harusnya milik nP-0SP AQH xPip"; amends D37 / D38): the status
+ * of a split pair is stored once, on the normal row. The page shows it on the AQH row only: there the status badge(s)
+ * stand in place of the stored `None` (still marked `display`, the stored text stays in its title); the normal row shows
+ * one `moved` marker where its status badge stood (`displayStatusMoved`). Only a normal row that HAS an AQH partner and a
+ * status moves it. Status filter, status counts, KPIs, CSV and the TSP Log keep reading the stored `status`.
  *
  * Display only: nothing is dropped, the API, the stored glossary and the CSV export keep the raw text. Records of ONE
  * chart in; a new array of the same length and order out. A row outside a pair is returned as the same object.
@@ -198,7 +207,12 @@ export function rtScanOnZeroSp(records: readonly SstRecord[]): ShownRecord[] {
 		});
 	}
 	return records.map((record, index) => {
-		if (pairs.has(index)) return failedNormalRow(record);
+		if (pairs.has(index)) {
+			const shown = failedNormalRow(record);
+			return statusTokens(record.status).length > 0
+				? { ...shown, displayStatusMoved: true }
+				: shown;
+		}
 		const pair = incoming.get(index);
 		return pair ? zeroSpRow(record, pair.moved, pair.from) : record;
 	});
