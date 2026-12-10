@@ -242,6 +242,23 @@ describe('pointer line on the clock day the record left', () => {
 		}
 	});
 
+	it('(P-3) the sr-only note is separated from the visible text, so textContent does not run the words together', () => {
+		const { container } = render(
+			<SetStoryChartGroup
+				{...GROUP}
+				day={D1}
+				dayLabel="16-17 Oct"
+				section={fxSection(D1, source)}
+				open
+			/>,
+		);
+		const line = container.querySelector('[data-slot="owner-pointer"]');
+		const text = line?.textContent ?? '';
+		expect(text).toContain('Stored on clock day');
+		expect(text).not.toMatch(/\wStored on clock day/);
+		expect(text).toMatch(/listed there\s+Stored on clock day/);
+	});
+
 	it('shows the pointer of a chart HIDDEN by a filter on its collapsed header (nothing hide, F2 b)', () => {
 		const view = buildDayView({
 			charts: source,

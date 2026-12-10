@@ -13,8 +13,10 @@ export function BasisCard() {
 					A trading day starts at 17:00 ET and ends at 16:59 ET the next day, unless a
 					Magnetic Cycle (MC) is still running (no cMCE yet): an MC keeps every row that
 					carries its MC_id in the day it started, also the rows that follow its first
-					MCEND row. A row is listed only in that day, never again in the next one; it
-					moves to its own day, it is never dropped.
+					MCEND row. In a single-day view a row is listed only in that day, never again in
+					the next one. A view of several days lists each row once; a row of an MC that
+					started before its first day can sit in two different views, never twice in one.
+					A row moves to its own day, it is never dropped.
 				</li>
 				<li>
 					Prezone is the clock window 17:00 to 00:59 ET. Postzone is 01:00 to 16:59 ET.

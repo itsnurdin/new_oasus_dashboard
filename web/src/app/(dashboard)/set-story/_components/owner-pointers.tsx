@@ -42,8 +42,7 @@ export function OwnerPointerLines({
 						>
 							{label}
 						</Link>
-						{tail}
-						<span className="sr-only">{ownerPointerSrNote(pointer)}</span>
+						{tail} <span className="sr-only">{ownerPointerSrNote(pointer)}</span>
 					</li>
 				);
 			})}

@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { rtScanOnZeroSp, type ShownRecord } from '@/app/(dashboard)/set-story/_lib/rt-scan';
 import { CHART_IDS, type ChartId } from '@/config/charts';
 import { createOwnerIndex, OWNER_LOOKAHEAD_DAYS } from '@/lib/sst-owner';
 import { addTradingDays, tradingDayOf } from '@/lib/trading-day';
@@ -203,5 +204,65 @@ describe.skipIf(!hasLive)('real data: the owner day of every sst record (D44)', 
 		// Real MCs last at most 3 trading days (fxbtc dc048ef6), so the cap never bites on the live data.
 		expect(beyond).toBe(0);
 		expect(Math.max(...gaps.keys())).toBe(OWNER_LOOKAHEAD_DAYS);
+	});
+
+	describe('the display rules of the pairs (D34 / D37 / D38 / D42) on the real glossary', () => {
+		const shownOf = (charts: Parameters<typeof idsOf>[0]): ShownRecord[] =>
+			charts.flatMap((entry) => rtScanOnZeroSp(entry.records));
+		const owner = days.flatMap((day) => shownOf(pages.get(day)?.charts ?? []));
+		const clock = days.flatMap((day) => shownOf(clockChartsOf(records, day)));
+		const statusMoved = (list: readonly ShownRecord[]) =>
+			list.filter((record) => record.displayStatusMoved);
+		const chainMarked = (list: readonly ShownRecord[]) =>
+			list.filter(
+				(record) => record.displayMoved || record.displayCopied || record.displayAdded,
+			);
+
+		it('reads the glossary column of the dump (the helper no longer drops it)', () => {
+			expect(records.filter((record) => record.glossary.length > 0)).toHaveLength(357);
+			expect(records.find((record) => record.id === 41623)?.glossary).toEqual([
+				'pass RT - {RT Scan}',
+				'pass btSP - {neutral}',
+			]);
+			expect(records.find((record) => record.id === 42125)?.glossary).toBeDefined();
+		});
+
+		it('the owner listing shows 21 `moved` status pills and 91 rows with chain marks, the same records as the clock listing', () => {
+			expect(statusMoved(owner)).toHaveLength(21);
+			expect(chainMarked(owner)).toHaveLength(91);
+			const ids = (list: readonly ShownRecord[]) => list.map((record) => record.id).sort();
+			expect(ids(statusMoved(owner))).toEqual(ids(statusMoved(clock)));
+			expect(ids(chainMarked(owner))).toEqual(ids(chainMarked(clock)));
+		});
+
+		it('every `moved` pill has its status on the AQH row of the same chart and minute (D42)', () => {
+			let checked = 0;
+			for (const day of days) {
+				for (const entry of pages.get(day)?.charts ?? []) {
+					const shown = rtScanOnZeroSp(entry.records);
+					for (const normal of statusMoved(shown)) {
+						checked++;
+						const aqh = shown.find(
+							(record) =>
+								record.timestamp === normal.timestamp &&
+								record.story_action === 'nP-0SP AQH xPip',
+						);
+						expect(aqh?.displayStatus, `${day} ${normal.id}`).toBeDefined();
+						expect(normal.status).not.toBe('None');
+					}
+				}
+			}
+			expect(checked).toBe(21);
+		});
+
+		it('aeth 14-15 Oct 02:03 (ids 41623 / 41624): the pink row stores #tSP-3 and shows `moved`, the AQH row shows it', () => {
+			const shown = shownOf([chartOf(pages.get('2026-10-15')?.charts ?? [], 'aeth')]);
+			const pink = shown.find((record) => record.id === 41623);
+			const aqh = shown.find((record) => record.id === 41624);
+			expect(pink?.status).toBe('#tSP-3');
+			expect(pink?.displayStatusMoved).toBe(true);
+			expect(aqh?.status).toBe('None');
+			expect(aqh?.displayStatus).toBe('#tSP-3');
+		});
 	});
 });

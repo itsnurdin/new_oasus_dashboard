@@ -55,4 +55,16 @@ describe('Setting page', () => {
 		expect(screen.getByText(/labelled ET/)).toBeTruthy();
 		expect(document.body.textContent).not.toMatch(/UTC/);
 	});
+
+	it('states the day rule for a single day and for a range view (D41 amendment 2, as the Single Story rule)', () => {
+		render(<SettingClient />);
+		const text = (document.body.textContent ?? '').replace(/\s+/g, ' ');
+		expect(text).toContain(
+			'In a single-day view a row is listed only in that day, never again in the next one.',
+		);
+		expect(text).toContain(
+			'A view of several days lists each row once; a row of an MC that started before its first day can sit in two different views, never twice in one.',
+		);
+		expect(text).toContain('A row moves to its own day, it is never dropped.');
+	});
 });

@@ -29,6 +29,35 @@ const number = (text: string | undefined): number | null => {
 const text = (value: string | undefined): string | null =>
 	value === undefined || value === '' ? null : value;
 
+/**
+ * The `glossary` column of the dump is a Postgres text[] literal (`{}`, `{a,b}`, `{"pass RT - {RT Scan}",plain}`; a backslash escapes the next character). The API
+ * serves it as an array of strings (`schemas/sst`), so the entries are returned verbatim, in order.
+ */
+export function glossaryOf(literal: string | undefined): string[] {
+	const body = (literal ?? '').trim();
+	if (body === '' || body === '{}') return [];
+	if (!body.startsWith('{') || !body.endsWith('}'))
+		throw new Error(`glossary is not a Postgres array literal: ${body}`);
+	const entries: string[] = [];
+	let current = '';
+	let inQuotes = false;
+	for (let at = 1; at < body.length - 1; at++) {
+		const char = body[at];
+		if (inQuotes) {
+			if (char === '\\') current += body[++at];
+			else if (char === '"') inQuotes = false;
+			else current += char;
+		} else if (char === '"') {
+			inQuotes = true;
+		} else if (char === ',') {
+			entries.push(current);
+			current = '';
+		} else current += char;
+	}
+	entries.push(current);
+	return entries;
+}
+
 /** Every row of the dump with timestamp in `YYYY-MM-DDTHH:MM:SS+00:00` form (the API form). */
 export function readSstDump(file: string): DumpRecord[] {
 	const [head = [], ...body] = parseCsv(readFileSync(file, 'utf8'));
@@ -53,7 +82,7 @@ export function readSstDump(file: string): DumpRecord[] {
 				action: text(at('action')),
 				max_cap: number(at('max_cap')),
 				max_cap_cum: number(at('max_cap_cum')),
-				glossary: [],
+				glossary: glossaryOf(at('glossary')),
 			};
 		});
 }
