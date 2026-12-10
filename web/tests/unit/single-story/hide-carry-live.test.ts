@@ -116,7 +116,7 @@ describe.skipIf(!hasLive)(
 			expect(tspKpis(hidden, hidden.rows, false)).toEqual(
 				tspKpis(listed, listed.rows, false),
 			);
-		});
+		}, 120_000);
 
 		it('TSP Log: every transaction row is listed on exactly one day (a pair that straddles 17:00 stays on one day)', () => {
 			const seen = new Map<string, number>();

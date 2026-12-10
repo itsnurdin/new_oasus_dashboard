@@ -4,9 +4,11 @@ import { addTradingDays } from '@/lib/trading-day';
 import { calendarSpanOf, daysInRange } from '@/lib/trading-range';
 
 /**
- * D41 amendment: "a row never disappears, it moves to its owner day" must hold for an MC of ANY length. Every page
- * loads only the calendar span of its range (`calendarSpanOf`), so the owner-day page cannot list a row that lies
- * beyond its span. The simulation loads each page exactly as the app does and checks every physical row.
+ * D41 amendment 1, SINGLE-day pages: "a row never disappears, it moves to its owner day" holds for an MC of 1..10
+ * calendar days (tested lengths and gaps below, not proven for any length). Every page loads only the calendar span of
+ * its range (`calendarSpanOf`), so the owner-day page cannot list a row that lies beyond its span. The simulation loads
+ * each page exactly as the app does and checks every physical row. Ranges of 2 and 3 days are only checked for 'never
+ * twice' here; RANGE views (Prev / Next, Full Month) are covered by `mc-range-partition.test.ts` (D41 amendment 2).
  */
 interface SimRow extends McRowInput {
 	readonly id: string;

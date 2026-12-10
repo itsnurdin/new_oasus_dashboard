@@ -1,6 +1,6 @@
 import { adoptSameMinuteIds } from '@/lib/mc-adoption';
 import { addTradingDays, type TradingDay, tradingDayOf } from '@/lib/trading-day';
-import { SPAN_DAYS_AFTER, SPAN_DAYS_BEFORE } from '@/lib/trading-range';
+import { calendarSpanOf, SPAN_DAYS_AFTER, SPAN_DAYS_BEFORE } from '@/lib/trading-range';
 
 /**
  * Magnetic Cycle (MC) ownership of the pipeline rows of ONE chart. Clock values are ET, as-is (D19).
@@ -15,6 +15,9 @@ import { SPAN_DAYS_AFTER, SPAN_DAYS_BEFORE } from '@/lib/trading-range';
  *   range of its owner day (it moves, it never disappears); `{ carry: 'list' }` lists it as before.
  *   Each physical row appears once per range. A page loads only `calendarSpanOf` of its range, so an MC that outlives the
  *   span of its start day can leave a row on no page; `fallbackDay` lists such a row on the last day that loads it.
+ *   A RANGE of more than one day reads the MC start from its own first loaded row and cannot rely on `fallbackDay`
+ *   (it models single-day pages): it hides a row as `carry` only when `mayHide` holds (D41 amendment 2), else the
+ *   row is listed as `tail` on the view of its own window day.
  *
  * - adopted: a row without an MC_id takes the MC of its same-minute MCEND row (`mc-adoption.ts`) for
  *   ownership; this needs `exitType` on the input and never copies a cell.
@@ -53,6 +56,16 @@ export interface McOwnedRow<T> {
 	 * Null for a row some page already lists, and for a row without an MC or with an unparseable time.
 	 */
 	readonly fallbackDay: TradingDay | null;
+	/**
+	 * D41 amendment 2: an earlier row of the chart is loaded before the first row of the MC, so the loaded first row
+	 * is a start and not a row cut off by the front of the loaded span. False without an MC.
+	 */
+	readonly startKnown: boolean;
+	/**
+	 * D41 amendment 2: the calendar date of the row is at most `SPAN_DAYS_AFTER` days after its owner day, so the
+	 * single-day page of the owner day loads it (and so does every range that holds the owner day). False without an MC.
+	 */
+	readonly inOwnerSpan: boolean;
 	/** Clock of the MC's first row, null without an MC. */
 	readonly mcStart: string | null;
 	/** Clock of the MC's first MCEND row, null without an MC or while it still runs. */
@@ -175,22 +188,33 @@ export function assignMcOwnership<T>(
 		})),
 	);
 	const spans = spansOf(clocks, mcIds, inputs);
+	const firstClock = clocks.find((clock) => clock !== null) ?? null;
+	/** Last calendar date (`YYYY-MM-DD`) that the single-day page of an MC's owner day loads, per MC id. */
+	const ownerSpanEnd = new Map<string, string>();
+	for (const [mcId, span] of spans) {
+		const ownerDay = dayOfClock(span.start);
+		if (ownerDay !== null) ownerSpanEnd.set(mcId, addTradingDays(ownerDay, SPAN_DAYS_AFTER));
+	}
 	return decorated.map((entry, index) => {
 		const windowDay = dayOfClock(entry.clock);
 		const mcId = mcIds[index] ?? '';
 		const span = mcId ? spans.get(mcId) : undefined;
+		const ownerDay =
+			span !== undefined && entry.clock !== null ? dayOfClock(span.start) : windowDay;
 		return {
 			row: entry.row,
 			index,
 			mcId,
 			adopted: mcId !== '' && entry.input.mcId === '',
 			windowDay,
-			ownerDay:
-				span !== undefined && entry.clock !== null ? dayOfClock(span.start) : windowDay,
+			ownerDay,
 			fallbackDay:
 				span !== undefined && entry.clock !== null
 					? fallbackDayOf(span.clocks, entry.clock)
 					: null,
+			startKnown: span !== undefined && firstClock !== null && firstClock < span.start,
+			inOwnerSpan:
+				entry.clock !== null && entry.clock.slice(0, 10) <= (ownerSpanEnd.get(mcId) ?? ''),
 			mcStart: span?.start ?? null,
 			mcEnd: span?.end ?? null,
 			mcLast: span?.last ?? null,
@@ -200,6 +224,20 @@ export function assignMcOwnership<T>(
 }
 
 const within = (day: TradingDay, range: DayRange) => day >= range.from && day <= range.to;
+
+/**
+ * May a `carry` row be hidden on this view (D41 amendment 2)? A single day: always, `fallbackDay` proves that some page
+ * lists the row. A range reads the MC start from its first loaded row, so it hides the row only when the page of the
+ * owner day surely lists it: (a) the start is KNOWN here (`startKnown`, and the loaded span begins at least one calendar
+ * day before the start, so the MC has no row on that first day) and (b) the row lies in the span every range holding
+ * the owner day loads (`inOwnerSpan`). Anything else is listed on the view of its own window day, so no row is lost
+ * (a row may then be listed on two views of one partition, never twice on one).
+ */
+function mayHide<T>(owned: McOwnedRow<T>, range: DayRange): boolean {
+	if (range.from === range.to) return true;
+	if (!owned.startKnown || !owned.inOwnerSpan || owned.mcStart === null) return false;
+	return owned.mcStart.slice(0, 10) > calendarSpanOf({ start: range.from, end: range.to }).from;
+}
 
 /** Kind and listing day of one row for a range, or null when the row is not listed in that range. */
 function placeInRange<T>(
@@ -212,7 +250,10 @@ function placeInRange<T>(
 		return { kind: ownerDay === windowDay ? '' : 'tail', day: ownerDay };
 	if (fallbackDay !== null && within(fallbackDay, range))
 		return { kind: 'tail', day: fallbackDay };
-	if (ownerDay < range.from && within(windowDay, range)) return { kind: 'carry', day: windowDay };
+	if (ownerDay < range.from && within(windowDay, range))
+		return mayHide(owned, range)
+			? { kind: 'carry', day: windowDay }
+			: { kind: 'tail', day: windowDay };
 	return null;
 }
 
