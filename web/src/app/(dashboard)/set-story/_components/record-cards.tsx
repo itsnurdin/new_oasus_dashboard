@@ -1,5 +1,6 @@
 import { AqNum } from '@/components/aq-num';
 import { DataGapPill } from '@/components/display-pill/data-gap-pill';
+import { OwnerDayPill } from '@/components/display-pill/owner-day-pill';
 import { GlossaryLine } from '@/components/glossary-line';
 import { StoryAction } from '@/components/token-pill';
 import { cn } from '@/lib/utils';
@@ -92,6 +93,12 @@ export function RecordCards({
 								<StoryAction value={entry.row.record.story_action} />
 								{entry.row.record.displayGap ? (
 									<DataGapPill note={entry.row.record.displayGap.note} />
+								) : null}
+								{entry.row.record.displayOwner ? (
+									<OwnerDayPill
+										timestamp={entry.row.record.timestamp}
+										mark={entry.row.record.displayOwner}
+									/>
 								) : null}
 							</div>
 							<dl className="m-0 grid grid-cols-3 gap-x-3 gap-y-1">

@@ -1,5 +1,6 @@
 import { AqNum } from '@/components/aq-num';
 import { DataGapPill } from '@/components/display-pill/data-gap-pill';
+import { OwnerDayPill } from '@/components/display-pill/owner-day-pill';
 import { GlossaryLine } from '@/components/glossary-line';
 import { StoryAction } from '@/components/token-pill';
 import { Badge } from '@/components/ui/badge';
@@ -113,6 +114,9 @@ export function SstTailCells({ record, context }: { record: ShownRecord; context
 			<TableCell className="whitespace-normal">
 				<StoryAction value={record.story_action} />
 				{record.displayGap ? <DataGapPill note={record.displayGap.note} /> : null}
+				{record.displayOwner ? (
+					<OwnerDayPill timestamp={record.timestamp} mark={record.displayOwner} />
+				) : null}
 			</TableCell>
 			<TableCell className="text-right">
 				<AqNum value={record.aq_num} />

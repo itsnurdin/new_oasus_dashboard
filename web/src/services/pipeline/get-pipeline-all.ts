@@ -10,7 +10,7 @@ export function getPipelineAll(range: PipelineRange): Promise<PipelineAll> {
 	return requestPipelineAll(axiosClient, range);
 }
 
-const pipelineAllQueryOptions = (range: PipelineRange, enabled: boolean) =>
+export const pipelineAllQueryOptions = (range: PipelineRange, enabled: boolean) =>
 	queryOptions({
 		queryKey: pipelineQueryKeys.range(range),
 		queryFn: () => getPipelineAll(range),

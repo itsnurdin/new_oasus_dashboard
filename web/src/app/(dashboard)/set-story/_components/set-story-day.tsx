@@ -8,7 +8,7 @@ import { ProblemErrorState } from '@/components/error-state/problem-error-state'
 import { Button } from '@/components/ui/button';
 import { CHARTS } from '@/config/charts';
 import { labelOf, type TradingDay } from '@/lib/trading-day';
-import { useSstGrouped } from '@/services/sst/get-sst-grouped';
+import { useSstOwnerDays } from '@/services/sst/get-sst-owner-days';
 import { usePairFilter } from '@/stores/pair-filter';
 import type { SetStoryChart } from '@/types/sst';
 import { buildSetStoryCsv, csvFileName } from '../_lib/csv';
@@ -26,6 +26,7 @@ import { HiddenChartHeader, SetStoryChartGroup } from './chart-group';
 import { FilterStatus } from './filter-status';
 import { KpiStrip } from './kpi-strip';
 import { MergedTable } from './merged-table';
+import { OwnerPointerLines } from './owner-pointers';
 import { RecordCards } from './record-cards';
 import { ChartCardsSkeleton } from './states';
 
@@ -87,9 +88,13 @@ export function SetStoryDay({
 }: SetStoryDayProps) {
 	const [url] = useQueryStates(setStorySearchParams, setStoryUrlOptions);
 	const hiddenCharts = usePairFilter((state) => state.hidden);
-	const grouped = useSstGrouped({ day, zone });
+	// D44: the records of the day by OWNER day (the trading day their MC started), one read path for every page.
+	const days = useMemo(() => [day], [day]);
+	const owner = useSstOwnerDays(days, zone);
 	const [overrides, setOverrides] = useState<Readonly<Record<string, boolean>>>({});
-	const charts = grouped.data ?? EMPTY_CHARTS;
+	const dayData = owner.byDay.get(day);
+	const ready = owner.status === 'ready' && dayData !== undefined;
+	const charts = dayData?.charts ?? EMPTY_CHARTS;
 	const filters = useMemo<SetStoryFilters>(
 		() => ({
 			q: url.q,
@@ -127,8 +132,8 @@ export function SetStoryDay({
 					{dayLabel} · {day}
 				</h2>
 			) : null}
-			{grouped.isSuccess ? <KpiStrip kpis={kpis} filtered={filtered} /> : null}
-			{grouped.isSuccess ? (
+			{ready ? <KpiStrip kpis={kpis} filtered={filtered} /> : null}
+			{ready ? (
 				<div className="flex flex-wrap items-center gap-2">
 					{filtered ? (
 						<FilterStatus
@@ -152,9 +157,19 @@ export function SetStoryDay({
 					</Button>
 				</div>
 			) : null}
-			{grouped.isError ? (
-				<ProblemErrorState error={grouped.error} onRetry={() => void grouped.refetch()} />
-			) : !grouped.isSuccess ? (
+			{ready && owner.notice ? (
+				<p role="status" className="m-0 font-mono text-xs text-muted-foreground">
+					{owner.notice}
+				</p>
+			) : null}
+			{ready && mode === 'merge' && view.pointers.length > 0 ? (
+				<div className="rounded-2xl border border-border/80 bg-card px-4 py-2">
+					<OwnerPointerLines pointers={view.pointers} showChart />
+				</div>
+			) : null}
+			{owner.status === 'error' ? (
+				<ProblemErrorState error={owner.error} onRetry={() => owner.refetch()} />
+			) : !ready ? (
 				<ChartCardsSkeleton />
 			) : mode === 'merge' ? (
 				view.empty !== 'none' ? (

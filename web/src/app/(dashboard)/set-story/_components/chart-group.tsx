@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/empty-state';
 import { PAIR_HEAD_CLASS } from '@/components/pair-filter/pair-style';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
+import type { TradingDay } from '@/lib/trading-day';
 import { cn } from '@/lib/utils';
 import { groupByMinute } from '../_lib/group-by-minute';
 import {
@@ -15,6 +16,7 @@ import {
 	type SortDir,
 	type ViewLayout,
 } from '../_lib/view-model';
+import { OwnerPointerLines } from './owner-pointers';
 import { RecordCards } from './record-cards';
 import { SstRow } from './sst-row';
 import { SST_COLUMN_COUNT, SstHeadRow } from './sst-subrow';
@@ -41,6 +43,8 @@ interface SetStoryChartGroupProps {
 	compact: boolean;
 	/** `recap` = the darker surface of the Single Story recap table (Set Story keeps `detail`). */
 	tone?: 'detail' | 'recap';
+	/** Target of the pointer lines (D44); default = the Set Story page of the owner day. */
+	ownerHref?: (day: TradingDay) => string;
 	onOpenChange: (open: boolean) => void;
 }
 
@@ -145,6 +149,7 @@ export function SetStoryChartGroup(props: SetStoryChartGroupProps) {
 		dir,
 		compact,
 		tone = 'detail',
+		ownerHref,
 		onOpenChange,
 	} = props;
 	const { entry, chartLabel } = section;
@@ -200,9 +205,18 @@ export function SetStoryChartGroup(props: SetStoryChartGroupProps) {
 					</Button>
 				</span>
 			</header>
-			<div id={bodyId} hidden={!open} className="border-t border-border/60">
+			{section.pointers.length > 0 ? (
+				<div className="border-t border-border/60 px-4 py-2">
+					<OwnerPointerLines pointers={section.pointers} href={ownerHref} />
+				</div>
+			) : null}
+			<div
+				id={bodyId}
+				hidden={!open || section.state === 'moved-away'}
+				className="border-t border-border/60"
+			>
 				{/* A collapsed group mounts nothing: its rows cost no DOM until it opens (D20). */}
-				{!open ? null : section.state === 'no-data' ? (
+				{!open || section.state === 'moved-away' ? null : section.state === 'no-data' ? (
 					<div className="hatch flex flex-col gap-1 px-4 py-5">
 						<p className="text-sm font-semibold text-foreground">
 							No data for {chartLabel} on {dayLabel}

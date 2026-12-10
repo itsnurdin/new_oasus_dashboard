@@ -17,6 +17,7 @@ import { useIsHydrated } from '@/hooks/use-is-hydrated';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
 import { calendarSpanOf, daysInRange, rangeLabel } from '@/lib/trading-range';
 import { useGetPipelineAll } from '@/services/pipeline/get-pipeline-all';
+import { useSstOwnerDays } from '@/services/sst/get-sst-owner-days';
 import { useSstRange } from '@/services/sst/get-sst-range';
 import { useSstZones } from '@/services/sst/get-sst-zones';
 import { defaultZoneOf } from '@/services/sst/mappers';
@@ -79,6 +80,8 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 	const layout: ViewLayout = url.layout ?? settings.defaultLayout;
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
 	const sst = useSstRange(days, zone);
+	// D44: the recap and the KPIs read the records by OWNER day (the day their MC started); `sst` (clock) feeds the grey index.
+	const owner = useSstOwnerDays(days, zone);
 	const span = range ? calendarSpanOf(range) : { from: '', to: '' };
 	const pipeline = useGetPipelineAll(
 		{ from: span.from, to: span.to, limit: PIPELINE_MAX_LIMIT },
@@ -118,14 +121,21 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 		return { view, groups: groupByMc(view), pointers: carryPointersOf(hidden) };
 	}, [range, pipeline.data, mine, chartId, sst.isPending, sst.isError]);
 
+	const ownedMine = useMemo(
+		() =>
+			days.flatMap((day) =>
+				(owner.byDay.get(day)?.charts ?? []).filter((entry) => entry.chart?.id === chartId),
+			),
+		[days, owner.byDay, chartId],
+	);
 	const kpis = useMemo(
 		() =>
 			computeKpis(
-				mine,
-				mine.reduce((sum, entry) => sum + entry.records.length, 0),
+				ownedMine,
+				ownedMine.reduce((sum, entry) => sum + entry.records.length, 0),
 				range?.start ?? '',
 			),
-		[mine, range],
+		[ownedMine, range],
 	);
 	const mcGroups = groups?.groups.filter((group) => group.mcId !== '') ?? [];
 	const crossing = mcGroups.filter((group) => group.carry > 0 || group.tail > 0);
@@ -171,23 +181,41 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 								onChange={(next) => void setUrl({ layout: next })}
 							/>
 						</div>
-						<WindowedList
-							items={days}
-							getKey={(day) => day}
-							estimateSize={STORY_DAY_ESTIMATE}
-							noun={days.length === 1 ? 'trading day' : 'trading days'}
-							itemClassName="pb-3"
-							renderItem={(day) => (
-								<StoryDay
-									chart={chartId}
-									day={day}
-									zone={zone}
-									layout={layout}
-									compact={compact}
-									showHeading={days.length > 1}
-								/>
-							)}
-						/>
+						{owner.status === 'ready' && owner.notice ? (
+							<p
+								role="status"
+								className="m-0 font-mono text-xs text-muted-foreground"
+							>
+								{owner.notice}
+							</p>
+						) : null}
+						{owner.status === 'error' ? (
+							<ProblemErrorState
+								error={owner.error}
+								onRetry={() => owner.refetch()}
+							/>
+						) : owner.status !== 'ready' ? (
+							<Skeleton className="h-96 w-full rounded-2xl" />
+						) : (
+							<WindowedList
+								items={days}
+								getKey={(day) => day}
+								estimateSize={STORY_DAY_ESTIMATE}
+								noun={days.length === 1 ? 'trading day' : 'trading days'}
+								itemClassName="pb-3"
+								renderItem={(day) => (
+									<StoryDay
+										chart={chartId}
+										day={day}
+										charts={owner.byDay.get(day)?.charts ?? []}
+										zone={zone}
+										layout={layout}
+										compact={compact}
+										showHeading={days.length > 1}
+									/>
+								)}
+							/>
+						)}
 					</section>
 					{pipeline.isError || sst.isError ? (
 						<ProblemErrorState

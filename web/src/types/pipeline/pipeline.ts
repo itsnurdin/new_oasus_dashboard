@@ -28,3 +28,13 @@ export interface PipelineAll {
 	readonly capped: readonly ChartId[];
 	readonly unmapped: readonly UnmappedPipelineRows[];
 }
+
+/** One cached pipeline chunk, reduced to what a combiner needs (D44; no function, so a combined result stays stable). */
+export interface PipelineChunkPart {
+	readonly from: string;
+	readonly to: string;
+	readonly data: PipelineAll | undefined;
+	readonly isPending: boolean;
+	readonly isError: boolean;
+	readonly error: Error | null;
+}

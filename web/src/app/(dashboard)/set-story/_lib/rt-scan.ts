@@ -1,5 +1,6 @@
 import type { DataGapMark } from '@/lib/data-gaps';
 import type { SstRecord } from '@/schemas/sst';
+import type { SstOwnedRecord } from '@/types/sst';
 
 /**
  * A record as the page shows it: the stored record, plus the marks of the display rules below. The CSV export and the
@@ -14,6 +15,8 @@ import type { SstRecord } from '@/schemas/sst';
  *   (`at`, the place of the first moved entry). Search still reads their stored text.
  * - `displayStatusMoved`: D42, the normal row only: its stored status is shown on the AQH row of the pair instead (the
  *   page shows one `moved` pill in the Status column; `status` stays the stored value).
+ * - `displayOwner`: D44, set on the records the owner-day listing moved (`lib/sst-owner-days.ts`); the page shows one
+ *   `clock day` pill. The stored record is the same.
  * - `displayGap`: D39, set by `buildDayView` (it knows the chart): the row lies inside a documented candle hole, or is
  *   the iSP opening / MC close row of an MC that spans one; the page shows one `data gap` pill. Nothing stored changes.
  */
@@ -22,7 +25,7 @@ export type MovedEntries = {
 	readonly entries: readonly string[];
 };
 
-export type ShownRecord = SstRecord & {
+export type ShownRecord = SstOwnedRecord & {
 	readonly displayAdded?: readonly number[];
 	readonly displayCopied?: readonly number[];
 	readonly displayStatus?: string;

@@ -1,0 +1,185 @@
+'use client';
+
+import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { CHART_IDS, type ChartId } from '@/config/charts';
+import type { McRowInput } from '@/lib/mc-ownership';
+import { pipelineChunksOf } from '@/lib/pipeline-chunks';
+import { OWNER_LOOKAHEAD_DAYS, ownerSpanOf } from '@/lib/sst-owner';
+import { ownerDaysOf } from '@/lib/sst-owner-days';
+import { addTradingDays, type TradingDay } from '@/lib/trading-day';
+import { useGetPipelineChunks } from '@/services/pipeline/get-pipeline-chunks';
+import { pipelineQueryKeys } from '@/services/pipeline/query-keys';
+import type { PipelineAll } from '@/types/pipeline';
+import type {
+	OwnerDayResult,
+	OwnerDaysParts,
+	SetStoryChart,
+	SstOwnerDays,
+	SstQueryPart,
+} from '@/types/sst';
+import { sstGroupedQueryOptions } from './get-sst-grouped';
+import { sstQueryKeys } from './query-keys';
+
+/**
+ * D44: the sst of trading days by OWNER day. The API cuts sst by the clock window of a day; a record counted after 17:00
+ * whose MC started earlier is listed on the MC's start day (`lib/sst-owner.ts`). This is the ONE read path of that rule
+ * (Set Story day blocks, Single Story recap): it loads the clock windows `D .. D+3` through the cached per-day queries of
+ * `useSstGrouped` (same keys, so a day is fetched once for all pages) and the pipeline rows in fixed chunks
+ * (`useGetPipelineChunks`), and returns, per requested day, the records that day lists.
+ *
+ * Loading: `pending` until every clock window and every pipeline chunk answered (or failed); the page shows a skeleton
+ * instead of the clock-day listing, so a record never flashes on the wrong day. Fallback: a failed pipeline load, a
+ * truncated chart (row limit) or a failed later clock window keeps the affected records on their CLOCK day and says so in
+ * `notice`; an error on a REQUESTED day is an error.
+ */
+const NO_DAYS: ReadonlyMap<TradingDay, OwnerDayResult> = new Map();
+
+/** The clock windows a set of requested days reads, ascending, without duplicates. */
+export function clockDaysOf(days: readonly TradingDay[]): TradingDay[] {
+	const all = new Set<TradingDay>();
+	for (const day of days)
+		for (let shift = 0; shift <= OWNER_LOOKAHEAD_DAYS; shift++)
+			all.add(addTradingDays(day, shift));
+	return [...all].sort();
+}
+
+/** The pipeline chunks a set of requested days reads (`ownerSpanOf`, aligned chunks). */
+export function chunksOfDays(days: readonly TradingDay[]): { from: string; to: string }[] {
+	if (days.length === 0) return [];
+	const sorted = [...days].sort();
+	return pipelineChunksOf(ownerSpanOf({ start: sorted[0], end: sorted[sorted.length - 1] }));
+}
+
+const MC_ID = 'MC_id';
+
+/** The loaded chunks as per-chart rows for the owner index. */
+export function pipelineRowsOf(chunks: readonly { data?: PipelineAll }[]): {
+	rows: Record<ChartId, McRowInput[]>;
+	capped: ChartId[];
+} {
+	const rows = Object.fromEntries(
+		CHART_IDS.map((chart) => [chart, [] as McRowInput[]]),
+	) as Record<ChartId, McRowInput[]>;
+	const capped = new Set<ChartId>();
+	for (const chunk of chunks) {
+		if (!chunk.data) continue;
+		for (const chart of chunk.data.capped) capped.add(chart);
+		for (const chart of CHART_IDS)
+			for (const row of chunk.data.byChart[chart] ?? [])
+				rows[chart].push({
+					time: row.cells.time ?? '',
+					mcId: row.cells[MC_ID] ?? '',
+					mr: row.cells.MR ?? '',
+					exitType: row.cells.ExitType ?? '',
+				});
+	}
+	return { rows, capped: [...capped] };
+}
+
+/** Pure state of the hook: status, the owner-day listing of every requested day, and the fallback notice. */
+export function resolveOwnerDays(parts: OwnerDaysParts): SstOwnerDays {
+	const { days, clockDays, sst, chunks, zoneKnown } = parts;
+	if (!zoneKnown || days.length === 0) {
+		return { status: 'pending', byDay: NO_DAYS, notice: null, error: null };
+	}
+	const requested = new Set(days);
+	const asked = clockDays.map((day, index) => ({ day, part: sst[index] }));
+	const failedRequested = asked.find(({ day, part }) => requested.has(day) && part?.isError);
+	if (failedRequested) {
+		return {
+			status: 'error',
+			byDay: NO_DAYS,
+			notice: null,
+			error: failedRequested.part.error,
+		};
+	}
+	const waiting =
+		asked.some(({ part }) => part === undefined || part.isPending) ||
+		chunks.some((chunk) => chunk.isPending);
+	if (waiting) return { status: 'pending', byDay: NO_DAYS, notice: null, error: null };
+
+	const notes: string[] = [];
+	const clock = new Map<TradingDay, readonly SetStoryChart[]>();
+	let later = false;
+	for (const { day, part } of asked) {
+		if (part.isError || !part.data) later = true;
+		else clock.set(day, part.data);
+	}
+	if (later) {
+		notes.push(
+			'A later clock window could not be loaded: a record of an MC that started on this day may be listed late.',
+		);
+	}
+	const chunkFailed = chunks.some((chunk) => chunk.isError || !chunk.data);
+	const loaded = chunkFailed ? null : pipelineRowsOf(chunks);
+	if (chunkFailed) {
+		notes.push(
+			'The pipeline rows could not be loaded: records are listed by their clock window, not by the day their MC started.',
+		);
+	} else if (loaded && loaded.capped.length > 0) {
+		notes.push(
+			`The pipeline rows of ${loaded.capped.join(', ')} hit the row limit: its records are listed by their clock window.`,
+		);
+	}
+	const byDay = ownerDaysOf({
+		days,
+		clock,
+		rows: loaded ? loaded.rows : null,
+		loadedFrom: chunks.length > 0 ? chunks[0].from : null,
+		capped: loaded ? loaded.capped : [],
+	});
+	return {
+		status: 'ready',
+		byDay,
+		notice: notes.length > 0 ? notes.join(' ') : null,
+		error: null,
+	};
+}
+
+const partOf = (result: {
+	data: readonly SetStoryChart[] | undefined;
+	isPending: boolean;
+	isError: boolean;
+	error: Error | null;
+}): SstQueryPart => ({
+	data: result.data,
+	isPending: result.isPending,
+	isError: result.isError,
+	error: result.error,
+});
+
+/**
+ * The sst of `days` listed by owner day. `days` must be a stable array (memoise it); `zone` undefined = not yet known.
+ * `refetch` retries the failed clock windows and pipeline chunks only.
+ */
+export function useSstOwnerDays(days: readonly TradingDay[], zone: string | undefined) {
+	const queryClient = useQueryClient();
+	const clockDays = useMemo(() => clockDaysOf(days), [days]);
+	const chunkSpans = useMemo(() => chunksOfDays(days), [days]);
+	const sst = useQueries({
+		queries: clockDays.map((day) => ({
+			...sstGroupedQueryOptions({ day, zone: zone ?? '' }),
+			enabled: zone !== undefined,
+		})),
+		combine: (results) => results.map(partOf),
+	});
+	const chunks = useGetPipelineChunks(chunkSpans, zone !== undefined);
+	const state = useMemo(
+		() => resolveOwnerDays({ days, clockDays, sst, chunks, zoneKnown: zone !== undefined }),
+		[days, clockDays, sst, chunks, zone],
+	);
+	const refetch = () => {
+		sst.forEach((part, index) => {
+			if (part.isError)
+				void queryClient.refetchQueries({
+					queryKey: sstQueryKeys.grouped({ day: clockDays[index], zone: zone ?? '' }),
+				});
+		});
+		for (const chunk of chunks) {
+			if (chunk.isError)
+				void queryClient.invalidateQueries({ queryKey: pipelineQueryKeys.all });
+		}
+	};
+	return { ...state, refetch };
+}

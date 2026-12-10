@@ -1,21 +1,25 @@
 'use client';
 
 import { useState } from 'react';
-import { ProblemErrorState } from '@/components/error-state/problem-error-state';
 import type { ChartId } from '@/config/charts';
 import { labelOf, type TradingDay } from '@/lib/trading-day';
-import { useSstGrouped } from '@/services/sst/get-sst-grouped';
+import { routes } from '@/routes';
 import { useViewSettings } from '@/stores/view-settings';
+import type { SetStoryChart } from '@/types/sst';
 import { SetStoryChartGroup } from '../../set-story/_components/chart-group';
-import { ChartCardsSkeleton } from '../../set-story/_components/states';
 import { buildDayView, type ViewLayout } from '../../set-story/_lib/view-model';
 
 const NO_FILTERS = { q: '', statuses: [], chart: 'all', zone: null, withStatus: false } as const;
 
-/** One trading day of the chart's Set Story recap: the same chart group (table or cards) as /set-story, on the darker recap surface. */
+/**
+ * One trading day of the chart's Set Story recap: the same chart group (table or cards) as /set-story, on the darker
+ * recap surface. `charts` are the day's cards BY OWNER DAY (D44, `useSstOwnerDays`): the page loads them once for the
+ * whole range, so a record never shows on the clock day it was only counted on.
+ */
 export function StoryDay({
 	chart,
 	day,
+	charts,
 	zone,
 	layout,
 	compact,
@@ -23,22 +27,17 @@ export function StoryDay({
 }: {
 	chart: ChartId;
 	day: TradingDay;
+	charts: readonly SetStoryChart[];
 	zone: string;
 	layout: ViewLayout;
 	compact: boolean;
 	showHeading: boolean;
 }) {
-	const grouped = useSstGrouped({ day, zone });
 	const autoExpand = useViewSettings((state) => state.autoExpand);
 	const [open, setOpen] = useState<boolean | null>(null);
 	const dayLabel = labelOf(day);
-	if (grouped.isError) {
-		return <ProblemErrorState error={grouped.error} onRetry={() => void grouped.refetch()} />;
-	}
-	if (!grouped.isSuccess) return <ChartCardsSkeleton />;
-	const mine = grouped.data.filter((entry) => entry.chart?.id === chart);
 	const section = buildDayView({
-		charts: mine,
+		charts: charts.filter((entry) => entry.chart?.id === chart),
 		day,
 		filters: NO_FILTERS,
 		hiddenCharts: [],
@@ -68,6 +67,9 @@ export function StoryDay({
 					dir="asc"
 					compact={compact}
 					tone="recap"
+					ownerHref={(owner) =>
+						`${routes.web.singleStory.chart(chart)}?start=${owner}&end=${owner}`
+					}
 					onOpenChange={setOpen}
 				/>
 			) : (

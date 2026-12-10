@@ -9,7 +9,7 @@ import {
 	tradingDayOf,
 } from '@/lib/trading-day';
 import type { SstRecord } from '@/schemas/sst';
-import type { SetStoryChart } from '@/types/sst';
+import type { OwnerPointer, SetStoryChart, SstOwnedRecord } from '@/types/sst';
 import { chartSelected, recordMatches, type SetStoryFilters, type VisibleChart } from './filters';
 import { rtScanOnZeroSp, type ShownRecord } from './rt-scan';
 
@@ -39,7 +39,11 @@ export interface RecordRef {
 	readonly text: string;
 }
 
-export function contextRefOf(chart: string, pageDay: TradingDay, record: SstRecord): RecordRef {
+export function contextRefOf(
+	chart: string,
+	pageDay: TradingDay,
+	record: SstOwnedRecord,
+): RecordRef {
 	const ms = Date.parse(record.timestamp);
 	if (Number.isNaN(ms)) {
 		const dayLabel = labelOf(pageDay);
@@ -53,7 +57,9 @@ export function contextRefOf(chart: string, pageDay: TradingDay, record: SstReco
 			text: `${chart} · ${dayLabel} · ${record.timestamp} (unparsed time)`,
 		};
 	}
-	const day = tradingDayOf(ms);
+	// D44: a record listed on its owner day names that day; the clock day it was stored on follows in the text.
+	const owner = record.displayOwner;
+	const day = owner?.ownerDay ?? tradingDayOf(ms);
 	const dayLabel = labelOf(day);
 	const dateTime = formatEtDateTime(ms);
 	return {
@@ -63,7 +69,7 @@ export function contextRefOf(chart: string, pageDay: TradingDay, record: SstReco
 		date: dateTime.slice(0, 10),
 		time: formatEtTime(ms),
 		dateTime,
-		text: `${chart} · ${dayLabel} · ${dateTime}`,
+		text: `${chart} · ${dayLabel} · ${dateTime}${owner ? ` (clock day ${labelOf(owner.clockDay)})` : ''}`,
 	};
 }
 
@@ -78,7 +84,8 @@ export interface FlatRecord {
 	readonly ms: number | null;
 }
 
-export type SectionState = 'rows' | 'no-data' | 'no-match' | 'hidden';
+/** `moved-away` (D44): the chart has no record on this day, but records of its clock window are listed on an earlier day. */
+export type SectionState = 'rows' | 'no-data' | 'moved-away' | 'no-match' | 'hidden';
 
 export interface ChartSection {
 	readonly entry: SetStoryChart;
@@ -89,6 +96,8 @@ export interface ChartSection {
 	readonly total: number;
 	/** Filtered records in ascending order (the page reverses minute groups for `desc`). */
 	readonly rows: readonly FlatRecord[];
+	/** D44: records of this chart's clock window that an earlier owner day lists (one entry per MC); never filtered. */
+	readonly pointers: readonly OwnerPointer[];
 }
 
 export interface DayView {
@@ -97,6 +106,8 @@ export interface DayView {
 	readonly merged: readonly FlatRecord[];
 	readonly shown: number;
 	readonly total: number;
+	/** D44: every pointer of every chart of the day (also those of a chart hidden by a filter). */
+	readonly pointers: readonly OwnerPointer[];
 	/** `no-records`: the day holds nothing; `no-match`: it holds records but none match. */
 	readonly empty: 'none' | 'no-records' | 'no-match';
 }
@@ -109,6 +120,7 @@ interface BuildInput {
 	readonly dir: SortDir;
 }
 
+const NO_POINTERS: readonly OwnerPointer[] = [];
 const CHART_ORDER = new Map<string, number>(CHARTS.map((chart, index) => [chart.id, index]));
 
 function orderOf(label: string): number {
@@ -152,9 +164,9 @@ export function sortFlat(rows: readonly FlatRecord[], dir: SortDir): FlatRecord[
 	return dir === 'asc' ? sorted : sorted.reverse();
 }
 
-function stateOf(hidden: boolean, total: number, matched: number): SectionState {
+function stateOf(hidden: boolean, total: number, matched: number, pointers: number): SectionState {
 	if (hidden) return 'hidden';
-	if (total === 0) return 'no-data';
+	if (total === 0) return pointers > 0 ? 'moved-away' : 'no-data';
 	return matched === 0 ? 'no-match' : 'rows';
 }
 
@@ -164,6 +176,7 @@ export function buildDayView({ charts, day, filters, hiddenCharts, dir }: BuildI
 		const hidden =
 			!chartSelected(entry, filters.chart) ||
 			(entry.chart !== undefined && hiddenCharts.includes(entry.chart.id));
+		const pointers = entry.pointers ?? NO_POINTERS;
 		const matched = rtScanOnZeroSp(entry.records)
 			.filter((record) => recordMatches(record, filters))
 			.map((record) => flatOf(entry, record, day));
@@ -171,9 +184,10 @@ export function buildDayView({ charts, day, filters, hiddenCharts, dir }: BuildI
 			entry,
 			key: entry.key,
 			chartLabel,
-			state: stateOf(hidden, entry.records.length, matched.length),
+			state: stateOf(hidden, entry.records.length, matched.length, pointers.length),
 			total: entry.records.length,
 			rows: hidden ? [] : matched,
+			pointers,
 		};
 	});
 	const merged = sortFlat(
@@ -186,6 +200,7 @@ export function buildDayView({ charts, day, filters, hiddenCharts, dir }: BuildI
 		merged,
 		shown: merged.length,
 		total,
+		pointers: sections.flatMap((section) => section.pointers),
 		empty: total === 0 ? 'no-records' : merged.length === 0 ? 'no-match' : 'none',
 	};
 }
