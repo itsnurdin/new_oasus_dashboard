@@ -9,6 +9,10 @@ it matters and a next step.
 
 ---
 
+## nP-0SP AQH part on the pink normal xPip of the first MCEND close (B P38 / D-23, OA-INC-23; `Progress/15-OCT-2026-LOCAL-DATA.md` section 15) - local DONE 2026-12-10, NOT applied on the VM
+- [x] DONE locally 2026-12-10 (operator 'Opsi A, label saja, termasuk abtc 2 Okt.'): B switch `mcend_np0sp_aqh_enabled` (tests RED first), canonical Oct abtc / fxbtc / fxeth regenerated (6 rows), Sept byte-identical, C Oct 727 -> 733 rows / Sept 881 identical, rows package `aqgta_np0sp_mcend_20261210`, migration 102 + scratch PostgreSQL 14 simulation, backup `sst_before_102_20261210.csv`.
+- [ ] VM, each step needs the operator's fresh go (R16): rows reload `aqgta_np0sp_mcend_20261210` (guards on the live md5), then migration 102 (fresh backup must equal md5 `1fc358041a59c1f9636451576aba15a6`, dry-run 733 / 1884, apply, compare 0 differences). Runbook: `DEPLOYMENT-PLAN.md` top entry. After the VM apply sync the hub mirrors (the lead).
+
 ## InV-Qual.4a same chart only (C AMB-166; `Progress/15-OCT-2026-LOCAL-DATA.md` section 14) - local DONE 2026-12-10, NOT applied on the VM
 - [x] DONE locally 2026-12-10 (operator 'hanya personal chart, tidak cek another chart', web row aeth 17 Oct 08:11): C flag `AMB_166_IQ4A_SAME_CHART_ONLY` (True), tests RED first, Sept 881 byte-identical, Oct 722 -> 727 rows (aeth 17 Oct 08:11 `pass InV #iSP` chain, abtc 17 Oct 09:22 `fail InV-Qual.3`), migration 101 + simulated backup `sst_before_101_20261210.csv`, scratch PostgreSQL simulation (100 then 101) 0 differences.
 - [ ] VM, each step needs the operator's fresh go (R16), strictly after migration 100: fresh backup COPY (first 1873 lines md5 `ec582deb70f8ddcb65e0b26a26ccd5a5`, 1873 rows), dry-run, apply `101_update_sst_oct2026_iq4a_same_chart.sql`, `compare --max-cap` Oct 727 / Sept 881 = 0. Runbook: `DEPLOYMENT-PLAN.md` top entry. No Pipeline Data rows reload is needed for 101 (no B change).
