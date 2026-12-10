@@ -8,11 +8,11 @@ import { type McGroup, mcGroupTitle, type TradingDayVerdict } from '../_lib/pipe
  * the rule text and the list of the MCs that cross 17:00 ET sit in a closed `<details>`.
  */
 export const TRADING_DAY_RULE =
-	'A trading day starts at 17:00 ET (Prezone 17:00-00:59, Postzone 01:00-16:59). A Magnetic Cycle (MC) keeps all its rows in the day it started until its first MCEND row; the next day of that chart starts after it. Rows of such an MC past 17:00 are tagged tail, rows whose MC started before the range are tagged carry. Each row appears once per range. A row whose MC_id is empty in the data is listed with the MC of the row right after it when that row shares its minute and is a close row (marked ~); otherwise it stays in the No MC id card.';
+	'A trading day starts at 17:00 ET (Prezone 17:00-00:59, Postzone 01:00-16:59). A Magnetic Cycle (MC) keeps every row that carries its MC_id in the day it started, also the rows that follow its first MCEND row; the next MC of that chart starts its own day. Rows of such an MC past 17:00 are tagged tail, rows whose MC started before the range are tagged carry. Each row appears once per range. A row whose MC_id is empty in the data is listed with the MC of the row right after it when that row shares its minute and is a close row (marked ~); otherwise it stays in the No MC id card.';
 
 function span(group: McGroup<unknown>): string {
 	if (group.start === null) return 'start unknown';
-	return `${group.start.slice(0, 16)} ET -> ${mcEndText(group.end, group.closure)}`;
+	return `${group.start.slice(0, 16)} ET -> ${mcEndText(group.end, group.closure, group.last)}`;
 }
 
 export function LogicCard({

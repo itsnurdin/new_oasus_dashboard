@@ -13,7 +13,7 @@ afterEach(cleanup);
 
 /**
  * D39 on the Set Story rows of an affected chart (display only): a row inside a documented hole, the iSP opened and the
- * close row of the MC that spans the hole (fxeth 16 / 17 Oct 2026, operator report 2026-12-09) show ONE `data gap` pill.
+ * close row of the MC that spans the hole (fxeth 16 / 17 Oct 2026, operator report 2026-12-09; the cMCE sits at 17 Oct 06:55 since migration 099) show ONE `data gap` pill.
  */
 let nextId = 1;
 function stored(
@@ -46,8 +46,8 @@ const IN_HOLE = stored('2026-10-17T03:00:00+00:00', 'xPip');
 const HOLE_LAST = stored('2026-10-17T06:33:00+00:00', 'xPip');
 const AFTER_HOLE = stored('2026-10-17T06:34:00+00:00', 'xPip');
 const BEFORE_HOLE = stored('2026-10-16T16:59:00+00:00', 'xPip');
-const MC_CLOSE = stored('2026-10-17T09:48:00+00:00', '0SP pink cMCE #Set=1', '#dePrio #iSP');
-const MC_CLOSE_SIBLING = stored('2026-10-17T09:48:00+00:00', 'nP-0SP AQH xPip');
+const MC_CLOSE = stored('2026-10-17T06:55:00+00:00', '0SP pink cMCE #Set=1', '#dePrio #iSP');
+const MC_CLOSE_SIBLING = stored('2026-10-17T06:55:00+00:00', 'nP-0SP AQH xPip');
 
 function view(pair: string, day: string, records: SstRecord[]) {
 	const charts = toSetStoryCharts({
@@ -87,7 +87,7 @@ describe('buildDayView: gap marks of the operator cases', () => {
 		);
 	});
 
-	it('marks fxeth 17 Oct 09:48 0SP pink cMCE #Set=1 (trading day 16-17) and the rows inside the hole, not the minute after it', () => {
+	it('marks fxeth 17 Oct 06:55 0SP pink cMCE #Set=1 (trading day 16-17, hardcoded there by OA-INC-21) and the rows inside the hole, not the minute after it', () => {
 		const built = view('fx-ethusd', '2026-10-17', [
 			IN_HOLE,
 			HOLE_LAST,
@@ -103,14 +103,14 @@ describe('buildDayView: gap marks of the operator cases', () => {
 			[MC_CLOSE_SIBLING.id, null],
 		]);
 		expect(built.merged[3]?.record.displayGap?.note).toContain(
-			'fxeth · 16-17 Oct · 2026-10-17 09:48 ET',
+			'fxeth · 16-17 Oct · 2026-10-17 06:55 ET',
 		);
 	});
 
 	it('marks nothing on other charts or in Sept', () => {
 		const pbtc = view('poly-btcusd', '2026-10-17', [
 			stored('2026-10-17T03:00:00+00:00', 'xPip'),
-			stored('2026-10-17T09:48:00+00:00', '0SP pink cMCE #Set=1'),
+			stored('2026-10-17T06:55:00+00:00', '0SP pink cMCE #Set=1'),
 		]);
 		expect(pbtc.merged.every((row) => row.record.displayGap === undefined)).toBe(true);
 		const fxbtc = view('fx-btcusd', '2026-10-16', [
@@ -119,7 +119,7 @@ describe('buildDayView: gap marks of the operator cases', () => {
 		expect(fxbtc.merged.every((row) => row.record.displayGap === undefined)).toBe(true);
 		const sept = view('fx-ethusd', '2026-09-17', [
 			stored('2026-09-17T03:00:00+00:00', 'xPip'),
-			stored('2026-09-17T09:48:00+00:00', '0SP pink cMCE #Set=1'),
+			stored('2026-09-17T06:55:00+00:00', '0SP pink cMCE #Set=1'),
 		]);
 		expect(sept.merged.every((row) => row.record.displayGap === undefined)).toBe(true);
 	});

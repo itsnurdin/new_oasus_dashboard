@@ -176,6 +176,127 @@ describe('assignMcOwnership: a row without MC_id is adopted by its same-minute M
 	});
 });
 
+describe('assignMcOwnership: rows of an MC id after its first MCEND stay in the start day (D40)', () => {
+	// fxeth 9b6b902a shape: the MCEND row sits at 06:55, rows of the same MC_id follow until 09:37, then the next MC.
+	const shape = [
+		row('2026-10-16 08:38:00', 'a'),
+		row('2026-10-16 16:50:00', 'a'),
+		row('2026-10-17 06:49:00', 'a'),
+		row('2026-10-17 06:55:00', 'a', 'MCEND'),
+		row('2026-10-17 06:55:00', 'a', 'MCEND'),
+		row('2026-10-17 07:36:00', 'a', '3'),
+		row('2026-10-17 09:37:00', 'a', '3'),
+		row('2026-10-17 11:37:00', 'b'),
+	];
+	const owned = assignMcOwnership(shape, read);
+	const kinds = (day: string) =>
+		rowsInRange(owned, { from: day, to: day }).map((entry) => entry.kind);
+
+	it('keeps every row of the id in the start day, also the rows after the MCEND', () => {
+		expect(owned.map((entry) => entry.ownerDay)).toEqual([
+			'2026-10-16',
+			'2026-10-16',
+			'2026-10-16',
+			'2026-10-16',
+			'2026-10-16',
+			'2026-10-16',
+			'2026-10-16',
+			'2026-10-17',
+		]);
+		expect(owned[5]).toMatchObject({ windowDay: '2026-10-17', ownerDay: '2026-10-16' });
+	});
+
+	it('mcEnd stays the first MCEND minute; mcLast is the last row of the id', () => {
+		for (const entry of owned.slice(0, 7)) {
+			expect(entry.mcEnd).toBe('2026-10-17 06:55:00');
+			expect(entry.mcLast).toBe('2026-10-17 09:37:00');
+		}
+		expect(owned[7]).toMatchObject({ mcEnd: null, mcLast: '2026-10-17 11:37:00' });
+	});
+
+	it('lists them as own / tail on the start day and as carry on the next day', () => {
+		expect(kinds('2026-10-16')).toEqual(['', '', 'tail', 'tail', 'tail', 'tail', 'tail']);
+		expect(kinds('2026-10-17')).toEqual(['carry', 'carry', 'carry', 'carry', 'carry', '']);
+	});
+
+	it('a range holding both days lists every physical row once, none as own of the second day', () => {
+		const result = rowsInRange(owned, { from: '2026-10-16', to: '2026-10-17' });
+		expect(result).toHaveLength(shape.length);
+		expect(new Set(result.map((entry) => entry.owned.index)).size).toBe(shape.length);
+		expect(result.map((entry) => entry.kind)).toEqual([
+			'',
+			'',
+			'tail',
+			'tail',
+			'tail',
+			'tail',
+			'tail',
+			'',
+		]);
+	});
+
+	it('a regular MC is unchanged: rows up to its MCEND stay, the next MC starts its own day', () => {
+		const regular = assignMcOwnership(
+			[
+				row('2026-09-01 16:00:00', 'a'),
+				row('2026-09-01 18:00:00', 'a', 'MCEND'),
+				row('2026-09-01 18:05:00', 'c'),
+			],
+			read,
+		);
+		expect(regular.map((entry) => entry.ownerDay)).toEqual([
+			'2026-09-01',
+			'2026-09-01',
+			'2026-09-02',
+		]);
+		expect(regular.map((entry) => entry.mcLast)).toEqual([
+			'2026-09-01 18:00:00',
+			'2026-09-01 18:00:00',
+			'2026-09-01 18:05:00',
+		]);
+	});
+
+	it('a row without an MC id after the MCEND still follows the window day (not adopted, other minute)', () => {
+		const mixed = assignMcOwnership(
+			[
+				row('2026-09-01 16:00:00', 'a'),
+				row('2026-09-01 18:00:00', 'a', 'MCEND'),
+				row('2026-09-01 18:30:00', '', ''),
+			],
+			read,
+		);
+		expect(mixed[2]).toMatchObject({ mcId: '', ownerDay: '2026-09-02', mcLast: null });
+	});
+
+	it('an MC without MCEND keeps every later row in its start day, mcEnd null, mcLast its last row', () => {
+		const running = assignMcOwnership(
+			[row('2026-09-01 16:00:00', 'a'), row('2026-09-03 09:00:00', 'a')],
+			read,
+		);
+		expect(running.map((entry) => [entry.ownerDay, entry.mcEnd, entry.mcLast])).toEqual([
+			['2026-09-01', null, '2026-09-03 09:00:00'],
+			['2026-09-01', null, '2026-09-03 09:00:00'],
+		]);
+	});
+
+	it('an adopted same-minute row keeps the MC day rule (mcLast = the MCEND minute)', () => {
+		const adopted = assignMcOwnership(
+			[
+				row('2026-09-01 16:00:00', 'a'),
+				{ time: '2026-09-01 18:30:00', mcId: '', mr: '', exitType: '' },
+				{ time: '2026-09-01 18:30:00', mcId: 'a', mr: 'MCEND', exitType: 'BA(c)-MCEND' },
+			],
+			read,
+		);
+		expect(adopted[1]).toMatchObject({ mcId: 'a', adopted: true, ownerDay: '2026-09-01' });
+		expect(adopted.map((entry) => entry.mcLast)).toEqual([
+			'2026-09-01 18:30:00',
+			'2026-09-01 18:30:00',
+			'2026-09-01 18:30:00',
+		]);
+	});
+});
+
 describe.skipIf(!hasFixtures)('oracle: Sept 2026 pipeline fixtures', () => {
 	const owned = pipelineRows('peth').map((entry) => entry);
 	const peth = assignMcOwnership(owned, (entry) => ({

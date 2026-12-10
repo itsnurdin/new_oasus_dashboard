@@ -42,8 +42,10 @@ const EMPTY = { peth: [], pbtc: [], fxeth: [], fxbtc: [], aeth: [], abtc: [] };
 const FXETH: PipelineRow[] = [
 	rowOf('fxeth', 0, '2026-10-16 08:38:00', '9b6b902a'),
 	rowOf('fxeth', 1, '2026-10-16 16:50:00', '9b6b902a'),
-	rowOf('fxeth', 2, '2026-10-17 09:48:00', '9b6b902a', { MR: 'MCEND' }),
-	rowOf('fxeth', 3, '2026-10-17 10:00:00', '11111111'),
+	rowOf('fxeth', 2, '2026-10-17 06:55:00', '9b6b902a', { MR: 'MCEND' }),
+	rowOf('fxeth', 3, '2026-10-17 07:36:00', '9b6b902a', { MR: '3' }),
+	rowOf('fxeth', 4, '2026-10-17 09:37:00', '9b6b902a', { MR: '3' }),
+	rowOf('fxeth', 5, '2026-10-17 10:00:00', '11111111'),
 ];
 const RANGE = { from: '2026-10-16', to: '2026-10-17' };
 const build = (byChart: Record<string, PipelineRow[]>) =>
@@ -58,9 +60,9 @@ describe('TSP Log: gaps of an MC', () => {
 			['9b6b902a', 1],
 			['11111111', 0],
 		]);
-		expect(data.rows.filter((row) => row.mcGaps.length > 0)).toHaveLength(3);
-		expect(data.rows).toHaveLength(4);
-		expect(data.pipelineRowCount).toBe(4);
+		expect(data.rows.filter((row) => row.mcGaps.length > 0)).toHaveLength(5);
+		expect(data.rows).toHaveLength(6);
+		expect(data.pipelineRowCount).toBe(6);
 	});
 
 	it('other charts are unaffected by the same rows', () => {
@@ -96,7 +98,7 @@ describe('TspTable: group header pill', () => {
 		expect(title).toContain(
 			'display rule D39: candle data of fxeth is missing from 2026-10-16 17:00 to 2026-10-17 06:33 ET (814 minutes, fx_history_boundary_hole); this MC spans the gap, so its length and end are an artefact of the archive, not market behaviour.',
 		);
-		expect(title).toContain('fxeth · 15-16 Oct · 2026-10-16 08:38 ET -> 2026-10-17 09:48 ET');
+		expect(title).toContain('fxeth · 15-16 Oct · 2026-10-16 08:38 ET -> 2026-10-17 06:55 ET');
 		expect(pill.querySelector('.sr-only')?.textContent).toBe(` (${title})`);
 		expect(pill.closest('button')).not.toBeNull();
 	});

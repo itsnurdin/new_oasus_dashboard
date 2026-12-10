@@ -143,6 +143,13 @@ describe('McSection: the residual No MC id card (no same-minute close row)', () 
 });
 
 describe('LogicCard: the rule text names the adoption', () => {
+	it('says that every row of an MC id stays in the day the MC started, also after its MCEND row (D40)', () => {
+		expect(TRADING_DAY_RULE).toContain(
+			'keeps every row that carries its MC_id in the day it started',
+		);
+		expect(TRADING_DAY_RULE).toContain('also the rows that follow its first MCEND row');
+	});
+
 	it('says that an id-less row of the same minute is listed with the MC of its MCEND row', () => {
 		expect(TRADING_DAY_RULE).toContain('MC_id is empty');
 		expect(TRADING_DAY_RULE).toContain('shares its minute');

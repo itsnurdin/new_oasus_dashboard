@@ -5,8 +5,9 @@ import { type TradingDay, tradingDayOf } from '@/lib/trading-day';
  * Magnetic Cycle (MC) ownership of the pipeline rows of ONE chart. Clock values are ET, as-is (D19).
  *
  * - windowDay: the nominal 17:00 cut of the row's own time.
- * - ownerDay: while an MC has not reached its first MCEND row, all its rows belong to the day the
- *   MC started; from then on (and for rows without an MC_id) the window day applies.
+ * - ownerDay: every row that carries an MC id (stored or adopted) belongs to the day its MC started (D40;
+ *   before D40 the MC ended at its first MCEND row, so later rows of the same id fell to the window day).
+ *   Only a row without an MC id takes the window day. The next MC of the chart starts its own day.
  * - kind, relative to a requested day range: '' (own day), 'tail' (an own-MC row past 17:00, shown
  *   in the owner's range) or 'carry' (a row whose owner day lies before the range, shown on the
  *   day it falls in). Each physical row appears once per range.
@@ -23,7 +24,7 @@ export interface McRowInput {
 	readonly time: string;
 	/** MC_id; '' when the row belongs to no MC. */
 	readonly mcId: string;
-	/** MR cell; the first row with `MCEND` ends its MC. */
+	/** MR cell; the first row with `MCEND` gives the MC its `mcEnd` (the end shown; it no longer limits ownership, D40). */
 	readonly mr: string;
 	/** ExitType cell; without it (absent or '') no row is adopted from this one. */
 	readonly exitType?: string;
@@ -43,6 +44,8 @@ export interface McOwnedRow<T> {
 	readonly mcStart: string | null;
 	/** Clock of the MC's first MCEND row, null without an MC or while it still runs. */
 	readonly mcEnd: string | null;
+	/** Clock of the last row carrying the MC id (an adopted row counts), null without an MC. */
+	readonly mcLast: string | null;
 }
 
 export interface DayRange {
@@ -77,6 +80,7 @@ export function dayOfClock(clock: string | null): TradingDay | null {
 interface McSpan {
 	start: string;
 	end: string | null;
+	last: string;
 }
 
 function spansOf(
@@ -89,8 +93,9 @@ function spansOf(
 		const clock = clocks[index];
 		const mcId = mcIds[index];
 		if (!mcId || clock === null || clock === undefined) return;
-		const span = spans.get(mcId) ?? { start: clock, end: null };
+		const span = spans.get(mcId) ?? { start: clock, end: null, last: clock };
 		if (clock < span.start) span.start = clock;
+		if (clock > span.last) span.last = clock;
 		if (input.mr.trim() === MCEND && (span.end === null || clock < span.end)) span.end = clock;
 		spans.set(mcId, span);
 	});
@@ -126,19 +131,17 @@ export function assignMcOwnership<T>(
 		const windowDay = dayOfClock(entry.clock);
 		const mcId = mcIds[index] ?? '';
 		const span = mcId ? spans.get(mcId) : undefined;
-		const running =
-			span !== undefined &&
-			entry.clock !== null &&
-			(span.end === null || entry.clock <= span.end);
 		return {
 			row: entry.row,
 			index,
 			mcId,
 			adopted: mcId !== '' && entry.input.mcId === '',
 			windowDay,
-			ownerDay: running && span ? dayOfClock(span.start) : windowDay,
+			ownerDay:
+				span !== undefined && entry.clock !== null ? dayOfClock(span.start) : windowDay,
 			mcStart: span?.start ?? null,
 			mcEnd: span?.end ?? null,
+			mcLast: span?.last ?? null,
 		};
 	});
 }

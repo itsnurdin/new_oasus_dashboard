@@ -121,12 +121,39 @@ export function closuresOf<T>(
 
 const minuteOf = (clock: string): string => `${clock.slice(0, 16)} ET`;
 
-/** End text of an MC card or header: the MCEND clock, "closed without MCEND ...", or "still running". */
-export function mcEndText(end: string | null, closure: McClosure | null): string {
+/** The MCEND and last-row clocks when a row of the MC lies in a later minute than its first MCEND row (D40); else null. */
+export function mcAfterEnd(
+	end: string | null,
+	last: string | null,
+): { readonly end: string; readonly last: string } | null {
+	return end !== null && last !== null && last.slice(0, 16) > end.slice(0, 16)
+		? { end, last }
+		: null;
+}
+
+/**
+ * End text of an MC card or header: the MCEND clock, "closed without MCEND ...", or "still running". When rows of the
+ * MC follow its MCEND row (`last` = clock of its last row, D40) it reads "<last row>, MCEND <MCEND minute>", so the
+ * span runs first row -> last row and the MCEND minute stays visible.
+ */
+export function mcEndText(
+	end: string | null,
+	closure: McClosure | null,
+	last: string | null = null,
+): string {
+	const after = mcAfterEnd(end, last);
+	if (after) return `${minuteOf(after.last)}, MCEND ${minuteOf(after.end)}`;
 	if (end !== null) return minuteOf(end);
 	if (closure === null) return 'still running';
 	const replaced = closure.replaced ? `, replaced by ${closure.next.mcId}` : '';
 	return `closed without MCEND, last row ${minuteOf(closure.lastRow)}${replaced}`;
+}
+
+/** Tooltip of the span of an MC whose rows follow its MCEND row: chart, trading day of the MCEND, both clocks (ET). */
+export function mcAfterEndTitle(chart: string, end: string, last: string): string {
+	const day = dayOfClock(end);
+	const where = day === null ? chart : `${chart} · ${labelOf(day)}`;
+	return `${where} · MCEND row ${minuteOf(end)}; rows of the same MC_id follow it until ${minuteOf(last)} and stay in the trading day the MC started`;
 }
 
 /** Tooltip of that text: chart, trading day, date + time (ET) of the last row and of the next MC. */

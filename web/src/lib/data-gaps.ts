@@ -112,7 +112,8 @@ export function dataGapNote(chart: string, hole: DataGap, clock: string, until?:
  * Documented Set Story rows of an MC that spans a hole. The Set Story page holds no MC id, so these rows are named by
  * chart + ET minute + a token of their `story_action` (evidence: the operator report of 2026-12-09 and the MC spans
  * of the hub archive review, see D39). Only these rows are marked besides the rows that lie inside a hole.
- * - `isp-opened`: fxeth 16 Oct 09:43 `Inversion-nP-1SP`, the iSP of MC 9b6b902a that only the 17 Oct 09:48 row closes.
+ * - `isp-opened`: fxeth 16 Oct 09:43 `Inversion-nP-1SP`, the iSP of MC 9b6b902a that only the 17 Oct 06:55 row closes
+ *   (its cMCE was 09:48 until the OA-INC-21 hardcode, sst migration 099, D40).
  * - `mc-closed`: the `cMCE` row of the minute an MC that spans a hole ends (9b6b902a, ca2d34dc, dc048ef6).
  */
 export type DataGapRole = 'in-gap' | 'isp-opened' | 'mc-closed';
@@ -141,7 +142,7 @@ export const DATA_GAP_ANCHORS: readonly DataGapAnchor[] = Object.freeze([
 	}),
 	anchor({
 		chart: 'fxeth',
-		minute: '2026-10-17 09:48',
+		minute: '2026-10-17 06:55',
 		role: 'mc-closed',
 		gapStart: '2026-10-16 17:00',
 		storyActionIncludes: 'cMCE',

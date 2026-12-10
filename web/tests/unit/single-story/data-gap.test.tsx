@@ -33,13 +33,15 @@ const input = (row: PipelineRow): PipelineInput => ({
 });
 const RANGE = { from: '2026-10-16', to: '2026-10-17' };
 
-/** fxeth 16 Oct: MC 9b6b902a 08:38 -> MCEND 17 Oct 09:48 spans the hole 16 Oct 17:00 .. 17 Oct 06:33. */
+/** fxeth 16 Oct: MC 9b6b902a 08:38 -> MCEND 17 Oct 06:55 (rows of the id follow until 09:37, D40) spans the hole 16 Oct 17:00 .. 17 Oct 06:33. */
 const ROWS: PipelineRow[] = [
 	rowOf('a1', '2026-10-16 08:38:00', '9b6b902a'),
 	rowOf('a2', '2026-10-16 09:43:00', '9b6b902a'),
 	rowOf('a3', '2026-10-16 16:50:00', '9b6b902a'),
 	rowOf('a4', '2026-10-17 06:40:00', '9b6b902a'),
-	rowOf('a5', '2026-10-17 09:48:00', '9b6b902a', 'MCEND'),
+	rowOf('a5', '2026-10-17 06:55:00', '9b6b902a', 'MCEND'),
+	rowOf('a6', '2026-10-17 07:36:00', '9b6b902a', '3'),
+	rowOf('a7', '2026-10-17 09:37:00', '9b6b902a', '3'),
 	rowOf('b1', '2026-10-17 10:00:00', '11111111'),
 	rowOf('b2', '2026-10-17 10:30:00', '11111111', 'MCEND'),
 	rowOf('z1', '2026-10-16 10:00:00', '22222222'),
@@ -47,7 +49,7 @@ const ROWS: PipelineRow[] = [
 ];
 
 const NOTE =
-	'display rule D39: candle data of fxeth is missing from 2026-10-16 17:00 to 2026-10-17 06:33 ET (814 minutes, fx_history_boundary_hole); this MC spans the gap, so its length and end are an artefact of the archive, not market behaviour. fxeth · 15-16 Oct · 2026-10-16 08:38 ET -> 2026-10-17 09:48 ET';
+	'display rule D39: candle data of fxeth is missing from 2026-10-16 17:00 to 2026-10-17 06:33 ET (814 minutes, fx_history_boundary_hole); this MC spans the gap, so its length and end are an artefact of the archive, not market behaviour. fxeth · 15-16 Oct · 2026-10-16 08:38 ET -> 2026-10-17 06:55 ET';
 
 function renderCards(chart: ChartId, rows: PipelineRow[]) {
 	const view = buildPipelineView(chart, rows, input, createPrezoneIndex([]), RANGE);
@@ -88,10 +90,10 @@ describe('pipeline view: mcGaps of an MC', () => {
 
 	it('does not change ownership, the row count or the kinds', () => {
 		const view = buildPipelineView('fxeth', ROWS, input, createPrezoneIndex([]), RANGE);
-		expect(view).toHaveLength(9);
+		expect(view).toHaveLength(11);
 		const groups = groupByMc(view);
 		expect(groups.map((group) => group.gaps.length)).toEqual([1, 0, 0]);
-		expect(groups.map((group) => group.rows.length)).toEqual([5, 2, 2]);
+		expect(groups.map((group) => group.rows.length)).toEqual([7, 2, 2]);
 		expect(verdictOf('fxeth', groups).crossing).toBe(1);
 	});
 
@@ -175,15 +177,17 @@ describe('McSection: one data gap pill per affected MC card', () => {
 					(hole) => hole.chart === 'fxeth' && hole.start === '2026-10-16 17:00',
 				) ?? DATA_GAPS[0],
 				'2026-10-16 08:38:00',
-				'2026-10-17 09:48:00',
+				'2026-10-17 06:55:00',
 			),
 		);
 	});
 
-	it('keeps the stored span text and the row count unchanged', () => {
+	it('shows the MC span (first row -> last row, MCEND minute named) and keeps the row count', () => {
 		const { container } = renderCards('fxeth', ROWS);
 		const span = container.querySelector('[data-slot="mc-span"]') as HTMLElement;
-		expect(span.textContent).toBe('2026-10-16 08:38 ET -> 2026-10-17 09:48 ET');
+		expect(span.textContent).toBe(
+			'2026-10-16 08:38 ET -> 2026-10-17 09:37 ET, MCEND 2026-10-17 06:55 ET',
+		);
 		expect(container.innerHTML).not.toMatch(/uppercase|capitalize|dark:/);
 	});
 

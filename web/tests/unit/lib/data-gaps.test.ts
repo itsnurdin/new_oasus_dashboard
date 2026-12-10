@@ -96,8 +96,8 @@ describe('gapOfInstant', () => {
 });
 
 describe('gapsOfInterval', () => {
-	it('finds the hole an MC spans (fxeth 9b6b902a 16 Oct 08:38 -> 17 Oct 09:48)', () => {
-		const hit = gapsOfInterval('fxeth', '2026-10-16 08:38:00', '2026-10-17 09:48:00');
+	it('finds the hole an MC spans (fxeth 9b6b902a 16 Oct 08:38 -> MCEND 17 Oct 06:55)', () => {
+		const hit = gapsOfInterval('fxeth', '2026-10-16 08:38:00', '2026-10-17 06:55:00');
 		expect(hit.map((gap) => gap.cause)).toEqual(['fx_history_boundary_hole']);
 	});
 
@@ -107,8 +107,8 @@ describe('gapsOfInterval', () => {
 	});
 
 	it('an MC starting at the last missing minute is affected, one minute later it is not', () => {
-		expect(gapsOfInterval('fxeth', '2026-10-17 06:33', '2026-10-17 09:48')).toHaveLength(1);
-		expect(gapsOfInterval('fxeth', '2026-10-17 06:34', '2026-10-17 09:48')).toEqual([]);
+		expect(gapsOfInterval('fxeth', '2026-10-17 06:33', '2026-10-17 06:55')).toHaveLength(1);
+		expect(gapsOfInterval('fxeth', '2026-10-17 06:34', '2026-10-17 06:55')).toEqual([]);
 	});
 
 	it('returns every hole of a long MC, in time order', () => {
@@ -162,10 +162,40 @@ describe('gapMarkOfRecord (Set Story rows)', () => {
 		expect(mark?.note).toContain('fxeth · 15-16 Oct · 2026-10-16 09:43 ET');
 	});
 
-	it('marks the operator case fxeth 17 Oct 09:48 0SP pink cMCE (the close row of that MC)', () => {
-		const mark = gapMarkOfRecord('fxeth', '2026-10-17 09:48', '0SP pink cMCE #Set=1');
+	it('marks the operator case fxeth 17 Oct 06:55 0SP pink cMCE (the close row of that MC, hardcoded to 06:55 by OA-INC-21 / migration 099)', () => {
+		const mark = gapMarkOfRecord('fxeth', '2026-10-17 06:55', '0SP pink cMCE #Set=1');
 		expect(mark?.role).toBe('mc-closed');
-		expect(mark?.note).toContain('fxeth · 16-17 Oct · 2026-10-17 09:48 ET');
+		expect(mark?.gap.start).toBe('2026-10-16 17:00');
+		expect(mark?.note).toContain('fxeth · 16-17 Oct · 2026-10-17 06:55 ET');
+	});
+
+	it('no longer marks the minute the cMCE had before migration 099 (17 Oct 09:48)', () => {
+		expect(gapMarkOfRecord('fxeth', '2026-10-17 09:48', '0SP pink cMCE #Set=1')).toBeNull();
+	});
+
+	it('pins the four anchors: chart, minute, role, hole, token, MC (each names ONE live sst record)', () => {
+		expect(
+			DATA_GAP_ANCHORS.map((entry) => [
+				entry.chart,
+				entry.minute,
+				entry.role,
+				entry.gapStart,
+				entry.storyActionIncludes,
+				entry.mcId,
+			]),
+		).toEqual([
+			[
+				'fxeth',
+				'2026-10-16 09:43',
+				'isp-opened',
+				'2026-10-16 17:00',
+				'Inversion-nP-1SP',
+				'9b6b902a',
+			],
+			['fxeth', '2026-10-17 06:55', 'mc-closed', '2026-10-16 17:00', 'cMCE', '9b6b902a'],
+			['fxeth', '2026-10-04 21:14', 'mc-closed', '2026-10-02 17:00', 'cMCE', 'ca2d34dc'],
+			['fxbtc', '2026-10-11 22:33', 'mc-closed', '2026-10-09 17:00', 'cMCE', 'dc048ef6'],
+		]);
 	});
 
 	it('marks the close rows of the two weekend MCs (fxeth 4 Oct 21:14, fxbtc 11 Oct 22:33)', () => {
@@ -179,11 +209,11 @@ describe('gapMarkOfRecord (Set Story rows)', () => {
 
 	it('does not mark other rows of that minute, other minutes, other charts or Sept', () => {
 		expect(gapMarkOfRecord('fxeth', '2026-10-16 09:43', 'nP-0SP AQH xPip')).toBeNull();
-		expect(gapMarkOfRecord('fxeth', '2026-10-17 09:48', 'nP-0SP AQH xPip')).toBeNull();
+		expect(gapMarkOfRecord('fxeth', '2026-10-17 06:55', 'nP-0SP AQH xPip')).toBeNull();
 		expect(gapMarkOfRecord('fxeth', '2026-10-16 09:44', 'Inversion-nP-1SP')).toBeNull();
 		expect(gapMarkOfRecord('fxbtc', '2026-10-16 09:43', 'Inversion-nP-1SP')).toBeNull();
-		expect(gapMarkOfRecord('peth', '2026-10-17 09:48', '0SP pink cMCE')).toBeNull();
-		expect(gapMarkOfRecord('fxeth', '2026-09-17 09:48', '0SP pink cMCE')).toBeNull();
+		expect(gapMarkOfRecord('peth', '2026-10-17 06:55', '0SP pink cMCE')).toBeNull();
+		expect(gapMarkOfRecord('fxeth', '2026-09-17 06:55', '0SP pink cMCE')).toBeNull();
 		expect(gapMarkOfRecord('fxeth', '2026-10-16 16:59', 'xPip')).toBeNull();
 		expect(gapMarkOfRecord('fxeth', '2026-10-17 06:34', null)).toBeNull();
 	});

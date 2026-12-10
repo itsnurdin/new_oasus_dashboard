@@ -21,6 +21,9 @@ import { labelOf, type TradingDay } from '@/lib/trading-day';
  * A row whose MC_id is empty is adopted by the MC of its same-minute MCEND row (D35, `lib/mc-adoption.ts`):
  * `groupId` is the MC it is listed with and `adopted` flags it; `mcId` stays the stored value.
  *
+ * Every row that carries the MC_id is listed with the day the MC started, also the rows that follow its MCEND row (D40):
+ * `mcEnd` stays the first MCEND minute, `mcLast` / `last` is the last row of the MC.
+ *
  * An MC without MCEND that a LATER MC of the same chart follows carries `mcClosure` (rule S, D36,
  * `lib/mc-closure.ts`): a display label only. `mcEnd`, `running`, ownership and every count stay as they were.
  *
@@ -54,6 +57,8 @@ export interface PipelineViewRow<T> {
 	readonly adopted: boolean;
 	readonly mcStart: string | null;
 	readonly mcEnd: string | null;
+	/** Clock of the last row of the MC (D40: rows of the same MC_id may follow its MCEND row); null without an MC. */
+	readonly mcLast: string | null;
 	/** Rule S: the MC has no MCEND row but a later MC follows (searched in every row of the chart table given); else null. */
 	readonly mcClosure: McClosure | null;
 	/** D39: documented candle holes the MC spans (empty for most MCs) and the pill note; display only. */
@@ -175,6 +180,7 @@ export function buildPipelineView<T>(
 			adopted: entry.adopted,
 			mcStart: entry.mcStart,
 			mcEnd: entry.mcEnd,
+			mcLast: entry.mcLast,
 			mcClosure: entry.mcEnd === null ? (closures.get(entry.mcId) ?? null) : null,
 			mcGaps: mcGaps.get(entry.mcId)?.gaps ?? NO_GAPS,
 			mcGapNote: mcGaps.get(entry.mcId)?.note ?? null,
@@ -199,7 +205,10 @@ export interface McGroup<T> {
 	readonly ordinal: number;
 	readonly rows: readonly PipelineViewRow<T>[];
 	readonly start: string | null;
+	/** Clock of the first MCEND row of the MC (the MCEND fact); null while it has none. */
 	readonly end: string | null;
+	/** Clock of the last row of the MC; later than `end` when rows of the same MC_id follow the MCEND row (D40). */
+	readonly last: string | null;
 	/** No MCEND row yet. */
 	readonly running: boolean;
 	/** Rule S: no MCEND row, but a later MC follows; null for every other group. */
@@ -239,6 +248,7 @@ export function groupByMc<T>(rows: readonly PipelineViewRow<T>[]): McGroup<T>[] 
 			rows: members,
 			start: mcId === '' ? null : (members[0]?.mcStart ?? null),
 			end: mcId === '' ? null : (members[0]?.mcEnd ?? null),
+			last: mcId === '' ? null : (members[0]?.mcLast ?? null),
 			running: mcId !== '' && (members[0]?.mcEnd ?? null) === null,
 			closure: mcId === '' ? null : (members[0]?.mcClosure ?? null),
 			gaps: mcId === '' ? NO_GAPS : (members[0]?.mcGaps ?? NO_GAPS),

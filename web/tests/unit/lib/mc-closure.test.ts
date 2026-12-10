@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { closuresOf, mcClosureTitle, mcEndText, REPLACED_WITHIN_MINUTES } from '@/lib/mc-closure';
+import {
+	closuresOf,
+	mcAfterEndTitle,
+	mcClosureTitle,
+	mcEndText,
+	REPLACED_WITHIN_MINUTES,
+} from '@/lib/mc-closure';
 import { assignMcOwnership, type McRowInput } from '@/lib/mc-ownership';
 
 const row = (time: string, mcId: string, mr = '1', exitType = ''): McRowInput => ({
@@ -245,5 +251,51 @@ describe('mcEndText and mcClosureTitle', () => {
 		expect(mcClosureTitle('abtc', neutral)).toBe(
 			'abtc · 14-15 Oct · no MCEND row in the data; last row 2026-10-15 12:16 ET; the next MC fa1919f5 starts 2026-10-15 17:34 ET, 318 min later (too far to call a replacement)',
 		);
+	});
+});
+
+describe('rows of the MC after its MCEND (D40): the MCEND minute stays visible next to the last row', () => {
+	it('shows the last row of the MC and names the MCEND minute when rows follow it', () => {
+		expect(mcEndText('2026-10-17 06:55:00', null, '2026-10-17 09:37:00')).toBe(
+			'2026-10-17 09:37 ET, MCEND 2026-10-17 06:55 ET',
+		);
+	});
+	it('is the plain MCEND clock when no row follows it (same minute or earlier), as before', () => {
+		expect(mcEndText('2026-09-28 11:26:00', null, '2026-09-28 11:26:00')).toBe(
+			'2026-09-28 11:26 ET',
+		);
+		expect(mcEndText('2026-09-28 11:26:00', null, '2026-09-28 11:26:40')).toBe(
+			'2026-09-28 11:26 ET',
+		);
+		expect(mcEndText('2026-09-28 11:26:00', null, null)).toBe('2026-09-28 11:26 ET');
+		expect(mcEndText('2026-09-28 11:26:00', null)).toBe('2026-09-28 11:26 ET');
+	});
+	it('the closure label (rule S, no MCEND row) and "still running" ignore the last row', () => {
+		expect(mcEndText(null, null, '2026-10-31 16:58:00')).toBe('still running');
+		expect(
+			mcEndText(
+				null,
+				{
+					lastRow: '2026-10-15 12:16:00',
+					next: { mcId: 'fa1919f5', start: '2026-10-15 17:34:00', gapMinutes: 318 },
+					replaced: false,
+				},
+				'2026-10-15 12:16:00',
+			),
+		).toBe('closed without MCEND, last row 2026-10-15 12:16 ET');
+	});
+	it('the title names chart, trading day of the MCEND, both clocks (ET)', () => {
+		expect(mcAfterEndTitle('fxeth', '2026-10-17 06:55:00', '2026-10-17 09:37:00')).toBe(
+			'fxeth · 16-17 Oct · MCEND row 2026-10-17 06:55 ET; rows of the same MC_id follow it until 2026-10-17 09:37 ET and stay in the trading day the MC started',
+		);
+	});
+	it('the fxeth shape has no closure: rule S only reads an MC without MCEND', () => {
+		const map = closures([
+			row('2026-10-16 08:38:00', 'a'),
+			row('2026-10-17 06:55:00', 'a', 'MCEND'),
+			row('2026-10-17 09:37:00', 'a', '3'),
+			row('2026-10-17 11:37:00', 'b'),
+		]);
+		expect(map.size).toBe(0);
 	});
 });
