@@ -7,7 +7,8 @@ import { expectFrozenHeader } from './frozen-header';
 /**
  * TSP Log e2e. Every `/api/**` call is stubbed from `contracts/fixtures/v1` (captured read-only);
  * no backend and never the VM. Oracles (Sept 2026 fixtures, all charts): transaction rows of
- * 2026-09-01 = 181 (36 grey), 2026-09-02 = 231 (36 grey), 2026-09-08 = 455 (0 grey).
+ * 2026-09-01 = 181 (36 grey), 2026-09-02 = 195 (0 grey: the 36 carry rows of 1 Sep MCs are listed on 1 Sep only, D41),
+ * 2026-09-08 = 455 (0 grey).
  */
 const FIXTURES = join(process.cwd(), '..', 'contracts', 'fixtures', 'v1');
 const CHART_IDS = ['peth', 'pbtc', 'fxeth', 'fxbtc', 'aeth', 'abtc'] as const;
@@ -108,13 +109,13 @@ test('lists every transaction of one day with context refs, grey tags and no cap
 test('the page scrolls to the very last row and the count stays visible', async ({ page }) => {
 	await stubApi(page);
 	await page.goto(day('2026-09-02'));
-	await expect(page.getByText('231 rows', { exact: true })).toBeVisible();
+	await expect(page.getByText('195 rows', { exact: true })).toBeVisible();
 	await page.keyboard.press('End');
 	await expect
 		.poll(async () =>
 			Number(await page.locator('tr[data-index]').last().getAttribute('data-index')),
 		)
-		.toBeGreaterThanOrEqual(231);
+		.toBeGreaterThanOrEqual(195);
 });
 
 test('Entry filter says N of M and Clear filters restores the full list', async ({ page }) => {
@@ -163,7 +164,7 @@ for (const size of CROSS_SIZES) {
 		await page.setViewportSize({ width: size.width, height: size.height });
 		await stubApi(page);
 		await page.goto(day('2026-09-02'));
-		await expect(page.getByText('231 rows', { exact: true })).toBeVisible();
+		await expect(page.getByText('195 rows', { exact: true })).toBeVisible();
 		await expectFrozenHeader(
 			page,
 			`tsp-log-${size.name}`,

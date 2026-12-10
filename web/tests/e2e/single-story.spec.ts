@@ -8,8 +8,9 @@ import { countAcrossWindows } from './windowed';
 /**
  * Single Story e2e. Every `/api/**` call is stubbed from `contracts/fixtures/v1` (captured
  * read-only); no backend and never the VM. Oracles (Sept 2026 fixtures): peth 2026-09-01 lists
- * 55 pipeline rows (26 grey, tail of MC d95ad096), 2026-09-02 lists 71 (26 grey, carry of the same
- * MC); 2026-09-08 lists 47 (0 grey); Set Story 2026-09-08: peth 9 records.
+ * 55 pipeline rows (26 grey, tail of MC d95ad096); 2026-09-02 lists 45 (0 grey, no carry row since D41: the 26
+ * rows of the MC from the day before stay on 2026-09-01 and a pointer line says so); 2026-09-08 lists 47
+ * (0 grey); Set Story 2026-09-08: peth 9 records.
  */
 const FIXTURES = join(process.cwd(), '..', 'contracts', 'fixtures', 'v1');
 const CHART_IDS = ['peth', 'pbtc', 'fxeth', 'fxbtc', 'aeth', 'abtc'] as const;
@@ -112,17 +113,32 @@ test('the trading day logic card opens on a one-line verdict and lists the MC th
 	page,
 }) => {
 	await stubApi(page);
-	await page.goto('/single-story/peth?start=2026-09-02&end=2026-09-02');
+	await page.goto('/single-story/peth?start=2026-09-01&end=2026-09-01');
 	const verdict = page.locator('[data-slot="logic-verdict"]');
 	await expect(verdict).toContainText('MC cross 17:00 ET in this range');
 	await expect(page.locator('[data-slot="trading-day-logic"]')).not.toHaveAttribute('open', '');
-	await expect(page.locator('[data-slot="pipeline-row"]')).toHaveCount(71);
-	await expect(page.locator('[data-slot="pipeline-row"][data-grey="true"]')).toHaveCount(26);
-	await expect(
-		page.locator('[data-slot="pipeline-row"][data-kind="carry"]').first(),
-	).toBeVisible();
 	await page.locator('[data-slot="trading-day-logic"] summary').click();
 	await expect(page.getByText(/MC-\d · d95ad096/).first()).toBeVisible();
+});
+
+test('the next day lists no row of the MC from the day before and points to the day that does (D41)', async ({
+	page,
+}) => {
+	await stubApi(page);
+	await page.goto('/single-story/peth?start=2026-09-02&end=2026-09-02');
+	await expect(page.locator('[data-slot="pipeline-row"]')).toHaveCount(45);
+	await expect(page.locator('[data-slot="pipeline-row"][data-grey="true"]')).toHaveCount(0);
+	await expect(page.locator('[data-slot="pipeline-row"][data-kind="carry"]')).toHaveCount(0);
+	const pointer = page.locator('[data-slot="carry-pointer"]');
+	await expect(pointer).toHaveCount(1);
+	await expect(pointer).toHaveText(
+		'26 rows of MC d95ad096 (started 31 Aug-1 Sep) fall in this clock window, listed under 31 Aug-1 Sep',
+	);
+	await expect(pointer.locator('a')).toHaveAttribute(
+		'href',
+		'/single-story/peth?start=2026-09-01&end=2026-09-01',
+	);
+	await expect(page.locator('[data-slot="logic-verdict"]')).not.toContainText('cuts cleanly');
 });
 
 test('the day that owns the tail of the MC lists its tail rows', async ({ page }) => {
@@ -133,6 +149,32 @@ test('the day that owns the tail of the MC lists its tail rows', async ({ page }
 	await expect(
 		page.locator('[data-slot="pipeline-row"][data-kind="tail"]').first(),
 	).toBeVisible();
+});
+
+test('an adopted row (MC_id empty in the data) shows a muted ~ <id> in the MC_id column that fits it (D43)', async ({
+	page,
+}) => {
+	await stubApi(page);
+	await page.goto('/single-story/peth?start=2026-09-03&end=2026-09-03');
+	const row = page.locator('[data-slot="pipeline-row"][data-adopted="true"]').first();
+	await expect(row).toBeVisible();
+	const marker = row.locator('abbr[data-slot="adopted-marker"]');
+	await expect(marker).toContainText('~ ');
+	await expect(marker).toHaveAttribute(
+		'title',
+		/^MC_id empty in the data, listed with MC [0-9a-f]{8} · peth · /,
+	);
+	// the Tag cell holds the tag text only; the marker sits in the MC_id cell and is not clipped
+	await expect(row.locator('td').first().locator('abbr[data-slot="adopted-marker"]')).toHaveCount(
+		0,
+	);
+	const cell = marker.locator('xpath=ancestor::td[1]');
+	const fit = await cell.evaluate((node) => ({
+		clipped: node.scrollWidth > node.clientWidth,
+		lines: Math.round(node.getBoundingClientRect().height / 24),
+	}));
+	expect(fit.clipped).toBe(false);
+	expect(fit.lines).toBeLessThanOrEqual(1);
 });
 
 test('chart links keep the range and mark the active chart', async ({ page }) => {

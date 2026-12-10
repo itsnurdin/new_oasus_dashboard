@@ -275,3 +275,28 @@ test('the page has no axe violations', async ({ page }) => {
 	const results = await new AxeBuilder({ page }).analyze();
 	expect(results.violations.map((violation) => violation.id)).toEqual([]);
 });
+
+test('a split pair shows its status on the nP-0SP AQH row only: one moved pill on the normal row (D42)', async ({
+	page,
+}) => {
+	await stubSst(page);
+	await page.goto('/set-story?start=2026-09-06&end=2026-09-06');
+	const normal = page
+		.locator('[data-slot="sst-subrow"]:has([data-slot="status-moved-pill"])')
+		.first();
+	await expect(normal).toBeVisible();
+	// the normal row: one moved pill, no status badge; its title names chart + trading day + ET minute
+	await expect(normal.locator('[data-slot="status-moved-pill"]')).toHaveCount(1);
+	await expect(normal.locator('[data-slot="status-badge"]')).toHaveCount(0);
+	await expect(normal.locator('[data-slot="status-moved-pill"]')).toHaveAttribute(
+		'title',
+		/Stored text: #(tSP-\d|isoeGVA).* peth · 5-6 Sep · 2026-09-06 \d\d:\d\d ET/,
+	);
+	// the AQH row of the same minute (next sub-row): one display badge, no stored None badge
+	const aqh = normal.locator('xpath=following-sibling::tr[1]');
+	await expect(aqh).toContainText('nP-0SP AQH xPip');
+	await expect(
+		aqh.locator('[data-slot="status-display"] [data-slot="status-badge"]'),
+	).toHaveCount(1);
+	await expect(aqh.locator('[data-slot="status-badge"]')).toHaveCount(1);
+});
