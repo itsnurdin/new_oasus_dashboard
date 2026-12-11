@@ -1,11 +1,5 @@
 import { adoptSameMinuteIds } from '@/lib/mc-adoption';
-import {
-	addTradingDays,
-	type DayZone,
-	type TradingDay,
-	tradingDayOf,
-	zoneOf,
-} from '@/lib/trading-day';
+import { addTradingDays, type TradingDay, tradingDayOf } from '@/lib/trading-day';
 import { calendarSpanOf, SPAN_DAYS_AFTER, SPAN_DAYS_BEFORE } from '@/lib/trading-range';
 
 /**
@@ -216,16 +210,25 @@ const startOf = (first: string, tp: string | null, frontDate: string | null) =>
 
 /**
  * STEP 1 of the tail rule (D48, operator 2026-12-11): the OWNER trading day of an MC is the trading day of its
- * TpPdLtime; an MC without one (or whose TpPdLtime is not before its first row) takes the day of its first row. The
- * ownership pass above reads the same TpPdLtime page by page; this is the rule on its own, for one MC.
+ * TpPdLtime; an MC without one (or whose TpPdLtime is not before its first row) takes the day of its first row. This
+ * is the ONE function that sets the owner day: `assignMcOwnership` calls it for every MC (council F1, COR-1), so
+ * Single Story, TSP Log, Chart page and Set Story read the same STEP 1.
+ *
+ * `frontDate` (D45): the calendar date of the chart's first loaded row. A page sees the TpPdL only when its date is
+ * loaded, so a TpPdL dated before `frontDate` is ignored (null = no rows are loaded: the first row decides). Leave it
+ * out (undefined) to apply the TpPdL as is. `tpPdLtime` is the value the page read (`tpOnDateOf`, council C1).
  */
 export function ownerDayOfMc(
 	firstRow: string,
 	tpPdLtime: string | null | undefined,
+	frontDate?: string | null,
 ): TradingDay | null {
 	const first = normaliseClock(firstRow);
 	if (first === null) return null;
-	return dayOfClock(earlierStart(first, tpPdLtime ? normaliseClock(tpPdLtime) : null));
+	const tp = tpPdLtime ? normaliseClock(tpPdLtime) : null;
+	return dayOfClock(
+		frontDate === undefined ? earlierStart(first, tp) : startOf(first, tp, frontDate),
+	);
 }
 
 /** The 17:00 (clock text) that ends a trading day: the day D covers [D-1 17:00, D 17:00). */
@@ -248,24 +251,18 @@ export function detectionPhaseOf(time: string, ownerDay: TradingDay | null): Det
 export interface TailPlacement {
 	/** STEP 1: the owner trading day, null without an MC start. */
 	readonly ownerDay: TradingDay | null;
-	/** The 17:00 that ends the owner day, null without an owner day. */
-	readonly ownerDayEnd: string | null;
 	/** STEP 2: `after` = a tail row; null when it cannot be told. */
 	readonly phase: DetectionPhase | null;
-	/** Clock zone of the row (PreZone 17:00-00:59, PostZone 01:00-16:59): a tail row reads `noPZ` / `Postzone` by it. */
-	readonly zone: DayZone | null;
 }
 
-/** Both steps for one row: its detection time against the start clock of its MC (`ownerStart`, null without an MC). */
+/**
+ * Both steps for one row: its detection time against the start clock of its MC (`ownerStart`, null without an MC).
+ * The label zone (`tail · noPZ` in the Prezone clock, `tail · Postzone` from 01:00) is read from the row time by
+ * `pipelineTag`; it is not part of the placement.
+ */
 export function tailPlacementOf(time: string, ownerStart: string | null): TailPlacement {
-	const clock = normaliseClock(time);
 	const ownerDay = dayOfClock(ownerStart === null ? null : normaliseClock(ownerStart));
-	return {
-		ownerDay,
-		ownerDayEnd: ownerDay === null ? null : ownerDayEndOf(ownerDay),
-		phase: detectionPhaseOf(time, ownerDay),
-		zone: clock === null ? null : zoneOf(`${clock.slice(0, 10)}T${clock.slice(11)}Z`),
-	};
+	return { ownerDay, phase: detectionPhaseOf(time, ownerDay) };
 }
 
 /** First clock >= `front` of the time-sorted clocks (unparseable clocks, null, sort last); null when none. */
@@ -310,7 +307,7 @@ function fallbackDayOf(
 				return known === undefined ? [] : [[value, known] as const];
 			}),
 		);
-		if (dayOfClock(startOf(first, tp, chartFirst?.slice(0, 10) ?? null)) === page) return null;
+		if (ownerDayOfMc(first, tp, chartFirst?.slice(0, 10) ?? null) === page) return null;
 	}
 	return addTradingDays(date, -SPAN_DAYS_AFTER);
 }
@@ -345,7 +342,7 @@ export function assignMcOwnership<T>(
 	/** Last calendar date (`YYYY-MM-DD`) that the single-day page of an MC's owner day loads, per MC id. */
 	const ownerSpanEnd = new Map<string, string>();
 	for (const [mcId, span] of spans) {
-		const ownerDay = dayOfClock(startOf(span.start, span.tp, frontDate));
+		const ownerDay = ownerDayOfMc(span.start, span.tp, frontDate);
 		if (ownerDay !== null) ownerSpanEnd.set(mcId, addTradingDays(ownerDay, SPAN_DAYS_AFTER));
 	}
 	return decorated.map((entry, index) => {
@@ -354,7 +351,9 @@ export function assignMcOwnership<T>(
 		const span = mcId ? spans.get(mcId) : undefined;
 		const ownerStart = span === undefined ? null : startOf(span.start, span.tp, frontDate);
 		const ownerDay =
-			span !== undefined && entry.clock !== null ? dayOfClock(ownerStart) : windowDay;
+			span !== undefined && entry.clock !== null
+				? ownerDayOfMc(span.start, span.tp, frontDate)
+				: windowDay;
 		return {
 			row: entry.row,
 			index,

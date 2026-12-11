@@ -87,17 +87,15 @@ describe('the two steps together (tailPlacementOf, fxeth 2cf66c58 shape)', () =>
 	});
 
 	it('17:12 and 18:16 are tail rows in the Prezone clock', () => {
-		for (const time of ['2026-10-27 17:12:00', '2026-10-27 18:16:00', '2026-10-28 00:59:00'])
-			expect(place(time)).toMatchObject({
-				ownerDay: '2026-10-27',
-				ownerDayEnd: '2026-10-27 17:00:00',
-				phase: 'after',
-				zone: 'PreZone',
-			});
+		for (const time of ['2026-10-27 17:12:00', '2026-10-27 18:16:00', '2026-10-28 00:59:00']) {
+			expect(place(time)).toMatchObject({ ownerDay: '2026-10-27', phase: 'after' });
+			expect(clockInPrezone(time)).toBe(true);
+		}
 	});
 
 	it('01:10 is a tail row in the Postzone clock', () => {
-		expect(place('2026-10-28 01:10:00')).toMatchObject({ phase: 'after', zone: 'PostZone' });
+		expect(place('2026-10-28 01:10:00')).toMatchObject({ phase: 'after' });
+		expect(clockInPrezone('2026-10-28 01:10:00')).toBe(false);
 	});
 
 	it('without a TpPdLtime the owner day is the first-row day and a Prezone-clock row of it is not a tail', () => {
@@ -163,5 +161,54 @@ describe('the listing kind comes from the two steps, not the other way round', (
 			['17:12', 'tail'],
 			['01:10', 'tail'],
 		]);
+	});
+});
+
+describe('one STEP 1: the ownership pass runs ownerDayOfMc (council F1 / COR-1)', () => {
+	it('a TpPdL dated before the first loaded date is not visible: both give the first-row day', () => {
+		// chart front = 28 Oct (the first loaded row); the TpPdL of 26 Oct is not loaded on that page
+		const rows: McRowInput[] = [
+			{ time: '2026-10-28 02:00:00', mcId: 'a', mr: '1' },
+			{ time: '2026-10-28 17:12:00', mcId: 'm', mr: '1', tpPdLtime: '2026-10-26 16:47:00' },
+		];
+		const owned = assignMcOwnership(rows, (row) => row);
+		const entry = owned.find((o) => o.mcId === 'm');
+		expect(entry?.ownerDay).toBe(
+			ownerDayOfMc('2026-10-28 17:12:00', '2026-10-26 16:47:00', '2026-10-28'),
+		);
+		expect(entry?.ownerDay).toBe('2026-10-29');
+		// without the front argument the rule alone reads the TpPdL
+		expect(ownerDayOfMc('2026-10-28 17:12:00', '2026-10-26 16:47:00')).toBe('2026-10-26');
+	});
+
+	it('a TpPdL dated on or after the first loaded date is read: both give the TpPdL day', () => {
+		const rows: McRowInput[] = [
+			{ time: '2026-10-27 02:00:00', mcId: 'a', mr: '1' },
+			{ time: '2026-10-27 17:12:00', mcId: 'm', mr: '1', tpPdLtime: TP },
+		];
+		const entry = assignMcOwnership(rows, (row) => row).find((o) => o.mcId === 'm');
+		expect(entry?.ownerDay).toBe(ownerDayOfMc(FIRST, TP, '2026-10-27'));
+		expect(entry?.ownerDay).toBe('2026-10-27');
+	});
+
+	it('every owner day of a mixed chart equals ownerDayOfMc of that MC (first row, visible TpPdL, front date)', () => {
+		const rows: McRowInput[] = [
+			{ time: '2026-10-27 10:00:00', mcId: 'a', mr: '1', tpPdLtime: '2026-10-27 09:00:00' },
+			{ time: '2026-10-27 17:12:00', mcId: 'm', mr: '1', tpPdLtime: TP },
+			{ time: '2026-10-28 01:10:00', mcId: 'm', mr: 'MCEND', tpPdLtime: TP },
+			{ time: '2026-10-28 18:00:00', mcId: 'n', mr: '1' },
+		];
+		const owned = assignMcOwnership(rows, (row) => row);
+		const tpOf: Record<string, string | undefined> = {
+			a: '2026-10-27 09:00:00',
+			m: TP,
+			n: undefined,
+		};
+		for (const entry of owned) {
+			const first = owned.find((o) => o.mcId === entry.mcId)?.mcStart ?? '';
+			expect(entry.ownerDay, entry.mcId).toBe(
+				ownerDayOfMc(first, tpOf[entry.mcId], '2026-10-27'),
+			);
+		}
 	});
 });
