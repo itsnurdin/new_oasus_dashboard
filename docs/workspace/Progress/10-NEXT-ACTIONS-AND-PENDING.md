@@ -2,7 +2,7 @@
 
 > Part of the `docs/Progress/` progress-tracking set (see `00-INDEX.md`). Living document — every item here
 > should be checked off (or moved to a per-track file) as it's resolved, and new items added the moment they're
-> discovered (see `.claude/rules/progress-docs.md`). Last updated: 2026-12-11 (OA-INC-24 batch APPLIED on the VM: rows reload `aqgta_pink_postoa_edge_20261211` + sst migration 103, live == C 0 differences; web v0.1.23 deployed (D45 MC start = TpPdL, D46 date rows, D47 `#setjoin=N` pill); open operator questions web F4 (`tail · noPZ` wording) and F5 (Set Story owner day first row vs TpPdL)).
+> discovered (see `.claude/rules/progress-docs.md`). Last updated: 2026-12-11 (OA-INC-24 batch APPLIED on the VM: rows reload `aqgta_pink_postoa_edge_20261211` + sst migration 103, live == C 0 differences; web v0.1.24 deployed (D45 MC start = TpPdL, D46 date rows, D47 `#setjoin=N` pill, D48 tail rule in two steps, D49 Set Story owner day = TpPdL); web F4 / F5 closed).
 
 Prioritized checklist of everything currently open, blocked, or stale across the workspace. Each item names why
 it matters and a next step.
