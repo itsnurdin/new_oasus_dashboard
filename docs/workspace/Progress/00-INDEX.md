@@ -40,6 +40,7 @@
 | 13c | [SST-LOAD-FROM-SYSTEM-C-RUNBOOK](13c-SST-LOAD-FROM-SYSTEM-C-RUNBOOK.md) | Current runbook: C output -> `gen_sst_from_c.py` -> backup -> dry-run -> go -> apply -> verify (any PC) | 🟢 current | 2026-11-12 |
 | 14 | [STANDALONE-REPOS-AND-LAPTOP2](14-STANDALONE-REPOS-AND-LAPTOP2.md) | Repo split history (2026-10-27), laptop-2 results, security incident log, 2026-11-12 five-repo layout + hub | 🟡 key rotation still open (user) | 2026-11-12 |
 | 15 | [OCT-2026-LOCAL-DATA](15-OCT-2026-LOCAL-DATA.md) | Oct 2026 local HLOC + spread archive, validation findings (fx server history, amarkets DST), reload commands, candles_m1 plan; sections 7-11 decision batches 2026-12-08 / 09 (applied on the VM), section 12 fx candle holes + live-log validation | 🟢 DONE locally 2026-12-05; section 12 open (hardcode content) | 2026-12-09 |
+| 16 | [NOV-2026-LOCAL-DATA](16-NOV-2026-LOCAL-DATA.md) | Nov 2026 local HLOC + spread archive (TD 11-02..11-30, ET = EST, cold start + TD 11-01 pill), A / B / C rows, `candles_m1` Nov and `sst` migration 104 PREPARED (not applied), reload commands, runbook order + guard md5s | 🟡 PREPARED, VM steps need the operator's go | 2026-12-11 |
 
 Workspace-level docs next to this folder: `../START-HERE.md` (onboarding), `../WORKSPACE-MAP.md`, `../DEPLOYMENT-PLAN.md`,
 `../DEPLOYMENT-CHECKLIST.md`, `../SERVER-AND-ACCESS.md`, `../NEW-PC-SETUP.md`, `../memory/MEMORY.md`,
