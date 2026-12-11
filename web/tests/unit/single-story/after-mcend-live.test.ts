@@ -70,11 +70,12 @@ describe.skipIf(!hasLive)('real live rows: rows of an MC id after its first MCEN
 		const moved: string[] = [];
 		let rows = 0;
 		for (const chart of CHART_IDS) {
-			const firstRow = assignMcOwnership(tables[chart], inputOf, { ownerStart: 'first-row' });
-			owned(chart).forEach((entry, index) => {
-				if (entry.ownerDay === firstRow[index]?.ownerDay) return;
+			owned(chart).forEach((entry) => {
+				// before D45 an MC row was owned by the trading day of its first row (`mcStart`)
+				const firstRowDay = entry.mcId === '' ? entry.ownerDay : dayOfClock(entry.mcStart);
+				if (entry.ownerDay === firstRowDay) return;
 				rows += 1;
-				const key = `${chart} ${entry.mcId} ${entry.ownerStart} ${firstRow[index]?.ownerDay} -> ${entry.ownerDay}`;
+				const key = `${chart} ${entry.mcId} ${entry.ownerStart} ${firstRowDay} -> ${entry.ownerDay}`;
 				if (!moved.includes(key)) moved.push(key);
 			});
 		}

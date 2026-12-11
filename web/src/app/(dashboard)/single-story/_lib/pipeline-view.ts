@@ -204,7 +204,7 @@ export function buildPipelineView<T>(
 				grey: isGreyRow(prezone, chart, {
 					time: input.time,
 					day: kind === '' ? entry.ownerDay : entry.windowDay,
-					kind,
+					ownerStart: entry.ownerStart,
 					tpPdLtime: tpOf.get(entry.index),
 				}),
 				mcId: input.mcId,

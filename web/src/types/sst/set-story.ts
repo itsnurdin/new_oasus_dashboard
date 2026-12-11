@@ -23,7 +23,7 @@ export interface SstListParams {
 
 /**
  * D44: the mark of a record that is listed on its OWNER day, the trading day its MC started, instead of its clock day.
- * The record keeps its stored text; the page shows a `clock day` pill. `mcStart` is the clock of the MC's first row.
+ * The record keeps its stored text; the page shows a `clock day` pill. `mcStart` is the clock the MC started at (D49: its TpPdL, else its first row).
  */
 export interface OwnerMark {
 	/** Chart id (or the raw pair of a pair outside the six). */
@@ -48,7 +48,7 @@ export interface OwnerPointer {
 	readonly clockDay: TradingDay;
 	readonly ownerDay: TradingDay;
 	readonly mcId: string;
-	/** `YYYY-MM-DD HH:MM:SS`, the stored clock of the MC's first row. */
+	/** `YYYY-MM-DD HH:MM:SS`, the clock the MC started at (D49: its TpPdL, else its first row). */
 	readonly mcStart: string;
 	readonly count: number;
 	/** Stored clocks (`YYYY-MM-DD HH:MM:SS`) of the first and the last record. */

@@ -44,7 +44,7 @@ const charts = (records: SstRecord[]) =>
 
 const row = (index: number, time: string, mcId: string, mr = '1'): PipelineRow => ({
 	id: `fxeth#${index}`,
-	cells: { time, MC_id: mcId, MR: mr, ExitType: '' },
+	cells: { time, MC_id: mcId, MR: mr, ExitType: '', TpPdLtime: '' },
 });
 
 function chunk(from: string, to: string, rows: PipelineRow[], capped: string[] = []) {
@@ -101,6 +101,29 @@ describe('what a set of days reads', () => {
 		expect(chunksOfDays([])).toEqual([]);
 	});
 
+	it('D49: carries the TpPdLtime cell of the row into the owner rows (the owner day reads the TpPdL)', () => {
+		const tp = '2026-10-16 08:19:00';
+		const withTp: PipelineRow = {
+			id: 'fxeth#9',
+			cells: {
+				time: '2026-10-16 09:00:00',
+				MC_id: 'a',
+				MR: '1',
+				ExitType: '',
+				TpPdLtime: tp,
+			},
+		};
+		const out = pipelineRowsOf([chunk('2026-10-16', '2026-10-23', [withTp])]);
+		expect(out.rows.fxeth[0]?.tpPdLtime).toBe(tp);
+		const none: PipelineRow = {
+			id: 'fxeth#8',
+			cells: { time: '2026-10-16 09:00:00', MC_id: 'a' },
+		};
+		expect(
+			pipelineRowsOf([chunk('2026-10-16', '2026-10-23', [none])]).rows.fxeth[0]?.tpPdLtime,
+		).toBe('');
+	});
+
 	it('maps chunk rows to owner rows and unions the capped charts', () => {
 		const out = pipelineRowsOf([
 			chunk('2026-10-08', '2026-10-15', [row(0, '2026-10-09 09:00:00', 'z')], ['fxeth']),
@@ -112,6 +135,7 @@ describe('what a set of days reads', () => {
 			mcId: 'a',
 			mr: '1',
 			exitType: '',
+			tpPdLtime: '',
 		});
 		expect(out.capped.sort()).toEqual(['abtc', 'fxeth']);
 	});

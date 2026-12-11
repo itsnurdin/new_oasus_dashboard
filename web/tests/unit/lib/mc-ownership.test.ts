@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHART_IDS } from '@/config/charts';
-import { assignMcOwnership, type McRowInput, rowsInRange } from '@/lib/mc-ownership';
+import { assignMcOwnership, dayOfClock, type McRowInput, rowsInRange } from '@/lib/mc-ownership';
 import { hasFixtures, pipelineRows } from './oracle-fixtures';
 
 const read = (row: McRowInput) => row;
@@ -485,14 +485,17 @@ describe('D45: the owner day of an MC is the trading day of its TpPdL (min of fi
 		).toEqual(['carry', 'carry', 'carry']);
 	});
 
-	it('keeps the first-row owner day with { ownerStart: "first-row" } (the Set Story owner day, D44)', () => {
-		const firstRow = assignMcOwnership(rows, read, { ownerStart: 'first-row' });
-		expect(
-			firstRow.filter((entry) => entry.mcId === 'm').map((entry) => entry.ownerDay),
-		).toEqual(['2026-10-28', '2026-10-28', '2026-10-28']);
-		expect(firstRow.find((entry) => entry.mcId === 'm')?.ownerStart).toBe(
-			'2026-10-27 17:12:00',
-		);
+	it('D49: the owner day of an MC is the TpPdL day for every reader (no first-row option remains): mcStart is the first row', () => {
+		expect(of('m').map((entry) => dayOfClock(entry.mcStart))).toEqual([
+			'2026-10-28',
+			'2026-10-28',
+			'2026-10-28',
+		]);
+		expect(of('m').map((entry) => entry.ownerDay)).toEqual([
+			'2026-10-27',
+			'2026-10-27',
+			'2026-10-27',
+		]);
 	});
 
 	it('an MC without TpPdLtime keeps its first row; a TpPdLtime after the first row never moves the start later', () => {

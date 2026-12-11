@@ -52,6 +52,7 @@ export function chunksOfDays(days: readonly TradingDay[]): { from: string; to: s
 }
 
 const MC_ID = 'MC_id';
+const TPPDL_TIME = 'TpPdLtime';
 
 /** The loaded chunks as per-chart rows for the owner index. */
 export function pipelineRowsOf(chunks: readonly { data?: PipelineAll }[]): {
@@ -72,6 +73,8 @@ export function pipelineRowsOf(chunks: readonly { data?: PipelineAll }[]): {
 					mcId: row.cells[MC_ID] ?? '',
 					mr: row.cells.MR ?? '',
 					exitType: row.cells.ExitType ?? '',
+					// D49: the owner day of an sst record is the day of its MC's TpPdLtime, as on the Single Story.
+					tpPdLtime: row.cells[TPPDL_TIME] ?? '',
 				});
 	}
 	return { rows, capped: [...capped] };

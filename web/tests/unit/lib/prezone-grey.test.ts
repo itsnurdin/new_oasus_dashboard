@@ -42,8 +42,14 @@ describe('isGreyRow', () => {
 	const index = createPrezoneIndex([
 		{ chart: 'peth', timestamp: '2026-09-07T18:30:00+00:00', detectionZone: 'Prezone' },
 	]);
+	// D48: a tail / carry row is a row at or after the 17:00 that ends its MC's owner day (the TpPdL day), so the
+	// tests give the owner start (the MC started 7 Sep 15:00 = trading day 6-7 Sep) and not a kind.
 	const grey = (time: string, kind: '' | 'tail' | 'carry' = '', chart: ChartId = 'peth') =>
-		isGreyRow(index, chart, { time, day: '2026-09-08', kind });
+		isGreyRow(index, chart, {
+			time,
+			day: '2026-09-08',
+			ownerStart: kind === '' ? null : '2026-09-07 15:00:00',
+		});
 
 	it('is grey before the first Prezone detection', () => {
 		expect(grey('2026-09-07 17:05:00')).toBe(true);
@@ -58,7 +64,7 @@ describe('isGreyRow', () => {
 	});
 	it('is not grey when its own TpPdLtime is already in the Prezone window of the same day', () => {
 		const ownDay = (time: string, tpPdLtime: string, chart: ChartId = 'pbtc') =>
-			isGreyRow(index, chart, { time, day: '2026-09-08', kind: '', tpPdLtime });
+			isGreyRow(index, chart, { time, day: '2026-09-08', ownerStart: null, tpPdLtime });
 		expect(ownDay('2026-09-07 23:58:00', '2026-09-07 23:37:00')).toBe(false);
 		expect(ownDay('2026-09-07 23:58:00', '2026-09-07 13:46:00')).toBe(true);
 		expect(ownDay('2026-09-07 23:58:00', '')).toBe(true);
@@ -67,6 +73,24 @@ describe('isGreyRow', () => {
 	it('is grey for tail and carry rows in the Prezone clock', () => {
 		expect(grey('2026-09-07 20:00:00', 'tail')).toBe(true);
 		expect(grey('2026-09-07 20:00:00', 'carry')).toBe(true);
+	});
+	it('a Prezone-clock row of an MC that started in its own trading day is judged by the usual rule (phase before)', () => {
+		const own = (time: string, ownerStart: string) =>
+			isGreyRow(index, 'peth', { time, day: '2026-09-08', ownerStart });
+		// owner day 7-8 Sep (start 17:30): 18:31 is at / after the first Prezone detection 18:30, so not grey
+		expect(own('2026-09-07 18:31:00', '2026-09-07 17:30:00')).toBe(false);
+		// the same row of an MC owned by 6-7 Sep (TpPdL 15:00) is a tail row of it: grey in the Prezone clock
+		expect(own('2026-09-07 18:31:00', '2026-09-07 15:00:00')).toBe(true);
+	});
+	it('a row exactly at 17:00 of the owner day is already a tail row, 16:59 is not (Postzone clock, never grey)', () => {
+		const at = (time: string) =>
+			isGreyRow(index, 'pbtc', {
+				time,
+				day: '2026-09-07',
+				ownerStart: '2026-09-07 15:00:00',
+			});
+		expect(at('2026-09-07 17:00:00')).toBe(true);
+		expect(at('2026-09-07 16:59:00')).toBe(false);
 	});
 	it('never greys a Postzone-clock row, whatever the kind or detection', () => {
 		expect(grey('2026-09-08 03:00:00', 'tail')).toBe(false);
@@ -104,7 +128,7 @@ describe.skipIf(!hasFixtures)('oracle: Sept 2026 fixtures', () => {
 			grey: isGreyRow(index, chart, {
 				time: entry.owned.row.time,
 				day: entry.kind === '' ? entry.owned.ownerDay : entry.owned.windowDay,
-				kind: entry.kind,
+				ownerStart: entry.owned.ownerStart,
 				tpPdLtime: entry.owned.row.TpPdLtime,
 			}),
 		}));

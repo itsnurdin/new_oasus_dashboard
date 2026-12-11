@@ -1,13 +1,18 @@
 import type { ChartId } from '@/config/charts';
-import type { RowKind } from '@/lib/mc-ownership';
+import { tailPlacementOf } from '@/lib/mc-ownership';
 import { type TradingDay, tradingDayOf } from '@/lib/trading-day';
 
 /**
  * Prezone entry and the "not in Prezone yet" grey rule (ET clock, as-is, D19).
  *
- * grey(row) = clockInPrezone(time) AND (kind is tail/carry OR (the row's own TpPdLtime is not a Prezone
+ * grey(row) = clockInPrezone(time) AND (the row is a tail row OR (the row's own TpPdLtime is not a Prezone
  * clock of the same trading day, at or before the row AND (the chart has no Prezone detection that day OR
  * the row is before the first Prezone detection))). A Postzone-clock row is never grey.
+ *
+ * D48 (F4): a tail row is not read from the listing kind. It follows two steps (`tailPlacementOf`): the owner
+ * trading day of the row's MC is the day of its TpPdLtime (STEP 1), and the row is a tail row when its detection time
+ * is at or after the 17:00 that ends that day (STEP 2). In the Prezone clock it reads `tail · noPZ`, from 01:00
+ * (never grey) `tail · Postzone`.
  *
  * The rule is for PIPELINE rows only. There is deliberately no grey path for sst rows: a Set Story
  * record is itself a detection, so it is never "not in Prezone yet" (council #4, operator decision).
@@ -31,9 +36,10 @@ export interface PrezoneIndex {
 export interface GreyCandidate {
 	/** Clock text of the pipeline row. */
 	readonly time: string;
-	/** Trading day the row is listed under (owner day for kind '', window day for tail/carry). */
+	/** Trading day the row is listed under (owner day for a normal row, window day for a tail / carry row). */
 	readonly day: TradingDay | null;
-	readonly kind: RowKind;
+	/** Start clock of the row's MC (`McOwnedRow.ownerStart`: its TpPdLtime, else its first row); null without an MC. */
+	readonly ownerStart: string | null;
 	/** TpPdLtime of the row (clock text), '' or absent when the row has none. */
 	readonly tpPdLtime?: string;
 }
@@ -79,7 +85,7 @@ export function createPrezoneIndex(records: readonly PreDetectionInput[]): Prezo
 /** Grey = a pipeline row in the Prezone clock while the chart has not entered Prezone (see header). */
 export function isGreyRow(index: PrezoneIndex, chart: ChartId, row: GreyCandidate): boolean {
 	if (!clockInPrezone(row.time)) return false;
-	if (row.kind !== '') return true;
+	if (tailPlacementOf(row.time, row.ownerStart).phase === 'after') return true;
 	if (row.day === null) return false;
 	const first = index.firstPreDetection(row.day, chart);
 	const minute = minuteOf(row.time);

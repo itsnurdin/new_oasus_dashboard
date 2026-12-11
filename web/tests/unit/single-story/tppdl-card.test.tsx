@@ -70,6 +70,13 @@ describe('D45: the MC card span reads TpPdL -> cMCE', () => {
 		expect(TRADING_DAY_RULE).toContain('starts at its TpPdL');
 	});
 
+	it('D48: the rule states the two steps of the tail tag (TpPdL day first, then before or after its 17:00)', () => {
+		expect(TRADING_DAY_RULE).toContain(
+			'Rows of such an MC at or after the 17:00 that ends the day of its TpPdL are tagged tail (tail · noPZ in the Prezone clock, tail · Postzone from 01:00).',
+		);
+		expect(TRADING_DAY_RULE).not.toContain('past 17:00 are tagged tail');
+	});
+
 	it('UI-4: the Trading day result item carries the same sr-only start note as the MC card, and the span title', () => {
 		const list = groups();
 		const { container } = render(

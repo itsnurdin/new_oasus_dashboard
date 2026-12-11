@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { hasStatus } from '@/app/(dashboard)/set-story/_lib/filters';
 import { rtScanOnZeroSp, type ShownRecord } from '@/app/(dashboard)/set-story/_lib/rt-scan';
 import { CHART_IDS, type ChartId } from '@/config/charts';
 import { createOwnerIndex, OWNER_LOOKAHEAD_DAYS } from '@/lib/sst-owner';
@@ -29,14 +30,44 @@ const hasLive =
 const EXPECTED_MOVES: Readonly<
 	Record<number, { chart: ChartId; clockDay: string; ownerDay: string }>
 > = {
+	38921: { chart: 'abtc', clockDay: '2026-09-24', ownerDay: '2026-09-23' },
 	39152: { chart: 'aeth', clockDay: '2026-09-29', ownerDay: '2026-09-28' },
 	39153: { chart: 'aeth', clockDay: '2026-09-29', ownerDay: '2026-09-28' },
+	41517: { chart: 'peth', clockDay: '2026-10-11', ownerDay: '2026-10-10' },
+	41518: { chart: 'peth', clockDay: '2026-10-11', ownerDay: '2026-10-10' },
+	41519: { chart: 'peth', clockDay: '2026-10-11', ownerDay: '2026-10-10' },
+	41520: { chart: 'peth', clockDay: '2026-10-11', ownerDay: '2026-10-10' },
+	41521: { chart: 'peth', clockDay: '2026-10-11', ownerDay: '2026-10-10' },
+	41522: { chart: 'peth', clockDay: '2026-10-11', ownerDay: '2026-10-10' },
+	41879: { chart: 'fxeth', clockDay: '2026-10-27', ownerDay: '2026-10-26' },
+	41880: { chart: 'aeth', clockDay: '2026-10-27', ownerDay: '2026-10-26' },
+	41884: { chart: 'fxeth', clockDay: '2026-10-27', ownerDay: '2026-10-26' },
+	41885: { chart: 'aeth', clockDay: '2026-10-27', ownerDay: '2026-10-26' },
+	41887: { chart: 'fxeth', clockDay: '2026-10-27', ownerDay: '2026-10-26' },
+	41888: { chart: 'fxeth', clockDay: '2026-10-27', ownerDay: '2026-10-26' },
+	41889: { chart: 'aeth', clockDay: '2026-10-27', ownerDay: '2026-10-26' },
+	41890: { chart: 'aeth', clockDay: '2026-10-27', ownerDay: '2026-10-26' },
+	41918: { chart: 'fxeth', clockDay: '2026-10-28', ownerDay: '2026-10-27' },
+	41919: { chart: 'aeth', clockDay: '2026-10-28', ownerDay: '2026-10-27' },
+	41920: { chart: 'fxeth', clockDay: '2026-10-28', ownerDay: '2026-10-27' },
+	41921: { chart: 'aeth', clockDay: '2026-10-28', ownerDay: '2026-10-27' },
+	41922: { chart: 'fxeth', clockDay: '2026-10-28', ownerDay: '2026-10-27' },
+	41923: { chart: 'aeth', clockDay: '2026-10-28', ownerDay: '2026-10-27' },
+	41924: { chart: 'aeth', clockDay: '2026-10-28', ownerDay: '2026-10-27' },
+	41925: { chart: 'aeth', clockDay: '2026-10-28', ownerDay: '2026-10-27' },
+	41926: { chart: 'fxeth', clockDay: '2026-10-28', ownerDay: '2026-10-27' },
 	42584: { chart: 'aeth', clockDay: '2026-09-23', ownerDay: '2026-09-22' },
 	42585: { chart: 'fxeth', clockDay: '2026-09-23', ownerDay: '2026-09-22' },
 	42610: { chart: 'fxbtc', clockDay: '2026-09-29', ownerDay: '2026-09-28' },
 	42696: { chart: 'fxeth', clockDay: '2026-10-17', ownerDay: '2026-10-16' },
+	42764: { chart: 'fxeth', clockDay: '2026-10-28', ownerDay: '2026-10-27' },
+	42765: { chart: 'fxeth', clockDay: '2026-10-28', ownerDay: '2026-10-27' },
 };
 
+// D49 (F5, 2026-12-11): Set Story reads the Single Story owner day (the trading day of the MC TpPdLtime). The six D44
+// records (42584, 42585, 42610, 42696, 39152, 39153) keep their move; 26 records of the six D45 MCs are added: peth
+// a81b4b32 (41517-41522), abtc 9d7d8f9a (38921), fxeth ea53f878 / aeth e3ba38e2 (41879-41890), fxeth 2cf66c58 / aeth
+// cadc5cb2 (41918-41926, 42764, 42765). Their max_cap / max_cap_cum are NULL.
 // 2026-12-11: repinned from the dump after migration 102 to the dump after migration 103 (297 sst rows reloaded under new
 // ids, 1,884 -> 1,883 rows; Sept + Oct 1,614 -> 1,613 records, 357 -> 354 with a glossary). The six moved records are the
 // same six events under their new ids: 38908 -> 42585, 38909 -> 42584, 39144 -> 42610, 42125 -> 42696 (39152 / 39153
@@ -67,7 +98,7 @@ describe.skipIf(!hasLive)('real data: the owner day of every sst record (D44)', 
 		expect(records).toHaveLength(1613);
 	});
 
-	it('moves EXACTLY six records, each to the day its MC started, and nothing else', () => {
+	it('moves EXACTLY 32 records (the 6 of D44 + 26 of D49), each to the trading day of its MC TpPdL, and nothing else', () => {
 		const moved = [...pages.entries()].flatMap(([day, page]) =>
 			page.charts.flatMap((entry) =>
 				entry.records.flatMap((record) =>
@@ -102,6 +133,64 @@ describe.skipIf(!hasLive)('real data: the owner day of every sst record (D44)', 
 		expect(pointed.sort((a, b) => a - b)).toEqual(Object.keys(EXPECTED_MOVES).map(Number));
 	});
 
+	it('F5: fxeth 2cf66c58 (TpPdL 27 Oct 16:47): its six records sit on 26-27 Oct with the Single Story card, 27-28 Oct points to them', () => {
+		const ids = [41918, 41920, 41922, 41926, 42764, 42765];
+		const own = chartOf(pages.get('2026-10-27')?.charts ?? [], 'fxeth');
+		for (const id of ids) {
+			const record = own.records.find((candidate) => candidate.id === id);
+			expect(record?.displayOwner, String(id)).toMatchObject({
+				chart: 'fxeth',
+				clockDay: '2026-10-28',
+				ownerDay: '2026-10-27',
+				mcStart: '2026-10-27 16:47:00',
+			});
+		}
+		const later = chartOf(pages.get('2026-10-28')?.charts ?? [], 'fxeth');
+		expect(later.records.filter((record) => ids.includes(record.id))).toHaveLength(0);
+		expect(later.pointers?.flatMap((pointer) => pointer.recordIds).sort()).toEqual(
+			[...ids].sort(),
+		);
+	});
+
+	it('KPI / Max CAP (F5): no moved record carries max_cap or max_cap_cum, so the per-day Max CAP totals are unchanged on all 61 days', () => {
+		for (const id of Object.keys(EXPECTED_MOVES).map(Number)) {
+			const record = records.find((candidate) => candidate.id === id);
+			expect(record?.max_cap ?? null, String(id)).toBeNull();
+			expect(record?.max_cap_cum ?? null, String(id)).toBeNull();
+		}
+		const capOf = (charts: Parameters<typeof idsOf>[0]) =>
+			charts.reduce(
+				(sum, entry) =>
+					sum + entry.records.reduce((inner, record) => inner + (record.max_cap ?? 0), 0),
+				0,
+			);
+		for (const day of days)
+			expect(capOf(pages.get(day)?.charts ?? []), day).toBeCloseTo(
+				capOf(clockChartsOf(records, day)),
+				9,
+			);
+	});
+
+	it('KPI (F5): the Active status count differs from the clock listing on exactly four days, the record totals on twelve', () => {
+		const statusOf = (charts: Parameters<typeof idsOf>[0]) =>
+			charts.reduce(
+				(sum, entry) =>
+					sum + entry.records.filter((record) => hasStatus(record.status)).length,
+				0,
+			);
+		const changed = days.flatMap((day) => {
+			const before = statusOf(clockChartsOf(records, day));
+			const after = statusOf(pages.get(day)?.charts ?? []);
+			return before === after ? [] : [[day, before, after]];
+		});
+		expect(changed).toEqual([
+			['2026-09-28', 3, 4],
+			['2026-09-29', 1, 0],
+			['2026-10-27', 4, 6],
+			['2026-10-28', 4, 2],
+		]);
+	});
+
 	it('peth 28 Sep 21:38 (id 39139, two MC ids at the minute) stays on 28-29 Sep', () => {
 		const entry = chartOf(pages.get('2026-09-29')?.charts ?? [], 'peth');
 		const record = entry.records.find((candidate) => candidate.id === 39139);
@@ -132,7 +221,7 @@ describe.skipIf(!hasLive)('real data: the owner day of every sst record (D44)', 
 		}
 	});
 
-	it('changes the record count of exactly six day pages (the days that lose or gain a record)', () => {
+	it('changes the record count of exactly twelve day pages (the days that lose or gain a record)', () => {
 		const changed = days.flatMap((day) => {
 			const before = clockIds(day).length;
 			const after = ownerIds(day).length;
@@ -140,11 +229,17 @@ describe.skipIf(!hasLive)('real data: the owner day of every sst record (D44)', 
 		});
 		expect(changed).toEqual([
 			['2026-09-22', 42, 44],
-			['2026-09-23', 15, 13],
+			['2026-09-23', 15, 14],
+			['2026-09-24', 44, 43],
 			['2026-09-28', 46, 49],
 			['2026-09-29', 21, 18],
+			['2026-10-10', 16, 22],
+			['2026-10-11', 33, 27],
 			['2026-10-16', 31, 32],
 			['2026-10-17', 44, 43],
+			['2026-10-26', 6, 14],
+			['2026-10-27', 39, 42],
+			['2026-10-28', 21, 10],
 		]);
 	});
 

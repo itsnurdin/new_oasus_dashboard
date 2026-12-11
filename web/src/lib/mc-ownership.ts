@@ -1,5 +1,11 @@
 import { adoptSameMinuteIds } from '@/lib/mc-adoption';
-import { addTradingDays, type TradingDay, tradingDayOf } from '@/lib/trading-day';
+import {
+	addTradingDays,
+	type DayZone,
+	type TradingDay,
+	tradingDayOf,
+	zoneOf,
+} from '@/lib/trading-day';
 import { calendarSpanOf, SPAN_DAYS_AFTER, SPAN_DAYS_BEFORE } from '@/lib/trading-range';
 
 /**
@@ -11,9 +17,11 @@ import { calendarSpanOf, SPAN_DAYS_AFTER, SPAN_DAYS_BEFORE } from '@/lib/trading
  *   D45: the MC starts at its TpPdL: `ownerStart` = the earlier of its first row and the earliest non-empty
  *   TpPdLtime of the id (constant per MC, C SPEC DRV-14) that a row dated like the MC's first loaded row carries
  *   (`tpOnDateOf`, council C1: a page reads the same value on every page that loads that first row). An MC whose TpPdL formed before 17:00 belongs to that
- *   trading day even when its first row lies after 17:00. `{ ownerStart: 'first-row' }` keeps the first row (the
- *   Set Story owner day, D44, pending the operator: PROGRESS F5).
+ *   trading day even when its first row lies after 17:00. D49 (F5): Set Story reads the same owner day (one rule).
  *   Only a row without an MC id takes the window day. The next MC of the chart starts its own day.
+ *   D48 (F4): the tail rule is two explicit steps (`ownerDayOfMc`, `detectionPhaseOf`, `tailPlacementOf`): STEP 1 the
+ *   owner trading day is the day of the MC's TpPdLtime; STEP 2 a row before the 17:00 that ends that day is a normal row,
+ *   a row at or after it is a tail row. The kind `tail` and the grey `noPZ` read these two steps, nothing else.
  * - kind, relative to a requested day range: '' (own day), 'tail' (an own-MC row past 17:00, shown
  *   in the owner's range) or 'carry' (a row whose owner day lies before the range and whose clock falls
  *   in it). Since D41 `rowsInRange` does NOT list a `carry` row by default: a row is shown only in the
@@ -40,16 +48,8 @@ export interface McRowInput {
 	readonly mr: string;
 	/** ExitType cell; without it (absent or '') no row is adopted from this one. */
 	readonly exitType?: string;
-	/** TpPdLtime cell (clock text); '' or absent when the row has none. Read only with `ownerStart: 'tppdl'` (D45). */
+	/** TpPdLtime cell (clock text); '' or absent when the row has none. Decides the owner day (D45, D49). */
 	readonly tpPdLtime?: string;
-}
-
-export interface McOwnershipOptions {
-	/**
-	 * `tppdl` (default, D45): the owner day is the trading day of the earlier of the MC's first row and its earliest
-	 * TpPdLtime. `first-row`: the trading day of the first row (D40; the Set Story owner day of D44 keeps it).
-	 */
-	readonly ownerStart?: 'tppdl' | 'first-row';
 }
 
 export interface McOwnedRow<T> {
@@ -62,6 +62,11 @@ export interface McOwnedRow<T> {
 	readonly adopted: boolean;
 	readonly windowDay: TradingDay | null;
 	readonly ownerDay: TradingDay | null;
+	/**
+	 * STEP 2 of the tail rule (D48): the detection time of the row against the 17:00 that ends `ownerDay`. `after` = a
+	 * tail row of its MC (or a carry row), `before` = a normal row of the owner day. Null for an unparseable time.
+	 */
+	readonly phase: DetectionPhase | null;
 	/**
 	 * D41 amendment: the day that lists the row when NO page lists it as an own or tail row. A page loads only the
 	 * calendar span of its range (`calendarSpanOf`), so an MC that outlives the span of its start day shows a later
@@ -84,8 +89,8 @@ export interface McOwnedRow<T> {
 	/** Clock of the MC's first row, null without an MC. */
 	readonly mcStart: string | null;
 	/**
-	 * Clock that decides the owner day (D45): the earlier of `mcStart` and the MC's earliest TpPdLtime (`tppdl`), or
-	 * `mcStart` (`first-row`, or an MC without TpPdLtime). Null without an MC.
+	 * Clock that decides the owner day (D45, STEP 1 of D48): the earlier of `mcStart` and the MC's TpPdLtime, or
+	 * `mcStart` for an MC without TpPdLtime. Null without an MC.
 	 */
 	readonly ownerStart: string | null;
 	/** Clock of the MC's first MCEND row, null without an MC or while it still runs. */
@@ -158,7 +163,6 @@ function spansOf(
 	clocks: readonly (string | null)[],
 	mcIds: readonly string[],
 	inputs: readonly McRowInput[],
-	readTp: boolean,
 ) {
 	const spans = new Map<string, McSpan>();
 	inputs.forEach((input, index) => {
@@ -176,7 +180,7 @@ function spansOf(
 		};
 		span.clocks.push(clock);
 		if (clock < span.start) span.start = clock;
-		const tp = readTp && input.tpPdLtime ? normaliseClock(input.tpPdLtime) : null;
+		const tp = input.tpPdLtime ? normaliseClock(input.tpPdLtime) : null;
 		if (tp !== null) {
 			const known = span.tps.get(clock);
 			if (known === undefined || tp < known) span.tps.set(clock, tp);
@@ -195,6 +199,9 @@ function spansOf(
 	return spans;
 }
 
+/** The clock an MC starts at: its TpPdLtime when that is before its first row, else the first row (both normalised). */
+const earlierStart = (first: string, tp: string | null) => (tp !== null && tp < first ? tp : first);
+
 /**
  * D45: the MC start = its TpPdL when that lies before the first row, else the first row. The TpPdL acts as a virtual
  * first row of the MC: a page sees it only when its calendar date is loaded, i.e. not before the date of the chart's
@@ -203,7 +210,63 @@ function spansOf(
  * holds for rows holds for this virtual row too.
  */
 const startOf = (first: string, tp: string | null, frontDate: string | null) =>
-	tp !== null && tp < first && frontDate !== null && tp.slice(0, 10) >= frontDate ? tp : first;
+	tp !== null && frontDate !== null && tp.slice(0, 10) >= frontDate
+		? earlierStart(first, tp)
+		: first;
+
+/**
+ * STEP 1 of the tail rule (D48, operator 2026-12-11): the OWNER trading day of an MC is the trading day of its
+ * TpPdLtime; an MC without one (or whose TpPdLtime is not before its first row) takes the day of its first row. The
+ * ownership pass above reads the same TpPdLtime page by page; this is the rule on its own, for one MC.
+ */
+export function ownerDayOfMc(
+	firstRow: string,
+	tpPdLtime: string | null | undefined,
+): TradingDay | null {
+	const first = normaliseClock(firstRow);
+	if (first === null) return null;
+	return dayOfClock(earlierStart(first, tpPdLtime ? normaliseClock(tpPdLtime) : null));
+}
+
+/** The 17:00 (clock text) that ends a trading day: the day D covers [D-1 17:00, D 17:00). */
+export const ownerDayEndOf = (day: TradingDay): string => `${day} 17:00:00`;
+
+/** Where a detection lies against the 17:00 that ends its MC's owner day. */
+export type DetectionPhase = 'before' | 'after';
+
+/**
+ * STEP 2 of the tail rule (D48): a detection time before the 17:00 that ends the owner day is a normal row of that day
+ * (`before`); at or after it (the next trading day's clock) it is a tail row (`after`). Null when the time or the owner
+ * day is missing or does not parse: the row is then no tail row.
+ */
+export function detectionPhaseOf(time: string, ownerDay: TradingDay | null): DetectionPhase | null {
+	const clock = normaliseClock(time);
+	if (clock === null || ownerDay === null) return null;
+	return clock < ownerDayEndOf(ownerDay) ? 'before' : 'after';
+}
+
+export interface TailPlacement {
+	/** STEP 1: the owner trading day, null without an MC start. */
+	readonly ownerDay: TradingDay | null;
+	/** The 17:00 that ends the owner day, null without an owner day. */
+	readonly ownerDayEnd: string | null;
+	/** STEP 2: `after` = a tail row; null when it cannot be told. */
+	readonly phase: DetectionPhase | null;
+	/** Clock zone of the row (PreZone 17:00-00:59, PostZone 01:00-16:59): a tail row reads `noPZ` / `Postzone` by it. */
+	readonly zone: DayZone | null;
+}
+
+/** Both steps for one row: its detection time against the start clock of its MC (`ownerStart`, null without an MC). */
+export function tailPlacementOf(time: string, ownerStart: string | null): TailPlacement {
+	const clock = normaliseClock(time);
+	const ownerDay = dayOfClock(ownerStart === null ? null : normaliseClock(ownerStart));
+	return {
+		ownerDay,
+		ownerDayEnd: ownerDay === null ? null : ownerDayEndOf(ownerDay),
+		phase: detectionPhaseOf(time, ownerDay),
+		zone: clock === null ? null : zoneOf(`${clock.slice(0, 10)}T${clock.slice(11)}Z`),
+	};
+}
 
 /** First clock >= `front` of the time-sorted clocks (unparseable clocks, null, sort last); null when none. */
 function firstAtOrAfter(clocks: readonly (string | null)[], front: string): string | null {
@@ -256,7 +319,6 @@ function fallbackDayOf(
 export function assignMcOwnership<T>(
 	rows: readonly T[],
 	read: (row: T) => McRowInput,
-	options: McOwnershipOptions = {},
 ): McOwnedRow<T>[] {
 	const decorated = rows.map((row, position) => {
 		const input = read(row);
@@ -277,7 +339,7 @@ export function assignMcOwnership<T>(
 			exitType: entry.input.exitType ?? '',
 		})),
 	);
-	const spans = spansOf(clocks, mcIds, inputs, options.ownerStart !== 'first-row');
+	const spans = spansOf(clocks, mcIds, inputs);
 	const firstClock = clocks.find((clock) => clock !== null) ?? null;
 	const frontDate = firstClock?.slice(0, 10) ?? null;
 	/** Last calendar date (`YYYY-MM-DD`) that the single-day page of an MC's owner day loads, per MC id. */
@@ -300,6 +362,7 @@ export function assignMcOwnership<T>(
 			adopted: mcId !== '' && entry.input.mcId === '',
 			windowDay,
 			ownerDay,
+			phase: entry.clock === null ? null : detectionPhaseOf(entry.clock, ownerDay),
 			fallbackDay:
 				span !== undefined && entry.clock !== null
 					? fallbackDayOf(span, entry.clock, clocks)
@@ -341,8 +404,9 @@ function placeInRange<T>(
 ): { kind: RowKind; day: TradingDay | null } | null {
 	const { windowDay, ownerDay, fallbackDay } = owned;
 	if (windowDay === null || ownerDay === null) return { kind: '', day: windowDay };
+	// D48 STEP 2: a row after the 17:00 that ends its owner day is a tail row of it.
 	if (within(ownerDay, range))
-		return { kind: ownerDay === windowDay ? '' : 'tail', day: ownerDay };
+		return { kind: owned.phase === 'after' ? 'tail' : '', day: ownerDay };
 	if (fallbackDay !== null && within(fallbackDay, range))
 		return { kind: 'tail', day: fallbackDay };
 	if (ownerDay < range.from && within(windowDay, range))

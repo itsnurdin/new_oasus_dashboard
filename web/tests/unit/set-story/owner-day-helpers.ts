@@ -124,18 +124,20 @@ export function pipelineTablesOf(
 				mcId: row.MC_id,
 				mr: row.MR,
 				exitType: row.ExitType,
+				tpPdLtime: row.TpPdLtime,
 			})),
 		]),
 	) as unknown as PipelineTables;
 }
 
-/** The pipeline rows the hook loads for one requested day: the aligned chunks of `ownerSpanOf` (nothing else). */
+/** The pipeline rows the hook loads for the requested days `day .. endDay` (default one day): the aligned chunks of `ownerSpanOf`. */
 export function loadedRowsOf(
 	tables: PipelineTables,
 	day: string,
 	perChartLimit = Number.POSITIVE_INFINITY,
+	endDay = day,
 ) {
-	const chunks = pipelineChunksOf(ownerSpanOf({ start: day, end: day }));
+	const chunks = pipelineChunksOf(ownerSpanOf({ start: day, end: endDay }));
 	const from = chunks[0].from;
 	const to = chunks[chunks.length - 1].to;
 	const rows = Object.fromEntries(
@@ -149,6 +151,27 @@ export function loadedRowsOf(
 	) as Record<ChartId, McRowInput[]>;
 	const capped = CHART_IDS.filter((chart) => rows[chart].length >= perChartLimit);
 	return { rows, loadedFrom: from, capped };
+}
+
+/** What the page of a RANGE of consecutive trading days shows (clock windows first..last+3 plus the chunked pipeline load). */
+export function rangeOf(
+	days: readonly string[],
+	records: readonly DumpRecord[],
+	tables: PipelineTables | null,
+): Map<string, OwnerDayResult> {
+	const first = days[0];
+	const last = days[days.length - 1];
+	const clock = new Map<string, SetStoryChart[]>();
+	for (
+		let at = first;
+		at <= addTradingDays(last, OWNER_LOOKAHEAD_DAYS);
+		at = addTradingDays(at, 1)
+	)
+		clock.set(at, clockChartsOf(records, at));
+	const loaded = tables
+		? loadedRowsOf(tables, first, Number.POSITIVE_INFINITY, last)
+		: { rows: null, loadedFrom: null, capped: [] as ChartId[] };
+	return ownerDaysOf({ days: [...days], clock, ...loaded });
 }
 
 /** What the page of one trading day shows (clock windows D..D+3 plus the chunked pipeline load). */

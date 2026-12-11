@@ -16,6 +16,10 @@ import { addTradingDays, type TradingDay } from '@/lib/trading-day';
  * The record is matched to the pipeline row of its chart and ET minute (`sst.timestamp[:16] == time[:16]`); sst has no
  * `mc_id`. The stored record is never changed; only the day that lists it.
  *
+ * D49 (F5, operator 2026-12-11 'Yes set story juga'): the owner day is the one the Single Story lists (D45, D48): the
+ * trading day of the MC's TpPdLtime (the first row when it has none), read by `assignMcOwnership`. `mcStart` of a decision
+ * is that start clock. Counters (`#Set=N`, `#setjoin=N`, `#tSP-N`) stay as stored; the 'clock day' pill explains a move.
+ *
  * SAFE RULE. A record moves ONLY when
  *  - every candidate MC at its chart + minute has an owner day strictly earlier than the record's clock day, and (2+
  *    candidates: a closing MC and a new one in one minute) they all agree on that day; or
@@ -54,7 +58,7 @@ export interface OwnerDecision {
 	readonly reason: OwnerReason;
 	/** The MC the record moved with; '' when it did not move. */
 	readonly mcId: string;
-	/** Clock of the MC's first row (`YYYY-MM-DD HH:MM:SS`); null when it did not move. */
+	/** Clock the MC started at (its TpPdL, else its first row; `YYYY-MM-DD HH:MM:SS`); null when it did not move. */
 	readonly mcStart: string | null;
 }
 
@@ -72,9 +76,13 @@ export interface OwnerIndex {
 }
 
 interface McSpanOf {
+	/** Minute of the first / last pipeline row of the MC (the minutes a record without a row can lie in). */
 	readonly first: string;
 	readonly last: string;
+	/** Clock that decides the owner day: the TpPdL, else the first row (D49). */
 	readonly start: string;
+	/** Clock of the first pipeline row: an MC whose first row lies on the first loaded date may start earlier. */
+	readonly firstRow: string;
 }
 
 const keep = (clockDay: TradingDay | null, reason: OwnerReason): OwnerDecision => ({
@@ -99,7 +107,8 @@ function byMinuteOf(owned: readonly McOwnedRow<McRowInput>[]) {
 			spans.set(entry.mcId, {
 				first: entry.mcStart.slice(0, 16),
 				last: entry.mcLast.slice(0, 16),
-				start: entry.mcStart,
+				start: entry.ownerStart ?? entry.mcStart,
+				firstRow: entry.mcStart,
 			});
 		}
 	}
@@ -110,8 +119,8 @@ function byMinuteOf(owned: readonly McOwnedRow<McRowInput>[]) {
 export function createOwnerIndex(input: OwnerIndexInput): OwnerIndex {
 	const { rows, loadedFrom, truncated } = input;
 	const { byMinute, spans } = rows
-		? // D45 moved the Single Story owner day to the TpPdL; Set Story keeps the first row until the operator decides (PROGRESS F5).
-			byMinuteOf(assignMcOwnership(rows, (row) => row, { ownerStart: 'first-row' }))
+		? // D49 (F5): the owner day is the same one the Single Story lists (D45): the trading day of the MC's TpPdLtime.
+			byMinuteOf(assignMcOwnership(rows, (row) => row))
 		: { byMinute: new Map(), spans: new Map<string, McSpanOf>() };
 	const openStart = (start: string) => loadedFrom !== null && start.slice(0, 10) <= loadedFrom;
 
@@ -147,7 +156,12 @@ export function createOwnerIndex(input: OwnerIndexInput): OwnerIndex {
 			)[0];
 			if (candidates.some((entry) => entry.mcStart === null || openStart(entry.mcStart)))
 				return keep(clockDay, 'kept-open-start');
-			return moveTo(clockDay, [...owners][0] as TradingDay, first.mcId, first.mcStart ?? '');
+			return moveTo(
+				clockDay,
+				[...owners][0] as TradingDay,
+				first.mcId,
+				first.ownerStart ?? first.mcStart ?? '',
+			);
 		}
 		const covering = [...spans.entries()].filter(
 			([, span]) => span.first <= minute && minute <= span.last,
@@ -160,7 +174,7 @@ export function createOwnerIndex(input: OwnerIndexInput): OwnerIndex {
 		// No `ownerDay > clockDay` case: a covering span has `first <= minute`, the trading day never decreases with the
 		// clock and the roll (17:00) lies on a minute boundary, so the start day is at most the record clock day.
 		if (ownerDay === null) return keep(clockDay, 'kept-unparsed');
-		if (openStart(span.start)) return keep(clockDay, 'kept-open-start');
+		if (openStart(span.firstRow)) return keep(clockDay, 'kept-open-start');
 		return moveTo(clockDay, ownerDay, mcId, span.start);
 	}
 

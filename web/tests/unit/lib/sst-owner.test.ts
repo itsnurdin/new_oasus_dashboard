@@ -283,22 +283,87 @@ describe('createOwnerIndex().decide: the span path keeps an open start (F2 a)', 
 	});
 });
 
-describe('createOwnerIndex keeps the FIRST-ROW owner day even when the rows carry a TpPdLtime (D45 does not reach D44)', () => {
-	// The Single Story lists this MC on 26-27 Oct (its TpPdL 16:47); Set Story (D44, pending the operator, PROGRESS F5) keeps the first row, so a Set Story
-	// record of the MC stays on 27-28 Oct.
+describe('D49 (F5): the owner day of an sst record is the trading day of the MC TpPdLtime (one shared owner rule)', () => {
+	// fxeth 2cf66c58 shape: the previous MC ended 27 Oct 16:17, the TpPdL formed 16:47 (trading day 26-27 Oct), the first
+	// row is 17:12 (the Single Story lists the MC on 26-27 Oct since D45). Operator 2026-12-11: 'Yes set story juga'.
 	const tp = '2026-10-27 16:47:00';
 	const ROWS: McRowInput[] = [
-		{ time: '2026-10-26 10:00:00', mcId: 'prev', mr: 'MCEND', exitType: 'cMCE' },
+		{ time: '2026-10-27 16:17:00', mcId: 'prev', mr: 'MCEND', exitType: 'cMCE' },
 		{ time: '2026-10-27 17:12:00', mcId: 'm', mr: '1', tpPdLtime: tp },
+		{ time: '2026-10-27 18:16:00', mcId: 'm', mr: '1', tpPdLtime: '' },
 		{ time: '2026-10-28 01:10:00', mcId: 'm', mr: 'MCEND', exitType: 'cMCE', tpPdLtime: tp },
 	];
 
-	it('a record at the cMCE minute stays on its clock day', () => {
-		expect(decide(ROWS, '2026-10-28T01:10:00+00:00')).toMatchObject({
+	it('a record at the cMCE minute (28 Oct 01:10, clock day 27-28) moves to 26-27 Oct and names the TpPdL as the MC start', () => {
+		expect(decide(ROWS, '2026-10-28T01:10:00+00:00')).toEqual({
+			clockDay: '2026-10-28',
+			ownerDay: '2026-10-27',
+			moved: true,
+			reason: 'moved',
+			mcId: 'm',
+			mcStart: tp,
+		});
+	});
+
+	it('a Prezone-clock record of the MC (27 Oct 18:16, clock day 27-28) moves too', () => {
+		expect(decide(ROWS, '2026-10-27T18:16:00+00:00')).toMatchObject({
+			clockDay: '2026-10-28',
+			ownerDay: '2026-10-27',
+			moved: true,
+		});
+	});
+
+	it('a record on a minute with no pipeline row moves when ONE MC span covers it (the span still starts at the first row)', () => {
+		expect(decide(ROWS, '2026-10-27T22:00:00+00:00')).toMatchObject({
+			clockDay: '2026-10-28',
+			ownerDay: '2026-10-27',
+			moved: true,
+			mcId: 'm',
+		});
+	});
+
+	it('a record before the 17:00 of the TpPdL day (27 Oct 16:50, no row, no covering span) is already on 26-27 Oct', () => {
+		expect(decide(ROWS, '2026-10-27T16:50:00+00:00')).toMatchObject({
+			clockDay: '2026-10-27',
+			ownerDay: '2026-10-27',
+			moved: false,
+			reason: 'kept-no-mc',
+		});
+	});
+
+	it('an MC without a TpPdLtime keeps the first row: nothing moves (the D44 behaviour)', () => {
+		const plain = ROWS.map((entry) => ({ ...entry, tpPdLtime: '' }));
+		expect(decide(plain, '2026-10-28T01:10:00+00:00')).toMatchObject({
 			clockDay: '2026-10-28',
 			ownerDay: '2026-10-28',
 			moved: false,
 			reason: 'own',
+		});
+	});
+
+	it('keeps the clock day when the TpPdL is not loaded (the page front starts after its date): the first row decides', () => {
+		const later = ROWS.filter((entry) => entry.time >= '2026-10-28');
+		expect(decide(later, '2026-10-28T01:10:00+00:00')).toMatchObject({
+			moved: false,
+			ownerDay: '2026-10-28',
+		});
+	});
+
+	it('is capped by the clock windows the owner page reads: a record 4 trading days after the TpPdL day stays', () => {
+		const long: McRowInput[] = [
+			{ time: '2026-10-10 17:12:00', mcId: 'a', mr: '1', tpPdLtime: '2026-10-10 16:47:00' },
+			{ time: '2026-10-14 06:55:00', mcId: 'a', mr: 'MCEND', exitType: 'cMCE' },
+		];
+		// TpPdL day 10 Oct, first-row day 11 Oct: 14 Oct is 4 days after 10 Oct (beyond), 3 after 11 Oct.
+		expect(decide(long, '2026-10-14T06:55:00+00:00')).toMatchObject({
+			ownerDay: '2026-10-14',
+			moved: false,
+			reason: 'kept-beyond-lookahead',
+		});
+		// 13 Oct is 3 days after 10 Oct (the span path, no row at the minute): still inside the window
+		expect(decide(long, '2026-10-13T06:55:00+00:00')).toMatchObject({
+			ownerDay: '2026-10-10',
+			moved: true,
 		});
 	});
 });
