@@ -18,6 +18,13 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-11: v0.1.23 deployed on the VM (D45, D46, D47, review + council fixes; operator go '3. dan yes go lakukan deploy!')
+
+- Tag `v0.1.23` = `08a49da` (b962d27, 4293181, 49ed6d0, 2f0886c, 08a49da on top of v0.1.22). Ladder before the tag: biome clean, tsc clean, vitest with `NOMCID_LIVE_DIR` (rows refreshed 2026-12-11 after the `aqgta_pink_postoa_edge_20261211` reload) + `OWNER_SST_DUMP` (sst after migration 103): 1,552 passed; Playwright (E2E_PORT 3100) 62 passed, fixtures 165/165 (council synthesis run).
+- Council (3 lenses, skeptic per lens): 4 raw findings, 2 survived (C1 TpPdLtime read from rows dated like the first row, fixed in 08a49da; REQ-1 Set Story owner day = open question F5). The a11y / tokens lens returned no result (not re-run).
+- Deploy: image built on the VM (builder 4 GiB, back to 2 GiB), api / edge retagged, `.release-current` v0.1.23, `.release-previous` v0.1.22, `compose up -d --no-deps --no-build web`; container healthy, bundle contains `setjoin`, `last row`, `mc-start-note`; `/login` 200; API serves `#setjoin=N` (28-29 Oct) and `{vGVA.btSP-9}` (29-30 Oct). Rollback: `OASUS_RELEASE_TAG=v0.1.22` + the same compose command.
+- Open for the operator: F4 (`tail · noPZ` on rows at or after the first Prezone detection), F5 (Set Story owner day first row vs TpPdL). UNVERIFIED: the pages in a real browser on live data.
+
 ### 2026-12-11: review round of D45 / D46 (span wording, start note, M12 test, timeouts) and `#setjoin=N` (D47) (web only, local commits, NOT deployed, no release tag)
 
 - UI-1 (operator item 8, 'tppdl - cmce!, no start with detection'): the MC card span and the Trading day result item read `<TpPdL> ET -> <cMCE> ET`. An MC whose rows continue after its MCEND (D40, live fxeth `9b6b902a`) puts the last row after it: `2026-10-16 08:19 ET -> 2026-10-17 06:55 ET, last row 2026-10-17 09:37 ET` (`mcEndText` in `lib/mc-closure.ts`; the old `<last row>, MCEND <minute>` form is gone). An MC without MCEND keeps `closed without MCEND ...` / `still running`. D45 text updated.
