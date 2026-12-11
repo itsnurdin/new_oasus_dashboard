@@ -9,9 +9,10 @@ import { calendarSpanOf, SPAN_DAYS_AFTER, SPAN_DAYS_BEFORE } from '@/lib/trading
  * - ownerDay: every row that carries an MC id (stored or adopted) belongs to the day its MC started (D40;
  *   before D40 the MC ended at its first MCEND row, so later rows of the same id fell to the window day).
  *   D45: the MC starts at its TpPdL: `ownerStart` = the earlier of its first row and the earliest non-empty
- *   TpPdLtime of the id (constant per MC, C SPEC DRV-14). An MC whose TpPdL formed before 17:00 belongs to that
+ *   TpPdLtime of the id (constant per MC, C SPEC DRV-14) that a row dated like the MC's first loaded row carries
+ *   (`tpOnDateOf`, council C1: a page reads the same value on every page that loads that first row). An MC whose TpPdL formed before 17:00 belongs to that
  *   trading day even when its first row lies after 17:00. `{ ownerStart: 'first-row' }` keeps the first row (the
- *   Set Story owner day, D44: C counts #Set per clock trading day).
+ *   Set Story owner day, D44, pending the operator: PROGRESS F5).
  *   Only a row without an MC id takes the window day. The next MC of the chart starts its own day.
  * - kind, relative to a requested day range: '' (own day), 'tail' (an own-MC row past 17:00, shown
  *   in the owner's range) or 'carry' (a row whose owner day lies before the range and whose clock falls
@@ -129,14 +130,28 @@ export function dayOfClock(clock: string | null): TradingDay | null {
 interface McSpan {
 	/** Every clock of the MC, ascending. */
 	clocks: string[];
-	/** Earliest normalised TpPdLtime per clock of the MC (only clocks whose row carries one). */
+	/** Earliest normalised TpPdLtime per clock of the MC's loaded rows (only clocks whose row carries one). */
 	tps: Map<string, string>;
 	start: string;
-	/** Earliest normalised TpPdLtime of the MC, null when no row carries one (or it is not read). */
+	/** Earliest normalised TpPdLtime of the rows on the calendar date of `start`, null when none (or it is not read). */
 	tp: string | null;
 	end: string | null;
 	last: string;
 	lastNonEnd: string | null;
+}
+
+/**
+ * The TpPdLtime a page reads for an MC (D45, council C1): the earliest one on a row dated like the MC's first loaded
+ * row, null when none. A page loads whole calendar dates, so every page and every simulation that loads that first
+ * row loads all rows of its date and reads the same value; a TpPdLtime that only a later row carries is ignored (it
+ * would not be the same on pages that stop before that row), and the MC then starts at its first row.
+ */
+function tpOnDateOf(first: string, tps: Iterable<readonly [string, string]>): string | null {
+	const date = first.slice(0, 10);
+	let tp: string | null = null;
+	for (const [clock, value] of tps)
+		if (clock.slice(0, 10) === date && (tp === null || value < tp)) tp = value;
+	return tp;
 }
 
 function spansOf(
@@ -163,7 +178,6 @@ function spansOf(
 		if (clock < span.start) span.start = clock;
 		const tp = readTp && input.tpPdLtime ? normaliseClock(input.tpPdLtime) : null;
 		if (tp !== null) {
-			if (span.tp === null || tp < span.tp) span.tp = tp;
 			const known = span.tps.get(clock);
 			if (known === undefined || tp < known) span.tps.set(clock, tp);
 		}
@@ -174,7 +188,10 @@ function spansOf(
 			span.lastNonEnd = clock;
 		spans.set(mcId, span);
 	});
-	for (const span of spans.values()) span.clocks.sort();
+	for (const span of spans.values()) {
+		span.clocks.sort();
+		span.tp = tpOnDateOf(span.start, span.tps.entries());
+	}
 	return spans;
 }
 
@@ -206,8 +223,8 @@ function firstAtOrAfter(clocks: readonly (string | null)[], front: string): stri
  * the rows dated X-2 .. X+1 and takes the MC start from the first of them (D45: or from the earliest TpPdLtime those
  * rows carry, when earlier), so it lists the row as own / tail when that start is in day X. Only the pages X of
  * calendar date-1 .. date+2 load the row, and the rows of THIS page decide all of them: every first row lies between
- * the page front and the row itself, and the TpPdLtime of an MC is one constant (C SPEC DRV-14), which a page reads from
- * any of its loaded rows that carries it.
+ * the page front and the row itself, and a page reads the TpPdLtime only from the rows dated like its first loaded row of the
+ * MC (`tpOnDateOf`), so it is the same value on every page that loads that first row.
  */
 function fallbackDayOf(
 	span: McSpan,
@@ -222,12 +239,14 @@ function fallbackDayOf(
 		const loaded = span.clocks.filter((value) => value >= front && value.slice(0, 10) <= back);
 		const first = loaded[0];
 		if (first === undefined) continue;
-		const chartFirst = span.tp === null ? null : firstAtOrAfter(chartClocks, front);
-		let tp: string | null = null;
-		for (const value of loaded) {
-			const known = span.tps.get(value);
-			if (known !== undefined && (tp === null || known < tp)) tp = known;
-		}
+		const chartFirst = span.tps.size === 0 ? null : firstAtOrAfter(chartClocks, front);
+		const tp = tpOnDateOf(
+			first,
+			loaded.flatMap((value) => {
+				const known = span.tps.get(value);
+				return known === undefined ? [] : [[value, known] as const];
+			}),
+		);
 		if (dayOfClock(startOf(first, tp, chartFirst?.slice(0, 10) ?? null)) === page) return null;
 	}
 	return addTradingDays(date, -SPAN_DAYS_AFTER);

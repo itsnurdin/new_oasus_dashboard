@@ -184,6 +184,49 @@ describe('D45: an MC whose TpPdLtime lies before its first row (owner day = TpPd
 	});
 
 	/**
+	 * Council C1 (2026-12-11): the TpPdLtime a page reads must not depend on which later rows it loaded. A page takes it
+	 * only from the rows on the calendar date of the MC's first loaded row, so every page and every simulation that
+	 * loads that first row sees the same value. Here the first row carrying it (10 Oct) is two dates after the MC's
+	 * first row (8 Oct 18:00), so it is ignored: the MC starts at its first row and no row is lost.
+	 */
+	describe('C1: the first row that carries the TpPdLtime is on a later date than the first row of the MC', () => {
+		const chart = (tpOnThird: string): ChartRow[] => [
+			{ id: 'bg1', input: { time: '2026-10-05 10:00:00', mcId: 'a', mr: '1' } },
+			{ id: 'bg2', input: { time: '2026-10-07 10:00:00', mcId: 'a', mr: 'MCEND' } },
+			{ id: 'bg3', input: { time: '2026-10-08 09:00:00', mcId: 'b', mr: 'MCEND' } },
+			{ id: 'm1', input: { time: '2026-10-08 18:00:00', mcId: 'm', mr: '1' } },
+			{ id: 'r', input: { time: '2026-10-09 10:00:00', mcId: 'm', mr: '1' } },
+			{
+				id: 'm3',
+				input: { time: '2026-10-10 10:00:00', mcId: 'm', mr: '1', tpPdLtime: tpOnThird },
+			},
+			{ id: 'm4', input: { time: '2026-10-11 10:00:00', mcId: 'm', mr: 'MCEND' } },
+			{ id: 'bg4', input: { time: '2026-10-12 10:00:00', mcId: 'c', mr: 'MCEND' } },
+		];
+		const lost = (rows: ChartRow[]) =>
+			checkAllPartitions(rows, '2026-10-04', '2026-10-14', [1, 2, 3]).failures.filter(
+				(problem) => problem.includes('lost'),
+			);
+
+		it('no row is lost on any partition (k = 1, 2, 3)', () => {
+			expect(lost(chart('2026-10-08 16:00:00'))).toEqual([]);
+		});
+
+		it('the failures equal those of the same rows without the TpPdLtime cell', () => {
+			expect(
+				checkAllPartitions(
+					chart('2026-10-08 16:00:00'),
+					'2026-10-04',
+					'2026-10-14',
+					[1, 2, 3],
+				).failures,
+			).toEqual(
+				checkAllPartitions(chart(''), '2026-10-04', '2026-10-14', [1, 2, 3]).failures,
+			);
+		});
+	});
+
+	/**
 	 * F1 (kills mutant M12, `ownerSpanEnd` from the first row): the fx weekend shape. TpPdL Friday 16:xx, first row
 	 * Friday 17:01, no row on Saturday, none on Sunday before 17:00. The span a single-day page loads ends
 	 * SPAN_DAYS_AFTER trading days after the TpPdL day, so a row that `inOwnerSpan` reads from the first-row day is

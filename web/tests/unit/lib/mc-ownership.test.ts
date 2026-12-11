@@ -557,4 +557,43 @@ describe('D45: the owner day of an MC is the trading day of its TpPdL (min of fi
 			withFriday.filter((entry) => entry.mcId === 'w').map((entry) => entry.ownerDay),
 		).toEqual(['2026-10-02', '2026-10-02']);
 	});
+
+	it('council C1: a TpPdLtime that only a row on a later date than the first row carries is ignored', () => {
+		const late = assignMcOwnership(
+			[
+				{ time: '2026-10-08 18:00:00', mcId: 'm', mr: '1' },
+				{ time: '2026-10-09 10:00:00', mcId: 'm', mr: '1' },
+				{
+					time: '2026-10-10 10:00:00',
+					mcId: 'm',
+					mr: '1',
+					tpPdLtime: '2026-10-08 16:00:00',
+				},
+				{ time: '2026-10-11 10:00:00', mcId: 'm', mr: 'MCEND' },
+			],
+			read,
+		);
+		expect(late.map((entry) => [entry.ownerStart, entry.ownerDay])).toEqual(
+			late.map(() => ['2026-10-08 18:00:00', '2026-10-09']),
+		);
+		// The same TpPdLtime on a row of the first row's date is read (the D45 rule).
+		const early = assignMcOwnership(
+			[
+				{ time: '2026-10-08 18:00:00', mcId: 'm', mr: '1' },
+				{
+					time: '2026-10-08 19:00:00',
+					mcId: 'm',
+					mr: '1',
+					tpPdLtime: '2026-10-08 16:00:00',
+				},
+				{ time: '2026-10-11 10:00:00', mcId: 'm', mr: 'MCEND' },
+			],
+			read,
+		);
+		expect(early.map((entry) => entry.ownerDay)).toEqual([
+			'2026-10-08',
+			'2026-10-08',
+			'2026-10-08',
+		]);
+	});
 });

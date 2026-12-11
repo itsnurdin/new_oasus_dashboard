@@ -110,7 +110,7 @@ function byMinuteOf(owned: readonly McOwnedRow<McRowInput>[]) {
 export function createOwnerIndex(input: OwnerIndexInput): OwnerIndex {
 	const { rows, loadedFrom, truncated } = input;
 	const { byMinute, spans } = rows
-		? // D45 moved the Single Story owner day to the TpPdL; C counts #Set per clock trading day, so D44 keeps the first row.
+		? // D45 moved the Single Story owner day to the TpPdL; Set Story keeps the first row until the operator decides (PROGRESS F5).
 			byMinuteOf(assignMcOwnership(rows, (row) => row, { ownerStart: 'first-row' }))
 		: { byMinute: new Map(), spans: new Map<string, McSpanOf>() };
 	const openStart = (start: string) => loadedFrom !== null && start.slice(0, 10) <= loadedFrom;

@@ -284,7 +284,7 @@ describe('createOwnerIndex().decide: the span path keeps an open start (F2 a)', 
 });
 
 describe('createOwnerIndex keeps the FIRST-ROW owner day even when the rows carry a TpPdLtime (D45 does not reach D44)', () => {
-	// The Single Story lists this MC on 26-27 Oct (its TpPdL 16:47); C counts #Set per clock trading day, so a Set Story
+	// The Single Story lists this MC on 26-27 Oct (its TpPdL 16:47); Set Story (D44, pending the operator, PROGRESS F5) keeps the first row, so a Set Story
 	// record of the MC stays on 27-28 Oct.
 	const tp = '2026-10-27 16:47:00';
 	const ROWS: McRowInput[] = [
