@@ -6,6 +6,7 @@ import {
 	mcAfterEnd,
 	mcAfterEndTitle,
 	mcClosureTitle,
+	mcEndText,
 } from '@/lib/mc-closure';
 import {
 	assignMcOwnership,
@@ -19,6 +20,7 @@ import {
 import { isGreyRow, type PrezoneIndex } from '@/lib/prezone-grey';
 import { formatEtDateTime, labelOf, type TradingDay, windowOf } from '@/lib/trading-day';
 import { rangeLabel } from '@/lib/trading-range';
+import { dateSeparatorLabel } from '../../set-story/_lib/view-model';
 
 /**
  * View model of the Single Story pipeline section: the rows of ONE chart in a trading-day range,
@@ -39,6 +41,9 @@ import { rangeLabel } from '@/lib/trading-range';
  *
  * An MC without MCEND that a LATER MC of the same chart follows carries `mcClosure` (rule S, D36,
  * `lib/mc-closure.ts`): a display label only. `mcEnd`, `running`, ownership and every count stay as they were.
+ *
+ * D45: the MC starts at its TpPdL. The owner day is the trading day of the earlier of its first row and its TpPdLtime
+ * (`ownerStart`), and the card span reads TpPdL -> cMCE; `firstRow` keeps the first detection row (title text).
  *
  * An MC whose interval [first row, MCEND or last row] overlaps a documented candle hole of the chart carries `mcGaps`
  * (D39, `lib/data-gaps.ts`): a display pill only, same guarantees.
@@ -69,6 +74,8 @@ export interface PipelineViewRow<T> {
 	/** MC_id is empty in the data and the row is listed with the MC of its same-minute MCEND row. */
 	readonly adopted: boolean;
 	readonly mcStart: string | null;
+	/** D45: the earlier of the MC's first row and its TpPdLtime (decides the owner day); null without an MC. */
+	readonly ownerStart: string | null;
 	readonly mcEnd: string | null;
 	/** Clock of the last row of the MC (D40: rows of the same MC_id may follow its MCEND row); null without an MC. */
 	readonly mcLast: string | null;
@@ -90,6 +97,7 @@ export interface PipelineViewRow<T> {
 }
 
 const MINUTE = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/;
+const etMinute = (clock: string) => `${clock.slice(0, 16)} ET`;
 
 /** Singular or plural count text: "1 row", "2 rows". The one helper of every row count on the page. */
 export function pluralise(count: number, noun: string): string {
@@ -167,6 +175,7 @@ export function buildPipelineView<T>(
 			mcId: input.mcId,
 			mr: input.mr,
 			exitType: adopt ? input.exitType : undefined,
+			tpPdLtime: input.tpPdLtime,
 		};
 	});
 	// Rule S looks at every row of the chart table given, not only at the rows of `range`.
@@ -202,6 +211,7 @@ export function buildPipelineView<T>(
 				groupId: entry.mcId,
 				adopted: entry.adopted,
 				mcStart: entry.mcStart,
+				ownerStart: entry.ownerStart,
 				mcEnd: entry.mcEnd,
 				mcLast: entry.mcLast,
 				mcLastNonEnd: entry.mcLastNonEnd,
@@ -231,7 +241,10 @@ export interface McGroup<T> {
 	/** 1-based position of the MC among the MCs of the range (card title MC-n); 0 for the no-MC-id group. */
 	readonly ordinal: number;
 	readonly rows: readonly PipelineViewRow<T>[];
+	/** D45: the MC start shown in the span, its TpPdL (`ownerStart`); the first row for an MC without TpPdLtime. */
 	readonly start: string | null;
+	/** Clock of the MC's first (detection) row; equals `start` unless the TpPdL formed earlier. */
+	readonly firstRow: string | null;
 	/** Clock of the first MCEND row of the MC (the MCEND fact); null while it has none. */
 	readonly end: string | null;
 	/** Clock of the last row of the MC; later than `end` when rows of the same MC_id follow the MCEND row (D40). */
@@ -275,7 +288,8 @@ export function groupByMc<T>(rows: readonly PipelineViewRow<T>[]): McGroup<T>[] 
 			mcId,
 			ordinal: mcId === '' ? 0 : ordinal,
 			rows: members,
-			start: mcId === '' ? null : (members[0]?.mcStart ?? null),
+			start: mcId === '' ? null : (members[0]?.ownerStart ?? null),
+			firstRow: mcId === '' ? null : (members[0]?.mcStart ?? null),
 			end: mcId === '' ? null : (members[0]?.mcEnd ?? null),
 			last: mcId === '' ? null : (members[0]?.mcLast ?? null),
 			lastNonEnd: mcId === '' ? null : (members[0]?.mcLastNonEnd ?? null),
@@ -291,16 +305,56 @@ export function groupByMc<T>(rows: readonly PipelineViewRow<T>[]): McGroup<T>[] 
 	});
 }
 
+const endTextOf = <T>(group: McGroup<T>) =>
+	mcEndText(group.end, group.closure, group.last, group.lastNonEnd);
+
+/** Span text of an MC (card header and Trading day result list item): `<TpPdL> ET -> <cMCE> ET` (D45). */
+export function mcSpanText<T>(group: McGroup<T>): string {
+	if (group.start === null) return 'start unknown';
+	return `${group.start.slice(0, 16)} ET -> ${endTextOf(group)}`;
+}
+
+/** D45: chart, TpPdL trading day, TpPdL and first detection row of an MC whose TpPdL lies before its first row; else null. */
+export function mcStartNote<T>(chart: string, group: McGroup<T>): string | null {
+	if (group.start === null || group.firstRow === null || group.start === group.firstRow)
+		return null;
+	const day = dayOfClock(group.start);
+	const where = day === null ? chart : `${chart} · ${labelOf(day)}`;
+	return `${where} · MC ${group.mcId}: TpPdL ${etMinute(group.start)} (TpPdLtime), first row ${etMinute(group.firstRow)} -> ${endTextOf(group)}`;
+}
+
 /**
- * Title of the span text of an MC (card header and Trading day result list item, one text): the rule S closure
- * sentence, or the D40 sentence naming the day the MC started when rows follow its MCEND row; undefined otherwise.
+ * Title of the span text of an MC (card header and Trading day result list item, one text): the D45 start note (the
+ * first detection row), then the rule S closure sentence, or the D40 sentence naming the day the MC started when rows
+ * follow its MCEND row; undefined when none applies.
  */
 export function mcSpanTitle<T>(chart: string, group: McGroup<T>): string | undefined {
-	if (group.closure) return mcClosureTitle(chart, group.closure);
 	const after = mcAfterEnd(group.end, group.last, group.lastNonEnd);
-	return after && group.start !== null
-		? mcAfterEndTitle(chart, group.start, after.end, after.last)
-		: undefined;
+	const rest = group.closure
+		? mcClosureTitle(chart, group.closure)
+		: after && group.start !== null
+			? mcAfterEndTitle(chart, group.start, after.end, after.last)
+			: null;
+	const parts = [mcStartNote(chart, group), rest].filter((part) => part !== null);
+	return parts.length === 0 ? undefined : parts.join('; ');
+}
+
+export type DatedRow<T> =
+	| { readonly kind: 'sep'; readonly date: string; readonly label: string }
+	| { readonly kind: 'row'; readonly row: PipelineViewRow<T> };
+
+/** D46: the rows of one MC card with a full ET date row before the first row and whenever the calendar date changes. */
+export function withDateRows<T>(rows: readonly PipelineViewRow<T>[]): DatedRow<T>[] {
+	let current = '';
+	return rows.flatMap((row): DatedRow<T>[] => {
+		const date = MINUTE.exec(row.input.time.trim())?.[1] ?? '';
+		if (date === '' || date === current) return [{ kind: 'row', row }];
+		current = date;
+		return [
+			{ kind: 'sep', date, label: dateSeparatorLabel(date) },
+			{ kind: 'row', row },
+		];
+	});
 }
 
 /**
@@ -329,7 +383,7 @@ export interface CarryPointer {
 	 * start day loads, the fallback day (D41 amendment 2, P3).
 	 */
 	readonly ownerDay: TradingDay;
-	/** Clock of the MC's first row; its trading day is the day the MC started (named in the line). */
+	/** D45: the MC start (its TpPdL, else its first row); its trading day is the day the MC started (named in the line). */
 	readonly start: string;
 	readonly first: string;
 	readonly last: string;
@@ -342,7 +396,7 @@ export function carryPointersOf<T>(hidden: readonly PipelineViewRow<T>[]): Carry
 		{ mcId: string; ownerDay: TradingDay; rows: PipelineViewRow<T>[] }
 	>();
 	for (const entry of hidden) {
-		const ownerDay = entry.fallbackDay ?? dayOfClock(entry.mcStart);
+		const ownerDay = entry.fallbackDay ?? dayOfClock(entry.ownerStart);
 		if (ownerDay === null) continue;
 		const key = `${entry.groupId}|${ownerDay}`;
 		const group = groups.get(key) ?? { mcId: entry.groupId, ownerDay, rows: [] };
@@ -351,7 +405,7 @@ export function carryPointersOf<T>(hidden: readonly PipelineViewRow<T>[]): Carry
 	return [...groups.values()].flatMap(({ mcId, ownerDay, rows }) => {
 		const first = rows[0];
 		const last = rows[rows.length - 1];
-		const start = first?.mcStart ?? null;
+		const start = first?.ownerStart ?? null;
 		const firstClock = first ? normaliseClock(first.input.time) : null;
 		const lastClock = last ? normaliseClock(last.input.time) : null;
 		if (start === null || firstClock === null || lastClock === null) return [];
@@ -376,8 +430,6 @@ export function pointerContextOf(range: { readonly start: TradingDay; readonly e
 	const to = formatEtDateTime(windowOf(range.end).end);
 	return `${rangeLabel(range)} · clock window ${from} -> ${to}`;
 }
-
-const etMinute = (clock: string) => `${clock.slice(0, 16)} ET`;
 
 /** Title of a pointer line: chart, trading day + clock window (`pointerContextOf`), the MC start and the rows. */
 export function carryPointerTitle(chart: string, context: string, pointer: CarryPointer): string {

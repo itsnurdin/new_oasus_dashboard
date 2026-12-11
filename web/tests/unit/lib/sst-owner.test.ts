@@ -282,3 +282,23 @@ describe('createOwnerIndex().decide: the span path keeps an open start (F2 a)', 
 		});
 	});
 });
+
+describe('createOwnerIndex keeps the FIRST-ROW owner day even when the rows carry a TpPdLtime (D45 does not reach D44)', () => {
+	// The Single Story lists this MC on 26-27 Oct (its TpPdL 16:47); C counts #Set per clock trading day, so a Set Story
+	// record of the MC stays on 27-28 Oct.
+	const tp = '2026-10-27 16:47:00';
+	const ROWS: McRowInput[] = [
+		{ time: '2026-10-26 10:00:00', mcId: 'prev', mr: 'MCEND', exitType: 'cMCE' },
+		{ time: '2026-10-27 17:12:00', mcId: 'm', mr: '1', tpPdLtime: tp },
+		{ time: '2026-10-28 01:10:00', mcId: 'm', mr: 'MCEND', exitType: 'cMCE', tpPdLtime: tp },
+	];
+
+	it('a record at the cMCE minute stays on its clock day', () => {
+		expect(decide(ROWS, '2026-10-28T01:10:00+00:00')).toMatchObject({
+			clockDay: '2026-10-28',
+			ownerDay: '2026-10-28',
+			moved: false,
+			reason: 'own',
+		});
+	});
+});

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { addTradingDays } from '@/lib/trading-day';
-import { type ChartRow, chartWith, checkAllPartitions, clockAt, viewOf } from './range-partition';
+import {
+	type ChartRow,
+	chartWith,
+	chartWithBackground,
+	checkAllPartitions,
+	clockAt,
+	viewOf,
+} from './range-partition';
 
 /**
  * D41 amendment 2: a page loads only `calendarSpanOf` of its range and reads the MC start from its own first loaded
@@ -132,4 +139,47 @@ describe('mayHide clause (a): the MC start date is later than the first calendar
 		}
 		expect(problems).toEqual([]);
 	}, 120_000);
+});
+
+describe('D45: an MC whose TpPdLtime lies before its first row (owner day = TpPdL trading day)', () => {
+	/** Every second row of MC `m` carries the TpPdLtime `lead` minutes before its first row (the others are blank, as entry / exit rows). */
+	const withTpPdL = (rows: readonly ChartRow[], lead: number): ChartRow[] => {
+		const first = rows.find((row) => row.input.mcId === 'm')?.input.time ?? '';
+		const tp = clockAt(
+			first.slice(0, 10),
+			Number(first.slice(11, 13)) * 60 + Number(first.slice(14, 16)) - lead,
+		);
+		let seen = 0;
+		return rows.map((row) =>
+			row.input.mcId === 'm'
+				? { ...row, input: { ...row.input, tpPdLtime: seen++ % 2 === 0 ? tp : '' } }
+				: row,
+		);
+	};
+
+	for (const lead of [20, 130, 600])
+		for (const days of [1, 2, 3, 5])
+			for (const stepHours of [1, 5, 12])
+				it(`TpPdL ${lead} min before the first row, MC of ${days} day(s), a row every ${stepHours} h, any start hour`, () => {
+					const problems: string[] = [];
+					for (let hour = 0; hour < 24; hour += 3) {
+						const rows = withTpPdL(
+							chartWithBackground(START, hour, days, stepHours),
+							lead,
+						);
+						for (const problem of checkAllPartitions(rows, FIRST, LAST, LENGTHS, 2)
+							.failures)
+							problems.push(`h${hour} ${problem}`);
+					}
+					expect(problems).toEqual([]);
+				});
+
+	it('the TpPdL day is the owner: a 17:12 first row with TpPdL 16:47 is listed on the earlier single day only', () => {
+		const rows = withTpPdL(chartWithBackground('2026-09-10', 17, 1, 1), 25);
+		const m = (start: string) =>
+			viewOf(rows, { start, end: start }).filter((entry) => entry.owned.mcId === 'm');
+		expect(m('2026-09-10').length).toBeGreaterThan(0);
+		expect(m('2026-09-10').every((entry) => entry.kind === 'tail')).toBe(true);
+		expect(m('2026-09-11')).toEqual([]);
+	});
 });

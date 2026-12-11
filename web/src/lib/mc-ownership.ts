@@ -8,6 +8,10 @@ import { calendarSpanOf, SPAN_DAYS_AFTER, SPAN_DAYS_BEFORE } from '@/lib/trading
  * - windowDay: the nominal 17:00 cut of the row's own time.
  * - ownerDay: every row that carries an MC id (stored or adopted) belongs to the day its MC started (D40;
  *   before D40 the MC ended at its first MCEND row, so later rows of the same id fell to the window day).
+ *   D45: the MC starts at its TpPdL: `ownerStart` = the earlier of its first row and the earliest non-empty
+ *   TpPdLtime of the id (constant per MC, C SPEC DRV-14). An MC whose TpPdL formed before 17:00 belongs to that
+ *   trading day even when its first row lies after 17:00. `{ ownerStart: 'first-row' }` keeps the first row (the
+ *   Set Story owner day, D44: C counts #Set per clock trading day).
  *   Only a row without an MC id takes the window day. The next MC of the chart starts its own day.
  * - kind, relative to a requested day range: '' (own day), 'tail' (an own-MC row past 17:00, shown
  *   in the owner's range) or 'carry' (a row whose owner day lies before the range and whose clock falls
@@ -35,6 +39,16 @@ export interface McRowInput {
 	readonly mr: string;
 	/** ExitType cell; without it (absent or '') no row is adopted from this one. */
 	readonly exitType?: string;
+	/** TpPdLtime cell (clock text); '' or absent when the row has none. Read only with `ownerStart: 'tppdl'` (D45). */
+	readonly tpPdLtime?: string;
+}
+
+export interface McOwnershipOptions {
+	/**
+	 * `tppdl` (default, D45): the owner day is the trading day of the earlier of the MC's first row and its earliest
+	 * TpPdLtime. `first-row`: the trading day of the first row (D40; the Set Story owner day of D44 keeps it).
+	 */
+	readonly ownerStart?: 'tppdl' | 'first-row';
 }
 
 export interface McOwnedRow<T> {
@@ -68,6 +82,11 @@ export interface McOwnedRow<T> {
 	readonly inOwnerSpan: boolean;
 	/** Clock of the MC's first row, null without an MC. */
 	readonly mcStart: string | null;
+	/**
+	 * Clock that decides the owner day (D45): the earlier of `mcStart` and the MC's earliest TpPdLtime (`tppdl`), or
+	 * `mcStart` (`first-row`, or an MC without TpPdLtime). Null without an MC.
+	 */
+	readonly ownerStart: string | null;
 	/** Clock of the MC's first MCEND row, null without an MC or while it still runs. */
 	readonly mcEnd: string | null;
 	/** Clock of the last row carrying the MC id (an adopted row counts), null without an MC. */
@@ -110,7 +129,11 @@ export function dayOfClock(clock: string | null): TradingDay | null {
 interface McSpan {
 	/** Every clock of the MC, ascending. */
 	clocks: string[];
+	/** Earliest normalised TpPdLtime per clock of the MC (only clocks whose row carries one). */
+	tps: Map<string, string>;
 	start: string;
+	/** Earliest normalised TpPdLtime of the MC, null when no row carries one (or it is not read). */
+	tp: string | null;
 	end: string | null;
 	last: string;
 	lastNonEnd: string | null;
@@ -120,6 +143,7 @@ function spansOf(
 	clocks: readonly (string | null)[],
 	mcIds: readonly string[],
 	inputs: readonly McRowInput[],
+	readTp: boolean,
 ) {
 	const spans = new Map<string, McSpan>();
 	inputs.forEach((input, index) => {
@@ -128,13 +152,21 @@ function spansOf(
 		if (!mcId || clock === null || clock === undefined) return;
 		const span = spans.get(mcId) ?? {
 			clocks: [],
+			tps: new Map<string, string>(),
 			start: clock,
+			tp: null,
 			end: null,
 			last: clock,
 			lastNonEnd: null,
 		};
 		span.clocks.push(clock);
 		if (clock < span.start) span.start = clock;
+		const tp = readTp && input.tpPdLtime ? normaliseClock(input.tpPdLtime) : null;
+		if (tp !== null) {
+			if (span.tp === null || tp < span.tp) span.tp = tp;
+			const known = span.tps.get(clock);
+			if (known === undefined || tp < known) span.tps.set(clock, tp);
+		}
 		if (clock > span.last) span.last = clock;
 		const isEnd = input.mr.trim() === MCEND;
 		if (isEnd && (span.end === null || clock < span.end)) span.end = clock;
@@ -147,18 +179,56 @@ function spansOf(
 }
 
 /**
- * The day that lists a row of an MC no page else lists (null when some page lists it). A page for trading day X loads
- * the rows dated X-2 .. X+1 and takes the MC start from the first of them, so it lists the row as own / tail when that
- * first row is in day X. Only the pages X of calendar date-1 .. date+2 load the row, and every one of their first rows
- * lies between the page front and the row itself, so the rows of THIS page decide all of them.
+ * D45: the MC start = its TpPdL when that lies before the first row, else the first row. The TpPdL acts as a virtual
+ * first row of the MC: a page sees it only when its calendar date is loaded, i.e. not before the date of the chart's
+ * first loaded row (`frontDate`). So a page whose loaded span begins after the TpPdL date (the Monday page of an MC
+ * that started on the Friday before a weekend) perceives the MC start exactly as before D45, and every D41 proof that
+ * holds for rows holds for this virtual row too.
  */
-function fallbackDayOf(clocks: readonly string[], clock: string): TradingDay | null {
+const startOf = (first: string, tp: string | null, frontDate: string | null) =>
+	tp !== null && tp < first && frontDate !== null && tp.slice(0, 10) >= frontDate ? tp : first;
+
+/** First clock >= `front` of the time-sorted clocks (unparseable clocks, null, sort last); null when none. */
+function firstAtOrAfter(clocks: readonly (string | null)[], front: string): string | null {
+	let low = 0;
+	let high = clocks.length;
+	while (low < high) {
+		const middle = (low + high) >> 1;
+		const value = clocks[middle];
+		if (value !== null && value !== undefined && value < front) low = middle + 1;
+		else high = middle;
+	}
+	return clocks[low] ?? null;
+}
+
+/**
+ * The day that lists a row of an MC no page else lists (null when some page lists it). A page for trading day X loads
+ * the rows dated X-2 .. X+1 and takes the MC start from the first of them (D45: or from the earliest TpPdLtime those
+ * rows carry, when earlier), so it lists the row as own / tail when that start is in day X. Only the pages X of
+ * calendar date-1 .. date+2 load the row, and the rows of THIS page decide all of them: every first row lies between
+ * the page front and the row itself, and the TpPdLtime of an MC is one constant (C SPEC DRV-14), which a page reads from
+ * any of its loaded rows that carries it.
+ */
+function fallbackDayOf(
+	span: McSpan,
+	clock: string,
+	chartClocks: readonly (string | null)[],
+): TradingDay | null {
 	const date = clock.slice(0, 10);
 	for (let shift = -SPAN_DAYS_AFTER; shift <= SPAN_DAYS_BEFORE; shift++) {
 		const page = addTradingDays(date, shift);
 		const front = `${addTradingDays(page, -SPAN_DAYS_BEFORE)} 00:00:00`;
-		const first = clocks.find((value) => value >= front);
-		if (first !== undefined && dayOfClock(first) === page) return null;
+		const back = addTradingDays(page, SPAN_DAYS_AFTER);
+		const loaded = span.clocks.filter((value) => value >= front && value.slice(0, 10) <= back);
+		const first = loaded[0];
+		if (first === undefined) continue;
+		const chartFirst = span.tp === null ? null : firstAtOrAfter(chartClocks, front);
+		let tp: string | null = null;
+		for (const value of loaded) {
+			const known = span.tps.get(value);
+			if (known !== undefined && (tp === null || known < tp)) tp = known;
+		}
+		if (dayOfClock(startOf(first, tp, chartFirst?.slice(0, 10) ?? null)) === page) return null;
 	}
 	return addTradingDays(date, -SPAN_DAYS_AFTER);
 }
@@ -167,6 +237,7 @@ function fallbackDayOf(clocks: readonly string[], clock: string): TradingDay | n
 export function assignMcOwnership<T>(
 	rows: readonly T[],
 	read: (row: T) => McRowInput,
+	options: McOwnershipOptions = {},
 ): McOwnedRow<T>[] {
 	const decorated = rows.map((row, position) => {
 		const input = read(row);
@@ -187,20 +258,22 @@ export function assignMcOwnership<T>(
 			exitType: entry.input.exitType ?? '',
 		})),
 	);
-	const spans = spansOf(clocks, mcIds, inputs);
+	const spans = spansOf(clocks, mcIds, inputs, options.ownerStart !== 'first-row');
 	const firstClock = clocks.find((clock) => clock !== null) ?? null;
+	const frontDate = firstClock?.slice(0, 10) ?? null;
 	/** Last calendar date (`YYYY-MM-DD`) that the single-day page of an MC's owner day loads, per MC id. */
 	const ownerSpanEnd = new Map<string, string>();
 	for (const [mcId, span] of spans) {
-		const ownerDay = dayOfClock(span.start);
+		const ownerDay = dayOfClock(startOf(span.start, span.tp, frontDate));
 		if (ownerDay !== null) ownerSpanEnd.set(mcId, addTradingDays(ownerDay, SPAN_DAYS_AFTER));
 	}
 	return decorated.map((entry, index) => {
 		const windowDay = dayOfClock(entry.clock);
 		const mcId = mcIds[index] ?? '';
 		const span = mcId ? spans.get(mcId) : undefined;
+		const ownerStart = span === undefined ? null : startOf(span.start, span.tp, frontDate);
 		const ownerDay =
-			span !== undefined && entry.clock !== null ? dayOfClock(span.start) : windowDay;
+			span !== undefined && entry.clock !== null ? dayOfClock(ownerStart) : windowDay;
 		return {
 			row: entry.row,
 			index,
@@ -210,12 +283,13 @@ export function assignMcOwnership<T>(
 			ownerDay,
 			fallbackDay:
 				span !== undefined && entry.clock !== null
-					? fallbackDayOf(span.clocks, entry.clock)
+					? fallbackDayOf(span, entry.clock, clocks)
 					: null,
-			startKnown: span !== undefined && firstClock !== null && firstClock < span.start,
+			startKnown: ownerStart !== null && firstClock !== null && firstClock < ownerStart,
 			inOwnerSpan:
 				entry.clock !== null && entry.clock.slice(0, 10) <= (ownerSpanEnd.get(mcId) ?? ''),
 			mcStart: span?.start ?? null,
+			ownerStart,
 			mcEnd: span?.end ?? null,
 			mcLast: span?.last ?? null,
 			mcLastNonEnd: span?.lastNonEnd ?? null,
@@ -235,8 +309,10 @@ const within = (day: TradingDay, range: DayRange) => day >= range.from && day <=
  */
 function mayHide<T>(owned: McOwnedRow<T>, range: DayRange): boolean {
 	if (range.from === range.to) return true;
-	if (!owned.startKnown || !owned.inOwnerSpan || owned.mcStart === null) return false;
-	return owned.mcStart.slice(0, 10) > calendarSpanOf({ start: range.from, end: range.to }).from;
+	if (!owned.startKnown || !owned.inOwnerSpan || owned.ownerStart === null) return false;
+	return (
+		owned.ownerStart.slice(0, 10) > calendarSpanOf({ start: range.from, end: range.to }).from
+	);
 }
 
 /** Kind and listing day of one row for a range, or null when the row is not listed in that range. */

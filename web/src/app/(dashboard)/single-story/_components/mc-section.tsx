@@ -15,7 +15,6 @@ import { DataGapPill } from '@/components/display-pill/data-gap-pill';
 import { TokenPill } from '@/components/token-pill';
 import { WindowedList } from '@/components/windowed-list';
 import { isChartId } from '@/config/charts';
-import { mcEndText } from '@/lib/mc-closure';
 import {
 	clockHhmm,
 	NOT_IN_PREZONE,
@@ -36,10 +35,13 @@ import {
 	carryPointerTitle,
 	type McGroup,
 	mcGroupTitle,
+	mcSpanText,
 	mcSpanTitle,
+	mcStartNote,
 	type PipelineViewRow,
 	pluralise,
 	rowCountText,
+	withDateRows,
 } from '../_lib/pipeline-view';
 
 /**
@@ -48,7 +50,8 @@ import {
  * rows (compact `noPZ`, an abbr whose title and the card legend spell it out) and the clock zone of every other row
  * (grey is a tint plus a text tag, never colour alone). StoryChar shows one char per line.
  * One sticky header strip above the list serves every card (see components/column-strip).
- * Cells render verbatim; Time shows HH:MM.
+ * Cells render verbatim; Time shows HH:MM, and a full ET date row ("Wed 28 Oct 2026 ET", the Set Story separator)
+ * opens each card and every change of calendar date (D46). The card span reads TpPdL -> cMCE (D45).
  */
 /** First guess of one MC card in px; the real height is measured when the card mounts. */
 const MC_CARD_ESTIMATE = 480;
@@ -201,36 +204,59 @@ function McTable({
 				<ColGroup columns={columns} />
 				<ScreenReaderHead columns={columns} />
 				<tbody>
-					{group.rows.map((entry) => (
-						<tr
-							key={entry.row.id}
-							data-slot="pipeline-row"
-							data-kind={entry.kind || 'own'}
-							data-grey={entry.grey ? 'true' : undefined}
-							data-adopted={entry.adopted ? 'true' : undefined}
-							data-chart={chart}
-							data-ref={entry.ref}
-							title={entry.ref}
-							aria-label={entry.ref}
-							className={cn(
-								'border-t border-border/40 align-top',
-								entry.grey && greyTint && 'bg-not-in-prezone/6',
-							)}
-						>
-							<td className={CELL_CLASS}>
-								<TagCell entry={entry} />
-							</td>
-							{columns.slice(1).map((column) => (
-								<td
-									key={column.id}
-									className={CELL_CLASS}
-									title={storyCharTitle(entry, column.id)}
+					{withDateRows(group.rows).map((item) => {
+						if (item.kind === 'sep')
+							return (
+								<tr
+									key={`sep-${item.date}`}
+									data-slot="pipeline-date-sep"
+									data-date={item.date}
 								>
-									<PipelineCell entry={entry} column={column.id} chart={chart} />
+									<th
+										scope="colgroup"
+										colSpan={columns.length}
+										className="bg-raised px-4 py-1.5 text-left font-mono text-[11px] font-semibold text-muted-foreground"
+									>
+										{item.label}
+									</th>
+								</tr>
+							);
+						const entry = item.row;
+						return (
+							<tr
+								key={entry.row.id}
+								data-slot="pipeline-row"
+								data-kind={entry.kind || 'own'}
+								data-grey={entry.grey ? 'true' : undefined}
+								data-adopted={entry.adopted ? 'true' : undefined}
+								data-chart={chart}
+								data-ref={entry.ref}
+								title={entry.ref}
+								aria-label={entry.ref}
+								className={cn(
+									'border-t border-border/40 align-top',
+									entry.grey && greyTint && 'bg-not-in-prezone/6',
+								)}
+							>
+								<td className={CELL_CLASS}>
+									<TagCell entry={entry} />
 								</td>
-							))}
-						</tr>
-					))}
+								{columns.slice(1).map((column) => (
+									<td
+										key={column.id}
+										className={CELL_CLASS}
+										title={storyCharTitle(entry, column.id)}
+									>
+										<PipelineCell
+											entry={entry}
+											column={column.id}
+											chart={chart}
+										/>
+									</td>
+								))}
+							</tr>
+						);
+					})}
 				</tbody>
 			</table>
 		</section>
@@ -251,6 +277,9 @@ function McCard({
 	onScroll: React.UIEventHandler<HTMLElement>;
 }) {
 	const title = mcGroupTitle(group);
+	const spanTitle = mcSpanTitle(chart, group);
+	// D45: the first detection row stays reachable for a screen reader when the span starts at the TpPdL.
+	const startNote = group.mcId === '' ? null : mcStartNote(chart, group);
 	return (
 		<details
 			open
@@ -274,11 +303,15 @@ function McCard({
 				{group.mcId !== '' ? (
 					<span
 						data-slot="mc-span"
-						title={mcSpanTitle(chart, group)}
+						title={spanTitle}
 						className="font-mono text-sm font-bold text-foreground tabular-nums"
 					>
-						{group.start ? `${group.start.slice(0, 16)} ET` : 'start unknown'} {'->'}{' '}
-						{mcEndText(group.end, group.closure, group.last, group.lastNonEnd)}
+						{mcSpanText(group)}
+					</span>
+				) : null}
+				{startNote ? (
+					<span data-slot="mc-start-note" className="sr-only">
+						{startNote}
 					</span>
 				) : null}
 				{group.gapNote ? <DataGapPill note={group.gapNote} /> : null}

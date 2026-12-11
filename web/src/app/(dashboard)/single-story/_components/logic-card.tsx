@@ -1,9 +1,9 @@
 import { DataGapPill } from '@/components/display-pill/data-gap-pill';
-import { mcEndText } from '@/lib/mc-closure';
 import { cn } from '@/lib/utils';
 import {
 	type McGroup,
 	mcGroupTitle,
+	mcSpanText,
 	mcSpanTitle,
 	type TradingDayVerdict,
 } from '../_lib/pipeline-view';
@@ -13,12 +13,7 @@ import {
  * the rule text and the list of the MCs that cross 17:00 ET sit in a closed `<details>`.
  */
 export const TRADING_DAY_RULE =
-	'A trading day starts at 17:00 ET (Prezone 17:00-00:59, Postzone 01:00-16:59). A Magnetic Cycle (MC) keeps every row that carries its MC_id in the day it started, also the rows that follow its first MCEND row; the next MC of that chart starts its own day. Rows of such an MC past 17:00 are tagged tail. A row is listed only in the day it belongs to, so the next day does not list the rows of the MC from the day before again: a row moves to its own day, it is never dropped; a day whose clock window holds rows of the MC from the day before says so in one line above the list. Each row appears once per range. A view of several days lists a row of an MC that started before its first day on its own clock day (tail) when that view cannot see the MC start; the same row can then appear in two different views, never twice in one. A row whose MC_id is empty in the data is listed with the MC of the row right after it when that row shares its minute and is a close row (marked ~); otherwise it stays in the No MC id card.';
-
-function span(group: McGroup<unknown>): string {
-	if (group.start === null) return 'start unknown';
-	return `${group.start.slice(0, 16)} ET -> ${mcEndText(group.end, group.closure, group.last, group.lastNonEnd)}`;
-}
+	'A trading day starts at 17:00 ET (Prezone 17:00-00:59, Postzone 01:00-16:59). A Magnetic Cycle (MC) starts at its TpPdL (TpPdLtime; its first row when it has none) and keeps every row that carries its MC_id in the day it started, also the rows that follow its first MCEND row; the next MC of that chart starts its own day. Rows of such an MC past 17:00 are tagged tail. A row is listed only in the day it belongs to, so the next day does not list the rows of the MC from the day before again: a row moves to its own day, it is never dropped; a day whose clock window holds rows of the MC from the day before says so in one line above the list. Each row appears once per range. A view of several days lists a row of an MC that started before its first day on its own clock day (tail) when that view cannot see the MC start; the same row can then appear in two different views, never twice in one. A row whose MC_id is empty in the data is listed with the MC of the row right after it when that row shares its minute and is a close row (marked ~); otherwise it stays in the No MC id card.';
 
 export function LogicCard({
 	chart,
@@ -56,7 +51,7 @@ export function LogicCard({
 								title={mcSpanTitle(chart, group)}
 								className="font-mono text-xs text-foreground"
 							>
-								{mcGroupTitle(group)} · {group.mcId} · {span(group)} · tail{' '}
+								{mcGroupTitle(group)} · {group.mcId} · {mcSpanText(group)} · tail{' '}
 								{group.tail}
 								{group.carry > 0 ? ` · carry ${group.carry}` : ''}
 								{group.gapNote ? <DataGapPill note={group.gapNote} /> : null}

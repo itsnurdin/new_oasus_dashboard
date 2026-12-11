@@ -52,7 +52,7 @@ describe.skipIf(!hasLive)(
 				{ carry },
 			);
 
-		it('Single Story: 2,056 carry listings before, none now; each of the rows of a chart is listed on exactly one day', () => {
+		it('Single Story: 2,225 carry listings before, none now; each of the rows of a chart is listed on exactly one day', () => {
 			let carry = 0;
 			let cardsBefore = 0;
 			let cardsAfter = 0;
@@ -80,12 +80,13 @@ describe.skipIf(!hasLive)(
 					chart,
 				).toBe(true);
 			}
-			expect(carry).toBe(2056);
-			// the 120 cards that held only carry rows
-			expect(cardsBefore - cardsAfter).toBe(120);
+			// D45: 2,056 + the 169 rows of the 6 MCs whose TpPdL lies before 17:00 (listed on the TpPdL day, carry on the next).
+			expect(carry).toBe(2225);
+			// the 120 cards that held only carry rows, + the 6 D45 MCs on their first-row day (all their rows are carry there)
+			expect(cardsBefore - cardsAfter).toBe(126);
 		});
 
-		it('TSP Log: whole range identical (20,876 / 20,650); per-day sums 22,989 / 22,763 -> 20,876 / 20,650 = the 2,113 carry listings, now on their owner day', () => {
+		it('TSP Log: whole range identical (20,876 / 20,650); per-day sums 23,158 / 22,932 -> 20,876 / 20,650 = the 2,282 carry listings, now on their owner day', () => {
 			const sums = (carry: 'hide' | 'list') => {
 				let pipe = 0;
 				let rows = 0;
@@ -100,9 +101,10 @@ describe.skipIf(!hasLive)(
 			};
 			const before = sums('list');
 			const after = sums('hide');
-			expect([before.pipe, before.rows]).toEqual([22989, 22763]);
+			// D45: 22,989 / 22,763 before D45 + the 169 rows of the 6 MCs that now start at their TpPdL (carry on the next day).
+			expect([before.pipe, before.rows]).toEqual([23158, 22932]);
 			expect([after.pipe, after.rows, after.carried]).toEqual([20876, 20650, 0]);
-			expect(before.pipe - after.pipe).toBe(2113);
+			expect(before.pipe - after.pipe).toBe(2282);
 			expect(before.rows - after.rows).toBe(before.carried);
 			for (const carry of ['hide', 'list'] as const) {
 				const whole = buildTspData(tables, NO_INDEX, WHOLE, { carry });
@@ -141,6 +143,7 @@ describe.skipIf(!hasLive)(
 							mcId: input.mcId,
 							mr: input.mr,
 							exitType: input.exitType,
+							tpPdLtime: input.tpPdLtime,
 						};
 					});
 					for (const entry of rowsInRange(owned, { from: day, to: day }))
@@ -179,9 +182,11 @@ describe.skipIf(!hasLive)(
 					);
 					if (shown.length === 0 && hidden.length > 0) empty.push(`${chart} ${day}`);
 				}
-			expect(hiddenRows).toBe(2056);
-			expect(withPointer).toBe(120);
-			expect(cutsCleanly).toBe(168);
+			// D45 (measured): 2,056 / 120 / 168 before; the 6 TpPdL MCs add their 169 rows as hidden carry on the first-row
+			// day, 5 more chart-days get a pointer line and 6 fewer chart-days read 'cuts cleanly'.
+			expect(hiddenRows).toBe(2225);
+			expect(withPointer).toBe(125);
+			expect(cutsCleanly).toBe(162);
 			expect(empty).toEqual([
 				'pbtc 2026-09-18',
 				'pbtc 2026-10-15',

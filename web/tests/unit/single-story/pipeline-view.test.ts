@@ -40,11 +40,27 @@ describe('grey of a row without its own TpPdLtime', () => {
 	it('stays grey when no earlier row of the MC has a Prezone TpPdLtime', () => {
 		expect(
 			greyOf([
-				row('2026-09-27 23:58:00', 'mc1', '1', { tpPdLtime: '2026-09-27 13:46:00' }),
+				row('2026-09-27 23:58:00', 'mc1', '1'),
 				row('2026-09-28 00:44:00', 'mc1', '1'),
 				row('2026-09-28 00:50:00', 'mc2', '1'),
 			]),
 		).toEqual([true, true, true]);
+	});
+	it('D45: an MC whose TpPdLtime lies before 17:00 belongs to that earlier day, its Prezone rows read tail + grey there', () => {
+		const rows = [
+			row('2026-09-27 23:58:00', 'mc1', '1', { tpPdLtime: '2026-09-27 13:46:00' }),
+			row('2026-09-28 00:44:00', 'mc1', '1'),
+			row('2026-09-28 00:50:00', 'mc2', '1'),
+		];
+		const earlier = buildPipelineView('peth', rows, read, NO_INDEX, {
+			from: '2026-09-27',
+			to: '2026-09-27',
+		});
+		expect(earlier.map((entry) => [entry.groupId, entry.kind, entry.grey])).toEqual([
+			['mc1', 'tail', true],
+			['mc1', 'tail', true],
+		]);
+		expect(greyOf(rows)).toEqual([true]);
 	});
 });
 

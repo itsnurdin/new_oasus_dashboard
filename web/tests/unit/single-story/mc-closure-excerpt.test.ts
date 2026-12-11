@@ -20,7 +20,9 @@ const CASES = [
 		successor: '189bf33e',
 		successorDay: '2026-09-28',
 		rows: 7,
-		start: '2026-09-28 06:14:00',
+		// D45: the span starts at the TpPdL; the first row stays `firstRow`.
+		start: '2026-09-28 05:49:00',
+		firstRow: '2026-09-28 06:14:00',
 		text: 'closed without MCEND, last row 2026-09-28 06:29 ET, replaced by 189bf33e',
 	},
 	{
@@ -31,7 +33,9 @@ const CASES = [
 		successor: 'ca645737',
 		successorDay: '2026-10-31',
 		rows: 3,
-		start: '2026-10-30 18:15:00',
+		// D45: the span starts at the TpPdL; the first row stays `firstRow`.
+		start: '2026-10-30 18:01:00',
+		firstRow: '2026-10-30 18:15:00',
 		text: 'closed without MCEND, last row 2026-10-30 18:46 ET, replaced by ca645737',
 	},
 	{
@@ -42,7 +46,9 @@ const CASES = [
 		successor: 'fa1919f5',
 		successorDay: '2026-10-16',
 		rows: 33,
-		start: '2026-10-15 07:04:00',
+		// D45: the span starts at the TpPdL; the first row stays `firstRow`.
+		start: '2026-10-15 06:54:00',
+		firstRow: '2026-10-15 07:04:00',
 		text: 'closed without MCEND, last row 2026-10-15 12:16 ET',
 	},
 ] as const;
@@ -60,6 +66,7 @@ describe.each(CASES)('$chart $mcId ($key): closed without MCEND', (item) => {
 		expect(mine?.rows).toHaveLength(item.rows);
 		expect(mine?.end).toBeNull();
 		expect(mine?.start).toBe(item.start);
+		expect(mine?.firstRow).toBe(item.firstRow);
 		expect(mcEndText(mine?.end ?? null, mine?.closure ?? null)).toBe(item.text);
 		expect(mine?.closure?.next.mcId).toBe(item.successor);
 		expect(mine?.closure?.replaced).toBe(item.text.includes('replaced by'));

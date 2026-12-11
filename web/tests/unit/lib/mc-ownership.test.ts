@@ -445,3 +445,116 @@ describe('assignMcOwnership: a placeholder before a non-MCEND close (BA(c)-3) do
 		expect(owned[3]?.ownerDay).toBe(owned[0]?.ownerDay);
 	});
 });
+
+describe('D45: the owner day of an MC is the trading day of its TpPdL (min of first row and earliest TpPdLtime)', () => {
+	// fxeth 2cf66c58 shape: the previous MC ended 27 Oct 16:17, TpPdL formed 16:47 (trading day 26-27), first row 17:12.
+	const tp = '2026-10-27 16:47:00';
+	const rows: McRowInput[] = [
+		{ time: '2026-10-27 16:17:00', mcId: 'prev', mr: 'MCEND' },
+		{ time: '2026-10-27 17:12:00', mcId: 'm', mr: '1', tpPdLtime: tp },
+		{ time: '2026-10-27 17:30:00', mcId: 'm', mr: '1', tpPdLtime: '' },
+		{ time: '2026-10-28 01:10:00', mcId: 'm', mr: 'MCEND', tpPdLtime: tp },
+		{ time: '2026-10-28 02:00:00', mcId: 'next', mr: '1' },
+	];
+	const owned = assignMcOwnership(rows, read);
+	const of = (mcId: string) => owned.filter((entry) => entry.mcId === mcId);
+
+	it('owns every row of the MC on the TpPdL trading day; mcStart stays the first row', () => {
+		expect(of('m').map((entry) => [entry.windowDay, entry.ownerDay])).toEqual([
+			['2026-10-28', '2026-10-27'],
+			['2026-10-28', '2026-10-27'],
+			['2026-10-28', '2026-10-27'],
+		]);
+		expect(of('m')[0]).toMatchObject({ ownerStart: tp, mcStart: '2026-10-27 17:12:00' });
+	});
+
+	it('lists the rows as tail on the TpPdL day and hides them (carry) on the first-row day', () => {
+		const onOwner = rowsInRange(owned, { from: '2026-10-27', to: '2026-10-27' });
+		expect(
+			onOwner.filter((entry) => entry.owned.mcId === 'm').map((entry) => entry.kind),
+		).toEqual(['tail', 'tail', 'tail']);
+		const later = rowsInRange(owned, { from: '2026-10-28', to: '2026-10-28' });
+		expect(later.map((entry) => entry.owned.mcId)).toEqual(['next']);
+		const listed = rowsInRange(
+			owned,
+			{ from: '2026-10-28', to: '2026-10-28' },
+			{ carry: 'list' },
+		);
+		expect(
+			listed.filter((entry) => entry.owned.mcId === 'm').map((entry) => entry.kind),
+		).toEqual(['carry', 'carry', 'carry']);
+	});
+
+	it('keeps the first-row owner day with { ownerStart: "first-row" } (the Set Story owner day, D44)', () => {
+		const firstRow = assignMcOwnership(rows, read, { ownerStart: 'first-row' });
+		expect(
+			firstRow.filter((entry) => entry.mcId === 'm').map((entry) => entry.ownerDay),
+		).toEqual(['2026-10-28', '2026-10-28', '2026-10-28']);
+		expect(firstRow.find((entry) => entry.mcId === 'm')?.ownerStart).toBe(
+			'2026-10-27 17:12:00',
+		);
+	});
+
+	it('an MC without TpPdLtime keeps its first row; a TpPdLtime after the first row never moves the start later', () => {
+		const other = assignMcOwnership(
+			[
+				{ time: '2026-10-27 17:12:00', mcId: 'a', mr: '1' },
+				{
+					time: '2026-10-27 18:00:00',
+					mcId: 'b',
+					mr: '1',
+					tpPdLtime: '2026-10-27 19:00:00',
+				},
+				{ time: '2026-10-27 20:00:00', mcId: 'b', mr: '1', tpPdLtime: 'not a time' },
+			],
+			read,
+		);
+		expect(other.map((entry) => [entry.ownerStart, entry.ownerDay])).toEqual([
+			['2026-10-27 17:12:00', '2026-10-28'],
+			['2026-10-27 18:00:00', '2026-10-28'],
+			['2026-10-27 18:00:00', '2026-10-28'],
+		]);
+	});
+
+	it('takes the earliest TpPdLtime of the MC, also from a later row', () => {
+		const later = assignMcOwnership(
+			[
+				{ time: '2026-09-23 17:05:00', mcId: 'x', mr: '1' },
+				{
+					time: '2026-09-23 17:20:00',
+					mcId: 'x',
+					mr: '1',
+					tpPdLtime: '2026-09-23 16:31:00',
+				},
+			],
+			read,
+		);
+		expect(later.map((entry) => entry.ownerDay)).toEqual(['2026-09-23', '2026-09-23']);
+	});
+
+	it('a TpPdL dated before the first loaded row of the chart is not seen (virtual first row outside the loaded span)', () => {
+		// fxeth ca2d34dc shape: TpPdL Fri 2 Oct 14:52; the Monday page loads from Sat 3 Oct and sees Sunday rows only.
+		const sunday = [
+			{ time: '2026-10-04 17:01:00', mcId: 'w', mr: '1', tpPdLtime: '2026-10-02 14:52:00' },
+			{
+				time: '2026-10-04 21:14:00',
+				mcId: 'w',
+				mr: 'MCEND',
+				tpPdLtime: '2026-10-02 14:52:00',
+			},
+		];
+		expect(
+			assignMcOwnership(sunday, read).map((entry) => [entry.ownerStart, entry.ownerDay]),
+		).toEqual([
+			['2026-10-04 17:01:00', '2026-10-05'],
+			['2026-10-04 17:01:00', '2026-10-05'],
+		]);
+		const withFriday = assignMcOwnership(
+			[{ time: '2026-10-02 10:00:00', mcId: 'before', mr: 'MCEND' }, ...sunday],
+			read,
+		);
+		expect(
+			withFriday.filter((entry) => entry.mcId === 'w').map((entry) => entry.ownerDay),
+		).toEqual(['2026-10-02', '2026-10-02']);
+	});
+});

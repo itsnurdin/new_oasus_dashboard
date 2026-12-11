@@ -156,7 +156,8 @@ export function checkPartition(
 			if (seen.has(id)) twiceInView.push(`${id} twice in ${label}`);
 			seen.add(id);
 			if (entry.kind === 'carry') {
-				const owner = dayOfClock(entry.owned.mcStart);
+				// The pointer of the page code (`carryPointersOf`): the fallback day, else the owner day (D45: the TpPdL day).
+				const owner = entry.owned.fallbackDay ?? dayOfClock(entry.owned.ownerStart);
 				if (owner === null || !singleDay(owner).has(id))
 					falsePointers.push(
 						`${id} ${entry.owned.row.input.time} in ${label} points to ${owner}`,
