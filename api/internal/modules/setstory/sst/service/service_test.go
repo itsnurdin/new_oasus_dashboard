@@ -67,6 +67,28 @@ func TestTradingWindowBoundaries(t *testing.T) {
 	assert.Nil(t, none)
 }
 
+// The sst clock is the ET wall clock stored as-is (D19), so the window is clock-as-UTC and never shifts with the US DST
+// change: TD 11-02 is [1 Nov 17:00, 2 Nov 17:00) on the stored clock, the same 17:00 as in September and October.
+func TestTradingWindowIsTheStoredWallClockAfterTheUSDSTChange(t *testing.T) {
+	t.Parallel()
+
+	first, err := TradingWindow("2026-11-02")
+	require.NoError(t, err)
+	assert.Equal(t, time.Date(2026, 11, 1, 17, 0, 0, 0, time.UTC), first.Start, "TD 11-02 starts 1 Nov 17:00 on the stored clock")
+	assert.Equal(t, time.Date(2026, 11, 2, 17, 0, 0, 0, time.UTC), first.End)
+	assert.Equal(t, 24*time.Hour, first.End.Sub(first.Start))
+
+	last, err := TradingWindow("2026-11-30")
+	require.NoError(t, err)
+	assert.Equal(t, time.Date(2026, 11, 29, 17, 0, 0, 0, time.UTC), last.Start)
+	assert.Equal(t, time.Date(2026, 11, 30, 17, 0, 0, 0, time.UTC), last.End)
+
+	gap, err := TradingWindow("2026-11-01")
+	require.NoError(t, err)
+	assert.Equal(t, time.Date(2026, 10, 31, 17, 0, 0, 0, time.UTC), gap.Start, "the gap day TD 11-01 is a 24 h stored-clock window")
+	assert.Equal(t, time.Date(2026, 11, 1, 17, 0, 0, 0, time.UTC), gap.End)
+}
+
 func TestTradingWindowRejects(t *testing.T) {
 	t.Parallel()
 

@@ -108,3 +108,47 @@ describe('isTradingDay and ET formatting', () => {
 		expect(formatEtDateTime('2026-09-08T02:55:00+00:00')).toBe('2026-09-08 02:55 ET');
 	});
 });
+
+/**
+ * D50: ET is EST (UTC-5) from 1 Nov 2026. The stored clock is the ET wall clock, so the 17:00 roll is read on that clock
+ * and does not move with the US DST change (no fixed UTC-4, no zone lookup).
+ */
+describe('November 2026 (ET = EST, TD 11-02 .. 11-30)', () => {
+	it.each([
+		['2026-11-01T16:59:59Z', '2026-11-01'],
+		['2026-11-01T17:00:00Z', '2026-11-02'],
+		['2026-11-02T08:00:00Z', '2026-11-02'],
+		['2026-11-02T16:59:59Z', '2026-11-02'],
+		['2026-11-02T17:00:00Z', '2026-11-03'],
+		['2026-11-30T16:59:00Z', '2026-11-30'],
+		['2026-11-30T17:00:00Z', '2026-12-01'],
+	])('stored clock %s -> trading day %s', (clock, day) => {
+		expect(tradingDayOf(clock)).toBe(day);
+	});
+
+	it('TD 11-02 is the clock window [1 Nov 17:00, 2 Nov 17:00), 24 h, labelled "1-2 Nov"', () => {
+		const { start, end } = windowOf('2026-11-02');
+		expect(start.toISOString()).toBe('2026-11-01T17:00:00.000Z');
+		expect(end.toISOString()).toBe('2026-11-02T17:00:00.000Z');
+		expect(end.getTime() - start.getTime()).toBe(24 * 60 * 60 * 1000);
+		expect(labelOf('2026-11-02')).toBe('1-2 Nov');
+		expect(describeTradingDay('2026-11-02')).toBe('1-2 Nov (2026-11-02)');
+	});
+
+	it('TD 11-01, the gap day, is a plain 24 h clock window "31 Oct-1 Nov"', () => {
+		const { start, end } = windowOf('2026-11-01');
+		expect(start.toISOString()).toBe('2026-10-31T17:00:00.000Z');
+		expect(end.toISOString()).toBe('2026-11-01T17:00:00.000Z');
+		expect(labelOf('2026-11-01')).toBe('31 Oct-1 Nov');
+	});
+
+	it('zones and the ET text follow the stored clock, in the repeated 01:00 hour as well', () => {
+		expect(zoneOf('2026-11-01T17:00:00Z')).toBe('PreZone');
+		expect(zoneOf('2026-11-02T00:59:00Z')).toBe('PreZone');
+		expect(zoneOf('2026-11-02T01:00:00Z')).toBe('PostZone');
+		expect(zoneOf('2026-11-02T16:59:00Z')).toBe('PostZone');
+		expect(formatEtDateTime('2026-11-01T22:00:00Z')).toBe('2026-11-01 22:00 ET');
+		expect(isInTradingDay('2026-11-01T17:00:00Z', '2026-11-02')).toBe(true);
+		expect(isInTradingDay('2026-11-01T16:59:00Z', '2026-11-02')).toBe(false);
+	});
+});

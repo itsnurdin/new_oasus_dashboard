@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	DATA_GAP_ANCHORS,
 	DATA_GAP_CAUSES,
+	DATA_GAP_DST_REASON,
 	DATA_GAP_MIN_MINUTES,
 	DATA_GAP_SOURCE,
 	DATA_GAPS,
@@ -9,15 +10,19 @@ import {
 	gapMarkOfRecord,
 	gapOfInstant,
 	gapsOfInterval,
+	rangeGapOf,
 } from '@/lib/data-gaps';
 
 /** D39: documented candle holes of the Oct 2026 archive (GAPS.csv, runs of >= 30 missing minutes), display only. */
 const row = (chart: string, start: string) =>
 	DATA_GAPS.find((gap) => gap.chart === chart && gap.start === start);
 
+const OCT_GAPS = () => DATA_GAPS.filter((gap) => gap.cause !== 'us_dst_change_cold_start');
+const DST_GAPS = () => DATA_GAPS.filter((gap) => gap.cause === 'us_dst_change_cold_start');
+
 describe('DATA_GAPS (pinned to GAPS.csv)', () => {
-	it('holds the six fx rows and the two amarkets rows, nothing else', () => {
-		expect(DATA_GAPS.map((gap) => [gap.chart, gap.start, gap.end, gap.minutes])).toEqual([
+	it('holds the six fx rows and the two amarkets rows of Oct, nothing else of Oct', () => {
+		expect(OCT_GAPS().map((gap) => [gap.chart, gap.start, gap.end, gap.minutes])).toEqual([
 			['fxeth', '2026-10-02 17:00', '2026-10-04 16:59', 2880],
 			['fxbtc', '2026-10-02 17:00', '2026-10-04 16:59', 2880],
 			['fxeth', '2026-10-09 17:00', '2026-10-11 16:59', 2880],
@@ -27,19 +32,33 @@ describe('DATA_GAPS (pinned to GAPS.csv)', () => {
 			['aeth', '2026-10-24 21:00', '2026-10-24 21:59', 60],
 			['abtc', '2026-10-24 21:00', '2026-10-24 21:59', 60],
 		]);
-		expect(DATA_GAPS.filter((gap) => gap.chart.startsWith('fx'))).toHaveLength(6);
+		expect(OCT_GAPS().filter((gap) => gap.chart.startsWith('fx'))).toHaveLength(6);
 	});
 
-	it('uses exactly the three documented cause codes', () => {
+	it('D50: TD 11-01 (31 Oct 17:00 .. 1 Nov 16:59 ET, 25 h = 1500 minutes) is a hole of every one of the six charts', () => {
+		expect(DST_GAPS().map((gap) => [gap.chart, gap.start, gap.end, gap.minutes])).toEqual(
+			['peth', 'pbtc', 'fxeth', 'fxbtc', 'aeth', 'abtc'].map((chart) => [
+				chart,
+				'2026-10-31 17:00',
+				'2026-11-01 16:59',
+				1500,
+			]),
+		);
+		expect(DATA_GAPS.slice(-6)).toEqual(DST_GAPS());
+	});
+
+	it('uses exactly the four documented cause codes', () => {
 		expect([...new Set(DATA_GAPS.map((gap) => gap.cause))].sort()).toEqual([
 			'amarkets_eu_dst_repeated_hour',
 			'fx_history_boundary_hole',
 			'fx_server_history_weekend_closed',
+			'us_dst_change_cold_start',
 		]);
 		expect([...DATA_GAP_CAUSES].sort()).toEqual([
 			'amarkets_eu_dst_repeated_hour',
 			'fx_history_boundary_hole',
 			'fx_server_history_weekend_closed',
+			'us_dst_change_cold_start',
 		]);
 		expect(row('fxeth', '2026-10-16 17:00')?.cause).toBe('fx_history_boundary_hole');
 		expect(row('fxbtc', '2026-10-09 17:00')?.cause).toBe('fx_server_history_weekend_closed');
@@ -50,7 +69,9 @@ describe('DATA_GAPS (pinned to GAPS.csv)', () => {
 		expect(DATA_GAP_MIN_MINUTES).toBe(30);
 		for (const gap of DATA_GAPS) {
 			const at = (clock: string) => Date.parse(`${clock.replace(' ', 'T')}:00Z`);
-			expect((at(gap.end) - at(gap.start)) / 60_000 + 1).toBe(gap.minutes);
+			// The wall clock of the US DST change day repeats one hour: 1500 real minutes on a 1440-minute wall-clock span.
+			const repeatedHour = gap.cause === 'us_dst_change_cold_start' ? 60 : 0;
+			expect((at(gap.end) - at(gap.start)) / 60_000 + 1 + repeatedHour).toBe(gap.minutes);
 			expect(gap.minutes).toBeGreaterThanOrEqual(DATA_GAP_MIN_MINUTES);
 		}
 	});
@@ -70,6 +91,16 @@ describe('DATA_GAPS (pinned to GAPS.csv)', () => {
 });
 
 describe('gapOfInstant', () => {
+	it('D50: finds the TD 11-01 hole on every chart for its first, an inner and its last minute, not around it', () => {
+		for (const chart of ['peth', 'pbtc', 'fxeth', 'fxbtc', 'aeth', 'abtc']) {
+			expect(gapOfInstant(chart, '2026-10-31 17:00')?.cause).toBe('us_dst_change_cold_start');
+			expect(gapOfInstant(chart, '2026-11-01 01:30:00')?.minutes).toBe(1500);
+			expect(gapOfInstant(chart, '2026-11-01 16:59:59')?.end).toBe('2026-11-01 16:59');
+			expect(gapOfInstant(chart, '2026-10-31 16:59')).toBeNull();
+			expect(gapOfInstant(chart, '2026-11-01 17:00')).toBeNull();
+		}
+	});
+
 	it('finds the hole for the first, an inner and the last missing minute (both ends inclusive)', () => {
 		expect(gapOfInstant('fxeth', '2026-10-16 17:00')?.end).toBe('2026-10-17 06:33');
 		expect(gapOfInstant('fxeth', '2026-10-17 02:00:30')?.start).toBe('2026-10-16 17:00');
@@ -216,5 +247,60 @@ describe('gapMarkOfRecord (Set Story rows)', () => {
 		expect(gapMarkOfRecord('fxeth', '2026-09-17 06:55', '0SP pink cMCE')).toBeNull();
 		expect(gapMarkOfRecord('fxeth', '2026-10-16 16:59', 'xPip')).toBeNull();
 		expect(gapMarkOfRecord('fxeth', '2026-10-17 06:34', null)).toBeNull();
+	});
+});
+
+describe('D50: the TD 11-01 hole (US DST change day, Nov data starts cold at TD 11-02)', () => {
+	const REASON = 'no data: US DST change day, Nov data starts cold at TD 11-02';
+
+	it('names its reason in one exported constant, ASCII, no machine path', () => {
+		expect(DATA_GAP_DST_REASON).toBe(REASON);
+	});
+
+	it('rangeGapOf: TD 11-01 alone is wholly inside the hole, on every chart', () => {
+		for (const chart of ['peth', 'pbtc', 'fxeth', 'fxbtc', 'aeth', 'abtc']) {
+			const hit = rangeGapOf(chart, '2026-11-01', '2026-11-01');
+			expect(hit?.gaps.map((gap) => gap.cause)).toEqual(['us_dst_change_cold_start']);
+		}
+	});
+
+	it('rangeGapOf: TD 10-31 and TD 11-02 are clean, a range that touches TD 11-01 is marked', () => {
+		expect(rangeGapOf('peth', '2026-10-31', '2026-10-31')).toBeNull();
+		expect(rangeGapOf('peth', '2026-11-02', '2026-11-02')).toBeNull();
+		expect(rangeGapOf('peth', '2026-11-02', '2026-11-30')).toBeNull();
+		expect(rangeGapOf('peth', '2026-10-31', '2026-11-02')?.gaps).toHaveLength(1);
+		expect(rangeGapOf('peth', '2026-11-01', '2026-11-30')?.gaps).toHaveLength(1);
+	});
+
+	it('rangeGapOf: a reversed range or a bad day gives nothing', () => {
+		expect(rangeGapOf('peth', '2026-11-02', '2026-11-01')).toBeNull();
+		expect(rangeGapOf('peth', 'x', '2026-11-01')).toBeNull();
+	});
+
+	it('rangeGapOf: an Oct hole is found by the trading days it covers (fxeth weekend 3-4 Oct)', () => {
+		expect(rangeGapOf('fxeth', '2026-10-03', '2026-10-03')?.gaps[0]?.cause).toBe(
+			'fx_server_history_weekend_closed',
+		);
+		expect(rangeGapOf('peth', '2026-10-03', '2026-10-03')).toBeNull();
+	});
+
+	it('the note of an empty trading day says the reason, the hole and the context, verbatim', () => {
+		const hit = rangeGapOf('pbtc', '2026-11-01', '2026-11-01');
+		expect(hit?.note).toBe(
+			`display rule D50: ${REASON}; candle data of pbtc is missing from 2026-10-31 17:00 to 2026-11-01 16:59 ET (1500 minutes, us_dst_change_cold_start). pbtc · 31 Oct-1 Nov · 2026-10-31 17:00 ET -> 2026-11-01 16:59 ET`,
+		);
+	});
+
+	it('the note of a Set Story row or an MC inside the hole carries the same reason, not the "MC spans" text', () => {
+		const mark = gapMarkOfRecord('fxeth', '2026-11-01 01:30', 'xPip');
+		expect(mark?.role).toBe('in-gap');
+		expect(mark?.note).toContain(`display rule D50: ${REASON}`);
+		expect(mark?.note).not.toContain('this MC spans');
+	});
+
+	it('an Oct hole keeps its D39 text when the context is a trading day', () => {
+		const hit = rangeGapOf('fxeth', '2026-10-17', '2026-10-17');
+		expect(hit?.note).toContain('display rule D39: candle data of fxeth is missing from');
+		expect(hit?.note).toContain('holds no stored minute inside the gap');
 	});
 });

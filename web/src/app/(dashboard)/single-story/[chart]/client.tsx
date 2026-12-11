@@ -14,6 +14,7 @@ import { type ChartId, chartById } from '@/config/charts';
 import { PIPELINE_MAX_LIMIT } from '@/config/paging';
 import { useActiveRange } from '@/hooks/use-active-range';
 import { useIsHydrated } from '@/hooks/use-is-hydrated';
+import { rangeGapOf } from '@/lib/data-gaps';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
 import { calendarSpanOf, daysInRange, rangeLabel } from '@/lib/trading-range';
 import { useGetPipelineAll } from '@/services/pipeline/get-pipeline-all';
@@ -237,6 +238,9 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 								rowCount={groups.view.length}
 								pointers={groups.pointers}
 								pointerContext={pointerContextOf(range)}
+								emptyGapNote={
+									rangeGapOf(chartId, range.start, range.end)?.note ?? null
+								}
 							/>
 						</>
 					)}

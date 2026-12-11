@@ -62,6 +62,55 @@ func TestWindowOnTheFallBackDayIs25HoursLong(t *testing.T) {
 	assert.Equal(t, 25*time.Hour, end.Sub(start))
 }
 
+// November 2026 runs on EST (UTC-5) after the 1 Nov fall-back: 17:00 ET is 22:00Z, never 21:00Z. TD 11-02 is the first
+// Nov trading day of the archive (cold start, D50): [1 Nov 17:00 EST, 2 Nov 17:00 EST) = [2026-11-01 22:00Z, 2026-11-02 22:00Z).
+func TestWindowOfTD1102StartsAt2200ZBecauseETIsEST(t *testing.T) {
+	t.Parallel()
+
+	start, end, err := Window(date(t, "2026-11-02"), date(t, "2026-11-02"))
+	require.NoError(t, err)
+
+	assert.Equal(t, instant(t, "2026-11-01T22:00:00Z"), start, "1 Nov 17:00 EST")
+	assert.Equal(t, instant(t, "2026-11-02T22:00:00Z"), end, "2 Nov 17:00 EST")
+	assert.Equal(t, 24*time.Hour, end.Sub(start), "a clean 1440-minute day, no repeated hour")
+}
+
+// The Nov archive window TD 11-02..TD 11-30: 29 trading days of 24 h, 2026-11-01 22:00Z .. 2026-11-30 22:00Z.
+func TestWindowOfTheNovemberArchiveIs29EstDays(t *testing.T) {
+	t.Parallel()
+
+	start, end, err := Window(date(t, "2026-11-02"), date(t, "2026-11-30"))
+	require.NoError(t, err)
+
+	assert.Equal(t, instant(t, "2026-11-01T22:00:00Z"), start)
+	assert.Equal(t, instant(t, "2026-11-30T22:00:00Z"), end)
+	assert.Equal(t, 29*24*time.Hour, end.Sub(start), "29 x 1440 = 41760 minutes")
+}
+
+// Half-open in November: 21:59Z is 16:59 EST (last minute of the day), 22:00Z is 17:00 EST (next trading day).
+func TestWindowBoundariesAreHalfOpenInNovember(t *testing.T) {
+	t.Parallel()
+
+	start, end, err := Window(date(t, "2026-11-02"), date(t, "2026-11-02"))
+	require.NoError(t, err)
+
+	inWindow := func(at time.Time) bool { return !at.Before(start) && at.Before(end) }
+
+	assert.False(t, inWindow(instant(t, "2026-11-01T21:59:00Z")), "1 Nov 16:59 EST is TD 11-01 (before the archive)")
+	assert.True(t, inWindow(instant(t, "2026-11-01T22:00:00Z")), "1 Nov 17:00 EST opens TD 11-02")
+	assert.True(t, inWindow(instant(t, "2026-11-02T21:59:00Z")), "2 Nov 16:59 EST is the last minute")
+	assert.False(t, inWindow(instant(t, "2026-11-02T22:00:00Z")), "2 Nov 17:00 EST opens TD 11-03")
+	assert.False(t, inWindow(instant(t, "2026-11-01T21:00:00Z")), "21:00Z is 16:00 EST, not an October-style 17:00 boundary")
+}
+
+// The Nov archive window is a valid request: 28 days between from and to, inside MaxSpanDays.
+func TestWindowAcceptsTheWholeNovemberArchiveInOneRequest(t *testing.T) {
+	t.Parallel()
+
+	_, _, err := Window(date(t, "2026-11-02"), date(t, "2026-11-30"))
+	require.NoError(t, err)
+}
+
 // 2026-03-08 is the spring-forward day: 7 Mar 17:00 is EST, 8 Mar 17:00 is EDT, 23 hours apart.
 func TestWindowOnTheSpringForwardDayIs23HoursLong(t *testing.T) {
 	t.Parallel()

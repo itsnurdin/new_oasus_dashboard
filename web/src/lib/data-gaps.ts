@@ -1,5 +1,5 @@
 import { dayOfClock, normaliseClock } from '@/lib/mc-ownership';
-import { labelOf } from '@/lib/trading-day';
+import { addTradingDays, isTradingDay, labelOf } from '@/lib/trading-day';
 
 /**
  * D39, display only: the documented holes of the candle archive (Oct 2026). System A emits no row while its candle is
@@ -9,7 +9,10 @@ import { labelOf } from '@/lib/trading-day';
  *
  * The table is generated from the hub archive file named in `DATA_GAP_SOURCE`: every run of >= `DATA_GAP_MIN_MINUTES`
  * consecutive missing minutes of the four MT5 charts (isolated 1-minute gaps and the 23-minute outage are not listed).
- * Sept 2026 and the Polygon charts (peth, pbtc) have no hole.
+ * Sept 2026 and the Polygon charts (peth, pbtc) have no Oct hole.
+ *
+ * D50 adds one hole of ALL six charts: TD 11-01 (31 Oct 17:00 .. 1 Nov 16:59 ET, 25 h because the 1 Nov clock repeats
+ * 01:00-01:59), which no archive holds. The Oct archive ends at TD 10-31 and the Nov archive starts cold at TD 11-02.
  */
 export const DATA_GAP_MIN_MINUTES = 30;
 export const DATA_GAP_SOURCE =
@@ -19,6 +22,7 @@ export const DATA_GAP_CAUSES = [
 	'fx_server_history_weekend_closed',
 	'fx_history_boundary_hole',
 	'amarkets_eu_dst_repeated_hour',
+	'us_dst_change_cold_start',
 ] as const;
 
 export type DataGapCause = (typeof DATA_GAP_CAUSES)[number];
@@ -36,6 +40,12 @@ export interface DataGap {
 const FX_WEEKEND = 'fx_server_history_weekend_closed';
 const FX_BOUNDARY = 'fx_history_boundary_hole';
 const AMARKETS_DST = 'amarkets_eu_dst_repeated_hour';
+const US_DST_COLD_START = 'us_dst_change_cold_start';
+
+/** D50: why TD 11-01 holds no data (the reason text of its pill). */
+export const DATA_GAP_DST_REASON = 'no data: US DST change day, Nov data starts cold at TD 11-02';
+
+const DST_DAY_CHARTS = ['peth', 'pbtc', 'fxeth', 'fxbtc', 'aeth', 'abtc'] as const;
 
 const gap = (
 	chart: string,
@@ -55,6 +65,10 @@ export const DATA_GAPS: readonly DataGap[] = Object.freeze([
 	gap('fxbtc', '2026-10-16 17:00', '2026-10-17 06:33', 814, FX_BOUNDARY),
 	gap('aeth', '2026-10-24 21:00', '2026-10-24 21:59', 60, AMARKETS_DST),
 	gap('abtc', '2026-10-24 21:00', '2026-10-24 21:59', 60, AMARKETS_DST),
+	// D50: TD 11-01 is 1500 real minutes (the wall clock repeats 01:00-01:59), 1440 on the stored clock.
+	...DST_DAY_CHARTS.map((chart) =>
+		gap(chart, '2026-10-31 17:00', '2026-11-01 16:59', 1500, US_DST_COLD_START),
+	),
 ]);
 
 /** "YYYY-MM-DD HH:MM" of any clock text, or null when it does not parse. */
@@ -96,16 +110,46 @@ export function mcGapOf(chart: string, start: string, end: string): McGap | null
 	return { gaps, note: gaps.map((hole) => dataGapNote(chart, hole, start, end)).join(' ') };
 }
 
+/** The rule sentence of a pill: D50 reason for the DST day, else D39 with what the hole means for an MC or a day. */
+function ruleOf(chart: string, hole: DataGap, subject: 'mc' | 'day'): string {
+	const span = `candle data of ${chart} is missing from ${hole.start} to ${hole.end} ET (${hole.minutes} minutes, ${hole.cause})`;
+	if (hole.cause === US_DST_COLD_START)
+		return `display rule D50: ${DATA_GAP_DST_REASON}; ${span}.`;
+	const effect =
+		subject === 'mc'
+			? 'this MC spans the gap, so its length and end are an artefact of the archive, not market behaviour.'
+			: 'this trading day holds no stored minute inside the gap, so an empty list is an artefact of the archive, not market behaviour.';
+	return `display rule D39: ${span}; ${effect}`;
+}
+
+function contextOf(chart: string, clock: string, until?: string): string {
+	const from = minuteOf(clock) ?? clock;
+	const day = dayOfClock(normaliseClock(clock));
+	const where = day === null ? chart : `${chart} · ${labelOf(day)}`;
+	const to = until === undefined ? '' : ` -> ${minuteOf(until) ?? until} ET`;
+	return `${where} · ${from} ET${to}`;
+}
+
 /**
  * Title and screen-reader text of the `data gap` pill: the rule, then the context of the row or MC (chart, trading day,
  * date + time ET; `until` makes it an interval).
  */
 export function dataGapNote(chart: string, hole: DataGap, clock: string, until?: string): string {
-	const from = minuteOf(clock) ?? clock;
-	const day = dayOfClock(normaliseClock(clock));
-	const where = day === null ? chart : `${chart} · ${labelOf(day)}`;
-	const to = until === undefined ? '' : ` -> ${minuteOf(until) ?? until} ET`;
-	return `display rule D39: candle data of ${chart} is missing from ${hole.start} to ${hole.end} ET (${hole.minutes} minutes, ${hole.cause}); this MC spans the gap, so its length and end are an artefact of the archive, not market behaviour. ${where} · ${from} ET${to}`;
+	return `${ruleOf(chart, hole, 'mc')} ${contextOf(chart, clock, until)}`;
+}
+
+/**
+ * The holes a range of whole trading days (inclusive ISO days) overlaps, for an EMPTY page state (no row, no candle):
+ * the clock window of the range is [from-1 17:00, to 16:59]. Null for no overlap, a reversed range or a bad day.
+ */
+export function rangeGapOf(chart: string, from: string, to: string): McGap | null {
+	if (!isTradingDay(from) || !isTradingDay(to) || from > to) return null;
+	const start = `${addTradingDays(from, -1)} 17:00`;
+	const end = `${to} 16:59`;
+	const gaps = gapsOfInterval(chart, start, end);
+	if (gaps.length === 0) return null;
+	const context = contextOf(chart, start, end);
+	return { gaps, note: `${gaps.map((hole) => ruleOf(chart, hole, 'day')).join(' ')} ${context}` };
 }
 
 /**

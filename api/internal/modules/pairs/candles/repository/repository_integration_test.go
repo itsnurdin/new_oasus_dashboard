@@ -224,6 +224,35 @@ func TestTheFallBackDayFoldsTheRepeatedHourAndKeepsItsBoundaries(t *testing.T) {
 	}, got)
 }
 
+// After the fall-back the ET clock is EST (UTC-5): TD 11-02 (D50, the first Nov trading day of the archive) opens at
+// 22:00Z and its buckets sit on the 17:00 EST wall clock. Nothing in the SQL may assume UTC-4.
+func TestTD1102OpensAt1700ESTAnd4hBucketsFollowTheEstClock(t *testing.T) {
+	t.Parallel()
+
+	admin, reader := seed(t)
+	createTable(t, admin)
+	insert(t, admin, []minute{
+		{"fxbtc", "2026-11-01T21:59:00Z", 1, 1, 1, 1, nil},       // 16:59 EST: TD 11-01, outside
+		{"fxbtc", "2026-11-01T22:00:00Z", 10, 12, 9, 11, nil},    // 17:00 EST: opens TD 11-02
+		{"fxbtc", "2026-11-02T01:59:00Z", 20, 21, 19, 20.5, nil}, // 20:59 EST: still the 17:00 4h bucket
+		{"fxbtc", "2026-11-02T02:00:00Z", 30, 31, 29, 30.5, nil}, // 21:00 EST: the 21:00 bucket
+		{"fxbtc", "2026-11-02T21:59:00Z", 40, 41, 39, 40.5, nil}, // 16:59 EST: last minute of TD 11-02
+		{"fxbtc", "2026-11-02T22:00:00Z", 2, 2, 2, 2, nil},       // 17:00 EST: TD 11-03, outside
+	})
+
+	start, end, err := service.Window(day(t, "2026-11-02"), day(t, "2026-11-02"))
+	require.NoError(t, err)
+
+	got, err := reader.Candles(t.Context(), service.Query{Chart: "fxbtc", TF: 240, Start: start, End: end})
+	require.NoError(t, err)
+
+	assert.Equal(t, []model.Candle{
+		{Time: "2026-11-01 17:00:00", Open: 10, High: 21, Low: 9, Close: 20.5},
+		{Time: "2026-11-01 21:00:00", Open: 30, High: 31, Low: 29, Close: 30.5},
+		{Time: "2026-11-02 13:00:00", Open: 40, High: 41, Low: 39, Close: 40.5},
+	}, got)
+}
+
 // On 8 Mar 2026 the clock jumps from 02:00 EST to 03:00 EDT: there is no 02:00 bucket, and that is a gap, not a bar.
 func TestTheSpringForwardDayHasNoBucketForTheMissingHour(t *testing.T) {
 	t.Parallel()

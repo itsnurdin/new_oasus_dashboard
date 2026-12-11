@@ -3,10 +3,12 @@
 import { ChevronDownIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { ChartBadge } from '@/components/chart-badge';
+import { DataGapPill } from '@/components/display-pill/data-gap-pill';
 import { EmptyState } from '@/components/empty-state';
 import { PAIR_HEAD_CLASS } from '@/components/pair-filter/pair-style';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
+import { rangeGapOf } from '@/lib/data-gaps';
 import type { TradingDay } from '@/lib/trading-day';
 import { cn } from '@/lib/utils';
 import { groupByMinute } from '../_lib/group-by-minute';
@@ -160,6 +162,8 @@ export function SetStoryChartGroup(props: SetStoryChartGroupProps) {
 	} = props;
 	const { entry, chartLabel } = section;
 	const bodyId = `set-story-${entry.key.replace(/[^\w-]/g, '-')}-${day}`;
+	// D50: an empty day that lies in a documented hole of this chart says why (display only).
+	const emptyGap = entry.chart ? rangeGapOf(entry.chart.id, day, day) : null;
 	const cardRows = useMemo(
 		() => (dir === 'asc' ? section.rows : [...section.rows].reverse()),
 		[section.rows, dir],
@@ -226,6 +230,7 @@ export function SetStoryChartGroup(props: SetStoryChartGroupProps) {
 					<div className="hatch flex flex-col gap-1 px-4 py-5">
 						<p className="text-sm font-semibold text-foreground">
 							No data for {chartLabel} on {dayLabel}
+							{emptyGap ? <DataGapPill note={emptyGap.note} /> : null}
 						</p>
 						<p className="font-mono text-xs text-muted-foreground">
 							{chartLabel} · {entry.pair} · {day} · {zone}

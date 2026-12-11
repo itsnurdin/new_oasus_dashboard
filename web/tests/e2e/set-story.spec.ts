@@ -19,6 +19,8 @@ type GroupedBody = { data: { pair: string; records: unknown[]; count: number }[]
 
 interface StubOptions {
 	grouped?: (day: string) => unknown;
+	/** Replaces the stubbed `sst/dates` list (the days the picker offers). */
+	dates?: string[];
 }
 
 async function stubSst(page: Page, options: StubOptions = {}) {
@@ -33,7 +35,10 @@ async function stubSst(page: Page, options: StubOptions = {}) {
 				contentType: 'application/json',
 				body: JSON.stringify(body),
 			});
-		if (url.pathname === '/api/sst/dates') return json(fixture('sst-dates/_.json'));
+		if (url.pathname === '/api/sst/dates') {
+			const body = fixture('sst-dates/_.json') as { dates: string[] };
+			return json(options.dates ? { ...body, dates: options.dates } : body);
+		}
 		if (url.pathname === '/api/sst/zones') return json(fixture('sst-zones/_.json'));
 		if (url.pathname === '/api/sst/grouped') {
 			const day = url.searchParams.get('date_filter') ?? '';
@@ -166,6 +171,35 @@ test('an empty chart still shows "No data for 7-8 Sep"', async ({ page }) => {
 		'No data for pbtc on 7-8 Sep',
 	);
 	await expect(charts(page)).toHaveCount(6);
+});
+
+test('D50: TD 11-01 (US DST change day) shows "No data" with the `data gap` pill on every chart; TD 11-02 has none', async ({
+	page,
+}) => {
+	const emptyDay = (day: string) => ({
+		success: true,
+		date_filter: day,
+		pairs_count: 0,
+		data: [],
+	});
+	await stubSst(page, {
+		dates: ['2026-10-31', '2026-11-01', '2026-11-02'],
+		grouped: emptyDay,
+	});
+	await page.goto('/set-story?start=2026-11-01&end=2026-11-01');
+	await expect(charts(page)).toHaveCount(6);
+	for (const chart of ['peth', 'pbtc', 'fxeth', 'fxbtc', 'aeth', 'abtc']) {
+		const card = charts(page).and(page.locator(`[data-chart="${chart}"]`));
+		await expect(card).toContainText(`No data for ${chart} on 31 Oct-1 Nov`);
+		await expect(card.locator('[data-slot="data-gap-pill"]')).toHaveAttribute(
+			'title',
+			/^display rule D50: no data: US DST change day, Nov data starts cold at TD 11-02;/,
+		);
+	}
+	await page.goto('/set-story?start=2026-11-02&end=2026-11-02');
+	await expect(charts(page)).toHaveCount(6);
+	await expect(charts(page).first()).toContainText('No data for peth on 1-2 Nov');
+	await expect(page.locator('[data-slot="data-gap-pill"]')).toHaveCount(0);
 });
 
 test('the range filter writes start and end to the URL and Prev / Next shift the range', async ({

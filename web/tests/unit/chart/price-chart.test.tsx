@@ -368,6 +368,35 @@ describe('PriceState', () => {
 		expect(screen.getByText(/2026-08-31 17:00 ET/)).toBeTruthy();
 	});
 
+	it('D50: an empty window inside a documented hole carries the `data gap` pill; without a note none', () => {
+		const note =
+			'display rule D50: no data: US DST change day, Nov data starts cold at TD 11-02; x';
+		const { container, rerender } = render(
+			<PriceState
+				chart="aeth"
+				rangeText="31 Oct-1 Nov"
+				series={series()}
+				error={null}
+				gapNote={note}
+				onRetry={() => {}}
+			/>,
+		);
+		const pill = container.querySelector('[data-slot="data-gap-pill"]');
+		expect(pill?.firstChild?.textContent).toBe('data gap');
+		expect(pill?.getAttribute('title')).toBe(note);
+		expect(screen.getByText('No candles for aeth · 31 Oct-1 Nov')).toBeTruthy();
+		rerender(
+			<PriceState
+				chart="aeth"
+				rangeText="31 Oct-1 Nov"
+				series={series()}
+				error={null}
+				onRetry={() => {}}
+			/>,
+		);
+		expect(container.querySelector('[data-slot="data-gap-pill"]')).toBeNull();
+	});
+
 	it('says no minute is stored when the chart has none', () => {
 		render(
 			<PriceState

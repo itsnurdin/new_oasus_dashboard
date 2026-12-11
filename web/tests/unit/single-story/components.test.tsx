@@ -305,6 +305,26 @@ describe('McSection', () => {
 		expect(screen.queryByText(/Pipeline by Magnetic Cycle/)).toBeNull();
 	});
 
+	it('D50: No data carries the `data gap` pill when the range note is given, none without it', () => {
+		const note =
+			'display rule D50: no data: US DST change day, Nov data starts cold at TD 11-02; x';
+		const { container, rerender } = render(
+			<McSection
+				chart="aeth"
+				groups={[]}
+				columns={COLUMNS}
+				rowCount={0}
+				emptyGapNote={note}
+			/>,
+		);
+		const pill = container.querySelector('[data-slot="data-gap-pill"]');
+		expect(pill?.firstChild?.textContent).toBe('data gap');
+		expect(pill?.getAttribute('title')).toBe(note);
+		expect(screen.getByText(/No data for aeth/)).toBeTruthy();
+		rerender(<McSection chart="aeth" groups={[]} columns={COLUMNS} rowCount={0} />);
+		expect(container.querySelector('[data-slot="data-gap-pill"]')).toBeNull();
+	});
+
 	it('says No data when the chart has no rows', () => {
 		render(<McSection chart="aeth" groups={[]} columns={COLUMNS} rowCount={0} />);
 		expect(screen.getByText('No data for aeth')).toBeTruthy();

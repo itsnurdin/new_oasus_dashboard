@@ -398,6 +398,7 @@ export function McSection({
 	rowCount,
 	pointers = NO_POINTERS,
 	pointerContext = '',
+	emptyGapNote = null,
 }: {
 	chart: string;
 	groups: readonly McGroup<PipelineRow>[];
@@ -407,6 +408,8 @@ export function McSection({
 	pointers?: readonly CarryPointer[];
 	/** `pointerContextOf(range)`: trading day + clock window, for the title of a pointer line. */
 	pointerContext?: string;
+	/** D50: the `data gap` note when the whole range lies in a documented hole (`rangeGapOf`); shown with "No data". */
+	emptyGapNote?: string | null;
 }) {
 	const stripColumns = useMemo(() => stripColumnsOf(columns), [columns]);
 	const { stripRef, bodyRef, onBodyScroll } = useSyncedScrollX();
@@ -424,7 +427,10 @@ export function McSection({
 			<CarryPointers chart={chart} context={pointerContext} pointers={pointers} />
 			{groups.length === 0 ? (
 				<div className="hatch rounded-2xl border border-border/80 px-4 py-5">
-					<p className="text-sm font-semibold text-foreground">No data for {chart}</p>
+					<p className="text-sm font-semibold text-foreground">
+						No data for {chart}
+						{emptyGapNote ? <DataGapPill note={emptyGapNote} /> : null}
+					</p>
 				</div>
 			) : (
 				<>

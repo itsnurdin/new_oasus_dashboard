@@ -177,6 +177,42 @@ describe('SetStoryChartGroup', () => {
 		);
 	});
 
+	it('D50: an empty chart of TD 11-01 carries the `data gap` pill with the DST reason; TD 11-02 and a normal day do not', () => {
+		const empty = (day: string) =>
+			buildDayView({
+				charts,
+				day,
+				filters: NONE,
+				hiddenCharts: [],
+				dir: 'asc',
+			}).sections.find((entry) => entry.chartLabel === 'pbtc');
+		const pillOf = (day: string, dayLabel: string) => {
+			const section = empty(day);
+			if (!section) throw new Error('missing pbtc');
+			const { container, unmount } = render(
+				<SetStoryChartGroup
+					{...props}
+					day={day}
+					dayLabel={dayLabel}
+					section={section}
+					open
+				/>,
+			);
+			const pill = container.querySelector('[data-slot="data-gap-pill"]');
+			const text = container.textContent ?? '';
+			unmount();
+			return { pill, text };
+		};
+		const gapDay = pillOf('2026-11-01', '31 Oct-1 Nov');
+		expect(gapDay.text).toContain('No data for pbtc on 31 Oct-1 Nov');
+		expect(gapDay.pill?.firstChild?.textContent).toBe('data gap');
+		expect(gapDay.pill?.getAttribute('title')).toBe(
+			'display rule D50: no data: US DST change day, Nov data starts cold at TD 11-02; candle data of pbtc is missing from 2026-10-31 17:00 to 2026-11-01 16:59 ET (1500 minutes, us_dst_change_cold_start). pbtc · 31 Oct-1 Nov · 2026-10-31 17:00 ET -> 2026-11-01 16:59 ET',
+		);
+		expect(pillOf('2026-11-02', '1-2 Nov').pill).toBeNull();
+		expect(pillOf('2026-09-08', '7-8 Sep').pill).toBeNull();
+	});
+
 	it('says "No data for <chart> on <day>" for an empty chart', () => {
 		const section = view().sections.find((entry) => entry.chartLabel === 'pbtc');
 		if (!section) throw new Error('missing pbtc');

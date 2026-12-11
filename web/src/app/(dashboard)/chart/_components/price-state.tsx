@@ -1,3 +1,4 @@
+import { DataGapPill } from '@/components/display-pill/data-gap-pill';
 import { EmptyState } from '@/components/empty-state';
 import { ProblemErrorState } from '@/components/error-state/problem-error-state';
 import type { ChartId } from '@/config/charts';
@@ -18,12 +19,15 @@ export function PriceState({
 	rangeText,
 	series,
 	error,
+	gapNote = null,
 	onRetry,
 }: {
 	chart: ChartId;
 	rangeText: string;
 	series: PairCandles | undefined;
 	error: unknown;
+	/** D50: `data gap` note when the range overlaps a documented hole of this chart (`rangeGapOf`); shown with the empty state. */
+	gapNote?: string | null;
 	onRetry: () => void;
 }) {
 	if (error) {
@@ -64,6 +68,11 @@ export function PriceState({
 				title={`No candles for ${chart} · ${rangeText}`}
 				description={`${span} Gaps are shown as gaps, never filled.`}
 			/>
+			{gapNote ? (
+				<p className="m-0 mt-1 text-xs text-muted-foreground">
+					<DataGapPill note={gapNote} />
+				</p>
+			) : null}
 		</div>
 	);
 }

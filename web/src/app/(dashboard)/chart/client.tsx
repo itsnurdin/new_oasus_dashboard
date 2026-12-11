@@ -13,6 +13,7 @@ import { PIPELINE_MAX_LIMIT } from '@/config/paging';
 import { useActiveRange } from '@/hooks/use-active-range';
 import { useIsHydrated } from '@/hooks/use-is-hydrated';
 import type { ChartMarker } from '@/lib/chart-view/markers';
+import { rangeGapOf } from '@/lib/data-gaps';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
 import { calendarSpanOf, daysInRange, rangeLabel } from '@/lib/trading-range';
 import type { CandleTimeframe } from '@/schemas/pairs';
@@ -416,6 +417,12 @@ export function ChartClient() {
 										<PriceState
 											chart={chart}
 											rangeText={rangeText}
+											gapNote={
+												range
+													? (rangeGapOf(chart, range.start, range.end)
+															?.note ?? null)
+													: null
+											}
 											series={candles.data}
 											error={candles.isError ? candles.error : null}
 											onRetry={() => void candles.refetch()}
