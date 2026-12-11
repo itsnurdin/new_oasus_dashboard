@@ -2,12 +2,19 @@
 
 > Part of the `docs/Progress/` progress-tracking set (see `00-INDEX.md`). Living document — every item here
 > should be checked off (or moved to a per-track file) as it's resolved, and new items added the moment they're
-> discovered (see `.claude/rules/progress-docs.md`). Last updated: 2026-12-10 (nP-0SP AQH label at the MC end OA-INC-23 rows reload + sst 102 APPLIED on the VM 2026-12-10, sst 1884 rows, compare 0 differences; before: pink vGVA route OA-INC-22 rows reload + sst 100 and C AMB-166 InV-Qual.4a same chart sst 101 APPLIED on the VM 2026-12-10, sst 1878 rows, compare 0 differences; before: pink vGVA xPip FSP / FrA route OA-INC-22 prepared locally; before: 2026-12-09 fxeth cMCE hardcoded to 06:55 OA-INC-21 APPLIED on the VM 2026-12-09: rows reload `aqgta_fxeth_cmce0655_20261209` + `sst` 099, web v0.1.21 (D39 data gap pill) live; before: fx candle holes finding + web D39 marker pending, items below; before: cMCE label fix OA-INC-20 APPLIED on the VM 2026-12-09; before: 2026-12-08 decision batch OA-INC-19 prepared locally, VM waits for the go; before: 2026-12-07 OA-INC-18 seam gap fill PREPARED, waits for the operator go, see section below); previous: 2026-12-06 (D-18 / P33 DONE and live on the VM; Oct review batch OA-INC-14, D-17 rounding OA-INC-15 and D-18 OA-INC-16 closed; final audit 2026-12-06 found no output defect)
+> discovered (see `.claude/rules/progress-docs.md`). Last updated: 2026-12-11 (OA-INC-24 batch APPLIED on the VM: rows reload `aqgta_pink_postoa_edge_20261211` + sst migration 103, live == C 0 differences; web v0.1.23 deployed (D45 MC start = TpPdL, D46 date rows, D47 `#setjoin=N` pill); open operator questions web F4 (`tail · noPZ` wording) and F5 (Set Story owner day first row vs TpPdL)).
 
 Prioritized checklist of everything currently open, blocked, or stale across the workspace. Each item names why
 it matters and a next step.
 
 ---
+
+## Pink PostOA eGVA edge 9.5 inclusive + C AMB-167..170 (B P39 / D-24, OA-INC-24; `Progress/15-OCT-2026-LOCAL-DATA.md` section 16) - local DONE 2026-12-11 (package + migration 103 prepared), NOT applied on the VM
+- [x] DONE locally 2026-12-11 (operator item 11, answer 'Approve, edge 9.5 inclusive'): B switch `pink_postoa_egva_lucid_edge` (tests RED first, 15 failed / 24 passed -> 39 passed), canonical Sept pbtc / Oct fxbtc / Oct peth regenerated (4 trigger rows + 15 label knock-ons), other 9 files byte-identical, sheet-validated Sept days untouched.
+- [x] DONE locally 2026-12-11: C AMB-167..170 (items 12, 2/3, 10, 5/6; C `c84b5fa`), C rerun on the new canonical (Sept 881, Oct 732 rows), rows package `aqgta_pink_postoa_edge_20261211` (pbtc / fxbtc / peth, scratch), `sst` migration 103 (D `831091b`, 132 rows out / 131 in, scratch PostgreSQL compare 0 differences, audit 0 deviations).
+- [ ] VM: rows reload `aqgta_pink_postoa_edge_20261211`, then `sst` migration 103, each with the operator's fresh go (R16). Runbook: `DEPLOYMENT-PLAN.md` top entry.
+- [x] Operator answered 2026-12-11: '#setjoin' defaults -> "Print on every row (N=1 too)" (C `56080ca`, every row of the four families, N = 1 included; migration 103 regenerated, D `8ca4230`: 298 rows out / 297 in, +111 ` #setjoin=1` rows, simulation compare 0 differences, audit 0 deviations); item 10 note -> "Keep '{vGVA.btSP-9}'" (no glossary change). The 'to eGVA' exclusion was not asked this time (still the C default: no `#Set`, no `#setjoin`).
+- [ ] Web: `SET_TOKEN` regex to accept ` #setjoin=N` (cosmetic: shown as a generic pill until then).
 
 ## nP-0SP AQH part on the pink normal xPip of the first MCEND close (B P38 / D-23, OA-INC-23; `Progress/15-OCT-2026-LOCAL-DATA.md` section 15) - local DONE 2026-12-10, NOT applied on the VM
 - [x] DONE locally 2026-12-10 (operator 'Opsi A, label saja, termasuk abtc 2 Okt.'): B switch `mcend_np0sp_aqh_enabled` (tests RED first), canonical Oct abtc / fxbtc / fxeth regenerated (6 rows), Sept byte-identical, C Oct 727 -> 733 rows / Sept 881 identical, rows package `aqgta_np0sp_mcend_20261210`, migration 102 + scratch PostgreSQL 14 simulation, backup `sst_before_102_20261210.csv`.
