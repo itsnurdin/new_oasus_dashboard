@@ -49,7 +49,7 @@ const D1617 = { from: '2026-10-17', to: '2026-10-17' };
 const BOTH = { from: '2026-10-16', to: '2026-10-17' };
 const viewOf = (range: { from: string; to: string }) =>
 	buildPipelineView('fxeth', ROWS, input, createPrezoneIndex([]), range);
-const SPAN = '2026-10-16 08:38 ET -> 2026-10-17 09:37 ET, MCEND 2026-10-17 06:55 ET';
+const SPAN = '2026-10-16 08:38 ET -> 2026-10-17 06:55 ET, last row 2026-10-17 09:37 ET';
 /** F3: chart + the trading day the MC STARTED (15-16, not the day of the MCEND row) + full date and time of MCEND and last row. */
 const TITLE =
 	'fxeth · 15-16 Oct · MC started 2026-10-16 08:38 ET; MCEND row 2026-10-17 06:55 ET; rows of the same MC_id follow it until 2026-10-17 09:37 ET and stay in the trading day the MC started';
@@ -120,7 +120,7 @@ describe('pipeline view: every row of the MC id belongs to the start day', () =>
 	});
 });
 
-describe('McSection and LogicCard: the span reads first row -> last row, the MCEND minute stays visible', () => {
+describe('McSection and LogicCard: the span reads start -> MCEND minute, the last row after it', () => {
 	it('the card header shows the last row and "MCEND <minute>", with a title naming the MCEND row', () => {
 		const view = viewOf(D1516);
 		const groups = groupByMc(view);
@@ -199,7 +199,7 @@ describe('McSection and LogicCard: the span reads first row -> last row, the MCE
 		expect(span.hasAttribute('title')).toBe(false);
 	});
 
-	it('a non-MCEND row after a second MCEND row still gets the note (last row, MCEND minute of the first)', () => {
+	it('a non-MCEND row after a second MCEND row still gets the note (MCEND minute of the first, then the last row)', () => {
 		const mixed = [
 			rowOf('d1', '2026-09-28 09:00:00', 'm'),
 			rowOf('d2', '2026-09-28 10:58:00', 'm', 'MCEND'),
@@ -214,7 +214,7 @@ describe('McSection and LogicCard: the span reads first row -> last row, the MCE
 			<McSection chart="pbtc" groups={groupByMc(view)} columns={COLUMNS} rowCount={4} />,
 		);
 		expect(container.querySelector('[data-slot="mc-span"]')?.textContent).toBe(
-			'2026-09-28 09:00 ET -> 2026-09-28 11:30 ET, MCEND 2026-09-28 10:58 ET',
+			'2026-09-28 09:00 ET -> 2026-09-28 10:58 ET, last row 2026-09-28 11:30 ET',
 		);
 	});
 });

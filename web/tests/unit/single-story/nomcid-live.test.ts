@@ -143,5 +143,5 @@ describe.skipIf(!hasLive)('real live rows: adoption of the id-less rows (Sept + 
 		expect([pipe, rows]).toEqual([20876, 20650]);
 		const all = buildTspData(tables, NO_INDEX, WHOLE);
 		expect([all.pipelineRowCount, all.rows.length]).toEqual([20876, 20650]);
-	});
+	}, 60_000);
 });

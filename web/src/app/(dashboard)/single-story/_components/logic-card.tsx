@@ -5,6 +5,7 @@ import {
 	mcGroupTitle,
 	mcSpanText,
 	mcSpanTitle,
+	mcStartNote,
 	type TradingDayVerdict,
 } from '../_lib/pipeline-view';
 
@@ -45,18 +46,26 @@ export function LogicCard({
 				<p className="m-0 text-xs text-muted-foreground">{TRADING_DAY_RULE}</p>
 				{crossing.length > 0 ? (
 					<ul className="m-0 flex list-none flex-col gap-1 p-0">
-						{crossing.map((group) => (
-							<li
-								key={group.key}
-								title={mcSpanTitle(chart, group)}
-								className="font-mono text-xs text-foreground"
-							>
-								{mcGroupTitle(group)} · {group.mcId} · {mcSpanText(group)} · tail{' '}
-								{group.tail}
-								{group.carry > 0 ? ` · carry ${group.carry}` : ''}
-								{group.gapNote ? <DataGapPill note={group.gapNote} /> : null}
-							</li>
-						))}
+						{crossing.map((group) => {
+							const startNote = group.mcId === '' ? null : mcStartNote(chart, group);
+							return (
+								<li
+									key={group.key}
+									title={mcSpanTitle(chart, group)}
+									className="font-mono text-xs text-foreground"
+								>
+									{mcGroupTitle(group)} · {group.mcId} · {mcSpanText(group)} ·
+									tail {group.tail}
+									{group.carry > 0 ? ` · carry ${group.carry}` : ''}
+									{startNote ? (
+										<span data-slot="mc-start-note" className="sr-only">
+											{startNote}
+										</span>
+									) : null}
+									{group.gapNote ? <DataGapPill note={group.gapNote} /> : null}
+								</li>
+							);
+						})}
 					</ul>
 				) : null}
 			</div>

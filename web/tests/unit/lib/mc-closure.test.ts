@@ -255,10 +255,10 @@ describe('mcEndText and mcClosureTitle', () => {
 	});
 });
 
-describe('rows of the MC after its MCEND (D40): the MCEND minute stays visible next to the last row', () => {
-	it('shows the last row of the MC and names the MCEND minute when rows follow it', () => {
+describe('rows of the MC after its MCEND (D40): the MCEND minute leads, the last row follows it', () => {
+	it('reads MCEND minute first and names the last row after it when rows follow it', () => {
 		expect(mcEndText('2026-10-17 06:55:00', null, '2026-10-17 09:37:00')).toBe(
-			'2026-10-17 09:37 ET, MCEND 2026-10-17 06:55 ET',
+			'2026-10-17 06:55 ET, last row 2026-10-17 09:37 ET',
 		);
 	});
 	it('is the plain MCEND clock when no row follows it (same minute or earlier), as before', () => {
@@ -279,7 +279,7 @@ describe('rows of the MC after its MCEND (D40): the MCEND minute stays visible n
 			'2026-09-28 10:58 ET',
 		);
 		expect(mcEndText('2026-09-28 10:58:00', null, lastRow, '2026-09-28 11:10:00')).toBe(
-			'2026-09-28 11:16 ET, MCEND 2026-09-28 10:58 ET',
+			'2026-09-28 10:58 ET, last row 2026-09-28 11:16 ET',
 		);
 		expect(mcAfterEnd('2026-09-28 10:58:00', lastRow, '2026-09-28 11:10:00')).toEqual({
 			end: '2026-09-28 10:58:00',

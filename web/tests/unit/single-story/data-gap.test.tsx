@@ -199,11 +199,11 @@ describe('McSection: one data gap pill per affected MC card', () => {
 		expect(open.pills[0]?.getAttribute('title')).toMatch(/-> 2026-10-17 09:37 ET$/);
 	});
 
-	it('shows the MC span (first row -> last row, MCEND minute named) and keeps the row count', () => {
+	it('shows the MC span (first row -> MCEND minute, last row named after it) and keeps the row count', () => {
 		const { container } = renderCards('fxeth', ROWS);
 		const span = container.querySelector('[data-slot="mc-span"]') as HTMLElement;
 		expect(span.textContent).toBe(
-			'2026-10-16 08:38 ET -> 2026-10-17 09:37 ET, MCEND 2026-10-17 06:55 ET',
+			'2026-10-16 08:38 ET -> 2026-10-17 06:55 ET, last row 2026-10-17 09:37 ET',
 		);
 		expect(container.innerHTML).not.toMatch(/uppercase|capitalize|dark:/);
 	});

@@ -96,6 +96,51 @@ describe('story action tokens', () => {
 	});
 });
 
+/** D47: `#setjoin=N` (N >= 1) follows `#Set=N` on the C rows that join a Set; real rows of the live sst table (2026-12-11). */
+describe('D47: #setjoin=N is a Set-family token', () => {
+	it.each([
+		['#setjoin=1', 'set'],
+		['#setjoin=2', 'set'],
+		['#setjoin=3', 'set'],
+		['#setjoin=12', 'set'],
+		['#setjoin=0', 'generic'],
+		['#setjoin=01', 'generic'],
+		['#setjoin=', 'generic'],
+		['#setjoin', 'generic'],
+		['#Setjoin=1', 'generic'],
+		['#setjoin=1x', 'generic'],
+		['#Set=1', 'set'],
+	])('%s -> %s', (token, role) => {
+		expect(storyTokenRole(token)).toBe(role);
+	});
+
+	it.each([
+		[
+			'RT pink normal xPip #Set=1 #setjoin=1',
+			['RT', 'pink', 'normal', 'xPip', '#Set=1', '#setjoin=1'],
+			['generic', 'generic', 'generic', 'pip', 'set', 'set'],
+		],
+		[
+			'0SP Blue cMCE #Set=0 #setjoin=1',
+			['0SP', 'Blue', 'cMCE', '#Set=0', '#setjoin=1'],
+			['generic', 'generic', 'generic', 'set', 'set'],
+		],
+		[
+			'RT pink normal xPip #Set=3 #setjoin=2',
+			['RT', 'pink', 'normal', 'xPip', '#Set=3', '#setjoin=2'],
+			['generic', 'generic', 'generic', 'pip', 'set', 'set'],
+		],
+	])(
+		'real row "%s" splits unchanged and both Set tokens get the set role',
+		(row, tokens, roles) => {
+			const parts = splitStoryAction(row);
+			expect(parts).toEqual(tokens);
+			expect(parts.join(' ')).toBe(row);
+			expect(parts.map(storyTokenRole)).toEqual(roles);
+		},
+	);
+});
+
 describe('Oct review batch: story action tokens (AMB-157, FSP / EZreg labels)', () => {
 	it('drops the `|` separator: FrA2-cMR AC | EZreg gives the tokens FrA2-cMR, AC, EZreg', () => {
 		for (const value of EZREG_STORY_ACTIONS) {

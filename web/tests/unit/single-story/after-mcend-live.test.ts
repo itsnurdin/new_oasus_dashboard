@@ -89,6 +89,45 @@ describe.skipIf(!hasLive)('real live rows: rows of an MC id after its first MCEN
 		expect(rows).toBe(169);
 	});
 
+	it('UI-2 (rows of 2026-12-11): the span starts at the TpPdL for 740 of 790 MCs (45 have the TpPdL = first row, 5 no TpPdL)', () => {
+		const count = { mcs: 0, beforeFirst: 0, equalFirst: 0, afterFirst: 0, none: 0 };
+		for (const chart of CHART_IDS) {
+			const firstRow = new Map<string, string>();
+			const earliestTp = new Map<string, string>();
+			for (const entry of owned(chart)) {
+				if (entry.mcId === '') continue;
+				firstRow.set(entry.mcId, entry.mcStart ?? '');
+				const tp = (inputOf(entry.row).tpPdLtime ?? '').replace('T', ' ').slice(0, 19);
+				if (tp !== '' && tp < (earliestTp.get(entry.mcId) ?? '9'))
+					earliestTp.set(entry.mcId, tp);
+			}
+			for (const [mcId, first] of firstRow) {
+				count.mcs += 1;
+				const tp = earliestTp.get(mcId);
+				if (tp === undefined) count.none += 1;
+				else if (tp < first) count.beforeFirst += 1;
+				else if (tp === first) count.equalFirst += 1;
+				else count.afterFirst += 1;
+			}
+		}
+		expect(count).toEqual({
+			mcs: 790,
+			beforeFirst: 740,
+			equalFirst: 45,
+			afterFirst: 0,
+			none: 5,
+		});
+	});
+
+	it('operator item 8: fxeth 9b6b902a (rows after its MCEND) reads TpPdL -> cMCE, last row after it', () => {
+		const [mc] = groupByMc(dayView('fxeth', tables.fxeth, '2026-10-16')).filter(
+			(group) => group.mcId === '9b6b902a',
+		);
+		expect(mc ? mcSpanText(mc) : '').toBe(
+			'2026-10-16 08:19 ET -> 2026-10-17 06:55 ET, last row 2026-10-17 09:37 ET',
+		);
+	});
+
 	it('fxeth 26-27 Oct lists MC 2cf66c58 (image 41): 45 rows, all tail, 43 "noPZ" in the Prezone clock and 2 Postzone; 27-28 Oct no longer lists it', () => {
 		const [mc] = groupByMc(dayView('fxeth', tables.fxeth, '2026-10-27')).filter(
 			(group) => group.mcId === '2cf66c58',

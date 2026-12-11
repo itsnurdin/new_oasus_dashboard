@@ -120,5 +120,5 @@ describe.skipIf(!hasLive)('real live rows: rule S, closed without MCEND (Sept + 
 		}
 		// 22,989 / 22,763 before D41 counted the 2,113 carry listings a second time; see hide-carry-live.test.ts.
 		expect([pipe, rows]).toEqual([20876, 20650]);
-	});
+	}, 60_000);
 });

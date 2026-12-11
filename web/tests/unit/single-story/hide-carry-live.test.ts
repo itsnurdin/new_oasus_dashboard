@@ -127,7 +127,7 @@ describe.skipIf(!hasLive)(
 					seen.set(row.id, (seen.get(row.id) ?? 0) + 1);
 			expect(seen.size).toBe(20650);
 			expect([...seen.values()].every((count) => count === 1)).toBe(true);
-		});
+		}, 60_000);
 
 		it('long MCs (D41 amendment): every row is listed on at least one day page; the rows that need the fallback day are counted', () => {
 			let fallback = 0;

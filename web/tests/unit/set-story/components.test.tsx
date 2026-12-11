@@ -114,6 +114,28 @@ describe('StatusBadge', () => {
 });
 
 describe('TokenPill / StoryAction', () => {
+	it.each([
+		['RT pink normal xPip #Set=1 #setjoin=1', 'generic,generic,generic,pip,set,set'],
+		['0SP Blue cMCE #Set=0 #setjoin=1', 'generic,generic,generic,set,set'],
+		['RT pink normal xPip #Set=3 #setjoin=2', 'generic,generic,generic,pip,set,set'],
+	])(
+		'D47: "%s" prints #setjoin=N verbatim as a Set pill (same class as #Set=N, not generic)',
+		(value, roles) => {
+			const { container } = render(<StoryAction value={value} />);
+			const pills = Array.from(container.querySelectorAll('[data-slot="token-pill"]'));
+			expect(pills.map((pill) => pill.textContent).join(' ')).toBe(value);
+			expect(pills.map((pill) => pill.getAttribute('data-role')).join(',')).toBe(roles);
+			const join = pills[pills.length - 1] as HTMLElement;
+			const set = pills[pills.length - 2] as HTMLElement;
+			expect(join.className).toContain(TOKEN_ROLE_CLASS.set);
+			expect(join.className).not.toContain(TOKEN_ROLE_CLASS.generic);
+			expect(join.className).toBe(set.className);
+			expect(container.querySelector('.sr-only')?.textContent).toBe(value);
+			expect(container.querySelector('[title]')?.getAttribute('title')).toBe(value);
+			expect(classesOf(container).some((cls) => RECASE.test(cls))).toBe(false);
+		},
+	);
+
 	it('renders tokens verbatim with no uppercase class', () => {
 		const { container } = render(<StoryAction value="RT pink normal xPip #Set=3" />);
 		const pills = Array.from(container.querySelectorAll('[data-slot="token-pill"]'));

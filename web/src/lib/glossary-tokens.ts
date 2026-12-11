@@ -91,7 +91,8 @@ export function parseGlossaryList(values: readonly string[] | null | undefined):
  */
 export type StoryTokenRole = 'set' | 'pip' | 'marker' | 'generic';
 
-const SET_TOKEN = /^#Set=\d+$/;
+/** `#Set=N`, and D47 `#setjoin=N` (N >= 1) that C writes after it on a row that joins a Set; both are the Set family. */
+const SET_TOKEN = /^(?:#Set=\d+|#setjoin=[1-9]\d*)$/;
 const PIP_TOKEN = /xPip/;
 const MARKER_TOKEN = /^(?:EZreg|FSP)$/;
 const MARKER_RANGE = /\{(?:FSP|EZreg) range = \d+ minutes\}/;

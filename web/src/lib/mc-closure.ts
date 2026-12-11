@@ -141,8 +141,8 @@ export function mcAfterEnd(
 
 /**
  * End text of an MC card or header: the MCEND clock, "closed without MCEND ...", or "still running". When rows of the
- * MC follow its MCEND row (`last` = clock of its last row, D40) it reads "<last row>, MCEND <MCEND minute>", so the
- * span runs first row -> last row and the MCEND minute stays visible.
+ * MC follow its MCEND row (`last` = clock of its last row, D40) it reads "<MCEND minute>, last row <last row>": the span
+ * ends at its cMCE (operator, 2026-12-11) and the last row follows it.
  */
 export function mcEndText(
 	end: string | null,
@@ -151,7 +151,7 @@ export function mcEndText(
 	lastNonEnd: string | null | undefined = last,
 ): string {
 	const after = mcAfterEnd(end, last, lastNonEnd);
-	if (after) return `${minuteOf(after.last)}, MCEND ${minuteOf(after.end)}`;
+	if (after) return `${minuteOf(after.end)}, last row ${minuteOf(after.last)}`;
 	if (end !== null) return minuteOf(end);
 	if (closure === null) return 'still running';
 	const replaced = closure.replaced ? `, replaced by ${closure.next.mcId}` : '';

@@ -69,6 +69,59 @@ describe('D45: the MC card span reads TpPdL -> cMCE', () => {
 		);
 		expect(TRADING_DAY_RULE).toContain('starts at its TpPdL');
 	});
+
+	it('UI-4: the Trading day result item carries the same sr-only start note as the MC card, and the span title', () => {
+		const list = groups();
+		const { container } = render(
+			<LogicCard chart="fxeth" verdict={verdictOf('fxeth', list)} crossing={list} />,
+		);
+		const note = container.querySelector('li [data-slot="mc-start-note"]') as HTMLElement;
+		expect(note.className).toContain('sr-only');
+		expect(note.textContent).toBe(
+			'fxeth · 26-27 Oct · MC 2cf66c58: TpPdL 2026-10-27 16:47 ET (TpPdLtime), first row 2026-10-27 17:12 ET -> 2026-10-28 01:10 ET',
+		);
+		expect(container.querySelector('li')?.title).toContain('first row 2026-10-27 17:12 ET');
+	});
+
+	it('an MC without a TpPdL before its first row gets no start note in the Trading day result item', () => {
+		const plain = groupByMc(
+			buildPipelineView(
+				'fxeth',
+				ROWS.map((row) => ({ ...row, cells: { ...row.cells, TpPdLtime: '' } })),
+				input,
+				createPrezoneIndex([]),
+				{ from: '2026-10-27', to: '2026-10-27' },
+			),
+		);
+		const { container } = render(
+			<LogicCard chart="fxeth" verdict={verdictOf('fxeth', plain)} crossing={plain} />,
+		);
+		expect(container.querySelector('[data-slot="mc-start-note"]')).toBeNull();
+	});
+
+	it('operator item 8, MC with rows after its MCEND (D40): TpPdL -> cMCE, the last row AFTER it, on the card and in the list item', () => {
+		const rows = [
+			rowOf('c1', '2026-10-27 17:12:00', '1', TP),
+			rowOf('c2', '2026-10-28 01:10:00', 'MCEND', TP),
+			rowOf('c3', '2026-10-28 03:40:00', '3'),
+		];
+		const list = groupByMc(
+			buildPipelineView('fxeth', rows, input, createPrezoneIndex([]), {
+				from: '2026-10-27',
+				to: '2026-10-27',
+			}),
+		);
+		const expected = '2026-10-27 16:47 ET -> 2026-10-28 01:10 ET, last row 2026-10-28 03:40 ET';
+		const card = render(
+			<McSection chart="fxeth" groups={list} columns={COLUMNS} rowCount={3} />,
+		);
+		expect(card.container.querySelector('[data-slot="mc-span"]')?.textContent).toBe(expected);
+		cleanup();
+		const result = render(
+			<LogicCard chart="fxeth" verdict={verdictOf('fxeth', list)} crossing={list} />,
+		);
+		expect(result.container.querySelector('li')?.textContent).toContain(expected);
+	});
 });
 
 describe('D46: Single Story date rows', () => {

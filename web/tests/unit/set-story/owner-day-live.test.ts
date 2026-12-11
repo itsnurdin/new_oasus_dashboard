@@ -16,10 +16,10 @@ import {
 } from './owner-day-helpers';
 
 /**
- * D44 over the REAL data: the live sst table (read-only dump, `OWNER_SST_DUMP`, 1,884 rows after migration 102) and the
+ * D44 over the REAL data: the live sst table (read-only dump, `OWNER_SST_DUMP`, 1,883 rows after migration 103) and the
  * live pipeline rows (`NOMCID_LIVE_DIR`, six charts); skipped without both. Every page is built from what the hook
  * loads for its day: the clock windows D..D+3 and the chunked pipeline span (`pageOf`).
- * Scope: Sept + Oct 2026 = 61 trading days, 1,614 sst records.
+ * Scope: Sept + Oct 2026 = 61 trading days, 1,613 sst records.
  */
 const DIR = process.env.NOMCID_LIVE_DIR ?? '';
 const DUMP = process.env.OWNER_SST_DUMP ?? '';
@@ -29,14 +29,18 @@ const hasLive =
 const EXPECTED_MOVES: Readonly<
 	Record<number, { chart: ChartId; clockDay: string; ownerDay: string }>
 > = {
-	38908: { chart: 'fxeth', clockDay: '2026-09-23', ownerDay: '2026-09-22' },
-	38909: { chart: 'aeth', clockDay: '2026-09-23', ownerDay: '2026-09-22' },
-	39144: { chart: 'fxbtc', clockDay: '2026-09-29', ownerDay: '2026-09-28' },
 	39152: { chart: 'aeth', clockDay: '2026-09-29', ownerDay: '2026-09-28' },
 	39153: { chart: 'aeth', clockDay: '2026-09-29', ownerDay: '2026-09-28' },
-	42125: { chart: 'fxeth', clockDay: '2026-10-17', ownerDay: '2026-10-16' },
+	42584: { chart: 'aeth', clockDay: '2026-09-23', ownerDay: '2026-09-22' },
+	42585: { chart: 'fxeth', clockDay: '2026-09-23', ownerDay: '2026-09-22' },
+	42610: { chart: 'fxbtc', clockDay: '2026-09-29', ownerDay: '2026-09-28' },
+	42696: { chart: 'fxeth', clockDay: '2026-10-17', ownerDay: '2026-10-16' },
 };
 
+// 2026-12-11: repinned from the dump after migration 102 to the dump after migration 103 (297 sst rows reloaded under new
+// ids, 1,884 -> 1,883 rows; Sept + Oct 1,614 -> 1,613 records, 357 -> 354 with a glossary). The six moved records are the
+// same six events under their new ids: 38908 -> 42585, 38909 -> 42584, 39144 -> 42610, 42125 -> 42696 (39152 / 39153
+// kept); the aeth 14-15 Oct pair 41623 / 41624 -> 42681 / 42682. The rules and the other counts are unchanged.
 describe.skipIf(!hasLive)('real data: the owner day of every sst record (D44)', () => {
 	const days = tradingDaysOfSeptOct();
 	const records: DumpRecord[] = hasLive
@@ -58,9 +62,9 @@ describe.skipIf(!hasLive)('real data: the owner day of every sst record (D44)', 
 	const clockIds = (day: string) => idsOf(clockChartsOf(records, day));
 	const ownerIds = (day: string) => idsOf(pages.get(day)?.charts ?? []);
 
-	it('reads 1,614 sst records of Sept + Oct over 61 trading days', () => {
+	it('reads 1,613 sst records of Sept + Oct over 61 trading days', () => {
 		expect(days).toHaveLength(61);
-		expect(records).toHaveLength(1614);
+		expect(records).toHaveLength(1613);
 	});
 
 	it('moves EXACTLY six records, each to the day its MC started, and nothing else', () => {
@@ -159,7 +163,7 @@ describe.skipIf(!hasLive)('real data: the owner day of every sst record (D44)', 
 		const d0 = chartOf(pages.get('2026-10-16')?.charts ?? [], 'fxeth');
 		expect(d0.records).toHaveLength(12);
 		expect(d0.latestStatus).toBe('#dePrio #iSP');
-		expect(d0.records[d0.records.length - 1].id).toBe(42125);
+		expect(d0.records[d0.records.length - 1].id).toBe(42696);
 		const d1 = chartOf(pages.get('2026-10-17')?.charts ?? [], 'fxeth');
 		expect(d1.records).toHaveLength(0);
 		expect(d1.latestStatus).toBe('None');
@@ -167,7 +171,7 @@ describe.skipIf(!hasLive)('real data: the owner day of every sst record (D44)', 
 		expect(d1.pointers?.[0]).toMatchObject({
 			ownerDay: '2026-10-16',
 			count: 1,
-			recordIds: [42125],
+			recordIds: [42696],
 		});
 	});
 
@@ -219,12 +223,12 @@ describe.skipIf(!hasLive)('real data: the owner day of every sst record (D44)', 
 			);
 
 		it('reads the glossary column of the dump (the helper no longer drops it)', () => {
-			expect(records.filter((record) => record.glossary.length > 0)).toHaveLength(357);
-			expect(records.find((record) => record.id === 41623)?.glossary).toEqual([
+			expect(records.filter((record) => record.glossary.length > 0)).toHaveLength(354);
+			expect(records.find((record) => record.id === 42681)?.glossary).toEqual([
 				'pass RT - {RT Scan}',
 				'pass btSP - {neutral}',
 			]);
-			expect(records.find((record) => record.id === 42125)?.glossary).toBeDefined();
+			expect(records.find((record) => record.id === 42696)?.glossary).toBeDefined();
 		});
 
 		it('the owner listing shows 21 `moved` status pills and 91 rows with chain marks, the same records as the clock listing', () => {
@@ -255,10 +259,10 @@ describe.skipIf(!hasLive)('real data: the owner day of every sst record (D44)', 
 			expect(checked).toBe(21);
 		});
 
-		it('aeth 14-15 Oct 02:03 (ids 41623 / 41624): the pink row stores #tSP-3 and shows `moved`, the AQH row shows it', () => {
+		it('aeth 14-15 Oct 02:03 (ids 42681 / 42682): the pink row stores #tSP-3 and shows `moved`, the AQH row shows it', () => {
 			const shown = shownOf([chartOf(pages.get('2026-10-15')?.charts ?? [], 'aeth')]);
-			const pink = shown.find((record) => record.id === 41623);
-			const aqh = shown.find((record) => record.id === 41624);
+			const pink = shown.find((record) => record.id === 42681);
+			const aqh = shown.find((record) => record.id === 42682);
 			expect(pink?.status).toBe('#tSP-3');
 			expect(pink?.displayStatusMoved).toBe(true);
 			expect(aqh?.status).toBe('None');

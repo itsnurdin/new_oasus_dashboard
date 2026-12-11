@@ -182,4 +182,47 @@ describe('D45: an MC whose TpPdLtime lies before its first row (owner day = TpPd
 		expect(m('2026-09-10').every((entry) => entry.kind === 'tail')).toBe(true);
 		expect(m('2026-09-11')).toEqual([]);
 	});
+
+	/**
+	 * F1 (kills mutant M12, `ownerSpanEnd` from the first row): the fx weekend shape. TpPdL Friday 16:xx, first row
+	 * Friday 17:01, no row on Saturday, none on Sunday before 17:00. The span a single-day page loads ends
+	 * SPAN_DAYS_AFTER trading days after the TpPdL day, so a row that `inOwnerSpan` reads from the first-row day is
+	 * wrongly in span, a range hides it, and the walk loses it (live shape: fxeth `ca2d34dc`, fxbtc `dc048ef6`).
+	 */
+	describe('F1: fx weekend, TpPdL Friday 16:xx, first row Friday 17:01, no Saturday rows', () => {
+		const FRIDAY = '2026-09-11';
+		const weekend = (days: number, stepHours: number, lead: number): ChartRow[] => {
+			const rows = chartWithBackground(FRIDAY, 17, days, stepHours).filter((row) => {
+				const date = row.input.time.slice(0, 10);
+				if (date === '2026-09-12') return false;
+				return !(date === '2026-09-13' && row.input.time.slice(11) < '17:00:00');
+			});
+			const first = rows.find((row) => row.input.mcId === 'm')?.input.time ?? '';
+			const tp = clockAt(first.slice(0, 10), 17 * 60 + 1 - lead);
+			return rows.map((row) =>
+				row.input.mcId === 'm' ? { ...row, input: { ...row.input, tpPdLtime: tp } } : row,
+			);
+		};
+
+		for (const lead of [5, 25, 131])
+			for (const days of [2, 3, 4])
+				for (const stepHours of [1, 5])
+					it(`TpPdL ${lead} min before 17:01, MC of ${days} day(s), a row every ${stepHours} h: no row is lost or listed twice`, () => {
+						const rows = weekend(days, stepHours, lead);
+						const first = rows.find((row) => row.input.mcId === 'm')?.input.time ?? '';
+						expect(first).toBe(`${FRIDAY} 17:01:00`);
+						expect(rows.some((row) => row.input.time.startsWith('2026-09-12'))).toBe(
+							false,
+						);
+						expect(
+							checkAllPartitions(
+								rows,
+								'2026-09-05',
+								'2026-09-25',
+								[1, 2, 3, 4, 5, 6, 7, 14],
+								1,
+							).failures,
+						).toEqual([]);
+					});
+	});
 });
