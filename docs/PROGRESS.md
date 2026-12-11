@@ -18,6 +18,12 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-11: v0.1.24 deployed on the VM (D48 tail rule in two steps, D49 Set Story owner day = TpPdL; operator go 'yes go lakukan lanjutkan execute next action for me now')
+
+- Tag `v0.1.24` = `baaf163` (e154199, 0b57744, baaf163 on top of v0.1.23). Ladder before the tag: biome clean, tsc clean, vitest with live rows + sst dump after 103: 1,614 passed; Playwright 62 passed, build OK, fixtures PASS (workflow synthesis run). Council: 3 lenses ran, 4 minor / nit findings survived and were fixed in baaf163 (one STEP 1 function in production, grey reads `phase`, verbatim quotes).
+- Effect: 0 of 64,853 pipeline labels changed; 32 sst records listed one day earlier on Set Story (list in D49); Max CAP per-day totals unchanged.
+- Deploy: precheck (repo 3 ahead, VM healthy, disk 31%), image built on the VM (builder 4 GiB, back to 2 GiB), api / edge retagged, `.release-current` v0.1.24, `.release-previous` v0.1.23; container healthy, `/login` 200, no error in the logs. Rollback: `OASUS_RELEASE_TAG=v0.1.23` + the same compose command. UNVERIFIED: the pages in a real browser on live data.
+
 ### 2026-12-11: F4 and F5 closed: the tail tag is two explicit steps (D48), the Set Story owner day is the TpPdL owner day (D49) (web only, local commits, NOT deployed, no release tag)
 
 - Operator answers of 2026-12-11. F4: "intinya adalah sudah benar, hanya saja implementasinya haurs berdasarkan cek tppdltime dulu!, lalu detection apakah setelah atau sebelum 17:00!". F5: "Yes set story juga,  go lalukan fixing dan implement!". Decisions D48 and D49 (quotes, rule, counts); D45 'PENDING' note replaced; `CONTEXT.md` terms (`tail rule (two steps)`, `TpPdL start`, `owner day (sst record)`); `CLAUDE.md` pointer D1-D49.
