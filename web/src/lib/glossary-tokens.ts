@@ -91,8 +91,12 @@ export function parseGlossaryList(values: readonly string[] | null | undefined):
  */
 export type StoryTokenRole = 'set' | 'pip' | 'marker' | 'generic';
 
-/** `#Set=N`, and D47 `#setjoin=N` (N >= 1) that C writes after it on a row that joins a Set; both are the Set family. */
-const SET_TOKEN = /^(?:#Set=\d+|#setjoin=[1-9]\d*)$/;
+/**
+ * `#Set=N`, and D47 `#setjoin=N` that C writes after it on a row that joins a Set; both are the Set family. D51 (C AMB-172,
+ * 2026-12-12): N is the running count of the joined family, and a hardcoded `#Set=0` row prints `#setjoin=0`, which gets the
+ * Set pill like `#Set=0` (canonical form only: `0` or no leading zero).
+ */
+const SET_TOKEN = /^(?:#Set=\d+|#setjoin=(?:0|[1-9]\d*))$/;
 const PIP_TOKEN = /xPip/;
 const MARKER_TOKEN = /^(?:EZreg|FSP)$/;
 const MARKER_RANGE = /\{(?:FSP|EZreg) range = \d+ minutes\}/;

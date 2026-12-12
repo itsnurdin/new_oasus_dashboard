@@ -118,6 +118,8 @@ describe('TokenPill / StoryAction', () => {
 		['RT pink normal xPip #Set=1 #setjoin=1', 'generic,generic,generic,pip,set,set'],
 		['0SP Blue cMCE #Set=0 #setjoin=1', 'generic,generic,generic,set,set'],
 		['RT pink normal xPip #Set=3 #setjoin=2', 'generic,generic,generic,pip,set,set'],
+		['0SP Blue cMCE #Set=0 #setjoin=0', 'generic,generic,generic,set,set'],
+		['0SP pink cMCE #Set=5 #setjoin=5', 'generic,generic,generic,set,set'],
 	])(
 		'D47: "%s" prints #setjoin=N verbatim as a Set pill (same class as #Set=N, not generic)',
 		(value, roles) => {

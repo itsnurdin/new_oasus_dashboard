@@ -96,6 +96,29 @@ describe('story action tokens', () => {
 	});
 });
 
+/**
+ * D51 (System C AMB-172, operator 2026-12-12 Q3 'Tidak dihitung (Rekomendasi)'): a row whose `#Set` is hardcoded to 0
+ * prints `#setjoin=0` (`0SP Blue cMCE #Set=0 #setjoin=0`, pbtc 6 Sep 03:44 / aeth 16 Sep 01:59). `#Set=0` already has the
+ * Set pill, so `#setjoin=0` gets it too; N is now a running count of the joined family (`#setjoin=5` on TD 28-29 Oct).
+ */
+describe('D51: #setjoin=0 and running #setjoin=N are Set-family tokens like #Set=0', () => {
+	it.each([
+		['#setjoin=0', 'set'],
+		['#Set=0', 'set'],
+		['#setjoin=5', 'set'],
+		['#setjoin=00', 'generic'],
+		['#setjoin=-1', 'generic'],
+	])('%s -> %s', (token, role) => {
+		expect(storyTokenRole(token)).toBe(role);
+	});
+
+	it('splits the hardcoded #Set=0 row unchanged, both counters as Set pills', () => {
+		const parts = splitStoryAction('0SP Blue cMCE #Set=0 #setjoin=0');
+		expect(parts).toEqual(['0SP', 'Blue', 'cMCE', '#Set=0', '#setjoin=0']);
+		expect(parts.map(storyTokenRole)).toEqual(['generic', 'generic', 'generic', 'set', 'set']);
+	});
+});
+
 /** D47: `#setjoin=N` (N >= 1) follows `#Set=N` on the C rows that join a Set; real rows of the live sst table (2026-12-11). */
 describe('D47: #setjoin=N is a Set-family token', () => {
 	it.each([
@@ -103,8 +126,8 @@ describe('D47: #setjoin=N is a Set-family token', () => {
 		['#setjoin=2', 'set'],
 		['#setjoin=3', 'set'],
 		['#setjoin=12', 'set'],
-		['#setjoin=0', 'generic'],
 		['#setjoin=01', 'generic'],
+		['#setjoin=00', 'generic'],
 		['#setjoin=', 'generic'],
 		['#setjoin', 'generic'],
 		['#Setjoin=1', 'generic'],
