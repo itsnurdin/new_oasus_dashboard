@@ -268,6 +268,8 @@ Dependency chain: **D1 -> setjoin fix**. **D2 + D3 + ids -> regenerated causal h
 
 ## 5) Operator decisions needed
 
+> **Answered 2026-12-12:** D1 -> (B) running joined counter (D-26, sst 107 live); D2 -> (a) causal SR (D-27); D3 -> neither option: **all times stay ET with an automatic, dynamic DST switch** (D-28; the UTC proposal is rejected); D4 -> (a) versioned loads (D-29); D5 -> (a) live A/B/C + shadow (D-30). D6-D15 still open.
+
 | # | Question | Options | Recommendation |
 |---|---|---|---|
 | D1 | What should `#setjoin` count? | (A) charts in the same minute across the pink+blue union (Sept/Oct/Nov rows changed 0/4/5); (B) a running counter of joined charts per trading day across the union, rising on each join (34/79, 41/88, 30/75 change); (C) keep it per family (today) | **(B)** if "bertambah" means cumulative, else (A). Confirm with the minutes 2026-11-12 01:00 and 2026-11-29 03:40. Also decide whether the "to eGVA" rows (AMB-56) and the nP-0SP partner rows take part, and whether the normal pink xPip + Blue VA2 normal xPip pair takes part too. |
