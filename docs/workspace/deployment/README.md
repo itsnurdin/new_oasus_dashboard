@@ -23,3 +23,5 @@ Main-logic refactoring plan and the phase reports required by R9. Part of the OA
 - Test reports: each repo's own `docs/test-reports/` (outside `docs/workspace/`)
 - Parent: `../README.md`
 - Workspace start: `docs/workspace/START-HERE.md`
+
+- [AUDIT-GOLD-PROD-ABC-2026-12-12.md](AUDIT-GOLD-PROD-ABC-2026-12-12.md) - read-only audit of A / B / C / DB / realtime / ops (6 lenses + skeptics): scorecard, findings, roadmap, operator decisions.
