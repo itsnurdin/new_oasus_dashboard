@@ -393,3 +393,9 @@ sheet label. Baseline for later checks: 255/275 (B `docs/TROUBLESHOOTING.md` TS-
   `9d71f462889030822181331e8d3f7ba5163d5d56004fd848df1b647ba3ec80bb`). C has no FrA route on those days: abtc 29 Sep 03:18 `nP-0SP AQH` `fail RTQ`, aeth 28 Sep 06:16 `valid void`.
 - Commits (pushed to main): B `d6a1975`, A `23cb5ae` (canonical B regen). VM, done under the user's standing rule "always carry an output-changing fix to the VM": Pipeline
   Data reload #28 (tag `aqgta28_20261204`; abtc 13 rows, aeth 14; md5 verified 6/6; no `sst` migration, `sst` stays 1146, next migration 088); log `11`.
+
+## 2026-12-12 - P40 / D-25 (eGVA-chart MR1 vGVA in the AQH band = Personal AQH), operator 'Personal AQH, semua bulan (Rekomendasi)'; OA-INC-25
+- B `7245d6e`: `RuleConfig.egva_vgva_personal_aqh_enabled` (PROD True); label / route only (vGVAFlag stays, no P27 block, P19 unchanged). Suite 1522 / 2663 skipped, coverage 95.26 %.
+- Rows: 8 direct (aeth + fxeth 21 Sep 01:17, pbtc 8 Oct 01:38, pbtc 9 Oct 04:43, abtc 30 Oct 01:21, pbtc 3 Nov 05:45, pbtc 18 Nov 04:27, peth 18 Nov 01:03) + route cascade; sheet check 255 / 275 unchanged.
+- C: Oct 732 -> 749, Nov 799 -> 810; Sept 881 -> 898 HELD (fxeth 21 Sep 02:49 `{MaxCap +7.9}` with max_cap_cum 0.0). C pins `8c551d2`.
+- PREPARED, NOT APPLIED: rows patch package + sst migration 105 (DEPLOYMENT-PLAN).
