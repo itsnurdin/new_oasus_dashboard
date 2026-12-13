@@ -19,7 +19,11 @@ services:
       OASUS_POSTGRES__NAME: ${OASUS_POSTGRES__NAME:?set OASUS_POSTGRES__NAME}
       OASUS_POSTGRES__USER: ${OASUS_POSTGRES__USER:?set OASUS_POSTGRES__USER (SELECT-only role, D13)}
       OASUS_POSTGRES__PASSWORD: ${OASUS_POSTGRES__PASSWORD:?set OASUS_POSTGRES__PASSWORD in deploy/.env on the VM only}
-      OASUS_POSTGRES__SCHEMA: ${OASUS_POSTGRES__SCHEMA:-public}
+      # DB-SCHEMA-V2 P3 (operator go 2026-12-13): API v1 reads the published release view oasus_v1.sst (search_path
+      # oasus_v1,public: candles_m1 / *_result stay in public). Deliberately NOT ${OASUS_POSTGRES__SCHEMA}: deploy/.env
+      # (made from env.example) pins that to public. Rollback: OASUS_API_SCHEMA=public + recreate api only, then the
+      # P3_030 rollback file (ROLLBACK.md).
+      OASUS_POSTGRES__SCHEMA: ${OASUS_API_SCHEMA:-oasus_v1}
       OASUS_POSTGRES__SSLMODE: ${OASUS_POSTGRES__SSLMODE:-prefer}
       OASUS_PIPELINE__ROWS_DIR: /data/rows
       OASUS_PIPELINE__ALL_COLUMNS: ${OASUS_PIPELINE__ALL_COLUMNS:-false}

@@ -27,6 +27,11 @@ Details and commands: [deploy-vm.md](../docs/deployment/deploy-vm.md). Each comm
 | 4 deploy | `./scripts/rollback.sh --stop`; full removal on request: `docker compose -p oasus-v2 down` (no `-v`), `docker image rm oasus-web:<tag>` |
 | 5 tunnel | Ctrl+C. No VM write |
 
+## P3 read switch (API v1 on oasus_v1.sst, 2026-12-13)
+Back to public.sst: on the VM `cd ~/oasus-v2/deploy && OASUS_API_SCHEMA=public OASUS_RELEASE_TAG=<current tag> docker compose -p oasus-v2 up -d --no-deps --no-build api`,
+check `/api/v1/sst/dates`, then apply `new_main_dashboard/backend/migrations/oasus/sql/P3_030_api_v1_reads_oasus_v1.rollback.sql`
+with `ops/oasus_apply_sql.sh`. Both data copies exist; nothing is deleted.
+
 ## Compose by hand
 
 `compose.yaml` requires `OASUS_RELEASE_TAG`, and `deploy/.env` does not hold it. The scripts export it from
