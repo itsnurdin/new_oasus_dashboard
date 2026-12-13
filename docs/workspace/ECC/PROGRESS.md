@@ -2,6 +2,11 @@
 
 > Append-only session log. Newest session at top. Updated every session via `/checkpoint` or `/end-session`.
 
+**GOLDPROD-P1-SYNTHESIS-20261213 (2026-12-13) - gold-prod live program P1: council fixes, hub program doc, 108 runbook; local commits only, no push, no VM write**
+- Fixes (TDD, RED first): D `4d702e2` DB-SCHEMA-V2 council fixes (DB-01..05, DEC-04, DEC-09, DEC-07 pipeline side; 154 tests on a scratch PostgreSQL 14.13); A `506fd86` (A-02 aware ISO time in the Postgres sink, A-03 SR window / edge policy coerced; suite 3.13 3763 passed / 123 skipped, GATE A Sept / Oct / Nov identical); C `0d8988d` (DEC-07: a B CSV with `B_error` is refused; suite 3.13 4980 passed / 54 skipped / 19 xfailed); A `6d90ac4` backup `sst_before_108_20261213.csv` (2727 rows, md5 `41e8cbcb...`).
+- Hub: `deployment/PROGRAM-GOLD-PROD-LIVE.md` (P1 .. P5, status per item, acceptance, dependencies, runbooks, gates); `DEPLOYMENT-PLAN.md` top entry 108 PREPARED, NOT APPLIED; Progress 00 / 02 / 04 / 07 (implementation status D-26 .. D-38) / 10; audit status section 7.
+- Read-only VM 2026-12-13 08:38 ET: `sst` 2727 rows, max_cap 103, fresh COPY md5 = backup; `crypto_live` `Up` (started 05:40:44 ET, restart `no`) although D-31 records it stopped = operator gate G0. Mirrors not synced (the lead runs `sync_workspace_docs.py`).
+
 **SST-MR0-LANDING-20261204 (2026-12-04) - user report on abtc 28-29 Sep: B D-13 (P29: every MR<n>+0 of the FrA route is an MR landing); canonical B regenerated (OA-INC-13); VM reload #28 (no sst migration) applied 2026-12-04**
 - User report (times ET, chart + trading day): abtc 28-29 Sep 29 Sep 04:02: "28-29 abtc @04:02 should have a cMRE-Landing... Why does the FHR continue past MR1+0??
   It SHould have automatically started the regSVA when MR1+0 hit signaling cMRE-Landing @04:02. jadi setiap MR+0 seharusnya mr landing!, tambahkan atau update logic tersebut".

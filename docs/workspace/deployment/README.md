@@ -25,3 +25,4 @@ Main-logic refactoring plan and the phase reports required by R9. Part of the OA
 - Workspace start: `docs/workspace/START-HERE.md`
 
 - [AUDIT-GOLD-PROD-ABC-2026-12-12.md](AUDIT-GOLD-PROD-ABC-2026-12-12.md) - read-only audit of A / B / C / DB / realtime / ops (6 lenses + skeptics): scorecard, findings, roadmap, operator decisions.
+- [PROGRAM-GOLD-PROD-LIVE.md](PROGRAM-GOLD-PROD-LIVE.md) - gold-prod live program P1 .. P5: status per item, acceptance criteria, dependencies, VM runbooks, operator gates (2026-12-13).

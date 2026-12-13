@@ -9,6 +9,15 @@ it matters and a next step.
 
 ---
 
+## Gold-prod live program P1 (2026-12-13; `../deployment/PROGRAM-GOLD-PROD-LIVE.md`) - local DONE, operator gates open, nothing applied
+- [x] DONE locally (commits in A, B, C, D; none pushed): D-27 causal SR switch + preview, D-28 time contract in A, D-33, D-34 (A / B / C / DB fail closed), D-35 (C), D-38 Python 3.13 (A / B / C), DB-SCHEMA-V2 + council fixes, council nits A-02 / A-03.
+- [ ] G0 (operator): `crypto_live` is running again (`Up`, started 2026-12-13 05:40:44 ET, restart policy `no`; seen 08:38 ET) although D-31 recorded it stopped at 2026-12-12 20:13 ET. Stop it again or keep it until P5? The web D52 text 'Live engine paused' (`new_oasus_dashboard` `c4b00ef`, `web/src/config/live-engine.ts`) is wrong while it runs: decide before the next web release.
+- [ ] G1 (operator): go for sst migration 108 (runbook `../DEPLOYMENT-PLAN.md` top entry; backup md5 re-checked 08:38 ET = `41e8cbcb...`).
+- [ ] G2 (operator): D-27 preview Q1-Q4 (`new_main_crypto/docs/test-reports/2026-12-13-d27-causal-sr-preview.md` section 6) and whether the 4 extra causal-only `Pink vGVA xPip` rows belong to the P2 preview.
+- [ ] G3 (operator): go for DB-SCHEMA-V2 P0 / P1 on the VM (apply P0 before 108, or regenerate P0_002 after 108).
+- [ ] Open code: D-28 time contract for B / C / web (X-TIME); C strict orphan mode for live (C-03); WEB-01 move `LIVE_ENGINE_PAUSED` into the behaviour table (after G0); DR-04 content guards in the 108 rollback (generator change, not a hand edit); CI runs on 3.13 after the push.
+- [ ] Hub mirrors: `sync_workspace_docs.py --apply` + `--check` (the lead), then pushes after the operator's approval.
+
 ## Pink PostOA eGVA edge 9.5 inclusive + C AMB-167..170 (B P39 / D-24, OA-INC-24; `Progress/15-OCT-2026-LOCAL-DATA.md` section 16) - local DONE 2026-12-11 (package + migration 103 prepared), NOT applied on the VM
 - [x] DONE locally 2026-12-11 (operator item 11, answer 'Approve, edge 9.5 inclusive'): B switch `pink_postoa_egva_lucid_edge` (tests RED first, 15 failed / 24 passed -> 39 passed), canonical Sept pbtc / Oct fxbtc / Oct peth regenerated (4 trigger rows + 15 label knock-ons), other 9 files byte-identical, sheet-validated Sept days untouched.
 - [x] DONE locally 2026-12-11: C AMB-167..170 (items 12, 2/3, 10, 5/6; C `c84b5fa`), C rerun on the new canonical (Sept 881, Oct 732 rows), rows package `aqgta_pink_postoa_edge_20261211` (pbtc / fxbtc / peth, scratch), `sst` migration 103 (D `831091b`, 132 rows out / 131 in, scratch PostgreSQL compare 0 differences, audit 0 deviations).

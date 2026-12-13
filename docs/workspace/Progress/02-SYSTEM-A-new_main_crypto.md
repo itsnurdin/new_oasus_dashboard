@@ -145,3 +145,12 @@ D-11 applied: `MAX_CAPACITY` `isDone` lambda removed (dead path); both Track cla
 ## 2026-11-21 - Gold-prod S15 re-audit
 A graded B- (target B, one notch short): green gates lean on 3073 baselined ruff + 96 format-debt files, 19 mypy errors, coverage floor 48. See `deployment/phase-reports/PHASE-GOLDPROD-S15-REPORT.md`.
 - 2026-11-22 S16 (A): format debt 96 -> 0 (AST identical), mypy 19 -> 1, ruff 3073 -> 2471, `sys.path.insert` in `static_sr_config.py` removed; GATE A identical. Report `PHASE-GOLDPROD-S16-REPORT.md`.
+
+## 2026-12-13 - Gold-prod live program P1 (stages 1-3 + D-38; local commits, nothing pushed, no VM write)
+Program: `../deployment/PROGRAM-GOLD-PROD-LIVE.md`.
+- Stage 1: D-31 legacy live stop recorded (`412baa0`, 24 live tables backed up); quality gate green at HEAD (`84c6f45`), bootstrap installs the pre-commit hook (`242ee67`); D-34 runner writes failing B rows with `B_error` and exits 1 (`0087413`); D-33 versioned SRConfig + fail-closed SR edge (`9f1b803`).
+- Stage 2 (D-28 time contract): clock module (`9c8a564`), batch path / xlabels / month tooling (`ca29d5e`), amarkets EU-rule clock + IANA city zones in the MT5 adapter (`a4c7c52`), guard test (`c2bf89d`).
+- Stage 3 (D-27): causal SR window behind `SRWindowMode` (default `month_end`, `1e6818f`), read-only row diff preview (`247d60f`), preview report `new_main_crypto/docs/test-reports/2026-12-13-d27-causal-sr-preview.md` (`b870e61`): raw A Sept 11274 -> 17572, Oct 9473 -> 17441, Nov 10499 -> 16416 rows with the causal window; operator questions Q1-Q4 open.
+- D-38 Python 3.13: str-Enum format fix (`c2e3d1b`), engine differential per side (`436a366`), CI matrix + hashed lock (`0e87faf`), switch (`90094e9`); proof `docs/test-reports/2026-12-13-d38-python313.md`.
+- Council fixes (synthesis): A-02 `postgres_row_sink._city_time` converts an aware ISO string by its instant (before: offset dropped, e.g. `2026-07-01T12:00:00+00:00` rio 13:00 instead of 09:00; no history row affected, the engine writes naive strings); A-03 `RunOptions` / `prepare` coerce `sr_window` / `sr_edge_policy` (unknown value = ValueError before the run) (`506fd86`); backup `sst_before_108_20261213.csv` committed (`6d90ac4`).
+- Tests: Python 3.13 3763 passed / 123 skipped; ruff 0 / format 0 / ratchet unchanged (ruff 1372, mypy 1); GATE A Sept / Oct / Nov identical (month_end). CI on 3.13 not run (not pushed) = UNVERIFIED.

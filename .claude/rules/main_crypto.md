@@ -65,8 +65,10 @@ now has a clean System-B source; see `.claude/rules/main_aqsingle.md`).
   use them to measure main_crypto parity (F-001). Only compare main_crypto vs reference_main_crypto.
 - First `Transferdata_tablereal` row appears ~candle 322; process 400+ candles minimum.
 - Non-poly pairs store OHLC as raw MT5 tuples (convert to dicts); poly pairs are dicts.
-- tz offsets: amarkets `-7200000`, fx `+3600000` (live), poly none. See INC-001 before
-  touching any tz code.
+- Time (D-28, 2026-12-13): every stored and shown time is ET (America/New_York, IANA rules). Broker clocks:
+  amarkets MT5 labels = Europe/Athens wall clock (EU DST rules), fx = UTC, poly = UTC epoch; convert only through
+  `new_main_crypto/domain/clock/` (never a fixed offset; the legacy live constants amarkets `-7200000`, fx `+3600000`
+  are history). See INC-001 before touching any tz code.
 
 ## Session Requirements
 

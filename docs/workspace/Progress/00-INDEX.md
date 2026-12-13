@@ -7,6 +7,11 @@
 > `../DEPLOYMENT-PLAN.md` section 2 (never restated here; the 2026-11-13 figures 1538 / next 047 were superseded). Paths `docs/Progress/`, `docs/ECC/` in older text below mean `docs/workspace/Progress/`,
 > `docs/workspace/ECC/` today.
 
+> **2026-12-13 (gold-prod live program, read with the note above):** P1 foundation done locally in A / B / C / D (nothing
+> pushed, nothing applied); program, gates and runbooks: `../deployment/PROGRAM-GOLD-PROD-LIVE.md`; next VM step = sst
+> migration 108 PREPARED, NOT APPLIED (`../DEPLOYMENT-PLAN.md` top entry). Observation 2026-12-13 08:38 ET (read-only):
+> legacy `crypto_live` is `Up` again (started 05:40:44 ET) although D-31 records it stopped; operator gate G0.
+
 > This is the living, granular progress-tracking set for the OASUS workspace, established
 > 2026-07-25 at the user's request (see `.claude/rules/progress-docs.md`, R15). Every file below is a
 > focused, single-topic document — none is a dump. Update the relevant file(s) immediately on every

@@ -399,3 +399,9 @@ sheet label. Baseline for later checks: 255/275 (B `docs/TROUBLESHOOTING.md` TS-
 - Rows: 8 direct (aeth + fxeth 21 Sep 01:17, pbtc 8 Oct 01:38, pbtc 9 Oct 04:43, abtc 30 Oct 01:21, pbtc 3 Nov 05:45, pbtc 18 Nov 04:27, peth 18 Nov 01:03) + route cascade; sheet check 255 / 275 unchanged.
 - C: Oct 732 -> 749, Nov 799 -> 810; Sept 881 -> 898 HELD (fxeth 21 Sep 02:49 `{MaxCap +7.9}` with max_cap_cum 0.0). C pins `8c551d2`.
 - PREPARED, NOT APPLIED: rows patch package + sst migration 105 (DEPLOYMENT-PLAN).
+
+## 2026-12-13 - Gold-prod live program P1 (B; local commits, nothing pushed)
+- D-34: typed B row error (`RowError`, `RowOutcome`, `fb3bf96`); repo A's runner marks the failing rows (`B_error`) and exits 1; C (`0d8988d`) and the DB pipeline loader (`4d702e2`) refuse such a file (council DEC-07). Audit B-06 (fail-open) resolved for the batch path; live path (hold the chart + alert) = P3.
+- D-32 / D-30: architecture note live finality + cold-start warm-up of B (`dbd9ab2`); no engine change.
+- D-38 Python 3.13: hashed lock + CI on 3.13 (`8c02e44`), proof report 18 / 18 canonical CSVs byte-identical (`e23a910`). B suite not rerun by the synthesis lane (counts in the B report).
+- Program: `../deployment/PROGRAM-GOLD-PROD-LIVE.md`. Canonical B output unchanged (R13).

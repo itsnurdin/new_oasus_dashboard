@@ -294,3 +294,24 @@ Key file paths:
 - C decision text: `<ROOT>/new_main_aqset_story-/docs/DECISIONS.md` (line 1094)
 - A SR: `<ROOT>/new_main_crypto/new_main_crypto/domain/signals/sr_manager.py`
 - A MT5 offset: `<ROOT>/new_main_crypto/new_main_crypto/infrastructure/data_sources/mt5_ohlc.py`
+
+## 7) Status of the findings on 2026-12-13 (gold-prod program P1; `PROGRAM-GOLD-PROD-LIVE.md`)
+Local commits only (nothing pushed, nothing applied on the VM). The audit text above is unchanged.
+
+| Finding | Status 2026-12-13 |
+|---|---|
+| X-LIVE | OPEN (P3); legacy `crypto_live` observed running again on 2026-12-13 08:38 ET (D-31 contradicted, gate G0) |
+| A-01 | code DONE behind `SRWindowMode` (default `month_end`), preview DONE; regen PENDING operator (P2) |
+| A-04 | DONE locally (D-33 versioned SRConfig, fail-closed edge, A `9f1b803`); Nov ETH bottom edge question open |
+| C-01 / DB-04 | RESOLVED (D-26, sst 107 live 2026-12-12) |
+| X-TIME | NOT CLOSED: A done (D-28 commits), DB ET text views prepared; B / C / web not audited against D-28 |
+| X-FINAL | design + schema prepared (D-32), worker = P3 |
+| X-STATE | OPEN (P3 replay warm-up) |
+| A-11 | OPEN |
+| X-KEY / X-CONTRACT | DB natural keys + pipeline key freeze prepared (DB-SCHEMA-V2); typed B -> C contract = P2 |
+| C-02 | FIXED in C (AMB-173 `c8e6021`), PENDING VM load (migration 108) |
+| C-03 | PARTIAL (state-only allow-list + WARNING, C `cd772af`); strict mode for live open |
+| B-06 | RESOLVED for the batch path (D-34: B `fb3bf96`, A `0087413`, C `0d8988d`, DB `4d702e2`) |
+| X-GATES | partly (C and DB refuse failed B runs; DB release guard inside the DB) |
+| A-05 | CLOSED for code (A `84c6f45`, `242ee67`); CI run UNVERIFIED |
+

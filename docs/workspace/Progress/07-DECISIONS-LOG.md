@@ -100,6 +100,23 @@ the full text is in the repo `docs/DECISIONS.md` named in each row. Times are ET
 | D-37 | 2026-12-13 | Pipeline Data moves to a versioned Postgres table (same load_run model as sst, D-29); the API reads the table with the CSV files as fallback during the transition; candle archives keep sha256 manifests in git, big files move to separate storage later | Operator: 'Tabel DB + arsip terkelola (Rekomendasi)' |
 | D-38 | 2026-12-13 | Runtime Python 3.13 for A / B / C (and the live workers): per repo lock file + CI matrix, switch only after byte-identical proof (A raw rows, B canonical, C sst Sept-Nov) | Operator: 'Upgrade ke 3.13 (Rekomendasi)' |
 
+### Implementation status of D-26 .. D-38 (2026-12-13, gold-prod program P1; `../deployment/PROGRAM-GOLD-PROD-LIVE.md`)
+| D | Status |
+|---|---|
+| D-26 | LIVE (sst 107, 2026-12-12) |
+| D-27 | code DONE behind the switch (A `1e6818f`, default `month_end`); preview DONE (A `b870e61`); regen PENDING operator Q1-Q4 |
+| D-28 | A DONE locally (`9c8a564`, `ca29d5e`, `a4c7c52`, `c2bf89d`, `506fd86`); DB ET text views prepared (D `4d702e2`); B / C / web OPEN (audit X-TIME not closed) |
+| D-29 | PREPARED, NOT APPLIED (D `928f673` + council fixes `4d702e2`) |
+| D-30 | design only; live workers = P3 |
+| D-31 | **CONTRADICTED BY THE VM**: `crypto_live` observed `Up` on 2026-12-13 08:38 ET (started 05:40:44 ET, restart policy `no`); who started it is UNVERIFIED; operator gate G0 |
+| D-32 | PREPARED, NOT APPLIED (DB columns `is_final` / `revision` / `emitted_at`; B note `dbd9ab2`) |
+| D-33 | IMPLEMENTED locally (A `9f1b803`) |
+| D-34 | IMPLEMENTED locally (B `fb3bf96`, A `0087413`, C `0d8988d`, D `4d702e2`) |
+| D-35 | IMPLEMENTED in C (`c8e6021`); VM: migration 108 PREPARED, NOT APPLIED |
+| D-36 | nothing to do until the live worker exists (P3 test: no hardcode read) |
+| D-37 | PREPARED, NOT APPLIED (pipeline tables in DB-SCHEMA-V2) |
+| D-38 | DONE locally in A / B / C (byte-identical proofs); CI on 3.13 UNVERIFIED (not pushed) |
+
 ---
 
 ## How to add a new decision (R15 / progress-docs rule)
