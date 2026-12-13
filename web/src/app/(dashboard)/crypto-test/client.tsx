@@ -4,6 +4,7 @@ import { RefreshCwIcon } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import { useMemo } from 'react';
 import { BaseCard } from '@/components/card/base-card';
+import { FreshnessStrip } from '@/components/data-freshness';
 import { DataTable } from '@/components/data-table';
 import { EmptyState } from '@/components/empty-state';
 import { ProblemErrorState } from '@/components/error-state/problem-error-state';
@@ -13,7 +14,10 @@ import { TimezoneSwitch } from '@/components/timezone-switch';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { LIVE_REFETCH_MS } from '@/config/cache';
 import { CHARTS, chartById, isChartId } from '@/config/charts';
+import { useNow } from '@/hooks/use-now';
+import { freshnessOfCharts } from '@/lib/data-freshness';
 import { timezoneLabel } from '@/lib/timezone';
 import { useGetCryptoTest } from '@/services/crypto-test/get-crypto-test';
 import { cryptoTestRowCount } from '@/services/crypto-test/mappers';
@@ -46,6 +50,11 @@ export function CryptoTestClient() {
 	const def = chartById(chart);
 	const rows = query.data?.byChart[chart] ?? [];
 	const latest = rows[0];
+	const now = useNow(LIVE_REFETCH_MS);
+	const freshness = useMemo(
+		() => (query.data ? freshnessOfCharts(query.data.byChart, tz, now) : []),
+		[query.data, tz, now],
+	);
 
 	return (
 		<div className="flex flex-col gap-4">
@@ -78,6 +87,7 @@ export function CryptoTestClient() {
 				/>
 			) : (
 				<>
+					<FreshnessStrip entries={freshness} />
 					<UnmappedNotice data={query.data} />
 					<Tabs
 						value={chart}
