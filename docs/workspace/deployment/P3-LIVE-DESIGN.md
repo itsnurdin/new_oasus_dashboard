@@ -1272,3 +1272,29 @@ VM (read-only) are marked "reviewer VM evidence, not re-read".
 
 No finding was rejected outright. Partly rejected: the O2 fix "make the filtered env file a precondition" (operator
 decision, now O-3).
+
+## 12. Go-live log 2026-12-13 (runbook 9.0 .. 9.10, operator go per step, R16)
+
+Times ET (EST, UTC-5), Sunday 13 Dec 2026, trading day 12-13 Dec (12 Dec 17:00 .. 13 Dec 16:59).
+
+| Step | Result |
+|---|---|
+| 9.0-9.2 baseline + image | `oasus-live:v0.1.0`, 226 MB, Python 3.13.18, USER 10001, label a=656c659eb897 b=0c5ead70892a c=2a434912a425 d=41910fb3ea2f; 0 hardcode data files in the image. First build failed on `useradd` (absent in `python:3.13-slim`), fixed by A `656c659` (numeric USER only) |
+| 9.4-9.5 P3_031 | applied 15:43:30 ET, sha256 `13201ff4...9b58`; v1 parity before == after (md5 `250566d7...2714`); shape check made collation-independent first (D `41910fb`, `COLLATE "C"`) |
+| O-3 filtered env | operator ran `make-filtered-env.sh --apply`: `VM_LIVE/secrets/oasus_live.env` 0400 |
+| 9.6 writer login | operator ran `live-writer-login.sh --apply`: LOGIN, connlimit 4, NOSUPERUSER, NOINHERIT; password file 0400, never printed |
+| 9.3 smoke `--feeds --gpy --egress` | PASS through `docker compose run` (a plain `docker run --env-file` does not parse the env file the way compose does: gaierror). peth/pbtc/aeth/abtc 5 bars lag 0 s; amarkets G-PY ok (numpy 2.2.6); fx down (INC-004, allowed) |
+| 9.6b pg_hba (O-12) | 2 lines above the catch-all: `host forex oasus_live_writer 172.18.0.0/16 scram-sha-256`, `host all oasus_live_writer all reject`; backup `VM_LIVE/pg_hba.conf.before`; `pg_reload_conf()`; crypto_live / api sessions unaffected |
+| O-13 | operator: `/home/nurdin/main_crypto/.env` mode 600 root (crypto_live runs as root, still healthy) |
+| 9.8 compose up | 16:05:40 ET started; first cycle 16:06 `degraded`, 11 rows inserted, 6.3 s; then 2.5-3 s per cycle; 87 MiB of 1 GiB. Smoke `--secret --tmpfs --sr` ok; `--db` failed on the smoke itself (READ ONLY refuses the horizon function's FOR SHARE), privileges checked directly: INSERT candle_m1 / sst_row / live_cycle = t, no public grant, horizon 2026-11-30; fixed by A `69e5967` (from image v0.1.1) |
+| 9.9 api/web v0.1.28 | tag v0.1.28 = `b283cdc` (pushed by the operator), `deploy.sh v0.1.28` 16:16 ET: api/web/edge healthy; smoke local PARTIAL (auth skipped), edge PASS; `live-status` 200 `serving_enabled=false`, v1 `grouped` 2026-11-30 md5 `ed6c6f05...b7175` unchanged, 2026-12-13 empty |
+| 9.10 serving on | 16:18:03 ET `live_serving.enabled = true` (event 1, reason `D-43_go_P3_live_set-story_operator_2026-12-13`); `live-status`: TD 2026-12-13 `loading`, 11 provisional rows, data age 3 s; v1 2026-11-30 md5 unchanged |
+
+Open after go-live:
+- ETH charts held (D-33 fail-closed, by design): peth / aeth low 1501.88 / 1500.32 on 9 Dec 17:00 ET is below the bottom SR level
+  1570.25 of `allsr_ethusd_*`; live rows come from pbtc and abtc only. Fix = operator extends the ETH SR levels (env values).
+- fx (fxeth, fxbtc) down: INC-004 (operator: `switch-fx-job-v2.sh` on oasusserver2).
+- TDs 2026-12-01 .. 2026-12-12 are not on the page (v1 horizon 2026-11-30, live serves only the current TD).
+- crypto_live was restarted twice by its own health-watch (14:02 and 15:46 ET, 3 unhealthy checks each), before the worker
+  started; cause not found (read-only). Healthy since.
+- 8.5 acceptance (2 h watch) and image v0.1.1 (smoke fix) still to do.

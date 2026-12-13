@@ -2,6 +2,11 @@
 
 > Append-only session log. Newest session at top. Updated every session via `/checkpoint` or `/end-session`.
 
+**P3-LIVE-GO-20261213 (2026-12-13) - P3 live /set-story (D-43): worker oasus-live + api/web v0.1.28 deployed, live serving ON 16:18 ET**
+- VM steps 9.0-9.10 each on the operator's go (R16); operator ran the two secret scripts, the v0.1.28 tag and the O-13 chmod. Full log: `deployment/P3-LIVE-DESIGN.md` section 12.
+- Fixes found on the VM (TDD, regression tests): A `656c659` (no useradd in python:3.13-slim), A `69e5967` (smoke `--db` without READ ONLY), D `41910fb` (P3_031 shape check COLLATE "C").
+- Live now: TD 12-13 Dec, pbtc + abtc rows provisional; peth / aeth held on SR edge (D-33), fx down (INC-004). Tests: A oasus_live 338 passed / 14 skipped.
+
 **GOLDPROD-P1-SYNTHESIS-20261213 (2026-12-13) - gold-prod live program P1: council fixes, hub program doc, 108 runbook; local commits only, no push, no VM write**
 - Fixes (TDD, RED first): D `4d702e2` DB-SCHEMA-V2 council fixes (DB-01..05, DEC-04, DEC-09, DEC-07 pipeline side; 154 tests on a scratch PostgreSQL 14.13); A `506fd86` (A-02 aware ISO time in the Postgres sink, A-03 SR window / edge policy coerced; suite 3.13 3763 passed / 123 skipped, GATE A Sept / Oct / Nov identical); C `0d8988d` (DEC-07: a B CSV with `B_error` is refused; suite 3.13 4980 passed / 54 skipped / 19 xfailed); A `6d90ac4` backup `sst_before_108_20261213.csv` (2727 rows, md5 `41e8cbcb...`).
 - Hub: `deployment/PROGRAM-GOLD-PROD-LIVE.md` (P1 .. P5, status per item, acceptance, dependencies, runbooks, gates); `DEPLOYMENT-PLAN.md` top entry 108 PREPARED, NOT APPLIED; Progress 00 / 02 / 04 / 07 (implementation status D-26 .. D-38) / 10; audit status section 7.

@@ -13,6 +13,7 @@
 > legacy `crypto_live` is `Up` again (started 05:40:44 ET) although D-31 records it stopped; operator gate G0.
 
 > **2026-12-14 (gold-prod P3, read with the notes above):** G0..G3 answered (D-39..D-42); 108, DB P0/P1, P1_012 and
+> **P3 live (D-43) LIVE 2026-12-13 16:18 ET:** worker `oasus-live` v0.1.0 + api/web v0.1.28, `live_serving` on; /set-story shows TD 12-13 Dec as LIVE provisional (pbtc, abtc; ETH held on SR edge, fx down INC-004). Log: `deployment/P3-LIVE-DESIGN.md` section 12.
 > P3_030 applied on 2026-12-13 (P3_030: UNVERIFIED on the VM by the hub refresh, see the PGP header). D-43 (operator 2026-12-13): start P3 now and show realtime live rows at /set-story before
 > the P4 shadow. Design: `../deployment/P3-LIVE-DESIGN.md` (revision 2); program status: `../deployment/PROGRAM-GOLD-PROD-LIVE.md`;
 > open items: `10-NEXT-ACTIONS-AND-PENDING.md` P3 block.
