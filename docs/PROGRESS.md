@@ -18,6 +18,14 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-13: v0.1.26 deployed on the VM (D51 #setjoin=0 Set pill, D52 live data-freshness strip, D53 no false 'engine paused' text; operator go 'Go deploy web v0.1.26 (Rekomendasi)')
+
+- Tag `v0.1.26` (annotated) = `b29bee0` (fcab246 D51, c4b00ef D52, b291804 D53 + hub mirror syncs on top of v0.1.25); `git diff v0.1.25 v0.1.26 -- api deploy contracts` empty (web only).
+- Ladder before the tag: biome clean (446 files), tsc clean, vitest 1,603 passed / 77 skipped (b291804, no web code after it), Playwright 63 passed (`E2E_PORT=3210 E2E_GATE_PORT=3211`, dev server; the Mac has 2.2 GiB free, so no local production build).
+- Deploy: VM precheck (load 0.36, 11.5 GB available, crypto_live healthy, disk 32%), checkout detached at v0.1.26, builder `oasus-build` 2 -> 4 GiB, `nice -n 19 ionice -c3 docker buildx build --builder oasus-build --load -f web/docker/Dockerfile -t oasus-web:v0.1.26 web` (0 error lines, mostly cached; load 1.37), cap back to 2 GiB; api / edge retagged v0.1.25 -> v0.1.26; `OASUS_RELEASE_TAG=v0.1.26 docker compose -p oasus-v2 up -d --no-deps --no-build web`: healthy, restarts 0, memory 805306368, pids 128, 0 error lines; api and edge container IDs unchanged; `.release-previous` v0.1.25, `.release-current` v0.1.26.
+- Edge smoke (from the VM, `--resolve` to the bound private IP): certificate verified, `/login` 200, `/api/health` 200, `/crypto-test` and `/set-story` without a session 307; old dashboard 200; crypto_live healthy, 0 restarts. The bundle still holds the paused text constant (used only when `LIVE_ENGINE_PAUSED` is true; it is false since D53).
+- Rollback: `OASUS_RELEASE_TAG=v0.1.25 docker compose -p oasus-v2 up -d --no-deps --no-build web` (user go). UNVERIFIED: the pages in a real browser after login.
+
 ### 2026-12-11: v0.1.24 deployed on the VM (D48 tail rule in two steps, D49 Set Story owner day = TpPdL; operator go 'yes go lakukan lanjutkan execute next action for me now')
 
 - Tag `v0.1.24` = `baaf163` (e154199, 0b57744, baaf163 on top of v0.1.23). Ladder before the tag: biome clean, tsc clean, vitest with live rows + sst dump after 103: 1,614 passed; Playwright 62 passed, build OK, fixtures PASS (workflow synthesis run). Council: 3 lenses ran, 4 minor / nit findings survived and were fixed in baaf163 (one STEP 1 function in production, grey reads `phase`, verbatim quotes).
