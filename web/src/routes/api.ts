@@ -12,6 +12,8 @@ export const apiRoutes = {
 		winners: '/sst/winners',
 		zones: '/sst/zones',
 		dates: '/sst/dates',
+		/** v2 (Go api, P3 D54): live trading-day status; the BFF maps `/v2/...` to the upstream `/api/v2` root. */
+		liveStatus: '/v2/sst/live-status',
 	},
 	pairs: {
 		list: '/pairs/list',

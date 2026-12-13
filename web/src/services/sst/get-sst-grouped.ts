@@ -1,5 +1,5 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
-import { SST_STALE_TIME } from '@/config/cache';
+import { LIVE_REFETCH_MS, LIVE_STALE_TIME, SST_STALE_TIME } from '@/config/cache';
 import { axiosClient } from '@/lib/axios/client';
 import type { SetStoryChart, SstDayParams } from '@/types/sst';
 import { sstQueryKeys } from './query-keys';
@@ -10,11 +10,13 @@ export function getSstGrouped(params: SstDayParams): Promise<SetStoryChart[]> {
 	return requestSstGrouped(axiosClient, params);
 }
 
-export const sstGroupedQueryOptions = (params: SstDayParams) =>
+/** `live` = `params.day` is an open live day (D54): poll at LIVE_REFETCH_MS. Final days keep SST_STALE_TIME. */
+export const sstGroupedQueryOptions = (params: SstDayParams, live = false) =>
 	queryOptions({
 		queryKey: sstQueryKeys.grouped(params),
 		queryFn: () => getSstGrouped(params),
-		staleTime: SST_STALE_TIME,
+		staleTime: live ? LIVE_STALE_TIME : SST_STALE_TIME,
+		...(live ? { refetchInterval: LIVE_REFETCH_MS } : {}),
 		// The page renders its own error state with a retry button.
 		meta: { skipGlobalErrorToast: true },
 	});

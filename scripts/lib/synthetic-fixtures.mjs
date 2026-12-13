@@ -1,6 +1,6 @@
 // Checker for contracts/fixtures/synthetic: hand-written bodies for contract changes that no live capture covers yet
-// (Max CAP fields D25/D26, the v2 candles route D23). They are NOT part of the live v1 snapshot: capture-fixtures.mjs
-// replaces contracts/fixtures/v1 and never touches this folder, and verify-fixtures.mjs counts only v1 there.
+// (Max CAP fields D25/D26, the v2 candles route D23, the v2 live-status route P3). They are NOT part of the live v1
+// snapshot: capture-fixtures.mjs replaces contracts/fixtures/v1 and never touches this folder, and verify-fixtures.mjs counts only v1 there.
 //
 // Checks: INDEX.json provenance says "synthetic"; every indexed file exists and validates against the response
 // schema of its path + status (application/json or application/problem+json); no unindexed file; candles follow the
@@ -125,9 +125,31 @@ function listFiles(dir, base = dir) {
 	});
 }
 
+const GSHEET_CHARTS = ['peth', 'pbtc', 'fxeth', 'fxbtc', 'aeth', 'abtc'];
+
+// Live status (P3, D-43): no day while serving is off, newest first, six charts in gsheet order, coverage only on a
+// final day, is_final equals run_status complete, meta.total = days length.
+function checkLiveStatus(body) {
+	const out = [];
+	const { days, serving_enabled: serving } = body.data;
+	if (body.meta.total !== days.length) out.push(`meta.total ${body.meta.total} != days length ${days.length}`);
+	if (!serving && days.length > 0) out.push('days must be [] while serving_enabled is false');
+	days.forEach((day, i) => {
+		const where = `day ${day.trading_day}`;
+		if (i > 0 && day.trading_day >= days[i - 1].trading_day) out.push(`${where} breaks the newest-first order`);
+		if (day.is_final !== (day.run_status === 'complete')) out.push(`${where}: is_final must equal run_status complete`);
+		if (day.charts.map((c) => c.chart).join() !== GSHEET_CHARTS.join()) out.push(`${where}: charts not in gsheet order`);
+		if ((day.coverage_complete === null) !== (day.coverage.length === 0)) {
+			out.push(`${where}: coverage is [] exactly when coverage_complete is null`);
+		}
+	});
+	return out;
+}
+
 function domainChecks(entry, body) {
 	if (entry.status !== 200) return [];
 	if (entry.pathTemplate.endsWith('/candles')) return checkCandles(body);
+	if (entry.pathTemplate === '/api/v2/sst/live-status') return checkLiveStatus(body);
 	if (!entry.pathTemplate.includes('/sst/')) return [];
 	const out = sstRecords(entry, body).flatMap(checkMaxCap);
 	return entry.pathTemplate.startsWith('/api/v2/') ? [...out, ...checkSstCounts(body)] : out;

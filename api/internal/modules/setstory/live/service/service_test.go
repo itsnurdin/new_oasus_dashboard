@@ -1,0 +1,260 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/apperror"
+)
+
+type fakeRepository struct {
+	installed    bool
+	serving      bool
+	days         []DayRow
+	installedErr error
+	servingErr   error
+	daysErr      error
+	daysCalls    int
+}
+
+func (f *fakeRepository) Installed(context.Context) (bool, error) { return f.installed, f.installedErr }
+
+func (f *fakeRepository) ServingEnabled(context.Context) (bool, error) {
+	return f.serving, f.servingErr
+}
+
+func (f *fakeRepository) Days(context.Context) ([]DayRow, error) {
+	f.daysCalls++
+
+	return f.days, f.daysErr
+}
+
+var asOf = time.Date(2026, 12, 15, 2, 6, 0, 0, time.UTC) // 2026-12-14 21:06 ET (EST)
+
+func fixed() time.Time { return asOf }
+
+func instant(value string) *time.Time {
+	parsed, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		panic(err)
+	}
+
+	return &parsed
+}
+
+func openDay() DayRow {
+	return DayRow{
+		TradingDay: "2026-12-15", RunStatus: "loading", IsFinalDay: false,
+		RowsServed: 14, RowsProvisional: 14, RowsWithdrawn: 1,
+		LastCycleFinishedAt: instant("2026-12-15T02:05:31.250Z"), LastCutUTC: instant("2026-12-15T02:05:00Z"),
+		Outcome: new("degraded"),
+		Charts: new(`{"peth": {"state": "ok", "reason": null, "last_bar_utc": "2026-12-15T02:04:00+00:00", "a_rows": 3, "b_rows": 2},
+			"fxeth": {"state": "down", "reason": "bridge timeout", "last_bar_utc": "2026-12-15T01:51:00Z"},
+			"abtc": {"state": "held_sr_edge", "reason": "SR edge 21:04 ET"},
+			"zzz": {"state": "ok"}}`),
+		Alerts: new(`["fxeth down"]`),
+	}
+}
+
+func TestNotInstalledIs503(t *testing.T) {
+	t.Parallel()
+
+	repository := &fakeRepository{installed: false}
+	_, err := New(repository, fixed).Status(t.Context())
+
+	require.Error(t, err)
+	assert.Equal(t, apperror.KindUnavailable, apperror.KindOf(err))
+	assert.True(t, apperror.ProblemUnavailable.Matches(err))
+	assert.Contains(t, err.Error(), DetailNotInstalled)
+	assert.Zero(t, repository.daysCalls)
+}
+
+func TestRepositoryErrorsPassThrough(t *testing.T) {
+	t.Parallel()
+
+	boom := errors.New("boom")
+
+	for name, repository := range map[string]*fakeRepository{
+		"installed": {installedErr: boom},
+		"serving":   {installed: true, servingErr: boom},
+		"days":      {installed: true, serving: true, daysErr: boom},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := New(repository, fixed).Status(t.Context())
+			assert.ErrorIs(t, err, boom)
+		})
+	}
+}
+
+func TestServingOffNeverListsADay(t *testing.T) {
+	t.Parallel()
+
+	repository := &fakeRepository{installed: true, serving: false, days: []DayRow{openDay()}}
+	status, err := New(repository, fixed).Status(t.Context())
+
+	require.NoError(t, err)
+	assert.False(t, status.ServingEnabled)
+	assert.NotNil(t, status.Days)
+	assert.Empty(t, status.Days, "the view hides days while serving is off; the service enforces it again")
+	assert.Zero(t, repository.daysCalls)
+}
+
+func TestServingOnWithoutLiveDayIsAnEmptyList(t *testing.T) {
+	t.Parallel()
+
+	status, err := New(&fakeRepository{installed: true, serving: true}, fixed).Status(t.Context())
+
+	require.NoError(t, err)
+	assert.True(t, status.ServingEnabled)
+	assert.NotNil(t, status.Days)
+	assert.Empty(t, status.Days)
+}
+
+func TestAnOpenDayIsMappedOnTheETClock(t *testing.T) {
+	t.Parallel()
+
+	status, err := New(&fakeRepository{installed: true, serving: true, days: []DayRow{openDay()}}, fixed).Status(t.Context())
+	require.NoError(t, err)
+
+	assert.Equal(t, "America/New_York", status.AsOf.Location().String())
+	assert.Equal(t, "2026-12-14T21:06:00-05:00", status.AsOf.Format(time.RFC3339))
+	require.Len(t, status.Days, 1)
+
+	day := status.Days[0]
+	assert.Equal(t, "2026-12-15", day.TradingDay)
+	assert.Equal(t, "loading", day.RunStatus)
+	assert.False(t, day.IsFinal)
+	assert.Equal(t, []int64{14, 14, 1}, []int64{day.RowsServed, day.RowsProvisional, day.RowsWithdrawn})
+	assert.Equal(t, "2026-12-14T21:05:31-05:00", day.LastCycleAt.Format(time.RFC3339))
+	assert.Equal(t, "2026-12-14T21:04:00-05:00", day.LastClosedMinute.Format(time.RFC3339), "cut minus one minute")
+	assert.Equal(t, int64(28), *day.DataAgeSeconds, "whole seconds, floored")
+	assert.Equal(t, "degraded", *day.Outcome)
+	assert.Nil(t, day.CoverageComplete)
+	assert.NotNil(t, day.Coverage)
+	assert.Empty(t, day.Coverage)
+	assert.Equal(t, []string{"fxeth down"}, day.Alerts)
+
+	require.Len(t, day.Charts, 6)
+
+	var order []string
+	for _, chart := range day.Charts {
+		order = append(order, chart.Chart)
+	}
+
+	assert.Equal(t, []string{"peth", "pbtc", "fxeth", "fxbtc", "aeth", "abtc"}, order, "gsheet order; unknown keys dropped")
+
+	assert.Equal(t, ChartState{Chart: "peth", Pair: "poly-ethusd", State: "ok", LastBar: day.Charts[0].LastBar}, day.Charts[0])
+	assert.Equal(t, "2026-12-14T21:04:00-05:00", day.Charts[0].LastBar.Format(time.RFC3339))
+	assert.Equal(t, ChartState{Chart: "pbtc", Pair: "poly-btcusd", State: StateUnknown}, day.Charts[1], "not reported")
+	assert.Equal(t, "bridge timeout", *day.Charts[2].Reason)
+	assert.Equal(t, "fx-ethusd", day.Charts[2].Pair)
+	assert.Equal(t, "2026-12-14T20:51:00-05:00", day.Charts[2].LastBar.Format(time.RFC3339))
+	assert.Equal(t, ChartState{Chart: "abtc", Pair: "amarket-btcusd", State: "held_sr_edge", Reason: new("SR edge 21:04 ET")}, day.Charts[5])
+}
+
+func TestAFinalDayCarriesItsCoverage(t *testing.T) {
+	t.Parallel()
+
+	row := openDay()
+	row.TradingDay, row.RunStatus, row.IsFinalDay, row.RowsProvisional = "2026-12-14", "complete", true, 0
+	row.CoverageComplete = new(false)
+	row.Coverage = new(`{"peth": "ok", "pbtc": {"state": "ok", "last_bar_utc": "2026-12-14T21:59:00Z"}, "fxeth": "incomplete",
+		"fxbtc": {"last_bar_utc": null}, "aeth": 7, "last_bar_utc": "2026-12-14T21:59:00Z"}`)
+
+	status, err := New(&fakeRepository{installed: true, serving: true, days: []DayRow{row}}, fixed).Status(t.Context())
+	require.NoError(t, err)
+
+	day := status.Days[0]
+	assert.True(t, day.IsFinal)
+	assert.False(t, *day.CoverageComplete)
+	assert.Equal(t, []Coverage{
+		{Chart: "peth", State: "ok"},
+		{Chart: "pbtc", State: "ok"},
+		{Chart: "fxeth", State: "incomplete"},
+		{Chart: "fxbtc", State: StateUnknown},
+		{Chart: "aeth", State: StateUnknown},
+		{Chart: "abtc", State: StateUnknown},
+	}, day.Coverage)
+}
+
+func TestNullCycleColumnsStayNull(t *testing.T) {
+	t.Parallel()
+
+	row := DayRow{TradingDay: "2026-12-15", RunStatus: "loading"}
+
+	status, err := New(&fakeRepository{installed: true, serving: true, days: []DayRow{row}}, fixed).Status(t.Context())
+	require.NoError(t, err)
+
+	day := status.Days[0]
+	assert.Nil(t, day.LastCycleAt)
+	assert.Nil(t, day.LastClosedMinute)
+	assert.Nil(t, day.DataAgeSeconds)
+	assert.Nil(t, day.Outcome)
+	assert.Equal(t, []string{}, day.Alerts)
+	require.Len(t, day.Charts, 6)
+
+	for _, chart := range day.Charts {
+		assert.Equal(t, StateUnknown, chart.State, chart.Chart)
+	}
+}
+
+func TestACycleAfterTheClockIsAgeZero(t *testing.T) {
+	t.Parallel()
+
+	row := openDay()
+	row.LastCycleFinishedAt = instant("2026-12-15T02:06:05Z")
+
+	status, err := New(&fakeRepository{installed: true, serving: true, days: []DayRow{row}}, fixed).Status(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, int64(0), *status.Days[0].DataAgeSeconds)
+}
+
+func TestAnUnparseableLastBarIsNull(t *testing.T) {
+	t.Parallel()
+
+	row := openDay()
+	row.Charts = new(`{"peth": {"state": "ok", "last_bar_utc": "yesterday"}, "pbtc": {"state": "ok", "last_bar_utc": "2026-12-15T02:04:00"}}`)
+
+	status, err := New(&fakeRepository{installed: true, serving: true, days: []DayRow{row}}, fixed).Status(t.Context())
+	require.NoError(t, err)
+	assert.Nil(t, status.Days[0].Charts[0].LastBar)
+	require.NotNil(t, status.Days[0].Charts[1].LastBar, "a naive last_bar_utc is read as UTC")
+	assert.Equal(t, "2026-12-14T21:04:00-05:00", status.Days[0].Charts[1].LastBar.Format(time.RFC3339))
+}
+
+func TestMalformedJSONIsAnError(t *testing.T) {
+	t.Parallel()
+
+	for name, mutate := range map[string]func(*DayRow){
+		"charts":   func(row *DayRow) { row.Charts = new(`[1, 2]`) },
+		"coverage": func(row *DayRow) { row.Coverage = new(`{`) },
+		"alerts":   func(row *DayRow) { row.Alerts = new(`{"a": 1}`) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			row := openDay()
+			mutate(&row)
+
+			_, err := New(&fakeRepository{installed: true, serving: true, days: []DayRow{row}}, fixed).Status(t.Context())
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), name)
+			assert.Contains(t, err.Error(), "2026-12-15")
+		})
+	}
+}
+
+func TestANilClockReadsTheWallClock(t *testing.T) {
+	t.Parallel()
+
+	status, err := New(&fakeRepository{installed: true}, nil).Status(t.Context())
+	require.NoError(t, err)
+	assert.False(t, status.AsOf.IsZero())
+}

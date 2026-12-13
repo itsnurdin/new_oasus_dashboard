@@ -11,8 +11,9 @@ import { WindowedList } from '@/components/windowed-list';
 import { useActiveRange } from '@/hooks/use-active-range';
 import { useIsHydrated } from '@/hooks/use-is-hydrated';
 import { daysInRange, rangeLabel } from '@/lib/trading-range';
+import { useSstLiveStatus } from '@/services/sst/get-sst-live-status';
 import { useSstZones } from '@/services/sst/get-sst-zones';
-import { defaultZoneOf } from '@/services/sst/mappers';
+import { defaultZoneOf, liveDayOf, openLiveDaysOf } from '@/services/sst/mappers';
 import { usePairFilter } from '@/stores/pair-filter';
 import { useViewSettings } from '@/stores/view-settings';
 import { type BulkOpen, SetStoryDay } from './_components/set-story-day';
@@ -33,8 +34,15 @@ export function SetStoryClient() {
 	const [url, setUrl] = useQueryStates(setStorySearchParams, setStoryUrlOptions);
 	const { range, isError: datesError, isPending: datesPending } = useActiveRange();
 	const zones = useSstZones();
+	// D54: live status (same query as the day list), 30 s poll; days only while serving is enabled.
+	const liveStatus = useSstLiveStatus();
 	// Cache-dependent branches wait for hydration: the cache can hold data the server HTML lacks.
 	const hydrated = useIsHydrated();
+	// D54: the open live days poll in every day block whose owner windows reach them.
+	const openLiveDays = useMemo(
+		() => (hydrated ? openLiveDaysOf(liveStatus.data) : undefined),
+		[hydrated, liveStatus.data],
+	);
 	const zone = hydrated
 		? url.zone || (zones.data ? defaultZoneOf(zones.data) : undefined)
 		: undefined;
@@ -131,6 +139,8 @@ export function SetStoryClient() {
 							dir={url.order}
 							compact={compact}
 							bulk={bulk}
+							live={hydrated ? liveDayOf(liveStatus.data, day) : undefined}
+							openLiveDays={openLiveDays}
 							onClearFilters={clearFilters}
 						/>
 					)}

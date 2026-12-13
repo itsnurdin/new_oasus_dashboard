@@ -7,6 +7,7 @@ import {
 	sstDatesSchema,
 	sstGroupedSchema,
 	sstListSchema,
+	sstLiveStatusWireSchema,
 	sstWinnersSchema,
 	sstZonesSchema,
 } from '@/schemas/sst';
@@ -14,10 +15,11 @@ import type {
 	SetStoryChart,
 	SstDayParams,
 	SstListParams,
+	SstLiveStatus,
 	TradingDayOption,
 	ZoneOption,
 } from '@/types/sst';
-import { toSetStoryCharts, toTradingDayOptions, toZoneOptions } from './mappers';
+import { toSetStoryCharts, toSstLiveStatus, toTradingDayOptions, toZoneOptions } from './mappers';
 
 /**
  * Transport-agnostic requests of the sst service. The browser hooks pass `axiosClient` (same-origin
@@ -62,4 +64,10 @@ export async function requestSstWinners(
 ): Promise<SstWinners> {
 	const response = await http.get<unknown>(routes.api.sst.winners, { params: dayQuery(params) });
 	return parseWire(sstWinnersSchema, response.data, 'sst winners');
+}
+
+/** D54: live trading-day status (v2, P3). A 503 (live ledger not installed) reaches the caller as an axios error. */
+export async function requestSstLiveStatus(http: AxiosInstance): Promise<SstLiveStatus> {
+	const response = await http.get<unknown>(routes.api.sst.liveStatus);
+	return toSstLiveStatus(parseWire(sstLiveStatusWireSchema, response.data, 'sst live status'));
 }

@@ -34,6 +34,25 @@ import { sstQueryKeys } from './query-keys';
  * `notice`; an error on a REQUESTED day is an error.
  */
 const NO_DAYS: ReadonlyMap<TradingDay, OwnerDayResult> = new Map();
+const NO_LIVE_DAYS: ReadonlySet<TradingDay> = new Set();
+
+/**
+ * D54: the clock windows that poll. Every window `D..D+3` of a requested open live day polls, and any window that is
+ * itself an open live day (a final day's later window can be the open day). Everything else keeps SST_STALE_TIME.
+ */
+export function livePollingDaysOf(
+	days: readonly TradingDay[],
+	clockDays: readonly TradingDay[],
+	openLive: ReadonlySet<TradingDay>,
+): ReadonlySet<TradingDay> {
+	if (openLive.size === 0) return NO_LIVE_DAYS;
+	const windows = new Set<TradingDay>();
+	for (const day of days)
+		if (openLive.has(day))
+			for (let shift = 0; shift <= OWNER_LOOKAHEAD_DAYS; shift++)
+				windows.add(addTradingDays(day, shift));
+	return new Set(clockDays.filter((day) => windows.has(day) || openLive.has(day)));
+}
 
 /** The clock windows a set of requested days reads, ascending, without duplicates. */
 export function clockDaysOf(days: readonly TradingDay[]): TradingDay[] {
@@ -154,15 +173,21 @@ const partOf = (result: {
 
 /**
  * The sst of `days` listed by owner day. `days` must be a stable array (memoise it); `zone` undefined = not yet known.
+ * `openLive` = the open live trading days (D54): their clock windows poll (`livePollingDaysOf`).
  * `refetch` retries the failed clock windows and pipeline chunks only.
  */
-export function useSstOwnerDays(days: readonly TradingDay[], zone: string | undefined) {
+export function useSstOwnerDays(
+	days: readonly TradingDay[],
+	zone: string | undefined,
+	openLive: ReadonlySet<TradingDay> = NO_LIVE_DAYS,
+) {
 	const queryClient = useQueryClient();
 	const clockDays = useMemo(() => clockDaysOf(days), [days]);
 	const chunkSpans = useMemo(() => chunksOfDays(days), [days]);
+	const polling = livePollingDaysOf(days, clockDays, openLive);
 	const sst = useQueries({
 		queries: clockDays.map((day) => ({
-			...sstGroupedQueryOptions({ day, zone: zone ?? '' }),
+			...sstGroupedQueryOptions({ day, zone: zone ?? '' }, polling.has(day)),
 			enabled: zone !== undefined,
 		})),
 		combine: (results) => results.map(partOf),

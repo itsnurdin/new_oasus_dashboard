@@ -1,7 +1,22 @@
 import { CHARTS, chartBySstPair, chartOrderOfSstPair } from '@/config/charts';
+import type { TradingDay } from '@/lib/trading-day';
 import { isTradingDay, labelOf } from '@/lib/trading-day';
-import type { SstDates, SstGrouped, SstPairGroup, SstRecord, SstZones } from '@/schemas/sst';
-import type { SetStoryChart, TradingDayOption, ZoneOption } from '@/types/sst';
+import type {
+	SstDates,
+	SstGrouped,
+	SstLiveDayWire,
+	SstLiveStatusWire,
+	SstPairGroup,
+	SstRecord,
+	SstZones,
+} from '@/schemas/sst';
+import type {
+	SetStoryChart,
+	SstLiveDay,
+	SstLiveStatus,
+	TradingDayOption,
+	ZoneOption,
+} from '@/types/sst';
 
 /**
  * Wire -> domain mappers of the sst service. Pure functions (unit-tested against the golden
@@ -66,10 +81,87 @@ function uniqueKeys(entries: SetStoryChart[]): SetStoryChart[] {
 	});
 }
 
-/** Valid trading days, newest first, without duplicates. */
-export function toTradingDayOptions(body: SstDates): TradingDayOption[] {
-	const days = [...new Set(body.dates.filter(isTradingDay))].sort((a, b) => b.localeCompare(a));
-	return days.map((day) => ({ day, label: labelOf(day) }));
+function toOptions(days: readonly string[]): TradingDayOption[] {
+	const unique = [...new Set(days.filter(isTradingDay))].sort((a, b) => b.localeCompare(a));
+	return unique.map((day) => ({ day, label: labelOf(day) }));
+}
+
+/**
+ * Valid trading days, newest first, without duplicates. D54: the live trading days of `live` are merged in ONLY while
+ * serving is enabled (ops review O7), so with serving off the list and its default (latest) day stay the batch ones.
+ */
+export function toTradingDayOptions(body: SstDates, live?: SstLiveStatus): TradingDayOption[] {
+	return toOptions([...body.dates, ...liveDaysOf(live).map((day) => day.tradingDay)]);
+}
+
+/** D54: the day options plus the live trading days (serving on only), de-duplicated, newest first. */
+export function withLiveTradingDays(
+	options: readonly TradingDayOption[],
+	live: SstLiveStatus | undefined,
+): TradingDayOption[] {
+	const liveDays = liveDaysOf(live);
+	if (liveDays.length === 0) return [...options];
+	return toOptions([
+		...options.map((option) => option.day),
+		...liveDays.map((day) => day.tradingDay),
+	]);
+}
+
+function toLiveDay(day: SstLiveDayWire): SstLiveDay {
+	return {
+		tradingDay: day.trading_day,
+		runStatus: day.run_status,
+		isFinal: day.is_final,
+		rowsServed: day.rows_served,
+		rowsProvisional: day.rows_provisional,
+		rowsWithdrawn: day.rows_withdrawn,
+		lastCycleAtEt: day.last_cycle_at_et,
+		lastClosedMinuteEt: day.last_closed_minute_et,
+		coverageComplete: day.coverage_complete,
+		coverage: day.coverage.map((entry) => ({ chart: entry.chart, state: entry.state })),
+		dataAgeSeconds: day.data_age_seconds,
+		outcome: day.outcome,
+		charts: day.charts.map((chart) => ({
+			chart: chart.chart,
+			pair: chart.pair,
+			state: chart.state,
+			reason: chart.reason,
+			lastBarEt: chart.last_bar_et,
+		})),
+		alerts: [...day.alerts],
+	};
+}
+
+/** Live status wire -> domain. With serving off the days are dropped even if a payload lists one (O7, enforced again). */
+export function toSstLiveStatus(body: SstLiveStatusWire): SstLiveStatus {
+	const servingEnabled = body.data.serving_enabled;
+	return {
+		servingEnabled,
+		days: servingEnabled ? body.data.days.map(toLiveDay) : [],
+		asOfEt: body.meta.as_of_et,
+	};
+}
+
+/** The live days to show: none while the status is unknown (loading, 503 ledger not installed) or serving is off. */
+export function liveDaysOf(live: SstLiveStatus | undefined): readonly SstLiveDay[] {
+	return live?.servingEnabled ? live.days.filter((day) => isTradingDay(day.tradingDay)) : [];
+}
+
+/** The live day of `day` (serving on only), or undefined for a batch-history day. */
+export function liveDayOf(
+	live: SstLiveStatus | undefined,
+	day: TradingDay,
+): SstLiveDay | undefined {
+	return liveDaysOf(live).find((entry) => entry.tradingDay === day);
+}
+
+/** Live trading days that are not final yet: only their queries poll (LIVE_REFETCH_MS). */
+export function openLiveDaysOf(live: SstLiveStatus | undefined): ReadonlySet<TradingDay> {
+	return new Set(
+		liveDaysOf(live)
+			.filter((day) => !day.isFinal)
+			.map((day) => day.tradingDay),
+	);
 }
 
 /** Selectable zones: the empty zone `''` is not a tab (D10); its rows still appear in every zone's day. */

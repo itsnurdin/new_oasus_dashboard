@@ -422,6 +422,22 @@ paths:
           $ref: "#/components/responses/Problem"
         "503":
           $ref: "#/components/responses/Problem"
+  "/api/v2/sst/live-status":
+    get:
+      operationId: "getSstLiveStatus"
+      tags: ["sst-v2"]
+      x-status: "implemented"
+      summary: "Status of the live (provisional) Set Story trading days written by the per-minute worker (P3, D-43)."
+      description: "Source: views oasus_v1.sst_live_status and oasus_v1.sst_live_serving (migration P3_031, read with SELECT only by role oasus_ro through the search_path). data.serving_enabled is the page kill switch oasus.live_serving.enabled. data.days lists the live runs whose trading day is after the current v1 batch release, newest first, at most 3; it is always [] while serving_enabled is false (the view returns no day then, and the API enforces it again). All instants are ET with offset (ISO-8601, D-28). data_age_seconds is the API clock (meta.as_of_et) minus the finish of the last worker cycle. charts always holds the six charts in gsheet order; a chart the last cycle did not report has state 'unknown'. State and outcome tokens are passed through as stored. Answers 503 'live ledger not installed' while either view is missing (before P3_031 or after its rollback)."
+      responses:
+        "200":
+          description: "Live status; data.days is [] when serving is off or no live day is open."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SstLiveStatusV2"
+        "503":
+          $ref: "#/components/responses/Problem"
 components:
   parameters:
     Zone:
@@ -1265,6 +1281,127 @@ components:
             last:
               type: ["string", "null"]
               description: "ET clock 'YYYY-MM-DD HH:MM:SS' of the latest stored minute of the chart, whatever the window; null when the chart has none."
+    SstLiveStatusV2:
+      type: "object"
+      required: ["data", "meta"]
+      properties:
+        data:
+          $ref: "#/components/schemas/SstLiveStatus"
+        meta:
+          type: "object"
+          required: ["total", "as_of_et"]
+          properties:
+            total:
+              type: "integer"
+              minimum: 0
+              maximum: 3
+              description: "Number of entries in data.days."
+            as_of_et:
+              type: "string"
+              format: "date-time"
+              description: "API clock of this answer, ET with offset; data_age_seconds is measured against it."
+    SstLiveStatus:
+      type: "object"
+      required: ["serving_enabled", "days"]
+      properties:
+        serving_enabled:
+          type: "boolean"
+          description: "oasus.live_serving.enabled. The web merges live days into the trading-day list only when true."
+        days:
+          type: "array"
+          maxItems: 3
+          description: "Live trading days after the v1 release, newest first; [] while serving_enabled is false."
+          items:
+            $ref: "#/components/schemas/SstLiveDay"
+    SstLiveDay:
+      type: "object"
+      required: ["trading_day", "run_status", "is_final", "rows_served", "rows_provisional", "rows_withdrawn", "last_cycle_at_et", "last_closed_minute_et", "coverage_complete", "coverage", "data_age_seconds", "outcome", "charts", "alerts"]
+      properties:
+        trading_day:
+          type: "string"
+          format: "date"
+          description: "D of the trading day [D-1 17:00 ET, D 17:00 ET)."
+        run_status:
+          type: "string"
+          enum: ["loading", "complete"]
+          description: "load_run status of the live run: loading while the day is open, complete once finalized."
+        is_final:
+          type: "boolean"
+          description: "true when the live run is complete (rows of the day are final and immutable)."
+        rows_served:
+          type: "integer"
+          minimum: 0
+          description: "Rows of the run served by the v1 and v2 views (not withdrawn)."
+        rows_provisional:
+          type: "integer"
+          minimum: 0
+          description: "Served rows that are not final yet."
+        rows_withdrawn:
+          type: "integer"
+          minimum: 0
+          description: "Rows withdrawn by a later cycle (listed in oasus_v1.sst_live_withdrawn, never deleted)."
+        last_cycle_at_et:
+          type: ["string", "null"]
+          format: "date-time"
+          description: "Finish of the last worker cycle, ET with offset; null only while no cycle is recorded."
+        last_closed_minute_et:
+          type: ["string", "null"]
+          format: "date-time"
+          description: "Last closed minute the last cycle included (its cut minus one minute), ET with offset; null only while no cycle is recorded."
+        coverage_complete:
+          type: ["boolean", "null"]
+          description: "Coverage proof of the finalized day (oasus.live_run_coverage.complete); null while the day is open. false = finalized at the deadline as incomplete."
+        coverage:
+          type: "array"
+          description: "Per-chart coverage of the finalized day, six charts in gsheet order; [] while the day is open."
+          items:
+            $ref: "#/components/schemas/SstLiveCoverage"
+        data_age_seconds:
+          type: ["integer", "null"]
+          minimum: 0
+          description: "meta.as_of_et minus last_cycle_at_et in whole seconds (never negative); null only while no cycle is recorded."
+        outcome:
+          type: ["string", "null"]
+          description: "Outcome of the last cycle as stored: ok, degraded, failed or skipped_same_input."
+        charts:
+          type: "array"
+          minItems: 6
+          maxItems: 6
+          description: "Per-chart state of the last cycle, six charts in gsheet order."
+          items:
+            $ref: "#/components/schemas/SstLiveChart"
+        alerts:
+          type: "array"
+          description: "Alerts of the last cycle as stored; [] when none."
+          items:
+            type: "string"
+    SstLiveCoverage:
+      type: "object"
+      required: ["chart", "state"]
+      properties:
+        chart:
+          $ref: "#/components/schemas/ChartId"
+        state:
+          type: "string"
+          description: "As stored: ok, absent, held_sr_edge, held_b_error or incomplete; unknown when the coverage record names no state for the chart."
+    SstLiveChart:
+      type: "object"
+      required: ["chart", "pair", "state", "reason", "last_bar_et"]
+      properties:
+        chart:
+          $ref: "#/components/schemas/ChartId"
+        pair:
+          $ref: "#/components/schemas/SstPair"
+        state:
+          type: "string"
+          description: "As stored: ok, stale, down, held_sr_edge or held_b_error; unknown when the last cycle did not report the chart."
+        reason:
+          type: ["string", "null"]
+          description: "Reason text of the state as stored; null when none."
+        last_bar_et:
+          type: ["string", "null"]
+          format: "date-time"
+          description: "Open of the chart's last stored bar, ET with offset; null when the cycle recorded none."
     ZoneListV2:
       type: "object"
       required: ["data", "meta"]

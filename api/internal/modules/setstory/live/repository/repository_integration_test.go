@@ -1,0 +1,166 @@
+//go:build integration
+
+package repository
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/setstory/live/service"
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/testsupport/pgtest"
+)
+
+// The fixture is a minimal stand-in for the P3_031 views (spec 5.6): the same column names and types, the serving
+// filter inside sst_live_status, and a one-column sst_live_serving. Their source tables are fixture-only.
+const fixture = `
+CREATE TABLE fixture_serving (id boolean PRIMARY KEY DEFAULT true CHECK (id), enabled boolean NOT NULL);
+INSERT INTO fixture_serving (enabled) VALUES (false);
+CREATE TABLE fixture_day (
+	trading_day date NOT NULL, run_status text NOT NULL, is_final_day boolean NOT NULL, coverage_complete boolean,
+	coverage jsonb, rows_served bigint NOT NULL, rows_provisional bigint NOT NULL, rows_withdrawn bigint NOT NULL,
+	last_cycle_finished_at timestamptz, last_cut_utc timestamptz, outcome text, charts jsonb, alerts text[]);
+CREATE VIEW sst_live_serving AS SELECT s.enabled AS serving_enabled FROM fixture_serving s;
+CREATE VIEW sst_live_status AS
+	SELECT d.* FROM fixture_day d WHERE (SELECT s.enabled FROM fixture_serving s) ORDER BY d.trading_day DESC LIMIT 3;
+-- Columns left out of an INSERT are NULL: no cycle yet, or a day still open.
+INSERT INTO fixture_day (trading_day, run_status, is_final_day, rows_served, rows_provisional, rows_withdrawn,
+	last_cycle_finished_at, last_cut_utc, outcome, charts, alerts) VALUES
+	('2026-12-15', 'loading', false, 14, 14, 1, '2026-12-15T02:05:31.25Z', '2026-12-15T02:05:00Z', 'degraded',
+	 '{"fxeth": {"state": "down", "reason": "bridge timeout", "last_bar_utc": "2026-12-15T01:51:00Z"}}', '{"fxeth down"}');
+INSERT INTO fixture_day (trading_day, run_status, is_final_day, coverage_complete, coverage, rows_served,
+	rows_provisional, rows_withdrawn) VALUES
+	('2026-12-14', 'complete', true, false, '{"peth": "ok", "fxeth": "incomplete"}', 40, 0, 0);
+INSERT INTO fixture_day (trading_day, run_status, is_final_day, coverage, coverage_complete, rows_served,
+	rows_provisional, rows_withdrawn, charts, alerts) VALUES
+	('2026-12-13', 'complete', true, '{}', true, 1, 0, 0, '{}', '{}'),
+	('2026-12-12', 'complete', true, '{}', true, 1, 0, 0, '{}', '{}');`
+
+// readOnlyRole creates a role with SELECT on the two views only (like oasus_ro on the VM) and drops it at the end.
+func readOnlyRole(t *testing.T, database *gorm.DB) string {
+	t.Helper()
+
+	var schema string
+	require.NoError(t, database.Raw("SELECT current_schema()").Scan(&schema).Error)
+
+	role := "ro_" + schema
+	require.NoError(t, database.Exec("CREATE ROLE "+role+" NOLOGIN").Error)
+	t.Cleanup(func() {
+		_ = database.Exec("DROP OWNED BY " + role).Error
+		_ = database.Exec("DROP ROLE IF EXISTS " + role).Error
+	})
+
+	require.NoError(t, database.Exec("GRANT USAGE ON SCHEMA "+schema+" TO "+role).Error)
+
+	return role
+}
+
+// asRole runs check with a Repository whose transaction runs as role.
+func asRole(t *testing.T, database *gorm.DB, role string, check func(repository *Repository)) {
+	t.Helper()
+
+	require.NoError(t, database.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("SET LOCAL ROLE " + role).Error; err != nil {
+			return err
+		}
+
+		check(New(tx))
+
+		return nil
+	}))
+}
+
+func TestRepositoryReadsTheLiveViewsAsAReadOnlyRole(t *testing.T) {
+	t.Parallel()
+
+	database := pgtest.Open(t, "live_status_it")
+	role := readOnlyRole(t, database)
+
+	asRole(t, database, role, func(repository *Repository) {
+		installed, err := repository.Installed(t.Context())
+		require.NoError(t, err)
+		assert.False(t, installed, "views missing before P3_031")
+	})
+
+	require.NoError(t, database.Exec(fixture).Error)
+	require.NoError(t, database.Exec("GRANT SELECT ON sst_live_status, sst_live_serving TO "+role).Error)
+
+	asRole(t, database, role, func(repository *Repository) {
+		installed, err := repository.Installed(t.Context())
+		require.NoError(t, err)
+		assert.True(t, installed)
+
+		serving, err := repository.ServingEnabled(t.Context())
+		require.NoError(t, err)
+		assert.False(t, serving)
+
+		days, err := repository.Days(t.Context())
+		require.NoError(t, err)
+		assert.Empty(t, days, "the view lists no day while serving is off")
+	})
+
+	require.NoError(t, database.Exec("UPDATE fixture_serving SET enabled = true").Error)
+
+	asRole(t, database, role, func(repository *Repository) {
+		serving, err := repository.ServingEnabled(t.Context())
+		require.NoError(t, err)
+		assert.True(t, serving)
+
+		days, err := repository.Days(t.Context())
+		require.NoError(t, err)
+		require.Len(t, days, 3, "newest three")
+
+		assert.Equal(t, []string{"2026-12-15", "2026-12-14", "2026-12-13"},
+			[]string{days[0].TradingDay, days[1].TradingDay, days[2].TradingDay})
+
+		open := days[0]
+		assert.Equal(t, "loading", open.RunStatus)
+		assert.False(t, open.IsFinalDay)
+		assert.Nil(t, open.CoverageComplete)
+		assert.Nil(t, open.Coverage)
+		assert.Equal(t, []int64{14, 14, 1}, []int64{open.RowsServed, open.RowsProvisional, open.RowsWithdrawn})
+		require.NotNil(t, open.LastCycleFinishedAt)
+		assert.True(t, open.LastCycleFinishedAt.Equal(time.Date(2026, 12, 15, 2, 5, 31, 250_000_000, time.UTC)))
+		require.NotNil(t, open.LastCutUTC)
+		assert.True(t, open.LastCutUTC.Equal(time.Date(2026, 12, 15, 2, 5, 0, 0, time.UTC)))
+		assert.Equal(t, "degraded", *open.Outcome)
+		assert.JSONEq(t, `{"fxeth": {"state": "down", "reason": "bridge timeout", "last_bar_utc": "2026-12-15T01:51:00Z"}}`, *open.Charts)
+		assert.JSONEq(t, `["fxeth down"]`, *open.Alerts)
+
+		final := days[1]
+		assert.True(t, final.IsFinalDay)
+		require.NotNil(t, final.CoverageComplete)
+		assert.False(t, *final.CoverageComplete)
+		assert.JSONEq(t, `{"peth": "ok", "fxeth": "incomplete"}`, *final.Coverage)
+		assert.Nil(t, final.LastCycleFinishedAt)
+		assert.Nil(t, final.Charts)
+		assert.Nil(t, final.Alerts)
+
+		status, err := service.New(repository, func() time.Time { return time.Date(2026, 12, 15, 2, 6, 0, 0, time.UTC) }).Status(t.Context())
+		require.NoError(t, err)
+		assert.Equal(t, "2026-12-14T21:04:00-05:00", status.Days[0].LastClosedMinute.Format(time.RFC3339))
+		assert.Equal(t, "incomplete", status.Days[1].Coverage[2].State)
+	})
+}
+
+func TestTheReadOnlyRoleCannotReadTheSourceTables(t *testing.T) {
+	t.Parallel()
+
+	database := pgtest.Open(t, "live_status_ro_it")
+	role := readOnlyRole(t, database)
+	require.NoError(t, database.Exec(fixture).Error)
+	require.NoError(t, database.Exec("GRANT SELECT ON sst_live_status, sst_live_serving TO "+role).Error)
+
+	err := database.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("SET LOCAL ROLE " + role).Error; err != nil {
+			return err
+		}
+
+		return tx.Exec("SELECT 1 FROM fixture_day").Error
+	})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "permission denied")
+}

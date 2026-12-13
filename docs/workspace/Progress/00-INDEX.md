@@ -12,6 +12,11 @@
 > migration 108 PREPARED, NOT APPLIED (`../DEPLOYMENT-PLAN.md` top entry). Observation 2026-12-13 08:38 ET (read-only):
 > legacy `crypto_live` is `Up` again (started 05:40:44 ET) although D-31 records it stopped; operator gate G0.
 
+> **2026-12-14 (gold-prod P3, read with the notes above):** G0..G3 answered (D-39..D-42); 108, DB P0/P1, P1_012 and
+> P3_030 applied on 2026-12-13 (P3_030: UNVERIFIED on the VM by the hub refresh, see the PGP header). D-43 (operator 2026-12-13): start P3 now and show realtime live rows at /set-story before
+> the P4 shadow. Design: `../deployment/P3-LIVE-DESIGN.md` (revision 2); program status: `../deployment/PROGRAM-GOLD-PROD-LIVE.md`;
+> open items: `10-NEXT-ACTIONS-AND-PENDING.md` P3 block.
+
 > This is the living, granular progress-tracking set for the OASUS workspace, established
 > 2026-07-25 at the user's request (see `.claude/rules/progress-docs.md`, R15). Every file below is a
 > focused, single-topic document — none is a dump. Update the relevant file(s) immediately on every
@@ -33,7 +38,7 @@
 | 04 | [SYSTEM-B-new_main_aqsingle](04-SYSTEM-B-new_main_aqsingle.md) | System B — `new_main_aqsingle` (locked engine; Single Story P13-P19, hardcodes) | 🟢 **ACTIVE** — locked B; Sept Single Story changes logged (latest: P29 / D-13) | 2026-12-04 |
 | 05 | [SYSTEM-C-main_aqset](05-SYSTEM-C-main_aqset.md) | System C legacy — `new_main_aqset` (Flink design) | ⚪ Reference only; the Set Story engine is `new_main_aqset_story` (own repo docs + file 13) | 2026-07-25 |
 | 06 | [PIPELINE-INTEGRATION-AND-DASHBOARD](06-PIPELINE-INTEGRATION-AND-DASHBOARD.md) | A→B pipe wiring, `AQ_ENGINE` toggle, `replay_A_into_B`, dashboard serving | 🟢 **ACTIVE** — May-2025 hybrid confirmed live on `:3000` (re-verified 2026-07-26) | 2026-07-26 |
-| 07 | [DECISIONS-LOG](07-DECISIONS-LOG.md) | Consolidated D-NNN (workspace + new_main_crypto namespaces) | 🟢 Live lookup table (latest: D-13) | 2026-12-04 |
+| 07 | [DECISIONS-LOG](07-DECISIONS-LOG.md) | Consolidated D-NNN (workspace + new_main_crypto namespaces) | 🟢 Live lookup table (latest: D-43) | 2026-12-14 |
 | 08 | [FINDINGS-INDEX](08-FINDINGS-INDEX.md) | One-liner index of all F-NNN findings (78/78 indexed) | 🟢 Live lookup table | 2026-07-25 |
 | 09 | [PARITY-RESULTS-CURRENT](09-PARITY-RESULTS-CURRENT.md) | Authoritative current parity snapshot, all 5 tracks, gate-vs-diagnostic | 🟢 Live snapshot | 2026-07-25 |
 | 10 | [NEXT-ACTIONS-AND-PENDING](10-NEXT-ACTIONS-AND-PENDING.md) | Open items, blockers, stale-doc flags | 🟢 Live checklist | 2026-12-04 |

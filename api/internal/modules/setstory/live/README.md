@@ -1,0 +1,39 @@
+# setstory/live
+
+**What it holds.** The status of the live (provisional) Set Story trading days that the per-minute worker `oasus-live`
+writes (P3, decision D-43): `GET /api/v2/sst/live-status`. Kind: adapter. The module owns no table, runs no migration
+and never writes. Source: the views `oasus_v1.sst_live_status` and `oasus_v1.sst_live_serving` of migration
+`P3_031_live_ledger.sql` (`new_main_dashboard/backend/migrations/oasus/sql/`, spec
+`../new_main_crypto/docs/workspace/deployment/P3-LIVE-DESIGN.md` section 5.6). The views are named without a schema
+and found through the session search_path (`OASUS_POSTGRES__SCHEMA=oasus_v1` -> `oasus_v1,public`), read as role
+`oasus_ro`, which has SELECT on them only.
+
+**Route.** `{data: {serving_enabled, days: [...]}, meta: {total, as_of_et}}` (`contracts/openapi.yaml`, operation
+`getSstLiveStatus`). A day: `trading_day, run_status, is_final, rows_served, rows_provisional, rows_withdrawn,
+last_cycle_at_et, last_closed_minute_et, coverage_complete, coverage, data_age_seconds, outcome, charts, alerts`.
+
+**Rules (`service/`).**
+- Answer order: 503 `live ledger not installed` while `to_regclass` finds either view missing (asked per request, so
+  applying P3_031 needs no restart) -> serving flag -> days.
+- `serving_enabled` = `sst_live_serving.serving_enabled` (the view over `oasus.live_serving.enabled`; an empty view reads false). While it is false `days` is `[]`: the
+  view already returns no day then, and the service does not even read it (spec 5.6, ops review O7).
+- Days newest first, at most 3 (the view's rule, repeated by `ORDER BY trading_day DESC LIMIT 3`).
+- Every instant is RFC 3339 on the ET clock with offset (D-28): `last_cycle_at_et` = `last_cycle_finished_at`,
+  `last_closed_minute_et` = `last_cut_utc` minus one minute (the cut is the first minute not included),
+  `last_bar_et` = the chart's `last_bar_utc` (naive values are read as UTC; an unreadable value is `null`),
+  `meta.as_of_et` = the API clock.
+- `data_age_seconds` = API clock minus `last_cycle_finished_at`, whole seconds, never negative. The null fields are
+  null only while the view has no cycle for the day.
+- `charts` always holds the six charts in gsheet order with their sst pair names; a chart the cycle JSON does not
+  report has state `unknown`; a key that is no chart id is not served. `coverage` is `[]` while the day is open
+  (`coverage_complete` null), else six entries; a coverage value is either the state text or an object with `state`.
+- `state`, `reason`, `outcome` and `alerts` are passed through as stored (tokens verbatim).
+- Stored JSON that does not decode (charts not an object, alerts not an array) is a 500; the cause names the day and
+  the column in the log, never in the body.
+
+**Errors.** `application/problem+json`; a database outage 503, a deadline 504, anything else 500 without the cause.
+
+**How to test.** `go test -race -cover ./internal/modules/setstory/live/...` (service rules, handler per status with a
+fake repository, dto). Real SQL: `go test -tags=integration ./internal/modules/setstory/live/repository/` against a
+throwaway Postgres whose database name contains `test` (`OASUS_POSTGRES__*`); the test builds a minimal fixture of the
+two views and reads them as a role with SELECT on the views only.

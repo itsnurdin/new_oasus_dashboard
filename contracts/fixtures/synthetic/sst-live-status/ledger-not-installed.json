@@ -1,0 +1,6 @@
+{
+  "type": "https://github.com/itsnurdin/new_oasus_dashboard/problems/unavailable",
+  "title": "The service is unavailable right now",
+  "status": 503,
+  "detail": "live ledger not installed"
+}

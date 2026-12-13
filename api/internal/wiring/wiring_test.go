@@ -43,6 +43,7 @@ var v1Routes = []string{
 // v2Routes are the /api/v2 GET paths served so far; the other v2 paths of the contract stay x-status planned.
 var v2Routes = []string{
 	"/api/v2/pairs/{chart}/candles",
+	"/api/v2/sst/live-status",
 }
 
 func init() { gin.SetMode(gin.TestMode) }

@@ -7,10 +7,11 @@ import { EmptyState } from '@/components/empty-state';
 import { ProblemErrorState } from '@/components/error-state/problem-error-state';
 import { Button } from '@/components/ui/button';
 import { CHARTS } from '@/config/charts';
+import { liveChartPillsOf } from '@/lib/live-day-status';
 import { labelOf, type TradingDay } from '@/lib/trading-day';
 import { useSstOwnerDays } from '@/services/sst/get-sst-owner-days';
 import { usePairFilter } from '@/stores/pair-filter';
-import type { SetStoryChart } from '@/types/sst';
+import type { SetStoryChart, SstLiveDay } from '@/types/sst';
 import { buildSetStoryCsv, csvFileName } from '../_lib/csv';
 import { hasActiveRecordFilter, type SetStoryFilters } from '../_lib/filters';
 import { computeKpis } from '../_lib/stats';
@@ -22,15 +23,17 @@ import {
 	type ViewMode,
 } from '../_lib/view-model';
 import { setStorySearchParams, setStoryUrlOptions } from '../search-params';
-import { HiddenChartHeader, SetStoryChartGroup } from './chart-group';
+import { HiddenChartHeader, type LiveChartMark, SetStoryChartGroup } from './chart-group';
 import { FilterStatus } from './filter-status';
 import { KpiStrip } from './kpi-strip';
+import { LiveDayStatus } from './live-day-status';
 import { MergedTable } from './merged-table';
 import { OwnerPointerLines } from './owner-pointers';
 import { RecordCards } from './record-cards';
 import { ChartCardsSkeleton } from './states';
 
 const EMPTY_CHARTS: readonly SetStoryChart[] = [];
+const NO_OPEN_LIVE: ReadonlySet<TradingDay> = new Set();
 
 function downloadText(text: string, fileName: string): void {
 	const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
@@ -56,6 +59,10 @@ interface SetStoryDayProps {
 	dir: SortDir;
 	compact: boolean;
 	bulk: BulkOpen;
+	/** D54: the live status of this trading day (serving on only); undefined for a batch-history day. */
+	live?: SstLiveDay;
+	/** D54: every open live day (serving on only); a window of this day that is an open live day polls too. */
+	openLiveDays?: ReadonlySet<TradingDay>;
 	onClearFilters: () => void;
 }
 
@@ -84,13 +91,25 @@ export function SetStoryDay({
 	dir,
 	compact,
 	bulk,
+	live,
+	openLiveDays = NO_OPEN_LIVE,
 	onClearFilters,
 }: SetStoryDayProps) {
 	const [url] = useQueryStates(setStorySearchParams, setStoryUrlOptions);
 	const hiddenCharts = usePairFilter((state) => state.hidden);
 	// D44: the records of the day by OWNER day (the trading day their MC started), one read path for every page.
 	const days = useMemo(() => [day], [day]);
-	const owner = useSstOwnerDays(days, zone);
+	// D54: an open live day polls its clock windows; a final live day and a history day do not.
+	const openLive = useMemo(() => {
+		if (!live || live.isFinal || openLiveDays.has(live.tradingDay)) return openLiveDays;
+		return new Set([...openLiveDays, live.tradingDay]);
+	}, [live, openLiveDays]);
+	const owner = useSstOwnerDays(days, zone, openLive);
+	const livePills = useMemo(() => (live && !live.isFinal ? liveChartPillsOf(live) : []), [live]);
+	const liveMarkOf = (chartId: string | undefined): LiveChartMark | undefined =>
+		live && !live.isFinal
+			? { pill: livePills.find((pill) => pill.chart === chartId) }
+			: undefined;
 	const [overrides, setOverrides] = useState<Readonly<Record<string, boolean>>>({});
 	const dayData = owner.byDay.get(day);
 	const ready = owner.status === 'ready' && dayData !== undefined;
@@ -134,6 +153,7 @@ export function SetStoryDay({
 					{dayLabel} · {day}
 				</h2>
 			) : null}
+			{live ? <LiveDayStatus live={live} /> : null}
 			{ready ? <KpiStrip kpis={kpis} filtered={filtered} /> : null}
 			{ready ? (
 				<div className="flex flex-wrap items-center gap-2">
@@ -227,6 +247,7 @@ export function SetStoryDay({
 								layout={layout}
 								dir={dir}
 								compact={compact}
+								live={liveMarkOf(section.entry.chart?.id)}
 								open={overrides[section.key] ?? bulk.open}
 								onOpenChange={(open) =>
 									setOverrides((current) => ({ ...current, [section.key]: open }))

@@ -4,6 +4,7 @@ import type { SstDayParams, SstListParams } from '@/types/sst';
 export const sstQueryKeys = {
 	all: ['sst'] as const,
 	dates: () => [...sstQueryKeys.all, 'dates'] as const,
+	liveStatus: () => [...sstQueryKeys.all, 'live-status'] as const,
 	zones: () => [...sstQueryKeys.all, 'zones'] as const,
 	grouped: (params: SstDayParams) => [...sstQueryKeys.all, 'grouped', params] as const,
 	list: (params: SstListParams) => [...sstQueryKeys.all, 'list', params] as const,

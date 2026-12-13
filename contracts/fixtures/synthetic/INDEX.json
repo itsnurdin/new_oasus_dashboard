@@ -1,5 +1,5 @@
 {
-  "provenance": "synthetic: hand-written bodies for the Max CAP fields (D25, D26) and the v2 candles route (D23); not captured from the VM, not part of the live v1 snapshot (contracts/fixtures/v1), all values invented",
+  "provenance": "synthetic: hand-written bodies for the Max CAP fields (D25, D26), the v2 candles route (D23) and the v2 live-status route (P3, D-43); not captured from the VM, not part of the live v1 snapshot (contracts/fixtures/v1), all values invented",
   "entries": [
     {
       "file": "candles/peth__tf15__gap.json",
@@ -72,6 +72,28 @@
       "pathTemplate": "/api/v1/sst/grouped",
       "request": "/api/v1/sst/grouped?date_filter=2026-09-08&zone=Zone%201",
       "status": 200
+    },
+    {
+      "file": "sst-live-status/serving-on__open-and-final.json",
+      "operation": "sst-live-status",
+      "pathTemplate": "/api/v2/sst/live-status",
+      "request": "/api/v2/sst/live-status",
+      "status": 200
+    },
+    {
+      "file": "sst-live-status/serving-off.json",
+      "operation": "sst-live-status",
+      "pathTemplate": "/api/v2/sst/live-status",
+      "request": "/api/v2/sst/live-status",
+      "status": 200
+    },
+    {
+      "file": "sst-live-status/ledger-not-installed.json",
+      "operation": "sst-live-status",
+      "pathTemplate": "/api/v2/sst/live-status",
+      "request": "/api/v2/sst/live-status",
+      "status": 503,
+      "contentType": "application/problem+json"
     }
   ]
 }

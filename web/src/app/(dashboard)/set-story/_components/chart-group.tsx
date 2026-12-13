@@ -3,12 +3,17 @@
 import { ChevronDownIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { ChartBadge } from '@/components/chart-badge';
+import {
+	LiveChartPillBadge,
+	LiveProvisionalBadge,
+} from '@/components/data-freshness/live-day-freshness';
 import { DataGapPill } from '@/components/display-pill/data-gap-pill';
 import { EmptyState } from '@/components/empty-state';
 import { PAIR_HEAD_CLASS } from '@/components/pair-filter/pair-style';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { rangeGapOf } from '@/lib/data-gaps';
+import type { LiveChartPill } from '@/lib/live-day-status';
 import type { TradingDay } from '@/lib/trading-day';
 import { cn } from '@/lib/utils';
 import { groupByMinute } from '../_lib/group-by-minute';
@@ -47,7 +52,13 @@ interface SetStoryChartGroupProps {
 	tone?: 'detail' | 'recap';
 	/** Target of the pointer lines (D44); default = the Set Story page of the owner day. */
 	ownerHref?: (day: TradingDay) => string;
+	/** D54: mark of a live trading day that is not final (badge) and the chart's pill when its last cycle is not ok. */
+	live?: LiveChartMark;
 	onOpenChange: (open: boolean) => void;
+}
+
+export interface LiveChartMark {
+	readonly pill: LiveChartPill | undefined;
 }
 
 function countText(shown: number, total: number, filtered: boolean): string {
@@ -158,6 +169,7 @@ export function SetStoryChartGroup(props: SetStoryChartGroupProps) {
 		compact,
 		tone = 'detail',
 		ownerHref,
+		live,
 		onOpenChange,
 	} = props;
 	const { entry, chartLabel } = section;
@@ -198,6 +210,10 @@ export function SetStoryChartGroup(props: SetStoryChartGroupProps) {
 				<span className="font-mono text-xs text-muted-foreground tabular-nums">
 					{countText(section.rows.length, section.total, filtered)}
 				</span>
+				{live ? (
+					<LiveProvisionalBadge context={`${chartLabel} · ${dayLabel} (${day})`} />
+				) : null}
+				{live?.pill ? <LiveChartPillBadge pill={live.pill} /> : null}
 				<span className="ml-auto flex items-center gap-2">
 					<span className="text-xs text-muted-foreground">Latest status</span>
 					<StatusBadge status={entry.latestStatus} />

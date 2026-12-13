@@ -354,6 +354,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/sst/live-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Status of the live (provisional) Set Story trading days written by the per-minute worker (P3, D-43).
+         * @description Source: views oasus_v1.sst_live_status and oasus_v1.sst_live_serving (migration P3_031, read with SELECT only by role oasus_ro through the search_path). data.serving_enabled is the page kill switch oasus.live_serving.enabled. data.days lists the live runs whose trading day is after the current v1 batch release, newest first, at most 3; it is always [] while serving_enabled is false (the view returns no day then, and the API enforces it again). All instants are ET with offset (ISO-8601, D-28). data_age_seconds is the API clock (meta.as_of_et) minus the finish of the last worker cycle. charts always holds the six charts in gsheet order; a chart the last cycle did not report has state 'unknown'. State and outcome tokens are passed through as stored. Answers 503 'live ledger not installed' while either view is missing (before P3_031 or after its rollback).
+         */
+        get: operations["getSstLiveStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -745,6 +765,84 @@ export interface components {
                 last: string | null;
             };
         };
+        SstLiveStatusV2: {
+            data: components["schemas"]["SstLiveStatus"];
+            meta: {
+                /** @description Number of entries in data.days. */
+                total: number;
+                /**
+                 * Format: date-time
+                 * @description API clock of this answer, ET with offset; data_age_seconds is measured against it.
+                 */
+                as_of_et: string;
+            };
+        };
+        SstLiveStatus: {
+            /** @description oasus.live_serving.enabled. The web merges live days into the trading-day list only when true. */
+            serving_enabled: boolean;
+            /** @description Live trading days after the v1 release, newest first; [] while serving_enabled is false. */
+            days: components["schemas"]["SstLiveDay"][];
+        };
+        SstLiveDay: {
+            /**
+             * Format: date
+             * @description D of the trading day [D-1 17:00 ET, D 17:00 ET).
+             */
+            trading_day: string;
+            /**
+             * @description load_run status of the live run: loading while the day is open, complete once finalized.
+             * @enum {string}
+             */
+            run_status: "loading" | "complete";
+            /** @description true when the live run is complete (rows of the day are final and immutable). */
+            is_final: boolean;
+            /** @description Rows of the run served by the v1 and v2 views (not withdrawn). */
+            rows_served: number;
+            /** @description Served rows that are not final yet. */
+            rows_provisional: number;
+            /** @description Rows withdrawn by a later cycle (listed in oasus_v1.sst_live_withdrawn, never deleted). */
+            rows_withdrawn: number;
+            /**
+             * Format: date-time
+             * @description Finish of the last worker cycle, ET with offset; null only while no cycle is recorded.
+             */
+            last_cycle_at_et: string | null;
+            /**
+             * Format: date-time
+             * @description Last closed minute the last cycle included (its cut minus one minute), ET with offset; null only while no cycle is recorded.
+             */
+            last_closed_minute_et: string | null;
+            /** @description Coverage proof of the finalized day (oasus.live_run_coverage.complete); null while the day is open. false = finalized at the deadline as incomplete. */
+            coverage_complete: boolean | null;
+            /** @description Per-chart coverage of the finalized day, six charts in gsheet order; [] while the day is open. */
+            coverage: components["schemas"]["SstLiveCoverage"][];
+            /** @description meta.as_of_et minus last_cycle_at_et in whole seconds (never negative); null only while no cycle is recorded. */
+            data_age_seconds: number | null;
+            /** @description Outcome of the last cycle as stored: ok, degraded, failed or skipped_same_input. */
+            outcome: string | null;
+            /** @description Per-chart state of the last cycle, six charts in gsheet order. */
+            charts: components["schemas"]["SstLiveChart"][];
+            /** @description Alerts of the last cycle as stored; [] when none. */
+            alerts: string[];
+        };
+        SstLiveCoverage: {
+            chart: components["schemas"]["ChartId"];
+            /** @description As stored: ok, absent, held_sr_edge, held_b_error or incomplete; unknown when the coverage record names no state for the chart. */
+            state: string;
+        };
+        SstLiveChart: {
+            chart: components["schemas"]["ChartId"];
+            pair: components["schemas"]["SstPair"];
+            /** @description As stored: ok, stale, down, held_sr_edge or held_b_error; unknown when the last cycle did not report the chart. */
+            state: string;
+            /** @description Reason text of the state as stored; null when none. */
+            reason: string | null;
+            /**
+             * Format: date-time
+             * @description Open of the chart's last stored bar, ET with offset; null when the cycle recorded none.
+             */
+            last_bar_et: string | null;
+        };
         ZoneListV2: {
             data: components["schemas"]["ZoneCount"][];
             meta: components["schemas"]["ListMeta"];
@@ -848,6 +946,11 @@ export type SstChartDayV2 = components['schemas']['SstChartDayV2'];
 export type SstDayV2 = components['schemas']['SstDayV2'];
 export type CandleV2 = components['schemas']['CandleV2'];
 export type CandleSeriesV2 = components['schemas']['CandleSeriesV2'];
+export type SstLiveStatusV2 = components['schemas']['SstLiveStatusV2'];
+export type SstLiveStatus = components['schemas']['SstLiveStatus'];
+export type SstLiveDay = components['schemas']['SstLiveDay'];
+export type SstLiveCoverage = components['schemas']['SstLiveCoverage'];
+export type SstLiveChart = components['schemas']['SstLiveChart'];
 export type ZoneListV2 = components['schemas']['ZoneListV2'];
 export type ResponseFastApiBadRequest = components['responses']['FastApiBadRequest'];
 export type ResponseFastApiServerError = components['responses']['FastApiServerError'];
@@ -1340,6 +1443,27 @@ export interface operations {
             };
             404: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getSstLiveStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live status; data.days is [] when serving is off or no live day is open. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SstLiveStatusV2"];
+                };
+            };
             503: components["responses"]["Problem"];
         };
     };
