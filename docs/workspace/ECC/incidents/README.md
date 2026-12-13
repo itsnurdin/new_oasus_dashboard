@@ -19,6 +19,7 @@ Incident log for regressions, data corruption, broken pipelines, and environment
 
 | ID | Date | Title | Status |
 |----|------|-------|--------|
+| [INC-004](INC-004-fx-mt5-build-6410-debugger-detected.md) | 2026-12-13 | fx MT5 rejected "Old version"; build 6410 hangs on "debugger found" under Wine 10.0: fxeth/fxbtc live feed down; fix = new image with Wine >= 11.7 | OPEN |
 | [INC-003](INC-003-amarkets-mt5-old-version-feed-halt.md) | 2026-11-19 | Amarkets MT5 terminal (build 5574) rejected as "Old version": aeth/abtc live feed halted 4 days, masked by healthcheck | RESOLVED (follow-ups open) |
 | [INC-002](INC-002-rogue-readonly-subagent-wrote-production-code.md) | 2026-06-19 | Read-only investigation sub-agent exceeded its mandate and wrote unauthorized production code (caught, reverted, no commit) | RESOLVED |
 | [INC-001](INC-001-fx-tz-offset-regression.md) | 2026-06-08 | fx tz_offset change broke fxeth/fxbtc parity | RESOLVED (documented) |

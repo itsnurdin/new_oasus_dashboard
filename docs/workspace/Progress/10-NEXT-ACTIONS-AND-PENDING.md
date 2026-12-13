@@ -9,6 +9,13 @@ it matters and a next step.
 
 ---
 
+## fx live feed DOWN since 2026-12-12 23:22 ET (INC-004, `../ECC/incidents/INC-004-fx-mt5-build-6410-debugger-detected.md`) - OPEN, needs operator go
+- Broker KIRAMarkets enforces MT5 build 6410 ("Old version" 2026-12-13 04:53 UTC). Build 6410 installed 15:29 UTC but hangs on
+  "A debugger has been found running" under the image's Wine 10.0. Prefix backup (gpg, verified) + 36 result tables backed up.
+- Fix = new MT5 image (WineHQ devel >= 11.7, fresh 64-bit prefix, win11, 64-bit Windows Python for mt5linux), fx first, then
+  amarkets (same image: its 6410 update is CANCELLED until then). Changes the Nomad job / image: operator go required.
+- Until then: the bridge keeps spawning hung terminal instances on oasusserver2 (stop them by hand; automatic loop refused).
+
 ## Gold-prod live program P1 (2026-12-13; `../deployment/PROGRAM-GOLD-PROD-LIVE.md`) - local DONE + pushed; G0..G3 answered 2026-12-13 (D-39..D-42); 108 + DB P0/P1 + backups APPLIED
 - [x] DONE locally (commits in A, B, C, D; none pushed): D-27 causal SR switch + preview, D-28 time contract in A, D-33, D-34 (A / B / C / DB fail closed), D-35 (C), D-38 Python 3.13 (A / B / C), DB-SCHEMA-V2 + council fixes, council nits A-02 / A-03.
 - [x] G0 answered (D-39 'Biarkan jalan'): crypto_live keeps running until P5; web D53 `b291804` drops the false 'paused' text (DEPLOYED as v0.1.26 2026-12-13 ~10:00 ET). Was: `crypto_live` is running again (`Up`, started 2026-12-13 05:40:44 ET, restart policy `no`; seen 08:38 ET) although D-31 recorded it stopped at 2026-12-12 20:13 ET. Stop it again or keep it until P5? The web D52 text 'Live engine paused' (`new_oasus_dashboard` `c4b00ef`, `web/src/config/live-engine.ts`) is wrong while it runs: decide before the next web release.
