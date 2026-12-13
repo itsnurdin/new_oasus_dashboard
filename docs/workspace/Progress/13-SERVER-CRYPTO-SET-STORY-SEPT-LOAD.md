@@ -651,3 +651,16 @@ APPLIED ON THE VM 2026-12-10 (operator go: 'Ya, terapkan ketiganya'): pink vGVA 
 ## 2026-12-10: rows reload `aqgta_np0sp_mcend_20261210` + migration 102 (APPLIED)
 
 APPLIED ON THE VM 2026-12-10 (operator go: 'go terapkan opsi A ke VM'): nP-0SP AQH label at the first strict-PostZone MC end (OA-INC-23, B P38 / D-23): Pipeline Data rows reload `aqgta_np0sp_mcend_20261210` + `sst` migration 102. Rows (the first SSH attempt dropped before anything ran; retried): live md5 abtc `47ece019672b342bfb1aee4bb1ff1d8b`, fxbtc `8854bc8e395dbb039189f9b81c7e8d85`, fxeth `16e1413136f3b14e5690df1baf293f50` (guards ok) -> abtc `c69d22d1ad1a661ef095919cc17fd86c`, fxbtc `434df4599b813af87fa0d67bd0b53710`, fxeth `fb90aa9b67c326a1db2f0b049a824011`; aeth, pbtc, peth unchanged; upload folder `/home/admin/upload_aqgta_np0sp_mcend_20261210`, backup `rows_backup_pre_aqgta_np0sp_mcend_20261210`. Migration 102: fresh backup COPY md5 `1fc358041a59c1f9636451576aba15a6` (1878 rows, identical to the tracked `sst_before_102_20261210.csv`), dry-run DELETE 18 / INSERT 24, window 733 / total 1884 + ROLLBACK, apply COMMIT (md5 `8e1b973826869bdbbbc94441a1a62aa9`), after-COPY md5 `e1da6faff94eb3c4238cafeb7d6c34c4` (1884 rows); `compare --max-cap` Oct 733 rows 0 differences (C rerun by the lead on the committed canonical B) and Sept 881 rows 0 differences. Live `sst` now 1884 rows (Oct 733, Sept 881, May 2025 270), Max CAP rows 69. Rollbacks: rows `cp -a /home/admin/dashboard2/data/rows_backup_pre_aqgta_np0sp_mcend_20261210/. /home/admin/dashboard2/data/rows/`; sst `102_*.rollback.sql` (content-identical, ids differ). Still open (operator): the 2 `RT Blue VA2 normal xPip | cMCE` Oct rows (abtc 6 Oct 03:07, fxbtc 7 Oct 01:59), pink vGVA MaxCap, C row shape for pink vGVA, dePrio'd same-chart personal tSP for 4a.
+
+## 2026-12-13 — migration 108: 'Pink vGVA xPip' rows Oct + Nov 2026 (C AMB-173, operator D-35 / D-40)
+- Rows added: poly-ethusd TD 13-14 Oct 2026-10-14 01:19 ET `Pink vGVA xPip` `#tSP-1 #shadowVoid` 10.7 (id 44536);
+  amarket-ethusd TD 15-16 Nov 2026-11-16 01:00 ET `#tSP-4 #shadowVoid` 10.3 (id 44538); fx-ethusd TD 15-16 Nov 2026-11-16 01:00 ET `None` 10.2 (id 44539).
+  poly-ethusd 2026-10-14 01:19 `FrA1-cMR AO` `#shadowVoid` re-inserted unchanged (42127 -> 44537) to keep the C same-minute order.
+- Backup `sst_before_108_20261213.csv` (2727 rows, md5 41e8cbcb...); dry-run 2460 / 2730 / ROLLBACK; apply COMMIT; after 2730 rows, max_cap 103,
+  md5 cb2280b4856e1acbcfa20a10c6c53837; compare --max-cap 0 differences Sept 898 / Oct 750 / Nov 812; audit 179 deviations (May 2025 only).
+- Rollback (operator go only): `108_update_sst_octnov2026_pink_vgva_xpip_row.rollback.sql` (md5 8b20a58c) restores the backup byte for byte.
+
+## 2026-12-13 — DB-SCHEMA-V2 P0 / P1 + nightly backup on the VM (operator D-42)
+- Read-only pg_dump first (15 MB, 46 tables). Chained dry-run of P0_001..P1_011 in one transaction = all applied inside, ROLLBACK, nothing persisted.
+- Applied one by one through `ops/oasus_apply_sql.sh`: ledger shows oasus P0_001 / P0_002 / P1_010 / P1_011 and legacy_sst 107 / 108 applied; `sst` stays 2730.
+- Backups: systemd user timers (01:30 ET nightly, Sunday 03:00 ET restore drill), first runs OK (restore: 57 count lines identical incl. sst md5).

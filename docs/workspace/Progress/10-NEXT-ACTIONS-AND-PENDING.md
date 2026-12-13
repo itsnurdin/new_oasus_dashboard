@@ -9,12 +9,12 @@ it matters and a next step.
 
 ---
 
-## Gold-prod live program P1 (2026-12-13; `../deployment/PROGRAM-GOLD-PROD-LIVE.md`) - local DONE, operator gates open, nothing applied
+## Gold-prod live program P1 (2026-12-13; `../deployment/PROGRAM-GOLD-PROD-LIVE.md`) - local DONE + pushed; G0..G3 answered 2026-12-13 (D-39..D-42); 108 + DB P0/P1 + backups APPLIED
 - [x] DONE locally (commits in A, B, C, D; none pushed): D-27 causal SR switch + preview, D-28 time contract in A, D-33, D-34 (A / B / C / DB fail closed), D-35 (C), D-38 Python 3.13 (A / B / C), DB-SCHEMA-V2 + council fixes, council nits A-02 / A-03.
-- [ ] G0 (operator): `crypto_live` is running again (`Up`, started 2026-12-13 05:40:44 ET, restart policy `no`; seen 08:38 ET) although D-31 recorded it stopped at 2026-12-12 20:13 ET. Stop it again or keep it until P5? The web D52 text 'Live engine paused' (`new_oasus_dashboard` `c4b00ef`, `web/src/config/live-engine.ts`) is wrong while it runs: decide before the next web release.
-- [ ] G1 (operator): go for sst migration 108 (runbook `../DEPLOYMENT-PLAN.md` top entry; backup md5 re-checked 08:38 ET = `41e8cbcb...`).
-- [ ] G2 (operator): D-27 preview Q1-Q4 (`new_main_crypto/docs/test-reports/2026-12-13-d27-causal-sr-preview.md` section 6) and whether the 4 extra causal-only `Pink vGVA xPip` rows belong to the P2 preview.
-- [ ] G3 (operator): go for DB-SCHEMA-V2 P0 / P1 on the VM (apply P0 before 108, or regenerate P0_002 after 108).
+- [x] G0 answered (D-39 'Biarkan jalan'): crypto_live keeps running until P5; web D53 `b291804` drops the false 'paused' text (not deployed yet). Was: `crypto_live` is running again (`Up`, started 2026-12-13 05:40:44 ET, restart policy `no`; seen 08:38 ET) although D-31 recorded it stopped at 2026-12-12 20:13 ET. Stop it again or keep it until P5? The web D52 text 'Live engine paused' (`new_oasus_dashboard` `c4b00ef`, `web/src/config/live-engine.ts`) is wrong while it runs: decide before the next web release.
+- [x] G1 DONE: 108 APPLIED 2026-12-13 ~08:55 ET (D-40), `sst` 2730, compare 0 diff. Was: go for sst migration 108 (runbook `../DEPLOYMENT-PLAN.md` top entry; backup md5 re-checked 08:38 ET = `41e8cbcb...`).
+- [x] G2 answered (D-41): history stays month-end, causal only for live + shadow; no regen. Was: D-27 preview Q1-Q4 (`new_main_crypto/docs/test-reports/2026-12-13-d27-causal-sr-preview.md` section 6) and whether the 4 extra causal-only `Pink vGVA xPip` rows belong to the P2 preview.
+- [x] G3 DONE (D-42): P0_001 / P0_002 (108 applied) / P1_010 / P1_011 APPLIED 2026-12-13 ~09:00 ET; nightly backup 01:30 ET + weekly restore drill (systemd user timers, `new_main_dashboard/docs/DB-SCHEMA-V2.md` section 9). Next: sst import load_run #1 + publish, Pipeline Data load (D-37), off-VM backup copy. Was: go for DB-SCHEMA-V2 P0 / P1 on the VM (apply P0 before 108, or regenerate P0_002 after 108).
 - [ ] Open code: D-28 time contract for B / C / web (X-TIME); C strict orphan mode for live (C-03); WEB-01 move `LIVE_ENGINE_PAUSED` into the behaviour table (after G0); DR-04 content guards in the 108 rollback (generator change, not a hand edit); CI runs on 3.13 after the push.
 - [ ] Hub mirrors: `sync_workspace_docs.py --apply` + `--check` (the lead), then pushes after the operator's approval.
 

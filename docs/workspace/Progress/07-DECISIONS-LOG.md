@@ -116,6 +116,10 @@ the full text is in the repo `docs/DECISIONS.md` named in each row. Times are ET
 | D-36 | nothing to do until the live worker exists (P3 test: no hardcode read) |
 | D-37 | PREPARED, NOT APPLIED (pipeline tables in DB-SCHEMA-V2) |
 | D-38 | DONE locally in A / B / C (byte-identical proofs); CI on 3.13 UNVERIFIED (not pushed) |
+| D-39 | 2026-12-13 | crypto_live (main4.py) was found running again on the VM (started 2026-12-13 05:40 ET by a manual `docker start`, restart policy still `no`; it writes the `*_result` tables). It stays running until the A/B/C live cutover (P5). Amends D-31: the legacy engine is not stopped now; it is still neither a fallback nor a shadow reference. The web 'live engine paused' text (D52) must not claim a pause | Operator: 'Biarkan jalan (Rekomendasi)' |
+| D-40 | 2026-12-13 | Go for sst migration 108 (3 'Pink vGVA xPip' rows, D-35) with dry-run first, including the delete + re-insert of the unchanged peth 14 Oct 01:19 ET 'FrA1-cMR AO' row (id 42127) so the same-minute order follows C | Operator: 'Go dry-run lalu apply (Rekomendasi)' |
+| D-41 | 2026-12-13 | D-27 scope: loaded history Sept-Nov stays on the month-end SR window (no causal regen); the causal SR window is used by the live workers and shadow only. Preview kept: docs/test-reports/2026-12-13-d27-causal-sr-preview.md (repo A) | Operator: 'Histori tetap, causal untuk live (Rekomendasi)' |
+| D-42 | 2026-12-13 | DB-SCHEMA-V2 P0/P1 (ledger, backfill, oasus expand, grants) + nightly backup cron go to the VM AFTER migration 108: regenerate P0_002 so the ledger lists 108 as applied; each file dry-run + its own go | Operator: 'Ya, setelah 108 (Rekomendasi)' |
 
 ---
 

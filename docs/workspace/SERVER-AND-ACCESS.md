@@ -18,6 +18,8 @@
 | Market tables | `<platform>_<pair>_result` (+ `_utcmin6`, `_utcmin3`): `time` is text in LOCAL wall-clock time. The base table is New York (EST/EDT), `_utcmin6` is UTC-6 and `_utcmin3` is UTC-3. It is not UTC (F-080, 2026-11-27) |
 | Pairs in `sst` | `poly-ethusd, poly-btcusd, fx-ethusd, fx-btcusd, amarket-ethusd, amarket-btcusd` (= peth, pbtc, fxeth, fxbtc, aeth, abtc) |
 | Local backups of `sst` (read-only COPY before every write; tracked) | `<ROOT>/new_main_crypto/data_source/sst_server_backups/sst_before_0NN_YYYYMMDD.csv` (024-044 + earlier) |
+| Nightly DB backup (since 2026-12-13, D-42) | systemd user timers of `admin`: `oasus-backup.timer` 01:30 ET -> `~/oasus-backups/{daily,monthly}/forex_<ET stamp>.dump` (+ `.sha256`, `.counts`, `.globals.sql`; 14 daily / 12 monthly), `oasus-restore-verify.timer` Sunday 03:00 ET (throwaway container); scripts `~/oasus-ops/` = `new_main_dashboard/backend/migrations/oasus/ops/`; logs `~/oasus-backups/*.log`; check `systemctl --user list-timers` |
+| Schema `oasus` (since 2026-12-13, D-42) | ledger `oasus.schema_migration` (+ `_current` view; tracks `oasus`, `legacy_sst`, `out_of_band`), versioned load tables; roles `oasus_owner` / `oasus_loader` / `oasus_publisher` / `oasus_live_writer` NOLOGIN; `public.sst` + API v1 unchanged |
 | VM-side backups (made by user-run deploy scripts) | `/home/admin/sst_backups/sst_before_0NN_*.csv` |
 | Single Story CSVs served by the dashboard | `/home/admin/dashboard2/data/rows/` (backups next to it, e.g. `rows_backup_pre_p19_20261108/`) |
 
