@@ -268,7 +268,7 @@ Dependency chain: **D1 -> setjoin fix**. **D2 + D3 + ids -> regenerated causal h
 
 ## 5) Operator decisions needed
 
-> **Answered 2026-12-12:** D1 -> (B) running joined counter (D-26, sst 107 live); D2 -> (a) causal SR (D-27); D3 -> neither option: **all times stay ET with an automatic, dynamic DST switch** (D-28; the UTC proposal is rejected); D4 -> (a) versioned loads (D-29); D5 -> (a) live A/B/C + shadow (D-30). D6-D15 still open.
+> **Answered 2026-12-12:** D1 -> (B) running joined counter (D-26, sst 107 live); D2 -> (a) causal SR (D-27); D3 -> neither option: **all times stay ET with an automatic, dynamic DST switch** (D-28; the UTC proposal is rejected); D4 -> (a) versioned loads (D-29); D5 -> (a) live A/B/C + shadow (D-30). D6 -> provisional + revision (D-32); D7 -> fail closed + alert (D-33); D8 -> 'Pink vGVA xPip' row (D-35); D13 -> versioned table (D-37); D14 -> write then exit 1 (D-34); D15 -> hardcodes stay batch-only, live pure (D-36); Python 3.13 (D-38); legacy live engine stopped 2026-12-13 (D-31, amends D-30). Defaults (not asked): D9 orphan effects = state-only allow-list + WARNING log; D10 AMB batch grill later by row impact; D11 / D12 later.
 
 | # | Question | Options | Recommendation |
 |---|---|---|---|
