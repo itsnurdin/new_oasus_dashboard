@@ -46,7 +46,7 @@ vi.mock('@/services/crypto-test/get-crypto-test', () => ({
 afterEach(cleanup);
 
 describe('Crypto Test freshness (D52)', () => {
-	it('marks the paused charts stale with the engine-paused text and keeps every row', () => {
+	it('marks the stale charts with the neutral text (engine running, workspace D-39 / D53) and keeps every row', () => {
 		render(
 			<NuqsTestingAdapter searchParams="?chart=aeth">
 				<CryptoTestClient />
@@ -62,7 +62,8 @@ describe('Crypto Test freshness (D52)', () => {
 				name: 'chart · peth · 2026-12-13 06:50 ET · fresh · 10 min old',
 			}),
 		).toBeTruthy();
-		expect(screen.getByRole('status').textContent).toContain('Live engine paused');
+		expect(screen.getByRole('status').textContent).toContain('No new row for over 60 min');
+		expect(screen.getByRole('status').textContent).not.toContain('Live engine paused');
 		expect(screen.getByTestId('table').getAttribute('data-rows')).toBe('2');
 	});
 });
