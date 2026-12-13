@@ -21,6 +21,8 @@ interface StubOptions {
 	grouped?: (day: string) => unknown;
 	/** Replaces the stubbed `sst/dates` list (the days the picker offers). */
 	dates?: string[];
+	/** Body of `v2/sst/live-status` (D54); unset = 404, so no live day. */
+	live?: unknown;
 }
 
 async function stubSst(page: Page, options: StubOptions = {}) {
@@ -40,6 +42,7 @@ async function stubSst(page: Page, options: StubOptions = {}) {
 			return json(options.dates ? { ...body, dates: options.dates } : body);
 		}
 		if (url.pathname === '/api/sst/zones') return json(fixture('sst-zones/_.json'));
+		if (url.pathname === '/api/v2/sst/live-status' && options.live) return json(options.live);
 		if (url.pathname === '/api/sst/grouped') {
 			const day = url.searchParams.get('date_filter') ?? '';
 			if (options.grouped) return json(options.grouped(day));
@@ -305,6 +308,43 @@ test('a success:false body shows the error state with retry', async ({ page }) =
 test('the page has no axe violations', async ({ page }) => {
 	await stubSst(page);
 	await page.goto('/set-story?day=2026-09-08');
+	await expect(page.locator('[data-slot="sst-subrow"]')).toHaveCount(58);
+	const results = await new AxeBuilder({ page }).analyze();
+	expect(results.violations.map((violation) => violation.id)).toEqual([]);
+});
+
+const SYNTHETIC = join(process.cwd(), '..', 'contracts', 'fixtures', 'synthetic');
+
+/** The synthetic live-status body with both days open (finalize grace), so the page strip shows alerts + one line. */
+function twoOpenLiveDays(): unknown {
+	const body = JSON.parse(
+		readFileSync(join(SYNTHETIC, 'sst-live-status', 'serving-on__open-and-final.json'), 'utf8'),
+	) as { data: { days: Record<string, unknown>[] } };
+	const [open, final] = body.data.days;
+	const reopened = {
+		...final,
+		run_status: 'loading',
+		is_final: false,
+		coverage_complete: null,
+		coverage: [],
+	};
+	return { ...body, data: { ...body.data, days: [open, reopened] } };
+}
+
+test('LIVE-08: the live page strip (alerts once, verbatim, role=status) has no axe violations', async ({
+	page,
+}) => {
+	await stubSst(page, { live: twoOpenLiveDays() });
+	await page.goto('/set-story?day=2026-09-08');
+	const strip = page.locator('[data-slot="live-page-strip"]');
+	await expect(strip).toBeVisible();
+	await expect(strip.locator('[data-slot="live-cycle-alerts"] li')).toHaveText([
+		'ALERT fxeth: feed start -> down (circuit_open)',
+	]);
+	await expect(strip.locator('[role="status"]')).toHaveCount(1);
+	// (the Next route announcer is the page's only role=alert; the strip has none)
+	await expect(strip.locator('[role="alert"]')).toHaveCount(0);
+	await expect(strip.locator('[data-slot="live-open-day"]')).toHaveCount(2);
 	await expect(page.locator('[data-slot="sst-subrow"]')).toHaveCount(58);
 	const results = await new AxeBuilder({ page }).analyze();
 	expect(results.violations.map((violation) => violation.id)).toEqual([]);

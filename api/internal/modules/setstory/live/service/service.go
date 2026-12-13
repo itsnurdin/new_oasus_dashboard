@@ -145,12 +145,14 @@ func toDay(row DayRow, asOf time.Time) (Day, error) {
 	return day, nil
 }
 
-// storedChart is one value of live_cycle.charts: {state, reason, last_bar_utc, a_rows, b_rows}; the counts are not
-// served.
+// storedChart is one value of live_cycle.charts: {state, reason, last_bar_utc, a_rows, b_rows, sr_added_below,
+// sr_added_above}; the row counts are not served, the D-44 SR extension counts are passed through.
 type storedChart struct {
-	State      *string `json:"state"`
-	Reason     *string `json:"reason"`
-	LastBarUTC *string `json:"last_bar_utc"`
+	State        *string `json:"state"`
+	Reason       *string `json:"reason"`
+	LastBarUTC   *string `json:"last_bar_utc"`
+	SRAddedBelow *int64  `json:"sr_added_below"`
+	SRAddedAbove *int64  `json:"sr_added_above"`
 }
 
 // decodeCharts maps the charts JSON onto the six charts in gsheet order. A chart it does not report is StateUnknown;
@@ -175,12 +177,22 @@ func decodeCharts(raw *string) ([]ChartState, error) {
 
 			state.Reason = value.Reason
 			state.LastBar = parseUTC(value.LastBarUTC)
+			state.SRAddedBelow, state.SRAddedAbove = srCount(value.SRAddedBelow), srCount(value.SRAddedAbove)
 		}
 
 		states = append(states, state)
 	}
 
 	return states, nil
+}
+
+// srCount passes a D-44 SR extension count through; a negative count is no count (nil), as the contract has minimum 0.
+func srCount(value *int64) *int64 {
+	if value == nil || *value < 0 {
+		return nil
+	}
+
+	return value
 }
 
 // decodeCoverage maps live_run_coverage.coverage onto the six charts in gsheet order. A chart value is either the

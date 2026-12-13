@@ -18,6 +18,12 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-14: v0.1.29 prepared: Set Story live strip fixes and the D-44 SR extension pill (D55; web + api + contract, local change, NOT committed, NOT deployed, no release tag)
+
+- Scope: P3 live review plan step 4 (4a-4h). Web: alerts verbatim and once per page (`_components/live-page-strip.tsx`, `liveCycleAlertsOf`), no alerts on a final day, `role="status"` + labelled list, a compact line per open live day outside the range (`openLiveDaysOutside`), final with held / absent charts = warning tone with the charts by state, pill text with the reason (`fxeth down (circuit_open)`, `peth held: SR edge (from 2026-12-09 17:00 ET)`), info pill `peth SR extended +9 below` (`liveSrPillsOf`). API: `sr_added_below` / `sr_added_above` passed through from `live_cycle.charts` (negative = null). Contract: the two fields on `SstLiveChart`, the alert text form and its cycle-level scope; synthetic fixture with the real worker alert form.
+- Tests (RED first): web vitest against the old sources: 13 failed in `live-day-status.test.ts` and `live-day.test.tsx` failed to load (no `live-page-strip`) (the new mapper cases were written with the fixture change and not run RED on their own); Go tests failed against the HEAD `dto.go` / `model.go` / `service.go` (build failed + handler body). GREEN ladder: biome clean (457 files), tsc clean, vitest 1,658 passed / 77 skipped; Go `gofmt -l` empty, `go vet` clean, `go test -race -cover ./...` 301 passed in 54 packages (Go 1.27.4 toolchain, Docker daemon did not start); `node scripts/verify-fixtures.mjs` PASS (165 + 13 synthetic); redocly lint valid with 11 warnings (same 11 as HEAD); `gen:api-types` diff = the two new fields only; Playwright `set-story.spec.ts` 15 passed (`E2E_PORT=3210 E2E_GATE_PORT=3211`), incl. the new axe test with the live-status stub. golangci-lint not run (not installed locally).
+- Not done here: the worker side (oasus-live v0.1.1 writes `sr_added_*`, held reason = first hit ET), the hub design doc edit (P3-LIVE-DESIGN.md 4.5 and section 6), the VM deploy (operator go).
+
 ### 2026-12-13: v0.1.26 deployed on the VM (D51 #setjoin=0 Set pill, D52 live data-freshness strip, D53 no false 'engine paused' text; operator go 'Go deploy web v0.1.26 (Rekomendasi)')
 
 - Tag `v0.1.26` (annotated) = `b29bee0` (fcab246 D51, c4b00ef D52, b291804 D53 + hub mirror syncs on top of v0.1.25); `git diff v0.1.25 v0.1.26 -- api deploy contracts` empty (web only).

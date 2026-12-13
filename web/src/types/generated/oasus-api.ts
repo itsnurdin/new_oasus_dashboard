@@ -822,7 +822,7 @@ export interface components {
             outcome: string | null;
             /** @description Per-chart state of the last cycle, six charts in gsheet order. */
             charts: components["schemas"]["SstLiveChart"][];
-            /** @description Alerts of the last cycle as stored; [] when none. */
+            /** @description Alerts of the newest worker cycle, verbatim as the worker wrote them: each text already starts with 'ALERT ' (e.g. 'ALERT fxeth: feed start -> down (circuit_open)'); the API and the web add no prefix. The alerts are cycle-level, not per trading day: every listed day carries the same list of the newest cycle overall (view sst_live_status), so a client shows them once and not on a final day. [] when none. */
             alerts: string[];
         };
         SstLiveCoverage: {
@@ -842,6 +842,10 @@ export interface components {
              * @description Open of the chart's last stored bar, ET with offset; null when the cycle recorded none.
              */
             last_bar_et: string | null;
+            /** @description D-44: SR levels the worker added below the chart's SR set by its own edge pattern (rule sr-extend-v1) for this cycle's replay window, as stored in live_cycle.charts; 0 = the window stays inside the set; null when the cycle does not report it (worker before D-44, or a stored negative value). */
+            sr_added_below: number | null;
+            /** @description D-44: SR levels the worker added above the chart's SR set by its edge pattern; same rules as sr_added_below. */
+            sr_added_above: number | null;
         };
         ZoneListV2: {
             data: components["schemas"]["ZoneCount"][];

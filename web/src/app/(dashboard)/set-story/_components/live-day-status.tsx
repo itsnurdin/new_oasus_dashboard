@@ -2,21 +2,23 @@ import {
 	LiveChartPillBadge,
 	LiveDayFreshness,
 	LiveProvisionalBadge,
+	LiveSrPillBadge,
 } from '@/components/data-freshness/live-day-freshness';
-import { formatEtIso, liveChartPillsOf } from '@/lib/live-day-status';
+import { formatEtIso, liveChartPillsOf, liveSrPillsOf } from '@/lib/live-day-status';
 import { labelOf } from '@/lib/trading-day';
 import type { SstLiveDay } from '@/types/sst';
 
 /**
  * D54: status strip of a live trading day on the Set Story page (P3, D-43): `LIVE · provisional` while the day is not
  * final, the data freshness, the last worker cycle in ET with offset, the row counts (withdrawn rows are counted, never
- * hidden: they stay readable in `oasus_v1.sst_live_withdrawn`), one pill per chart that is not ok, and the alerts of
- * the last cycle verbatim (O-2: no push channel, the page and the logs carry the alerts).
+ * hidden: they stay readable in `oasus_v1.sst_live_withdrawn`), one pill per chart that is not ok and one info pill
+ * per chart whose SR set was extended (D-44). The cycle alerts are page-level (`LivePageStrip`, LIVE-03), never here.
  */
 export function LiveDayStatus({ live }: { live: SstLiveDay }) {
 	const dayLabel = labelOf(live.tradingDay);
 	const context = `${dayLabel} (${live.tradingDay})`;
 	const pills = live.isFinal ? [] : liveChartPillsOf(live);
+	const srPills = live.isFinal ? [] : liveSrPillsOf(live);
 	return (
 		<section
 			data-slot="live-day-status"
@@ -49,16 +51,14 @@ export function LiveDayStatus({ live }: { live: SstLiveDay }) {
 					))}
 				</ul>
 			) : null}
-			{live.alerts.length > 0 ? (
-				<ul role="alert" className="m-0 flex flex-col gap-1 p-0">
-					{live.alerts.map((alert, index) => (
-						<li
-							// Alerts are stored text; the same text can repeat.
-							// biome-ignore lint/suspicious/noArrayIndexKey: verbatim list, order is the key
-							key={index}
-							className="list-none font-mono text-xs text-foreground"
-						>
-							ALERT {alert}
+			{srPills.length > 0 ? (
+				<ul
+					aria-label={`SR sets extended on ${context}`}
+					className="m-0 flex flex-wrap gap-2 p-0"
+				>
+					{srPills.map((pill) => (
+						<li key={pill.chart} className="list-none">
+							<LiveSrPillBadge pill={pill} />
 						</li>
 					))}
 				</ul>

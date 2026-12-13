@@ -13,9 +13,10 @@ import { useIsHydrated } from '@/hooks/use-is-hydrated';
 import { daysInRange, rangeLabel } from '@/lib/trading-range';
 import { useSstLiveStatus } from '@/services/sst/get-sst-live-status';
 import { useSstZones } from '@/services/sst/get-sst-zones';
-import { defaultZoneOf, liveDayOf, openLiveDaysOf } from '@/services/sst/mappers';
+import { defaultZoneOf, liveDayOf, liveDaysOf, openLiveDaysOf } from '@/services/sst/mappers';
 import { usePairFilter } from '@/stores/pair-filter';
 import { useViewSettings } from '@/stores/view-settings';
+import { LivePageStrip } from './_components/live-page-strip';
 import { type BulkOpen, SetStoryDay } from './_components/set-story-day';
 import { ChartCardsSkeleton } from './_components/states';
 import { SstToolbar } from './_components/toolbar';
@@ -47,6 +48,8 @@ export function SetStoryClient() {
 		? url.zone || (zones.data ? defaultZoneOf(zones.data) : undefined)
 		: undefined;
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
+	// D54 / LIVE-03: the cycle alerts and the open live days outside the range, once per page.
+	const liveDays = hydrated ? liveDaysOf(liveStatus.data) : [];
 	const lookupError = hydrated && !range && (datesError || zones.isError);
 	const settings = useViewSettings();
 	const mode = url.mode ?? settings.defaultMode;
@@ -86,6 +89,7 @@ export function SetStoryClient() {
 				onChange={(next) => setUrl({ zone: next })}
 			/>
 			<LegendChips />
+			<LivePageStrip days={liveDays} shown={days} />
 			<SstToolbar
 				q={url.q}
 				zone={url.dz}

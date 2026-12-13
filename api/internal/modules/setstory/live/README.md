@@ -27,7 +27,11 @@ last_cycle_at_et, last_closed_minute_et, coverage_complete, coverage, data_age_s
 - `charts` always holds the six charts in gsheet order with their sst pair names; a chart the cycle JSON does not
   report has state `unknown`; a key that is no chart id is not served. `coverage` is `[]` while the day is open
   (`coverage_complete` null), else six entries; a coverage value is either the state text or an object with `state`.
-- `state`, `reason`, `outcome` and `alerts` are passed through as stored (tokens verbatim).
+- `state`, `reason`, `outcome` and `alerts` are passed through as stored (tokens verbatim). `alerts` are the worker's
+  cycle-level `ALERT <scope>: ...` strings of the newest cycle (every listed day carries the same list); the API never
+  adds or strips a prefix.
+- `sr_added_below` / `sr_added_above` (D-44, oasus-live v0.1.1+) = the levels the worker added to the chart's SR set by
+  its edge pattern, from `live_cycle.charts[c]`; `null` when the cycle does not report them or stores a negative value.
 - Stored JSON that does not decode (charts not an object, alerts not an array) is a 500; the cause names the day and
   the column in the log, never in the body.
 

@@ -35,11 +35,15 @@ type Coverage struct {
 	State string
 }
 
-// ChartState is the state of one chart in the last cycle; State and Reason are passed through as stored.
+// ChartState is the state of one chart in the last cycle; State and Reason are passed through as stored. SRAddedBelow
+// and SRAddedAbove are the levels the worker added to the chart's SR set by its edge pattern (D-44), as stored; nil when
+// the cycle did not report them (a worker before the D-44 extension).
 type ChartState struct {
-	Chart   string
-	Pair    string
-	State   string
-	Reason  *string
-	LastBar *time.Time
+	Chart        string
+	Pair         string
+	State        string
+	Reason       *string
+	LastBar      *time.Time
+	SRAddedBelow *int64
+	SRAddedAbove *int64
 }

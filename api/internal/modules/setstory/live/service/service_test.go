@@ -53,13 +53,22 @@ func openDay() DayRow {
 		RowsServed: 14, RowsProvisional: 14, RowsWithdrawn: 1,
 		LastCycleFinishedAt: instant("2026-12-15T02:05:31.250Z"), LastCutUTC: instant("2026-12-15T02:05:00Z"),
 		Outcome: new("degraded"),
-		Charts: new(`{"peth": {"state": "ok", "reason": null, "last_bar_utc": "2026-12-15T02:04:00+00:00", "a_rows": 3, "b_rows": 2},
+		Charts: new(`{"peth": {"state": "ok", "reason": null, "last_bar_utc": "2026-12-15T02:04:00+00:00", "a_rows": 3, "b_rows": 2,
+				"sr_added_below": 9, "sr_added_above": 0},
 			"fxeth": {"state": "down", "reason": "bridge timeout", "last_bar_utc": "2026-12-15T01:51:00Z"},
-			"abtc": {"state": "held_sr_edge", "reason": "SR edge 21:04 ET"},
+			"abtc": {"state": "held_sr_edge", "reason": "SR edge 21:04 ET", "sr_added_below": -1, "sr_added_above": 2},
 			"zzz": {"state": "ok"}}`),
-		Alerts: new(`["fxeth down"]`),
+		Alerts: new(`["` + alertFeedDown + `", "` + alertSREdge + `"]`),
 	}
 }
+
+// Real worker alert forms (new_main_crypto oasus_live/__main__.py and cycle/run_a.py): the stored text already starts
+// with "ALERT " and is served verbatim.
+const (
+	alertFeedDown = "ALERT fxeth: feed start -> down (circuit_open)"
+	alertSREdge   = "ALERT peth: SR edge (D-33) at bar 0: low 1501.88 < 1570.25; 5771 edge bar(s) in the window; " +
+		"chart held before 2026-12-09 17:00 ET (SR set env:allsr_ethusd_poly sha256 17d42d1b78f8)"
+)
 
 func TestNotInstalledIs503(t *testing.T) {
 	t.Parallel()
@@ -139,7 +148,7 @@ func TestAnOpenDayIsMappedOnTheETClock(t *testing.T) {
 	assert.Nil(t, day.CoverageComplete)
 	assert.NotNil(t, day.Coverage)
 	assert.Empty(t, day.Coverage)
-	assert.Equal(t, []string{"fxeth down"}, day.Alerts)
+	assert.Equal(t, []string{alertFeedDown, alertSREdge}, day.Alerts, "verbatim, no prefix added")
 
 	require.Len(t, day.Charts, 6)
 
@@ -150,13 +159,21 @@ func TestAnOpenDayIsMappedOnTheETClock(t *testing.T) {
 
 	assert.Equal(t, []string{"peth", "pbtc", "fxeth", "fxbtc", "aeth", "abtc"}, order, "gsheet order; unknown keys dropped")
 
-	assert.Equal(t, ChartState{Chart: "peth", Pair: "poly-ethusd", State: "ok", LastBar: day.Charts[0].LastBar}, day.Charts[0])
+	assert.Equal(t, ChartState{
+		Chart: "peth", Pair: "poly-ethusd", State: "ok", LastBar: day.Charts[0].LastBar,
+		SRAddedBelow: new(int64(9)), SRAddedAbove: new(int64(0)),
+	}, day.Charts[0], "D-44 SR extension counts passed through")
 	assert.Equal(t, "2026-12-14T21:04:00-05:00", day.Charts[0].LastBar.Format(time.RFC3339))
 	assert.Equal(t, ChartState{Chart: "pbtc", Pair: "poly-btcusd", State: StateUnknown}, day.Charts[1], "not reported")
 	assert.Equal(t, "bridge timeout", *day.Charts[2].Reason)
+	assert.Nil(t, day.Charts[2].SRAddedBelow, "a chart the worker reports no SR extension for stays null")
+	assert.Nil(t, day.Charts[2].SRAddedAbove)
 	assert.Equal(t, "fx-ethusd", day.Charts[2].Pair)
 	assert.Equal(t, "2026-12-14T20:51:00-05:00", day.Charts[2].LastBar.Format(time.RFC3339))
-	assert.Equal(t, ChartState{Chart: "abtc", Pair: "amarket-btcusd", State: "held_sr_edge", Reason: new("SR edge 21:04 ET")}, day.Charts[5])
+	assert.Equal(t, ChartState{
+		Chart: "abtc", Pair: "amarket-btcusd", State: "held_sr_edge", Reason: new("SR edge 21:04 ET"),
+		SRAddedAbove: new(int64(2)),
+	}, day.Charts[5], "a negative SR count is no count")
 }
 
 func TestAFinalDayCarriesItsCoverage(t *testing.T) {

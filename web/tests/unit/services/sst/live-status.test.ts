@@ -140,21 +140,38 @@ describe('toSstLiveStatus', () => {
 			coverageComplete: null,
 			dataAgeSeconds: 29,
 			outcome: 'degraded',
-			alerts: ['fxeth down since 2026-12-14T20:52:00-05:00'],
+			alerts: ['ALERT fxeth: feed start -> down (circuit_open)'],
 		});
 		expect(open.charts[2]).toEqual({
 			chart: 'fxeth',
 			pair: 'fx-ethusd',
 			state: 'down',
-			reason: 'bridge timeout',
+			reason: 'circuit_open',
 			lastBarEt: '2026-12-14T20:51:00-05:00',
+			srAddedBelow: null,
+			srAddedAbove: null,
 		});
+		expect(open.charts[0]).toMatchObject({ chart: 'peth', srAddedBelow: 9, srAddedAbove: 0 });
 		expect(final).toMatchObject({
 			tradingDay: '2026-12-14',
 			isFinal: true,
 			coverageComplete: false,
 		});
 		expect(final.coverage).toContainEqual({ chart: 'abtc', state: 'absent' });
+	});
+
+	it('D-44: a chart without the SR extension keys (older worker or API) maps to null', () => {
+		const mapped = status(true, [wireDay('2026-12-15', false)]);
+		expect(mapped.days[0].charts[0]).toMatchObject({ srAddedBelow: null, srAddedAbove: null });
+	});
+
+	it('D-44: a negative or fractional SR extension count is outside the contract', () => {
+		const body = wire(true, [wireDay('2026-12-15', false)]);
+		body.data.days[0].charts = [
+			{ ...CHARTS6[0], sr_added_below: -1 } as never,
+			...CHARTS6.slice(1),
+		];
+		expect(sstLiveStatusWireSchema.safeParse(body).success).toBe(false);
 	});
 
 	it('drops the days when serving is off, even if the payload lists one (web enforces O7 again)', () => {

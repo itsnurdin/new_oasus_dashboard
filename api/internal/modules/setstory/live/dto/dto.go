@@ -50,13 +50,15 @@ type CoverageResponse struct {
 	State string `json:"state"`
 }
 
-// ChartResponse is the state of one chart in the last cycle.
+// ChartResponse is the state of one chart in the last cycle, with the D-44 SR extension counts (null when not reported).
 type ChartResponse struct {
-	Chart     string  `json:"chart"`
-	Pair      string  `json:"pair"`
-	State     string  `json:"state"`
-	Reason    *string `json:"reason"`
-	LastBarET *string `json:"last_bar_et"`
+	Chart        string  `json:"chart"`
+	Pair         string  `json:"pair"`
+	State        string  `json:"state"`
+	Reason       *string `json:"reason"`
+	LastBarET    *string `json:"last_bar_et"`
+	SRAddedBelow *int64  `json:"sr_added_below"`
+	SRAddedAbove *int64  `json:"sr_added_above"`
 }
 
 // ToStatusResponse maps one status read.
@@ -82,6 +84,7 @@ func toDay(day service.Day) DayResponse {
 	for _, chart := range day.Charts {
 		charts = append(charts, ChartResponse{
 			Chart: chart.Chart, Pair: chart.Pair, State: chart.State, Reason: chart.Reason, LastBarET: format(chart.LastBar),
+			SRAddedBelow: chart.SRAddedBelow, SRAddedAbove: chart.SRAddedAbove,
 		})
 	}
 

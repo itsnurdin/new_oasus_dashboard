@@ -51,8 +51,9 @@ func TestLiveStatusWritesTheV2Body(t *testing.T) {
 	repository := &fakeRepository{installed: true, serving: true, days: []service.DayRow{{
 		TradingDay: "2026-12-15", RunStatus: "loading", RowsServed: 14, RowsProvisional: 14, RowsWithdrawn: 1,
 		LastCycleFinishedAt: &finished, LastCutUTC: &cut, Outcome: new("degraded"),
-		Charts: new(`{"fxeth": {"state": "down", "reason": "bridge timeout", "last_bar_utc": "2026-12-15T01:51:00Z"}}`),
-		Alerts: new(`["fxeth down"]`),
+		Charts: new(`{"fxeth": {"state": "down", "reason": "circuit_open", "last_bar_utc": "2026-12-15T01:51:00Z"},
+			"peth": {"state": "ok", "sr_added_below": 9, "sr_added_above": 0}}`),
+		Alerts: new(`["ALERT fxeth: feed start -> down (circuit_open)"]`),
 	}}}
 
 	result := handlertest.Get(t, router(t, repository), target)
@@ -61,17 +62,20 @@ func TestLiveStatusWritesTheV2Body(t *testing.T) {
 	assert.Equal(t, "application/json", result.ContentType)
 
 	unknown := func(chart, pair string) string {
-		return `{"chart":"` + chart + `","pair":"` + pair + `","state":"unknown","reason":null,"last_bar_et":null}`
+		return `{"chart":"` + chart + `","pair":"` + pair +
+			`","state":"unknown","reason":null,"last_bar_et":null,"sr_added_below":null,"sr_added_above":null}`
 	}
 
 	assert.JSONEq(t, `{"data":{"serving_enabled":true,"days":[{"trading_day":"2026-12-15","run_status":"loading",
 		"is_final":false,"rows_served":14,"rows_provisional":14,"rows_withdrawn":1,
 		"last_cycle_at_et":"2026-12-14T21:05:31-05:00","last_closed_minute_et":"2026-12-14T21:04:00-05:00",
 		"coverage_complete":null,"coverage":[],"data_age_seconds":29,"outcome":"degraded",
-		"charts":[`+unknown("peth", "poly-ethusd")+`,`+unknown("pbtc", "poly-btcusd")+`,
-		{"chart":"fxeth","pair":"fx-ethusd","state":"down","reason":"bridge timeout","last_bar_et":"2026-12-14T20:51:00-05:00"},
+		"charts":[{"chart":"peth","pair":"poly-ethusd","state":"ok","reason":null,"last_bar_et":null,
+		"sr_added_below":9,"sr_added_above":0},`+unknown("pbtc", "poly-btcusd")+`,
+		{"chart":"fxeth","pair":"fx-ethusd","state":"down","reason":"circuit_open","last_bar_et":"2026-12-14T20:51:00-05:00",
+		"sr_added_below":null,"sr_added_above":null},
 		`+unknown("fxbtc", "fx-btcusd")+`,`+unknown("aeth", "amarket-ethusd")+`,`+unknown("abtc", "amarket-btcusd")+`],
-		"alerts":["fxeth down"]}]},
+		"alerts":["ALERT fxeth: feed start -> down (circuit_open)"]}]},
 		"meta":{"total":1,"as_of_et":"2026-12-14T21:06:00-05:00"}}`, string(result.Body))
 }
 

@@ -7,20 +7,28 @@ import { z } from 'zod';
  */
 const etInstant = z.string().nullable();
 
+const count = z.number().int().nonnegative();
+
+/**
+ * D-44: SR levels the worker added by the set's edge pattern. Required (nullable) in the contract; optional here so a
+ * payload of an API before v0.1.29 still parses (the mapper reads a missing key as null).
+ */
+const srAdded = count.nullable().optional();
+
 const liveChartWireSchema = z.object({
 	chart: z.string().min(1),
 	pair: z.string(),
 	state: z.string(),
 	reason: z.string().nullable(),
 	last_bar_et: etInstant,
+	sr_added_below: srAdded,
+	sr_added_above: srAdded,
 });
 
 const liveCoverageWireSchema = z.object({
 	chart: z.string().min(1),
 	state: z.string(),
 });
-
-const count = z.number().int().nonnegative();
 
 const liveDayWireSchema = z.object({
 	trading_day: z.string(),

@@ -5,6 +5,7 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LiveDayStatus } from '@/app/(dashboard)/set-story/_components/live-day-status';
+import { LivePageStrip } from '@/app/(dashboard)/set-story/_components/live-page-strip';
 import { SetStoryDay } from '@/app/(dashboard)/set-story/_components/set-story-day';
 import { useActiveRange } from '@/hooks/use-active-range';
 import { ownerDaysOf } from '@/lib/sst-owner-days';
@@ -36,6 +37,10 @@ vi.mock('@/services/sst/get-sst-owner-days', async (importOriginal) => ({
 }));
 
 const LIVE = '2026-12-15';
+/** Real worker alert forms (new_main_crypto oasus_live/__main__.py, cycle/run_a.py): the text already starts with ALERT. */
+const ALERT_FX = 'ALERT fxeth: feed start -> down (circuit_open)';
+const ALERT_SR =
+	'ALERT peth: SR edge (D-33) at bar 0: low 1501.88 < 1570.25; 5771 edge bar(s) in the window; chart held before 2026-12-09 17:00 ET (SR set env:allsr_ethusd_poly sha256 17d42d1b78f8)';
 
 const ok = (chart: string, pair: string): SstLiveChart => ({
 	chart,
@@ -43,6 +48,8 @@ const ok = (chart: string, pair: string): SstLiveChart => ({
 	state: 'ok',
 	reason: null,
 	lastBarEt: '2026-12-14T21:04:00-05:00',
+	srAddedBelow: 0,
+	srAddedAbove: 0,
 });
 
 function liveDay(overrides: Partial<SstLiveDay> = {}): SstLiveDay {
@@ -68,12 +75,14 @@ function liveDay(overrides: Partial<SstLiveDay> = {}): SstLiveDay {
 				state: 'down',
 				reason: 'bridge timeout',
 				lastBarEt: '2026-12-14T20:51:00-05:00',
+				srAddedBelow: null,
+				srAddedAbove: null,
 			},
 			ok('fxbtc', 'fx-btcusd'),
 			ok('aeth', 'amarket-ethusd'),
 			ok('abtc', 'amarket-btcusd'),
 		],
-		alerts: ['fxeth down since 2026-12-14T20:52:00-05:00'],
+		alerts: [ALERT_FX],
 		...overrides,
 	};
 }
@@ -150,7 +159,7 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('LiveDayStatus', () => {
-	it('open day: LIVE · provisional, freshness, ET with offset, counts, one pill per non-ok chart, alerts', () => {
+	it('open day: LIVE · provisional, freshness, ET with offset, counts, one pill per non-ok chart, no alerts', () => {
 		const { container } = render(<LiveDayStatus live={liveDay()} />);
 		const text = container.textContent ?? '';
 		expect(text).toContain('LIVE · provisional');
@@ -160,14 +169,26 @@ describe('LiveDayStatus', () => {
 		expect(text).toContain('1 served · 1 provisional · 1 withdrawn');
 		const pills = container.querySelectorAll('[data-slot="live-chart-pill"]');
 		expect(pills).toHaveLength(1);
-		expect(pills[0].textContent).toBe('fxeth down');
+		expect(pills[0].textContent).toBe('fxeth down (bridge timeout)');
 		expect(pills[0].getAttribute('title')).toContain('fxeth · 14-15 Dec · down');
-		expect(container.querySelector('[role="alert"]')?.textContent).toContain(
-			'fxeth down since 2026-12-14T20:52:00-05:00',
-		);
+		// LIVE-03: cycle alerts are page-level (LivePageStrip), never repeated per day block.
+		expect(text).not.toContain(ALERT_FX);
+		expect(container.querySelector('[role="alert"]')).toBeNull();
 		expect(container.querySelector('section')?.getAttribute('aria-label')).toBe(
 			'Live trading day 14-15 Dec (2026-12-15), times ET',
 		);
+	});
+
+	it('D-44: an extended SR set shows an info pill per chart (+N below / above)', () => {
+		const charts = liveDay().charts.map((chart) =>
+			chart.chart === 'peth' ? { ...chart, srAddedBelow: 9, srAddedAbove: 0 } : chart,
+		);
+		const { container } = render(<LiveDayStatus live={liveDay({ charts })} />);
+		const sr = container.querySelectorAll('[data-slot="live-sr-pill"]');
+		expect(sr).toHaveLength(1);
+		expect(sr[0].textContent).toBe('peth SR extended +9 below');
+		expect(sr[0].className).toContain('text-info');
+		expect(sr[0].getAttribute('title')).toContain('peth · 14-15 Dec');
 	});
 
 	it('final day with incomplete coverage: no LIVE badge, final (incomplete: <charts>)', () => {
@@ -188,6 +209,7 @@ describe('LiveDayStatus', () => {
 		const text = container.textContent ?? '';
 		expect(text).not.toContain('LIVE · provisional');
 		expect(text).toContain('final (incomplete: fxeth)');
+		expect(text).not.toContain(ALERT_FX);
 		expect(container.querySelectorAll('[data-slot="live-chart-pill"]')).toHaveLength(0);
 	});
 
@@ -205,6 +227,52 @@ describe('LiveDayStatus', () => {
 	});
 });
 
+describe('LivePageStrip (LIVE-01, LIVE-03, LIVE-06, LIVE-07, LIVE-08)', () => {
+	const open14 = () => liveDay({ tradingDay: '2026-12-14', rowsProvisional: 12, rowsServed: 12 });
+
+	it('renders each stored alert verbatim, never ALERT ALERT', () => {
+		const { container } = render(
+			<LivePageStrip days={[liveDay({ alerts: [ALERT_FX, ALERT_SR] })]} shown={[LIVE]} />,
+		);
+		const items = [...container.querySelectorAll('[data-slot="live-cycle-alerts"] li')];
+		expect(items.map((li) => li.textContent)).toEqual([ALERT_FX, ALERT_SR]);
+		expect(container.textContent).not.toContain('ALERT ALERT');
+	});
+
+	it('uses a polite status region around a labelled list, not role=alert', () => {
+		const { container } = render(<LivePageStrip days={[liveDay()]} shown={[LIVE]} />);
+		expect(container.querySelector('[role="alert"]')).toBeNull();
+		const region = container.querySelector('[role="status"]');
+		expect(region).not.toBeNull();
+		const list = region?.querySelector('ul');
+		expect(list?.getAttribute('aria-label')).toBe(
+			'Alerts of the last live cycle 2026-12-14 21:05 ET (-05:00)',
+		);
+	});
+
+	it('two open live days: the alerts appear once and the day outside the range gets a line', () => {
+		const { container } = render(<LivePageStrip days={[liveDay(), open14()]} shown={[LIVE]} />);
+		expect(container.querySelectorAll('[data-slot="live-cycle-alerts"] li')).toHaveLength(1);
+		const lines = container.querySelectorAll('[data-slot="live-open-day"]');
+		expect(lines).toHaveLength(1);
+		expect(lines[0].getAttribute('data-day')).toBe('2026-12-14');
+		expect(lines[0].textContent).toContain('13-14 Dec (2026-12-14)');
+		expect(lines[0].textContent).toContain('LIVE · provisional');
+		expect(lines[0].textContent).toContain('12 provisional');
+	});
+
+	it('a final day shows no current-cycle alerts and nothing renders without open days', () => {
+		const { container } = render(
+			<LivePageStrip
+				days={[liveDay({ isFinal: true, runStatus: 'complete', coverageComplete: true })]}
+				shown={[LIVE]}
+			/>,
+		);
+		expect(container.querySelector('[data-slot="live-page-strip"]')).toBeNull();
+		expect(container.textContent).toBe('');
+	});
+});
+
 describe('SetStoryDay with a live day', () => {
 	it('marks the day and each chart card LIVE · provisional and polls the open day', () => {
 		const { container } = dayView(liveDay());
@@ -213,7 +281,7 @@ describe('SetStoryDay with a live day', () => {
 		expect(peth?.textContent).toContain('LIVE · provisional');
 		const fxeth = container.querySelector('[data-slot="set-story-chart"][data-chart="fxeth"]');
 		expect(fxeth?.querySelector('[data-slot="live-chart-pill"]')?.textContent).toBe(
-			'fxeth down',
+			'fxeth down (bridge timeout)',
 		);
 		// The record still renders (nothing hide).
 		expect(peth?.textContent).toContain('preAQ');

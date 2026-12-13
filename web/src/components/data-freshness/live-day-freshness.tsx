@@ -1,6 +1,7 @@
 import { type BadgeVariant, badgeVariants } from '@/components/ui/badge';
 import {
 	type LiveChartPill,
+	type LiveSrPill,
 	type LiveTone,
 	liveAgeText,
 	liveFreshnessOf,
@@ -9,7 +10,8 @@ import type { SstLiveDay } from '@/types/sst';
 
 /**
  * D54: marks of a live Set Story trading day (P3, D-43). Semantic tokens only: fresh = neutral (muted), delayed =
- * warning (amber), stalled = destructive (red), final = success, final (incomplete) = warning. Text is never re-cased.
+ * warning (amber), stalled = destructive (red), final = success, final with a chart not ok = warning, SR set extended
+ * (D-44) = info. Text is never re-cased.
  */
 const VARIANT: Record<LiveTone, BadgeVariant> = {
 	neutral: 'secondary',
@@ -17,6 +19,7 @@ const VARIANT: Record<LiveTone, BadgeVariant> = {
 	success: 'success',
 	warning: 'warning',
 	destructive: 'destructive',
+	info: 'info',
 };
 
 export const LIVE_PROVISIONAL_TEXT = 'LIVE · provisional';
@@ -58,13 +61,30 @@ export function LiveDayFreshness({ day, context }: { day: SstLiveDay; context: s
 	);
 }
 
-/** One chart whose last cycle is not ok (`fxeth down`, `fxbtc held: SR edge 19:12 ET`); full context in the title. */
+/**
+ * One chart whose last cycle is not ok (`fxeth down (circuit_open)`, `peth held: SR edge (from 2026-12-09 17:00 ET)`);
+ * full context in the title.
+ */
 export function LiveChartPillBadge({ pill }: { pill: LiveChartPill }) {
 	return (
 		<span
 			data-slot="live-chart-pill"
 			data-chart={pill.chart}
 			data-state={pill.state}
+			title={pill.title}
+			className={badgeVariants({ variant: VARIANT[pill.tone] })}
+		>
+			{pill.text}
+		</span>
+	);
+}
+
+/** D-44: one chart whose SR set the worker extended by its edge pattern (`peth SR extended +9 below`), info tone. */
+export function LiveSrPillBadge({ pill }: { pill: LiveSrPill }) {
+	return (
+		<span
+			data-slot="live-sr-pill"
+			data-chart={pill.chart}
 			title={pill.title}
 			className={badgeVariants({ variant: VARIANT[pill.tone] })}
 		>

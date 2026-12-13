@@ -11,6 +11,9 @@ export interface SstLiveChart {
 	readonly state: string;
 	readonly reason: string | null;
 	readonly lastBarEt: string | null;
+	/** D-44: SR levels added below / above the chart's set by its edge pattern; null when not reported. */
+	readonly srAddedBelow: number | null;
+	readonly srAddedAbove: number | null;
 }
 
 export interface SstLiveCoverage {
@@ -34,6 +37,7 @@ export interface SstLiveDay {
 	readonly dataAgeSeconds: number | null;
 	readonly outcome: string | null;
 	readonly charts: readonly SstLiveChart[];
+	/** Cycle-level worker texts (`ALERT <scope>: ...`), verbatim; the same list on every listed day. */
 	readonly alerts: readonly string[];
 }
 

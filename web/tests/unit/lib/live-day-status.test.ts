@@ -7,7 +7,10 @@ import {
 	LIVE_STALLED_AFTER_S,
 	liveAgeText,
 	liveChartPillsOf,
+	liveCycleAlertsOf,
 	liveFreshnessOf,
+	liveSrPillsOf,
+	openLiveDaysOutside,
 } from '@/lib/live-day-status';
 import type { SstLiveChart, SstLiveDay } from '@/types/sst';
 
@@ -22,6 +25,8 @@ const ok = (chart: string, pair: string): SstLiveChart => ({
 	state: 'ok',
 	reason: null,
 	lastBarEt: '2026-12-14T21:04:00-05:00',
+	srAddedBelow: null,
+	srAddedAbove: null,
 });
 
 const CHARTS: SstLiveChart[] = [
@@ -33,6 +38,8 @@ const CHARTS: SstLiveChart[] = [
 		state: 'down',
 		reason: 'bridge timeout',
 		lastBarEt: '2026-12-14T20:51:00-05:00',
+		srAddedBelow: null,
+		srAddedAbove: null,
 	},
 	{
 		chart: 'fxbtc',
@@ -40,9 +47,19 @@ const CHARTS: SstLiveChart[] = [
 		state: 'held_sr_edge',
 		reason: 'SR edge hit 2026-12-14T19:12:00-05:00',
 		lastBarEt: '2026-12-14T21:04:00-05:00',
+		srAddedBelow: null,
+		srAddedAbove: null,
 	},
 	ok('aeth', 'amarket-ethusd'),
-	{ chart: 'abtc', pair: 'amarket-btcusd', state: 'unknown', reason: null, lastBarEt: null },
+	{
+		chart: 'abtc',
+		pair: 'amarket-btcusd',
+		state: 'unknown',
+		reason: null,
+		lastBarEt: null,
+		srAddedBelow: null,
+		srAddedAbove: null,
+	},
 ];
 
 function day(overrides: Partial<SstLiveDay> = {}): SstLiveDay {
@@ -116,10 +133,10 @@ describe('liveFreshnessOf', () => {
 		});
 	});
 
-	it('final after close, and final (incomplete: <charts>) when the coverage is not complete', () => {
+	it('final after close; a non-ok coverage lists its charts by state in the warning tone', () => {
 		expect(
 			liveFreshnessOf(day({ isFinal: true, runStatus: 'complete', coverageComplete: true })),
-		).toMatchObject({ state: 'final', text: 'final' });
+		).toMatchObject({ state: 'final', text: 'final', tone: 'success' });
 		const incomplete = liveFreshnessOf(
 			day({
 				isFinal: true,
@@ -137,10 +154,36 @@ describe('liveFreshnessOf', () => {
 		);
 		expect(incomplete).toMatchObject({
 			state: 'final-incomplete',
-			text: 'final (incomplete: fxeth, fxbtc, abtc)',
+			text: 'final (incomplete: fxeth; held: fxbtc; absent: abtc)',
 			tone: 'warning',
 		});
 		expect(incomplete.detail).toBe('fxeth incomplete · fxbtc held_sr_edge · abtc absent');
+	});
+
+	it('Ledger F5: a complete coverage with held or absent charts is still the warning tone', () => {
+		const partial = liveFreshnessOf(
+			day({
+				isFinal: true,
+				runStatus: 'complete',
+				coverageComplete: true,
+				coverage: [
+					{ chart: 'peth', state: 'held_sr_edge' },
+					{ chart: 'pbtc', state: 'ok' },
+					{ chart: 'fxeth', state: 'absent' },
+					{ chart: 'fxbtc', state: 'absent' },
+					{ chart: 'aeth', state: 'held_sr_edge' },
+					{ chart: 'abtc', state: 'ok' },
+				],
+			}),
+		);
+		expect(partial).toMatchObject({
+			state: 'final-partial',
+			text: 'final (held: peth, aeth; absent: fxeth, fxbtc)',
+			tone: 'warning',
+		});
+		expect(partial.detail).toBe(
+			'peth held_sr_edge · fxeth absent · fxbtc absent · aeth held_sr_edge',
+		);
 	});
 
 	it('a final day ignores the age (no false stalled after close)', () => {
@@ -164,11 +207,17 @@ describe('liveChartPillsOf', () => {
 	it('one pill per non-ok chart, in gsheet order, with chart + trading day + ET in the title', () => {
 		const pills = liveChartPillsOf(day());
 		expect(pills.map((pill) => pill.chart)).toEqual(['fxeth', 'fxbtc', 'abtc']);
-		expect(pills[0]).toMatchObject({ text: 'fxeth down', tone: 'destructive' });
+		expect(pills[0]).toMatchObject({
+			text: 'fxeth down (bridge timeout)',
+			tone: 'destructive',
+		});
 		expect(pills[0].title).toBe(
 			'fxeth · 14-15 Dec · down · bridge timeout · last bar 2026-12-14 20:51 ET (-05:00)',
 		);
-		expect(pills[1]).toMatchObject({ text: 'fxbtc held: SR edge 19:12 ET', tone: 'warning' });
+		expect(pills[1]).toMatchObject({
+			text: 'fxbtc held: SR edge (from 2026-12-14 19:12 ET)',
+			tone: 'warning',
+		});
 		expect(pills[2]).toMatchObject({ text: 'abtc unknown', tone: 'muted' });
 		expect(pills[2].title).toBe('abtc · 14-15 Dec · unknown · last bar none');
 	});
@@ -185,7 +234,7 @@ describe('liveChartPillsOf', () => {
 		];
 		const pills = liveChartPillsOf(day({ charts }));
 		expect(pills.map((pill) => pill.text)).toEqual([
-			'peth held: B error 18:03 ET',
+			'peth held: B error (from 2026-12-14 18:03 ET)',
 			'pbtc stale',
 			'aeth warmup',
 		]);
@@ -194,5 +243,93 @@ describe('liveChartPillsOf', () => {
 	it('a held chart without a time in its reason has no time in the pill', () => {
 		const charts: SstLiveChart[] = [{ ...CHARTS[0], state: 'held_sr_edge', reason: null }];
 		expect(liveChartPillsOf(day({ charts }))[0].text).toBe('peth held: SR edge');
+	});
+});
+
+describe('liveChartPillsOf reasons (LIVE-04, LIVE-05)', () => {
+	it('a down chart shows its stored reason verbatim', () => {
+		const charts: SstLiveChart[] = [{ ...CHARTS[2], reason: 'circuit_open' }];
+		expect(liveChartPillsOf(day({ charts }))[0].text).toBe('fxeth down (circuit_open)');
+	});
+
+	it('a held chart whose reason is the first hit ET instant shows where the hold starts', () => {
+		const charts: SstLiveChart[] = [
+			{ ...CHARTS[0], state: 'held_sr_edge', reason: '2026-12-09T17:00:00-05:00' },
+		];
+		expect(liveChartPillsOf(day({ charts }))[0].text).toBe(
+			'peth held: SR edge (from 2026-12-09 17:00 ET)',
+		);
+	});
+
+	it('a held chart with a reason without an instant shows the reason verbatim', () => {
+		const charts: SstLiveChart[] = [
+			{ ...CHARTS[0], state: 'held_b_error', reason: 'KeyError: aq' },
+		];
+		expect(liveChartPillsOf(day({ charts }))[0].text).toBe('peth held: B error (KeyError: aq)');
+	});
+});
+
+describe('liveSrPillsOf (D-44 SR pattern extension)', () => {
+	it('one info pill per chart whose SR set was extended, in gsheet order', () => {
+		const charts: SstLiveChart[] = [
+			{ ...CHARTS[0], srAddedBelow: 9, srAddedAbove: 0 },
+			{ ...CHARTS[1], srAddedBelow: 0, srAddedAbove: 0 },
+			CHARTS[2],
+			CHARTS[3],
+			{ ...CHARTS[4], srAddedBelow: 9, srAddedAbove: 2 },
+			{ ...CHARTS[5], srAddedBelow: 0, srAddedAbove: 1 },
+		];
+		const pills = liveSrPillsOf(day({ charts }));
+		expect(pills.map((pill) => pill.text)).toEqual([
+			'peth SR extended +9 below',
+			'aeth SR extended +9 below, +2 above',
+			'abtc SR extended +1 above',
+		]);
+		expect(pills.every((pill) => pill.tone === 'info')).toBe(true);
+		expect(pills[0].title).toBe(
+			'peth · 14-15 Dec · SR set extended by its edge pattern (D-44) · +9 below · +0 above',
+		);
+	});
+
+	it('no pill when the worker reports nothing (older worker) or adds nothing', () => {
+		expect(liveSrPillsOf(day())).toEqual([]);
+	});
+});
+
+describe('page-level live strip helpers (LIVE-03, LIVE-06, LIVE-07)', () => {
+	const ALERTS = [
+		'ALERT fxeth: feed start -> down (circuit_open)',
+		'ALERT peth: SR edge (D-33) at bar 0',
+	];
+	const open15 = day({ alerts: ALERTS });
+	const open14 = day({ tradingDay: '2026-12-14', alerts: ALERTS });
+	const final13 = day({
+		tradingDay: '2026-12-13',
+		isFinal: true,
+		runStatus: 'complete',
+		coverageComplete: true,
+		alerts: ['ALERT TD 2026-12-13 finalized'],
+	});
+
+	it('the cycle alerts come once, from the newest open live day', () => {
+		expect(liveCycleAlertsOf([open15, open14, final13])).toEqual({
+			day: open15,
+			alerts: ALERTS,
+		});
+	});
+
+	it('final days carry no current-cycle alerts', () => {
+		expect(liveCycleAlertsOf([final13])).toBeNull();
+		expect(liveCycleAlertsOf([day({ alerts: [] }), final13])).toBeNull();
+		expect(liveCycleAlertsOf([])).toBeNull();
+	});
+
+	it('with several open live days, the open days outside the range are listed', () => {
+		expect(openLiveDaysOutside([open15, open14, final13], ['2026-12-15'])).toEqual([open14]);
+		expect(openLiveDaysOutside([open15, open14], ['2026-12-14', '2026-12-15'])).toEqual([]);
+	});
+
+	it('one open live day is never listed outside the range', () => {
+		expect(openLiveDaysOutside([open15, final13], ['2026-09-08'])).toEqual([]);
 	});
 });

@@ -127,6 +127,8 @@ function toLiveDay(day: SstLiveDayWire): SstLiveDay {
 			state: chart.state,
 			reason: chart.reason,
 			lastBarEt: chart.last_bar_et,
+			srAddedBelow: chart.sr_added_below ?? null,
+			srAddedAbove: chart.sr_added_above ?? null,
 		})),
 		alerts: [...day.alerts],
 	};
