@@ -664,3 +664,7 @@ APPLIED ON THE VM 2026-12-10 (operator go: 'go terapkan opsi A ke VM'): nP-0SP A
 - Read-only pg_dump first (15 MB, 46 tables). Chained dry-run of P0_001..P1_011 in one transaction = all applied inside, ROLLBACK, nothing persisted.
 - Applied one by one through `ops/oasus_apply_sql.sh`: ledger shows oasus P0_001 / P0_002 / P1_010 / P1_011 and legacy_sst 107 / 108 applied; `sst` stays 2730.
 - Backups: systemd user timers (01:30 ET nightly, Sunday 03:00 ET restore drill), first runs OK (restore: 57 count lines identical incl. sst md5).
+
+## 2026-12-13 — oasus sst load_run 2 + v1 release 2, P1_012 (operator go)
+- load_run 2 = `legacy_import` of `public.sst` after 108 (2730 rows, COPY TEXT sha256 70486246...); dry-run then apply; v1 release 2 -> run 2 (guard 0 / 0); parity 2730 = 2730, md5 250566d7... both sides. Ids 1 were consumed by rolled-back dry-runs.
+- P1_012 guard hardening (after a read-only verification found 6 latent gaps; council review folded in): backup 09:46 ET, dry-run, apply ~09:47 ET (sha256 214463f0...). `public.sst` 2730 unchanged, API v1 still reads `public.sst`.
