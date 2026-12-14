@@ -1,4 +1,12 @@
+import {
+	type PipelineColumn,
+	pipelineTag,
+	TSP_LOG_PIPS_KEY,
+	TSP_LOG_STATUS_KEY,
+} from '@/lib/pipeline-columns';
 import type { PipelineRow } from '@/types/pipeline';
+import { formatCentis } from './pips';
+import { type TspLogItem, type TspLogRow, totalCounts } from './tsp-log-view';
 
 /**
  * RFC 4180 CSV of the rows the user sees (current chart, search and sort), columns in table order.
@@ -19,6 +27,62 @@ export function toCsv(columns: readonly string[], rows: readonly PipelineRow[]):
 	const body = rows.map((row) =>
 		columns.map((column) => csvCell(row.cells[column] ?? '')).join(','),
 	);
+	return `${[header, ...body].join('\r\n')}\r\n`;
+}
+
+/** Text of one TSP Log column of a row: stored cell text verbatim, the sst status and the pips of the minute. */
+function logCellText(row: TspLogRow, key: string): string {
+	if (key === TSP_LOG_STATUS_KEY) return row.statuses.join(' ');
+	if (key === TSP_LOG_PIPS_KEY)
+		return row.pipsCentis === null ? '' : formatCentis(row.pipsCentis);
+	return row.source.cells[key] ?? '';
+}
+
+/**
+ * CSV of the TSP Log as shown (D58): Tag, Chart, then the table columns by their header labels (no CrossNum; Status and
+ * Pips after Time), one line per listed row, and one `Total pips` line after the last row of each trading day (the
+ * `total` items of the list; date separators and group headers are left out). The quoting rules are those of `csvCell`.
+ * The total line carries the charts it covers in the Chart column, the trading day in the Time column, its counts in
+ * the Action column and the sum in Pips.
+ */
+export function toTspLogCsv(
+	columns: readonly PipelineColumn[],
+	items: readonly TspLogItem[],
+): string {
+	const header = ['Tag', 'Chart', ...columns.map((column) => column.label)]
+		.map(csvCell)
+		.join(',');
+	const body: string[] = [];
+	for (const item of items) {
+		if (item.type === 'row') {
+			const { row } = item;
+			body.push(
+				[
+					pipelineTag(row.kind, row.grey, row.time),
+					row.chart,
+					...columns.map((column) => logCellText(row, column.key)),
+				]
+					.map(csvCell)
+					.join(','),
+			);
+		} else if (item.type === 'total') {
+			const { total } = item;
+			const cells: Record<string, string> = {
+				time: `${total.label} (${total.day})`,
+				[TSP_LOG_PIPS_KEY]: total.pipsCentis === null ? '' : formatCentis(total.pipsCentis),
+				action: totalCounts(total),
+			};
+			body.push(
+				[
+					'Total pips',
+					total.charts.join(' '),
+					...columns.map((column) => cells[column.key] ?? ''),
+				]
+					.map(csvCell)
+					.join(','),
+			);
+		}
+	}
 	return `${[header, ...body].join('\r\n')}\r\n`;
 }
 

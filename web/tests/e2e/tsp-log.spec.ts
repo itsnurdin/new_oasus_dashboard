@@ -5,10 +5,12 @@ import { expect, type Page, test } from '@playwright/test';
 import { expectFrozenHeader } from './frozen-header';
 
 /**
- * TSP Log e2e. Every `/api/**` call is stubbed from `contracts/fixtures/v1` (captured read-only);
- * no backend and never the VM. Oracles (Sept 2026 fixtures, all charts): transaction rows of
- * 2026-09-01 = 181 (36 grey), 2026-09-02 = 195 (0 grey: the 36 carry rows of 1 Sep MCs are listed on 1 Sep only, D41),
- * 2026-09-08 = 455 (0 grey).
+ * TSP Log e2e (D58). Every `/api/**` call is stubbed from `contracts/fixtures/v1` (captured read-only);
+ * no backend and never the VM. The page lists the transaction rows inside non-eGVA tSP windows only.
+ * Oracles (Sept 2026 fixtures, all charts; transactions of the day before the window filter 181 / 195 / 455):
+ * 2026-09-01 = 5 rows (aeth 01:02-01:29, 6.20 pips), 2026-09-02 = 4 rows (peth 04:56-05:16, 5.10 pips),
+ * 2026-09-08 = 34 rows (fxeth 01:50-02:55, pbtc 02:55-04:48; 26.40 pips, one count per event (33.20 as a plain sum); 422 of 455 transactions outside),
+ * 2026-09-01..2026-09-10 = 116 rows in 6 trading days.
  */
 const FIXTURES = join(process.cwd(), '..', 'contracts', 'fixtures', 'v1');
 const CHART_IDS = ['peth', 'pbtc', 'fxeth', 'fxbtc', 'aeth', 'abtc'] as const;
@@ -87,13 +89,17 @@ async function stubApi(page: Page) {
 test.skip(!existsSync(FIXTURES), 'contracts/fixtures/v1 is not present');
 
 const day = (iso: string) => `/tsp-log?start=${iso}&end=${iso}`;
+const LONG_RANGE = '/tsp-log?start=2026-09-01&end=2026-09-10';
 
-test('lists every transaction of one day with context refs, grey tags and no cap', async ({
+test('lists the tSP-window rows of one day with context refs, the outside count and no cap', async ({
 	page,
 }) => {
 	await stubApi(page);
 	await page.goto(day('2026-09-08'));
-	await expect(page.getByText('455 rows', { exact: true })).toBeVisible();
+	await expect(page.getByText('34 rows', { exact: true })).toBeVisible();
+	await expect(page.locator('[data-slot="tsp-outside"]')).toContainText(
+		'422 of 455 transactions of this range are outside tSP windows',
+	);
 	await expect(page.getByRole('columnheader', { name: 'Time', exact: true })).toBeVisible();
 	const first = page.locator('tr[data-slot="tsp-row"]').first();
 	await expect(first).toHaveAttribute(
@@ -101,47 +107,171 @@ test('lists every transaction of one day with context refs, grey tags and no cap
 		/^(peth|pbtc|fxeth|fxbtc|aeth|abtc) · 7-8 Sep · 2026-/,
 	);
 	await expect(first).toHaveAttribute('aria-label', /ET/);
-	await expect(page.getByRole('term').filter({ hasText: 'Total transactions' })).toBeVisible();
+	await expect(page.getByRole('term').filter({ hasText: 'tSP windows' })).toBeVisible();
+	await expect(page.getByRole('term').filter({ hasText: 'Total pips' })).toBeVisible();
 	const results = await new AxeBuilder({ page }).analyze();
 	expect(results.violations.map((violation) => violation.id)).toEqual([]);
 });
 
-test('the page scrolls to the very last row and the count stays visible', async ({ page }) => {
+test('the page scrolls to the very last item, the Total pips row of the last day', async ({
+	page,
+}) => {
 	await stubApi(page);
-	await page.goto(day('2026-09-02'));
-	await expect(page.getByText('195 rows', { exact: true })).toBeVisible();
+	await page.goto(LONG_RANGE);
+	await expect(page.getByText('116 rows', { exact: true })).toBeVisible();
 	await page.keyboard.press('End');
+	const total = page.locator('tr[data-slot="tsp-total"]').last();
+	await expect(total).toBeVisible();
+	await expect(total).toContainText('Total pips');
+	// 116 rows + 6 totals + date separators: the last item index is at least 122.
 	await expect
 		.poll(async () =>
 			Number(await page.locator('tr[data-index]').last().getAttribute('data-index')),
 		)
-		.toBeGreaterThanOrEqual(195);
+		.toBeGreaterThanOrEqual(121);
+	// The Total pips row names its charts (all six here) and is part of the axe scan.
+	await expect(total).toHaveAttribute('aria-label', /all six charts|charts: /);
+	await expect(total.locator('[data-slot="tsp-total-charts"]')).toBeVisible();
+	const results = await new AxeBuilder({ page }).analyze();
+	expect(results.violations.map((violation) => violation.id)).toEqual([]);
+});
+
+test('the Total pips row, Status badges and Pips colours pass axe in dark mode and compact density', async ({
+	page,
+}) => {
+	await page.addInitScript(() => {
+		localStorage.setItem(
+			'oasus-view-settings',
+			JSON.stringify({ state: { density: 'compact' }, version: 1 }),
+		);
+	});
+	await stubApi(page);
+	await page.goto(LONG_RANGE);
+	await expect(page.getByText('116 rows', { exact: true })).toBeVisible();
+	await page.emulateMedia({ colorScheme: 'dark' });
+	const top = await new AxeBuilder({ page }).analyze();
+	expect(top.violations.map((violation) => violation.id)).toEqual([]);
+	await page.keyboard.press('End');
+	await expect(page.locator('tr[data-slot="tsp-total"]').last()).toBeVisible();
+	const end = await new AxeBuilder({ page }).analyze();
+	expect(end.violations.map((violation) => violation.id)).toEqual([]);
+	// Compact rows are 28 px: a status cell never wraps, so it never grows past its row.
+	const status = page.locator('[data-slot="tsp-status"]').first();
+	await expect(status).toBeVisible();
+	const box = await status.boundingBox();
+	expect(box?.height ?? 0).toBeLessThanOrEqual(28);
+});
+
+test('the Rows tile shows the whole outside-windows sentence, not an ellipsis', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await stubApi(page);
+	await page.goto(day('2026-09-08'));
+	await expect(page.getByText('34 rows', { exact: true })).toBeVisible();
+	const sub = page.getByText('422 of 455 transactions outside tSP windows', { exact: false });
+	await expect(sub.first()).toBeVisible();
+	const clipped = await sub.first().evaluate((node) => node.scrollWidth > node.clientWidth + 1);
+	expect(clipped).toBe(false);
+});
+
+test('one tSP window, row by row: #tSP-1 holder to #dePrio, pips on the opening minute, one total', async ({
+	page,
+}) => {
+	await stubApi(page);
+	await page.goto(day('2026-09-02'));
+	await expect(page.getByText('4 rows', { exact: true })).toBeVisible();
+	const rows = page.locator('tr[data-slot="tsp-row"]');
+	await expect(rows).toHaveCount(4);
+	await expect(rows.first()).toContainText('#tSP-1');
+	await expect(rows.first()).toContainText('5.10');
+	await expect(rows.last()).toContainText('#dePrio');
+	await expect(rows.first()).toHaveAttribute('data-ref', /tSP window 04:56-05:16 ET/);
+	await expect(rows.first()).toHaveAttribute('data-chart', 'peth');
+	const totals = page.locator('tr[data-slot="tsp-total"]');
+	await expect(totals).toHaveCount(1);
+	await expect(totals).toContainText('Total pips');
+	await expect(totals).toContainText('1-2 Sep');
+	await expect(totals).toContainText('1 window, 4 rows');
+	await expect(totals).toContainText('5.10');
+	await expect(totals).toHaveAttribute(
+		'aria-label',
+		/Total pips · 1-2 Sep \(2026-09-02\) · 5\.10/,
+	);
+	// The total is the last item of the list.
+	await expect(page.locator('tbody tr[data-index]').last()).toHaveAttribute(
+		'data-slot',
+		'tsp-total',
+	);
+});
+
+test('an eGVA #tSP-N holder is not listed (2026-09-08 fxeth 00:02 eGVA #tSP-2)', async ({
+	page,
+}) => {
+	await stubApi(page);
+	await page.goto(day('2026-09-08'));
+	await expect(page.getByText('34 rows', { exact: true })).toBeVisible();
+	await expect(page.locator('tr[data-slot="tsp-row"]', { hasText: 'eGVA #tSP' })).toHaveCount(0);
+	// A boundary sst record without a pipeline row is a row of its own (pbtc 02:55 #tSP-4, 18.10 pips).
+	const boundary = page.locator('tr[data-slot="tsp-row"][data-origin="sst"]').first();
+	await expect(boundary).toContainText('#tSP-4');
+	await expect(boundary).toContainText('18.10');
+	await expect(boundary).toHaveAttribute('data-ref', /sst record/);
+});
+
+test('the pair filter changes the Total pips of the rows shown', async ({ page }) => {
+	await stubApi(page);
+	await page.goto(day('2026-09-08'));
+	// The total row is the last item of a virtualized list: the count line and the tile carry the same number.
+	await expect(page.locator('[data-slot="tsp-total-line"]')).toContainText('26.40');
+	await page.getByRole('button', { name: /pbtc/i }).first().click();
+	await expect(page.locator('[data-slot="tsp-total-line"]')).not.toContainText('26.40');
+	await page.keyboard.press('End');
+	await expect(page.locator('tr[data-slot="tsp-total"]').last()).toBeVisible();
+	await expect(page.locator('tr[data-slot="tsp-total"]').last()).not.toContainText('26.40');
+});
+
+test('Total pips is the first item of a day in Time desc', async ({ page }) => {
+	await stubApi(page);
+	await page.goto(`${day('2026-09-08')}&order=desc`);
+	await expect(page.getByText('34 rows', { exact: true })).toBeVisible();
+	await expect(page.locator('tbody tr[data-index="0"]')).toHaveAttribute(
+		'data-slot',
+		'tsp-total',
+	);
 });
 
 test('Entry filter says N of M and Clear filters restores the full list', async ({ page }) => {
 	await stubApi(page);
 	await page.goto(day('2026-09-08'));
+	await expect(page.getByText('34 rows', { exact: true })).toBeVisible();
 	await page.getByRole('button', { name: 'Entry', exact: true }).click();
-	await expect(page.getByText('Showing', { exact: false })).toContainText('of 455 transactions');
+	await expect(page.getByText('Showing', { exact: false })).toContainText(
+		'of 34 tSP-window rows',
+	);
 	await page.getByRole('button', { name: 'Clear filters' }).click();
-	await expect(page.getByText('455 rows', { exact: true })).toBeVisible();
+	await expect(page.getByText('34 rows', { exact: true })).toBeVisible();
 });
 
 test('Grouped by MC shows MC headers that collapse and expand', async ({ page }) => {
 	await stubApi(page);
 	await page.goto(`${day('2026-09-08')}&mode=mc`);
 	const header = page.locator('tr[data-slot="tsp-group"] button').first();
+	await expect(header).toContainText('pips');
 	await expect(header).toHaveAttribute('aria-expanded', 'true');
 	await header.click();
 	await expect(header).toHaveAttribute('aria-expanded', 'false');
 	await page.getByRole('button', { name: 'Expand all' }).click();
 	await expect(header).toHaveAttribute('aria-expanded', 'true');
+	// Collapsing every group hides no total: the day totals stay at the end of the list.
+	await page.getByRole('button', { name: 'Collapse all' }).click();
+	await expect(page.locator('tr[data-slot="tsp-total"]')).toContainText('26.40');
 });
 
 test('Time desc reverses the order', async ({ page }) => {
 	await stubApi(page);
 	await page.goto(`${day('2026-09-08')}&order=desc`);
-	await expect(page.getByText('455 rows', { exact: true })).toBeVisible();
+	await expect(page.getByText('34 rows', { exact: true })).toBeVisible();
 	const times = await page.locator('tr[data-slot="tsp-row"] time').allTextContents();
 	expect(times.length).toBeGreaterThan(1);
 	expect(times[0] >= times[times.length - 1] || times[0] < '17:00').toBeTruthy();
@@ -163,8 +293,8 @@ for (const size of CROSS_SIZES) {
 	test(`column headers stay visible while scrolling at ${size.name} px`, async ({ page }) => {
 		await page.setViewportSize({ width: size.width, height: size.height });
 		await stubApi(page);
-		await page.goto(day('2026-09-02'));
-		await expect(page.getByText('195 rows', { exact: true })).toBeVisible();
+		await page.goto(LONG_RANGE);
+		await expect(page.getByText('116 rows', { exact: true })).toBeVisible();
 		await expectFrozenHeader(
 			page,
 			`tsp-log-${size.name}`,
@@ -173,18 +303,20 @@ for (const size of CROSS_SIZES) {
 	});
 }
 
-test('the TSP Log table shows Tag, Chart and the twelve pipeline columns in order', async ({
+test('the TSP Log table shows Tag, Chart, Time, Status, Pips and the pipeline columns, no CrossNum', async ({
 	page,
 }) => {
 	await stubApi(page);
 	await page.goto(day('2026-09-08'));
-	await expect(page.getByText('455 rows', { exact: true })).toBeVisible();
+	await expect(page.getByText('34 rows', { exact: true })).toBeVisible();
 	const labels = await page.locator('[data-slot="column-strip"] th').allTextContents();
+	expect(labels).not.toContain('CrossNum');
 	expect(labels).toEqual([
 		'Tag',
 		'Chart',
 		'Time',
-		'CrossNum',
+		'Status',
+		'Pips',
 		'MR',
 		'MC_id',
 		'EntryType',

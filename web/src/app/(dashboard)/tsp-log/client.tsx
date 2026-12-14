@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { PIPELINE_MAX_LIMIT } from '@/config/paging';
 import { useActiveRange } from '@/hooks/use-active-range';
 import { useIsHydrated } from '@/hooks/use-is-hydrated';
+import { pipelineColumnsOf } from '@/lib/pipeline-columns';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
 import { calendarSpanOf, daysInRange, rangeLabel } from '@/lib/trading-range';
 import { useGetPipelineAll } from '@/services/pipeline/get-pipeline-all';
@@ -23,25 +24,28 @@ import { PipelineNotices } from './_components/pipeline-notices';
 import { TspKpiStrip } from './_components/tsp-kpis';
 import { TspTable } from './_components/tsp-table';
 import { TspToolbar } from './_components/tsp-toolbar';
-import { csvFileName, downloadCsv, toCsv } from './_lib/csv';
+import { csvFileName, downloadCsv, toTspLogCsv } from './_lib/csv';
+import { centisText } from './_lib/pips';
 import {
-	buildTspData,
-	filterTspRows,
-	flatItems,
-	groupedItems,
+	applyTspFilters,
+	buildTspLogData,
+	flatLogItems,
+	groupedLogItems,
 	groupTspRows,
-	isFiltered,
 	sortTspRows,
-	tspKpis,
-} from './_lib/tsp-view';
+	tspLogKpis,
+} from './_lib/tsp-log-view';
+import { isFiltered } from './_lib/tsp-view';
+import type { SstPoint } from './_lib/tsp-windows';
 import { pipelineSearchParams, pipelineUrlOptions } from './search-params';
 
 const ROW_HEIGHT = { comfortable: 36, compact: 28 } as const;
 const fmt = (value: number) => value.toLocaleString('en-US');
 
 /**
- * TSP Log: the transaction rows (entry, exit, action) of the six charts over the shared
- * trading-day range. Flat Chronological or Grouped by Magnetic Cycle; every row and every MC group
+ * TSP Log (D58): the transaction rows (entry, exit, action) of the six charts that lie inside a non-eGVA tSP window
+ * (`#tSP-N` until `#dePrio`) over the shared trading-day range, with the sst status and the pips of each row and one
+ * Total pips row per trading day. Flat Chronological or Grouped by Magnetic Cycle; every row and every MC group
  * is in one virtualized table that the page scrolls. Clock values are ET, as stored (D19).
  */
 export function PipelineClient() {
@@ -85,7 +89,25 @@ export function PipelineClient() {
 				}));
 			}),
 		);
-		return buildTspData(pipeline.data.byChart, index, { from: range.start, to: range.end });
+		const points: SstPoint[] = sst.charts.flatMap((entry) => {
+			const chart = entry.chart?.id;
+			if (chart === undefined) return [];
+			return entry.records.map((record) => ({
+				id: record.id,
+				chart,
+				timestamp: record.timestamp,
+				status: record.status,
+				pips: record.pips,
+				aqNum: record.aq_num,
+				storyAction: record.story_action,
+			}));
+		});
+		return buildTspLogData(
+			pipeline.data.byChart,
+			index,
+			{ from: range.start, to: range.end },
+			points,
+		);
 	}, [range, pipeline.data, sst.charts, sst.isPending, sst.isError]);
 
 	const filters = useMemo(
@@ -94,16 +116,19 @@ export function PipelineClient() {
 	);
 	const filtered = isFiltered(filters);
 	const shown = useMemo(
-		() => (data ? sortTspRows(filterTspRows(data.rows, filters), url.order) : []),
+		() => (data ? sortTspRows(applyTspFilters(data.rows, filters), url.order) : []),
 		[data, filters, url.order],
 	);
 	const groups = useMemo(() => (url.mode === 'mc' ? groupTspRows(shown) : []), [url.mode, shown]);
 	const items = useMemo(
-		() => (url.mode === 'mc' ? groupedItems(groups, collapsed) : flatItems(shown)),
-		[url.mode, groups, collapsed, shown],
+		() =>
+			url.mode === 'mc'
+				? groupedLogItems(groups, collapsed, shown, url.order)
+				: flatLogItems(shown, url.order),
+		[url.mode, url.order, groups, collapsed, shown],
 	);
 	const kpis = useMemo(
-		() => (data ? tspKpis(data, shown, filtered) : null),
+		() => (data ? tspLogKpis(data, shown, filtered) : null),
 		[data, shown, filtered],
 	);
 
@@ -120,11 +145,12 @@ export function PipelineClient() {
 	}
 	function exportCsv() {
 		if (!pipeline.data || !range) return;
+		// The file follows the table: its columns and its end-of-day Total pips rows, in the flat order shown.
 		downloadCsv(
 			csvFileName('all', range.start, range.end),
-			toCsv(
-				pipeline.data.columns,
-				shown.map((row) => row.source),
+			toTspLogCsv(
+				pipelineColumnsOf(pipeline.data.columns, { variant: 'tsp-log' }),
+				flatLogItems(shown, url.order),
 			),
 		);
 	}
@@ -150,7 +176,7 @@ export function PipelineClient() {
 				title="TSP Log"
 				info={
 					range
-						? `${rangeLabel(range)} · trading day starts 17:00 ET · times are ET`
+						? `${rangeLabel(range)} · non-eGVA tSP windows (#tSP-N until #dePrio) · trading day 17:00-17:00 ET · times are ET`
 						: 'Trading day starts 17:00 ET'
 				}
 			/>
@@ -194,11 +220,24 @@ export function PipelineClient() {
 						<span className="font-mono text-foreground tabular-nums">
 							{fmt(shown.length)} rows
 						</span>
+						<span data-slot="tsp-outside">
+							{fmt(data.outsideWindows)} of {fmt(data.transactionCount)} transactions
+							of this range are outside tSP windows and not listed
+						</span>
+						{data.unparsedClockRows > 0 ? (
+							<span data-slot="tsp-unparsed">
+								{fmt(data.unparsedClockRows)} more with an unparseable clock cannot
+								be placed in a window
+							</span>
+						) : null}
+						<span data-slot="tsp-total-line">
+							Total pips of the rows shown: {centisText(kpis.totalPipsCentis)}
+						</span>
 						{filtered ? (
 							<>
 								<span>
 									Showing {fmt(shown.length)} of {fmt(data.rows.length)}{' '}
-									transactions
+									tSP-window rows
 								</span>
 								<button
 									type="button"
@@ -214,7 +253,7 @@ export function PipelineClient() {
 						items={items}
 						columns={pipeline.data?.columns ?? []}
 						rowHeight={ROW_HEIGHT[settings.density]}
-						label={`Transactions of all charts, ${rangeLabel(range)}, times in ET`}
+						label={`tSP window rows of all charts, ${rangeLabel(range)}, times in ET`}
 						onToggleGroup={toggleGroup}
 						empty={
 							<EmptyState
@@ -222,10 +261,10 @@ export function PipelineClient() {
 								size="compact"
 								title={
 									data.rows.length > 0
-										? `${fmt(data.rows.length)} transactions in this range, 0 match the current filter`
-										: 'No data for this range'
+										? `${fmt(data.rows.length)} tSP-window rows in this range, 0 match the current filter`
+										: 'No non-eGVA tSP window in this range'
 								}
-								description={rangeLabel(range)}
+								description={`${rangeLabel(range)} · ${fmt(data.transactionCount)} transactions of the range are outside tSP windows`}
 							/>
 						}
 					/>

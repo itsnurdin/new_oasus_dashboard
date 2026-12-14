@@ -3,11 +3,12 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { TspTable } from '@/app/(dashboard)/tsp-log/_components/tsp-table';
 import {
-	buildTspData,
-	flatItems,
-	groupedItems,
+	buildTspLogData,
+	flatLogItems,
+	groupedLogItems,
 	groupTspRows,
-} from '@/app/(dashboard)/tsp-log/_lib/tsp-view';
+} from '@/app/(dashboard)/tsp-log/_lib/tsp-log-view';
+import type { SstPoint } from '@/app/(dashboard)/tsp-log/_lib/tsp-windows';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
 import type { PipelineRow } from '@/types/pipeline';
 
@@ -48,8 +49,21 @@ const FXETH: PipelineRow[] = [
 	rowOf('fxeth', 5, '2026-10-17 10:00:00', '11111111'),
 ];
 const RANGE = { from: '2026-10-16', to: '2026-10-17' };
-const build = (byChart: Record<string, PipelineRow[]>) =>
-	buildTspData({ ...EMPTY, ...byChart } as never, createPrezoneIndex([]), RANGE);
+/** A non-eGVA tSP holder of the chart opens at each of the two trading days' first row, so every row is inside a window. */
+const holder = (chart: string, id: number, clock: string): SstPoint => ({
+	id,
+	chart: chart as SstPoint['chart'],
+	timestamp: `${clock.replace(' ', 'T')}:00+00:00`,
+	status: '#tSP-1',
+	pips: null,
+	aqNum: null,
+	storyAction: 'x',
+});
+const build = (byChart: Record<string, PipelineRow[]>, chart = 'fxeth') =>
+	buildTspLogData({ ...EMPTY, ...byChart } as never, createPrezoneIndex([]), RANGE, [
+		holder(chart, 1, '2026-10-16 08:38'),
+		holder(chart, 2, '2026-10-17 06:55'),
+	]);
 const COLUMNS = ['time', 'MC_id', 'MR', 'action'];
 
 describe('TSP Log: gaps of an MC', () => {
@@ -67,7 +81,7 @@ describe('TSP Log: gaps of an MC', () => {
 
 	it('other charts are unaffected by the same rows', () => {
 		const peth = FXETH.map((row) => ({ ...row, id: row.id.replace('fxeth', 'peth') }));
-		const groups = groupTspRows(build({ peth }).rows);
+		const groups = groupTspRows(build({ peth }, 'peth').rows);
 		expect(groups.every((group) => group.gaps.length === 0)).toBe(true);
 	});
 });
@@ -77,7 +91,12 @@ describe('TspTable: group header pill', () => {
 		const groups = groupTspRows(build({ fxeth: rows }).rows);
 		return render(
 			<TspTable
-				items={groupedItems(groups, new Set())}
+				items={groupedLogItems(
+					groups,
+					new Set(),
+					groups.flatMap((group) => group.rows),
+					'asc',
+				)}
 				columns={COLUMNS}
 				rowHeight={36}
 				label="Transactions"
@@ -108,7 +127,7 @@ describe('TspTable: group header pill', () => {
 		const data = build({ fxeth: FXETH });
 		const { container } = render(
 			<TspTable
-				items={flatItems(data.rows)}
+				items={flatLogItems(data.rows, 'asc')}
 				columns={COLUMNS}
 				rowHeight={36}
 				label="Transactions"

@@ -31,13 +31,28 @@ const KNOWN: readonly PipelineColumn[] = [
 	{ key: 'TpPdLtime', label: 'TpPdLtime', width: 184 },
 ];
 
+/**
+ * TSP Log only (D58): the sst status and the pips of the minute of a row. They are not pipeline cells, so their
+ * keys are prefixed to never meet a served column; both sit right after Time.
+ */
+export const TSP_LOG_STATUS_KEY = 'sst_status';
+export const TSP_LOG_PIPS_KEY = 'sst_pips';
+const TSP_LOG_COLUMNS: readonly PipelineColumn[] = [
+	{ key: TSP_LOG_STATUS_KEY, label: 'Status', width: 240 },
+	{ key: TSP_LOG_PIPS_KEY, label: 'Pips', width: 88 },
+];
+const TSP_LOG_DROPPED = new Set(['crossnum']);
+
 const EXTRA_WIDTH = 168;
 const KNOWN_KEYS = new Set(KNOWN.map((column) => column.key));
 
 export const PIPELINE_COLUMN_KEYS: readonly string[] = KNOWN.map((column) => column.key);
 export const PIPELINE_LABELS: readonly string[] = KNOWN.map((column) => column.label);
 
-/** The twelve known columns in order, then every served extra column in served order. */
+/**
+ * The twelve known columns in order, then every served extra column in served order. `variant: 'tsp-log'` (D58)
+ * drops CrossNum and puts Status and Pips after Time; the other variants keep the twelve unchanged.
+ */
 export function pipelineColumnsOf(
 	served: readonly string[],
 	options: { readonly variant?: 'tsp-log' | 'single-story' } = {},
@@ -45,6 +60,10 @@ export function pipelineColumnsOf(
 	const extras = served
 		.filter((key) => !KNOWN_KEYS.has(key))
 		.map((key): PipelineColumn => ({ key, label: key, width: EXTRA_WIDTH }));
+	if (options.variant === 'tsp-log') {
+		const [time, ...rest] = KNOWN.filter((column) => !TSP_LOG_DROPPED.has(column.key));
+		return [time, ...TSP_LOG_COLUMNS, ...rest, ...extras];
+	}
 	if (options.variant !== 'single-story') return [...KNOWN, ...extras];
 	// Single Story: TpPdLtime then TpPdLnum right after AQnum, and AQGTAtype is labelled StoryChar.
 	const moved = SINGLE_STORY_AFTER_AQNUM.flatMap((key) =>

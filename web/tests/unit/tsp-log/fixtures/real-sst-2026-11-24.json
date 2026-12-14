@@ -1,0 +1,351 @@
+{
+	"note": "Read-only SELECT of public.sst on the VM (2026-12-14), clock = stored timestamp as served (+00:00 text, ET as stored D19). expectedWindows = independent SQL (window functions), see docs/DECISIONS.md D58.",
+	"tradingDay": "2026-11-24",
+	"rows": [
+		{
+			"id": 44161,
+			"timestamp": "2026-11-23T23:19:00+00:00",
+			"pair": "amarket-ethusd",
+			"story_action": "preAQ",
+			"status": "None",
+			"pips": 0.3,
+			"aq_num": 0.3
+		},
+		{
+			"id": 44162,
+			"timestamp": "2026-11-23T23:19:00+00:00",
+			"pair": "fx-ethusd",
+			"story_action": "preAQ",
+			"status": "None",
+			"pips": 0.4,
+			"aq_num": 0.4
+		},
+		{
+			"id": 44163,
+			"timestamp": "2026-11-23T23:35:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "preAQ",
+			"status": "None",
+			"pips": 0.5,
+			"aq_num": 0.5
+		},
+		{
+			"id": 44164,
+			"timestamp": "2026-11-24T00:27:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "preAQ",
+			"status": "None",
+			"pips": 0.5,
+			"aq_num": 0.5
+		},
+		{
+			"id": 44165,
+			"timestamp": "2026-11-24T00:34:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "preAQ",
+			"status": "None",
+			"pips": 4.3,
+			"aq_num": 4.3
+		},
+		{
+			"id": 44166,
+			"timestamp": "2026-11-24T01:14:00+00:00",
+			"pair": "amarket-ethusd",
+			"story_action": "Blue-VA1-XPip to eGVA",
+			"status": "eGVA #tSP-1",
+			"pips": 8.9,
+			"aq_num": 8.9
+		},
+		{
+			"id": 44167,
+			"timestamp": "2026-11-24T01:41:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "Blue vGVA xPip",
+			"status": "#tSP-2",
+			"pips": 8.4,
+			"aq_num": 8.4
+		},
+		{
+			"id": 44168,
+			"timestamp": "2026-11-24T01:42:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "FSP",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 44169,
+			"timestamp": "2026-11-24T01:49:00+00:00",
+			"pair": "amarket-ethusd",
+			"story_action": "1-postMCE #Set=1",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 44170,
+			"timestamp": "2026-11-24T01:49:00+00:00",
+			"pair": "fx-ethusd",
+			"story_action": "ShadowBlue VA1 #Set=1",
+			"status": "None",
+			"pips": 0.9,
+			"aq_num": 0.9
+		},
+		{
+			"id": 44171,
+			"timestamp": "2026-11-24T01:49:00+00:00",
+			"pair": "fx-ethusd",
+			"story_action": "0SP Blue cMCE #Set=1 #setjoin=1",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 44172,
+			"timestamp": "2026-11-24T01:49:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "FrA1-nMR AO",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 44173,
+			"timestamp": "2026-11-24T02:00:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "FrA1-nMR AC",
+			"status": "None",
+			"pips": -5.3,
+			"aq_num": -5.3
+		},
+		{
+			"id": 44174,
+			"timestamp": "2026-11-24T02:00:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "FrA2-nMR AO",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 44175,
+			"timestamp": "2026-11-24T02:08:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "cMCE",
+			"status": "#dePrio",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 44176,
+			"timestamp": "2026-11-24T02:08:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "FrA2-nMR AC",
+			"status": "None",
+			"pips": 0.6,
+			"aq_num": 0.6
+		},
+		{
+			"id": 44177,
+			"timestamp": "2026-11-24T02:08:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "cMCE-Landing",
+			"status": "None",
+			"pips": 0.6,
+			"aq_num": 0.6
+		},
+		{
+			"id": 44178,
+			"timestamp": "2026-11-24T02:08:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "regSVA",
+			"status": "None",
+			"pips": 0.6,
+			"aq_num": 0.6
+		},
+		{
+			"id": 44179,
+			"timestamp": "2026-11-24T05:06:00+00:00",
+			"pair": "amarket-btcusd",
+			"story_action": "RT pink normal xPip #Set=2 #setjoin=2",
+			"status": "None",
+			"pips": 3.1,
+			"aq_num": 3.1
+		},
+		{
+			"id": 44180,
+			"timestamp": "2026-11-24T05:06:00+00:00",
+			"pair": "amarket-btcusd",
+			"story_action": "nP-0SP AQH xPip",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 44183,
+			"timestamp": "2026-11-24T05:06:00+00:00",
+			"pair": "fx-btcusd",
+			"story_action": "RT pink normal xPip #Set=2 #setjoin=2",
+			"status": "None",
+			"pips": 3.1,
+			"aq_num": 3.1
+		},
+		{
+			"id": 44184,
+			"timestamp": "2026-11-24T05:06:00+00:00",
+			"pair": "fx-btcusd",
+			"story_action": "nP-0SP AQH xPip",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 44587,
+			"timestamp": "2026-11-24T05:06:00+00:00",
+			"pair": "fx-ethusd",
+			"story_action": "nP-1SP AQH xPip",
+			"status": "None",
+			"pips": 7.7,
+			"aq_num": 7.7
+		},
+		{
+			"id": 44588,
+			"timestamp": "2026-11-24T05:06:00+00:00",
+			"pair": "fx-ethusd",
+			"story_action": "Inversion-nP-1SP",
+			"status": "#iSP",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 44589,
+			"timestamp": "2026-11-24T05:07:00+00:00",
+			"pair": "fx-ethusd",
+			"story_action": "FSP",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 44590,
+			"timestamp": "2026-11-24T05:21:00+00:00",
+			"pair": "fx-ethusd",
+			"story_action": "InV FrA1-nMR AO",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 44591,
+			"timestamp": "2026-11-24T05:22:00+00:00",
+			"pair": "fx-ethusd",
+			"story_action": "InV FrA1-nMR AC",
+			"status": "None",
+			"pips": 4.1,
+			"aq_num": 4.1
+		},
+		{
+			"id": 44592,
+			"timestamp": "2026-11-24T05:22:00+00:00",
+			"pair": "fx-ethusd",
+			"story_action": "InV FrA2-nMR AO",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 44593,
+			"timestamp": "2026-11-24T05:23:00+00:00",
+			"pair": "fx-ethusd",
+			"story_action": "InV FrA2-nMR AC",
+			"status": "#dePrio #iSP",
+			"pips": -1.7,
+			"aq_num": -1.7
+		},
+		{
+			"id": 44192,
+			"timestamp": "2026-11-24T06:23:00+00:00",
+			"pair": "amarket-ethusd",
+			"story_action": "2-postMCE #Set=1",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 44193,
+			"timestamp": "2026-11-24T06:23:00+00:00",
+			"pair": "fx-ethusd",
+			"story_action": "1SP cMCE #Set=1",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 44194,
+			"timestamp": "2026-11-24T06:25:00+00:00",
+			"pair": "poly-btcusd",
+			"story_action": "RT pink normal xPip to eGVA",
+			"status": "eGVA #tSP-3",
+			"pips": 19.8,
+			"aq_num": 19.8
+		},
+		{
+			"id": 44195,
+			"timestamp": "2026-11-24T08:35:00+00:00",
+			"pair": "amarket-btcusd",
+			"story_action": "cMCE",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 44196,
+			"timestamp": "2026-11-24T08:35:00+00:00",
+			"pair": "fx-btcusd",
+			"story_action": "cMCE",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 44197,
+			"timestamp": "2026-11-24T08:35:00+00:00",
+			"pair": "poly-btcusd",
+			"story_action": "1-postMCE #Set=2",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 44199,
+			"timestamp": "2026-11-24T14:32:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "1SP cMCE #Set=2",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 44200,
+			"timestamp": "2026-11-24T15:27:00+00:00",
+			"pair": "poly-btcusd",
+			"story_action": "2-postMCE #Set=2",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		}
+	],
+	"expectedWindows": [
+		{
+			"pair": "poly-ethusd",
+			"day": "2026-11-24",
+			"open": "2026-11-24 01:41",
+			"close": "2026-11-24 02:08",
+			"closedBy": "dePrio",
+			"pipsCentis": 370,
+			"records": 9,
+			"pipsCentisLiteral": 490
+		}
+	]
+}

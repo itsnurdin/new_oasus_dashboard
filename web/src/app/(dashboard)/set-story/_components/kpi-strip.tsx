@@ -9,11 +9,14 @@ export function Tile({
 	value,
 	sub,
 	title,
+	wrap = false,
 }: {
 	label: string;
 	value: string;
 	sub: string;
 	title?: string;
+	/** The sub-line wraps instead of being cut with an ellipsis (a sentence the reader must see in full). */
+	wrap?: boolean;
 }) {
 	return (
 		<div
@@ -25,7 +28,11 @@ export function Tile({
 			<dd className="m-0 max-w-full font-mono text-xl font-semibold text-foreground tabular-nums">
 				{value}
 			</dd>
-			<dd className="m-0 max-w-full truncate font-mono text-[11.5px] text-muted-foreground">
+			<dd
+				className={`m-0 max-w-full font-mono text-[11.5px] text-muted-foreground ${
+					wrap ? 'whitespace-normal break-words' : 'truncate'
+				}`}
+			>
 				{sub}
 			</dd>
 		</div>

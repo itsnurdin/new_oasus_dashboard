@@ -142,7 +142,7 @@ export function isFiltered(filters: TspFilters): boolean {
 	return filters.kind !== 'all' || filters.q.trim() !== '' || filters.hidden.length > 0;
 }
 
-export function filterTspRows(rows: readonly TspRow[], filters: TspFilters): TspRow[] {
+export function filterTspRows<T extends TspRow>(rows: readonly T[], filters: TspFilters): T[] {
 	const needle = filters.q.trim().toLowerCase();
 	return rows.filter((row) => {
 		if (filters.hidden.includes(row.chart)) return false;
@@ -154,7 +154,7 @@ export function filterTspRows(rows: readonly TspRow[], filters: TspFilters): Tsp
 }
 
 /** Time order; chart order then source position break ties; unparsed clocks stay last. */
-export function sortTspRows(rows: readonly TspRow[], dir: SortDir): TspRow[] {
+export function sortTspRows<T extends TspRow>(rows: readonly T[], dir: SortDir): T[] {
 	const sign = dir === 'asc' ? 1 : -1;
 	return [...rows].sort((a, b) => {
 		if (a.clock !== b.clock) {
@@ -167,13 +167,13 @@ export function sortTspRows(rows: readonly TspRow[], dir: SortDir): TspRow[] {
 	});
 }
 
-export interface TspGroup {
+export interface TspGroup<T extends TspRow = TspRow> {
 	/** `peth|<mcId>` or `peth|none` for the rows without an MC id. */
 	readonly key: string;
 	readonly chart: ChartId;
 	readonly mcId: string;
 	readonly title: string;
-	readonly rows: readonly TspRow[];
+	readonly rows: readonly T[];
 	readonly start: string;
 	readonly end: string;
 	/** The MC has no MCEND row yet. */
@@ -189,9 +189,9 @@ export interface TspGroup {
 }
 
 /** One group per chart and MC in order of the first row; rows keep the order given. */
-export function groupTspRows(rows: readonly TspRow[]): TspGroup[] {
+export function groupTspRows<T extends TspRow>(rows: readonly T[]): TspGroup<T>[] {
 	const order: string[] = [];
-	const buckets = new Map<string, TspRow[]>();
+	const buckets = new Map<string, T[]>();
 	for (const row of rows) {
 		const key = `${row.chart}|${row.mcId === '' ? 'none' : row.mcId}`;
 		const bucket = buckets.get(key);
@@ -225,19 +225,19 @@ export function groupTspRows(rows: readonly TspRow[]): TspGroup[] {
 	});
 }
 
-export type TspItem =
+export type TspItem<T extends TspRow = TspRow> =
 	| { readonly type: 'sep'; readonly key: string; readonly date: string; readonly label: string }
-	| { readonly type: 'row'; readonly key: string; readonly row: TspRow }
+	| { readonly type: 'row'; readonly key: string; readonly row: T }
 	| {
 			readonly type: 'group';
 			readonly key: string;
-			readonly group: TspGroup;
+			readonly group: TspGroup<T>;
 			readonly open: boolean;
 	  };
 
 /** Flat list: one ET date separator before the first row of each calendar date. */
-export function flatItems(rows: readonly TspRow[]): TspItem[] {
-	const items: TspItem[] = [];
+export function flatItems<T extends TspRow>(rows: readonly T[]): TspItem<T>[] {
+	const items: TspItem<T>[] = [];
 	let current = '';
 	for (const row of rows) {
 		if (row.date !== '' && row.date !== current) {
@@ -255,15 +255,15 @@ export function flatItems(rows: readonly TspRow[]): TspItem[] {
 }
 
 /** Grouped list: a header per group, then its rows unless the group is collapsed. */
-export function groupedItems(
-	groups: readonly TspGroup[],
+export function groupedItems<T extends TspRow>(
+	groups: readonly TspGroup<T>[],
 	collapsed: ReadonlySet<string>,
-): TspItem[] {
+): TspItem<T>[] {
 	return groups.flatMap((group) => {
 		const open = !collapsed.has(group.key);
-		const header: TspItem = { type: 'group', key: `group|${group.key}`, group, open };
+		const header: TspItem<T> = { type: 'group', key: `group|${group.key}`, group, open };
 		return open
-			? [header, ...group.rows.map((row): TspItem => ({ type: 'row', key: row.id, row }))]
+			? [header, ...group.rows.map((row): TspItem<T> => ({ type: 'row', key: row.id, row }))]
 			: [header];
 	});
 }

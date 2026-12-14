@@ -4,6 +4,7 @@ import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react';
 import { useCallback, useMemo } from 'react';
 import { DataGapPill } from '@/components/display-pill/data-gap-pill';
 import { PAIR_STRIPE_CLASS, PAIR_TINT_CLASS } from '@/components/pair-filter/pair-style';
+import { StatusBadge } from '@/components/status-badge';
 import { type RowAttributes, type VirtualColumn, VirtualTable } from '@/components/virtual-table';
 import { chartById } from '@/config/charts';
 import { mcClosureTitle, mcEndText } from '@/lib/mc-closure';
@@ -12,22 +13,33 @@ import {
 	pipelineColumnsOf,
 	pipelineTag,
 	TAG_WIDTH,
+	TSP_LOG_PIPS_KEY,
+	TSP_LOG_STATUS_KEY,
 } from '@/lib/pipeline-columns';
 import { cn } from '@/lib/utils';
 import { useViewSettings } from '@/stores/view-settings';
 import { PairChip } from '../../set-story/_components/pair-chip';
-import type { TspItem, TspRow } from '../_lib/tsp-view';
+import { centisText } from '../_lib/pips';
+import {
+	type DayTotal,
+	groupPipsCentis,
+	type TspLogItem,
+	type TspLogRow,
+	totalCounts,
+	totalRef,
+} from '../_lib/tsp-log-view';
 
 /**
- * The TSP Log table: ONE virtualized table (page is the scroller) for both modes. A separator, a
- * group header and a transaction row are all items of the same list, so every row and every MC
- * group is reachable. Time shows HH:MM; chart, trading day and full ET date + time live in the
- * row's title, aria-label and data-ref. Cells render verbatim.
+ * The TSP Log table (D58): ONE virtualized table (page is the scroller) for both modes. A separator, a
+ * group header, a tSP-window row and an end-of-day Total pips row are all items of the same list, so every row and
+ * every MC group is reachable. Time shows HH:MM; chart, trading day and full ET date + time live in the
+ * row's title, aria-label and data-ref. Cells render verbatim. Status and Pips come from the sst records of the
+ * row's minute; a total row is a normal table row so its sum sits under the Pips header.
  */
-const cell = (row: TspRow, column: string) => row.source.cells[column] ?? '';
-const tagOf = (row: TspRow): string => pipelineTag(row.kind, row.grey, row.time);
+const cell = (row: TspLogRow, column: string) => row.source.cells[column] ?? '';
+const tagOf = (row: TspLogRow): string => pipelineTag(row.kind, row.grey, row.time);
 
-function rowClass(row: TspRow, greyTint: boolean): string {
+function rowClass(row: TspLogRow, greyTint: boolean): string {
 	const stripe = PAIR_STRIPE_CLASS[row.chart];
 	return cn(
 		'border-l-[3px]',
@@ -36,8 +48,17 @@ function rowClass(row: TspRow, greyTint: boolean): string {
 	);
 }
 
-function itemRowProps(item: TspItem, greyTint: boolean): RowAttributes {
+function itemRowProps(item: TspLogItem, greyTint: boolean): RowAttributes {
 	if (item.type === 'sep') return { 'data-slot': 'tsp-date-sep', 'data-date': item.date };
+	if (item.type === 'total')
+		return {
+			'data-slot': 'tsp-total',
+			'data-day': item.total.day,
+			title: totalRef(item.total),
+			'aria-label': totalRef(item.total),
+			// hover:bg-raised keeps the fill under the pointer (the base row hover is 60 %).
+			className: 'border-t-2 border-border bg-raised font-semibold hover:bg-raised',
+		};
 	if (item.type === 'group')
 		return {
 			'data-slot': 'tsp-group',
@@ -52,13 +73,46 @@ function itemRowProps(item: TspItem, greyTint: boolean): RowAttributes {
 		'data-ref': row.ref,
 		'data-chart': row.chart,
 		'data-kind': row.kind || 'own',
+		'data-origin': row.origin,
+		'data-day': row.tradingDay,
 		'data-grey': row.grey ? 'true' : undefined,
 		className: rowClass(row, greyTint),
 	};
 }
 
-function cellOf(row: TspRow, column: PipelineColumn): React.ReactNode {
+function pipsTone(centis: number | null): string {
+	if (centis === null) return 'text-muted-foreground';
+	return centis > 0 ? 'text-success' : centis < 0 ? 'text-destructive' : 'text-foreground';
+}
+
+function PipsCell({ centis }: { centis: number | null }) {
+	return (
+		<span data-slot="tsp-pips" className={cn('font-mono tabular-nums', pipsTone(centis))}>
+			{centisText(centis)}
+			{centis === null ? <span className="sr-only"> (no value)</span> : null}
+		</span>
+	);
+}
+
+function cellOf(row: TspLogRow, column: PipelineColumn): React.ReactNode {
 	switch (column.key) {
+		case TSP_LOG_STATUS_KEY:
+			return row.statuses.length === 0 ? (
+				<span className="font-mono text-muted-foreground">—</span>
+			) : (
+				// One line, never wrapped: a fixed row height would clip a second line. The title is the verbatim text.
+				<span
+					data-slot="tsp-status"
+					title={row.statuses.join(' ')}
+					className="inline-flex flex-nowrap gap-1 whitespace-nowrap"
+				>
+					{row.statuses.map((status) => (
+						<StatusBadge key={status} status={status} className="flex-nowrap" />
+					))}
+				</span>
+			);
+		case TSP_LOG_PIPS_KEY:
+			return <PipsCell centis={row.pipsCentis} />;
 		case 'time':
 			return (
 				<time
@@ -75,19 +129,57 @@ function cellOf(row: TspRow, column: PipelineColumn): React.ReactNode {
 	}
 }
 
-/** Tag, Chart, the twelve pipeline columns in the fixed order, then any extra served column. */
-function columnsOf(served: readonly string[]): VirtualColumn<TspItem>[] {
+/** What a column shows on the end-of-day Total pips row (Tag: the label, Pips: the sum, Action: the counts). */
+function totalCellOf(total: DayTotal, key: string): React.ReactNode {
+	switch (key) {
+		case 'tag':
+			return <span className="font-mono text-foreground">Total pips · {total.label}</span>;
+		case TSP_LOG_PIPS_KEY:
+			return (
+				<span data-slot="tsp-total-pips" className="font-mono text-foreground tabular-nums">
+					{centisText(total.pipsCentis)}
+					{total.pipsCentis === null ? (
+						<span className="sr-only"> (no value)</span>
+					) : null}
+				</span>
+			);
+		case 'action':
+			return <span className="font-mono text-foreground">{totalCounts(total)}</span>;
+		case 'chart':
+			return (
+				<span data-slot="tsp-total-charts" className="font-mono text-foreground">
+					{total.charts.length === 1 && total.charts[0] ? (
+						<PairChip chart={chartById(total.charts[0])} label={total.charts[0]} />
+					) : (
+						<>
+							{total.charts.length} charts
+							<span className="sr-only"> ({total.charts.join(', ')})</span>
+						</>
+					)}
+				</span>
+			);
+		default:
+			return null;
+	}
+}
+
+/** Tag, Chart, Time, Status, Pips, the other pipeline columns in the fixed order (no CrossNum), then any extra served column. */
+function columnsOf(served: readonly string[]): VirtualColumn<TspLogItem>[] {
 	const on =
-		(read: (row: TspRow) => React.ReactNode) =>
-		(item: TspItem): React.ReactNode =>
-			item.type === 'row' ? read(item.row) : null;
+		(key: string, read: (row: TspLogRow) => React.ReactNode) =>
+		(item: TspLogItem): React.ReactNode =>
+			item.type === 'row'
+				? read(item.row)
+				: item.type === 'total'
+					? totalCellOf(item.total, key)
+					: null;
 	return [
 		{
 			id: 'tag',
 			header: 'Tag',
 			width: TAG_WIDTH,
 			sortable: false,
-			cell: on((row) => (
+			cell: on('tag', (row) => (
 				<span className="font-mono text-muted-foreground">{tagOf(row)}</span>
 			)),
 		},
@@ -96,15 +188,16 @@ function columnsOf(served: readonly string[]): VirtualColumn<TspItem>[] {
 			header: 'Chart',
 			width: 96,
 			sortable: false,
-			cell: on((row) => <PairChip chart={chartById(row.chart)} label={row.chart} />),
+			cell: on('chart', (row) => <PairChip chart={chartById(row.chart)} label={row.chart} />),
 		},
-		...pipelineColumnsOf(served).map(
-			(column): VirtualColumn<TspItem> => ({
+		...pipelineColumnsOf(served, { variant: 'tsp-log' }).map(
+			(column): VirtualColumn<TspLogItem> => ({
 				id: column.key,
 				header: column.label,
 				width: column.width,
 				sortable: false,
-				cell: on((row) => cellOf(row, column)),
+				align: column.key === TSP_LOG_PIPS_KEY ? 'end' : undefined,
+				cell: on(column.key, (row) => cellOf(row, column)),
 			}),
 		),
 	];
@@ -118,7 +211,7 @@ export function TspTable({
 	onToggleGroup,
 	empty,
 }: {
-	items: readonly TspItem[];
+	items: readonly TspLogItem[];
 	/** Every CSV column as served; the twelve known ones always show, extras follow them. */
 	columns: readonly string[];
 	rowHeight: number;
@@ -127,11 +220,11 @@ export function TspTable({
 	empty: React.ReactNode;
 }) {
 	const greyTint = useViewSettings((state) => state.greyNotInPrezone);
-	const rowProps = useCallback((item: TspItem) => itemRowProps(item, greyTint), [greyTint]);
+	const rowProps = useCallback((item: TspLogItem) => itemRowProps(item, greyTint), [greyTint]);
 	const tableColumns = useMemo(() => columnsOf(columns), [columns]);
 	return (
 		<div className="rounded-2xl border border-border/80 bg-card">
-			<VirtualTable<TspItem>
+			<VirtualTable<TspLogItem>
 				scroll="page"
 				label={label}
 				columns={tableColumns}
@@ -167,6 +260,14 @@ export function TspTable({
 								</span>
 								<span className="font-mono text-xs text-muted-foreground tabular-nums">
 									{group.rows.length} {group.rows.length === 1 ? 'row' : 'rows'}
+								</span>
+								<span
+									data-slot="tsp-group-pips"
+									className="font-mono text-xs text-foreground tabular-nums"
+								>
+									{groupPipsCentis(group) === null
+										? 'no pips'
+										: `${centisText(groupPipsCentis(group))} pips`}
 								</span>
 								{group.running ? (
 									<span

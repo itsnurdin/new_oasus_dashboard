@@ -67,6 +67,43 @@ describe('pipelineColumnsOf', () => {
 		]);
 	});
 
+	it('TSP Log: no CrossNum, Status and Pips right after Time, the rest in the fixed order, extras last', () => {
+		const columns = pipelineColumnsOf(['crossnum', 'time', 'DomainName'], {
+			variant: 'tsp-log',
+		});
+		expect(columns.map((column) => column.label)).toEqual([
+			'Time',
+			'Status',
+			'Pips',
+			'MR',
+			'MC_id',
+			'EntryType',
+			'ExitType',
+			'AQnum',
+			'AQGTAtype',
+			'Action',
+			'Route',
+			'TpPdLnum',
+			'TpPdLtime',
+			'DomainName',
+		]);
+		expect(columns.map((column) => column.key)).not.toContain('crossnum');
+	});
+
+	it('TSP Log: a served crossnum column is dropped, not shown as an extra', () => {
+		const keys = pipelineColumnsOf(['crossnum'], { variant: 'tsp-log' }).map((c) => c.key);
+		expect(keys).not.toContain('crossnum');
+	});
+
+	it('the default and Single Story column sets keep CrossNum and get no Status or Pips', () => {
+		for (const options of [undefined, { variant: 'single-story' as const }]) {
+			const labels = pipelineColumnsOf([], options).map((column) => column.label);
+			expect(labels).toContain('CrossNum');
+			expect(labels).not.toContain('Pips');
+			expect(labels).not.toContain('Status');
+		}
+	});
+
 	it('keeps the AQGTAtype key and label outside Single Story (TSP Log)', () => {
 		const column = pipelineColumnsOf([]).find((entry) => entry.key === 'AQGTAtype');
 		expect(column?.label).toBe('AQGTAtype');

@@ -64,7 +64,7 @@ export function TspToolbar(props: TspToolbarProps) {
 						value={props.q}
 						onChange={props.onSearch}
 						label="Search transactions"
-						placeholder="Search MC, entry, exit, AQ, action"
+						placeholder="Search MC, entry, exit, AQ, action, status, pips"
 					/>
 				</div>
 			</div>

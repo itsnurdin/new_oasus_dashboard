@@ -1,0 +1,153 @@
+{
+	"note": "Read-only SELECT of public.sst on the VM (2026-12-14), clock = stored timestamp as served (+00:00 text, ET as stored D19). expectedWindows = independent SQL (window functions), see docs/DECISIONS.md D58.",
+	"tradingDay": "2026-09-02",
+	"rows": [
+		{
+			"id": 42497,
+			"timestamp": "2026-09-02T04:56:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "RT pink normal xPip #Set=1 #setjoin=1",
+			"status": "#tSP-1",
+			"pips": 5.1,
+			"aq_num": 5.1
+		},
+		{
+			"id": 42498,
+			"timestamp": "2026-09-02T04:56:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "nP-0SP AQH xPip",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 38320,
+			"timestamp": "2026-09-02T04:57:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "FSP",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 38321,
+			"timestamp": "2026-09-02T05:16:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "cMCE",
+			"status": "#dePrio",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 42499,
+			"timestamp": "2026-09-02T06:09:00+00:00",
+			"pair": "fx-ethusd",
+			"story_action": "0SP pink cMCE #Set=1 #setjoin=1",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 42500,
+			"timestamp": "2026-09-02T07:47:00+00:00",
+			"pair": "poly-btcusd",
+			"story_action": "RT pink normal xPip #Set=2 #setjoin=2",
+			"status": "None",
+			"pips": 1.7,
+			"aq_num": 1.7
+		},
+		{
+			"id": 42501,
+			"timestamp": "2026-09-02T07:47:00+00:00",
+			"pair": "poly-btcusd",
+			"story_action": "nP-0SP AQH xPip",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 38325,
+			"timestamp": "2026-09-02T12:00:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "FrA1-cMR AO",
+			"status": "#shadowVoid",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 38326,
+			"timestamp": "2026-09-02T12:09:00+00:00",
+			"pair": "poly-btcusd",
+			"story_action": "cMCE",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 38327,
+			"timestamp": "2026-09-02T12:55:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "FrA1-cMR AC",
+			"status": "None",
+			"pips": 1.3,
+			"aq_num": 1.3
+		},
+		{
+			"id": 38328,
+			"timestamp": "2026-09-02T13:00:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "FrA2-cMR AO",
+			"status": "#shadowVoid",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 38329,
+			"timestamp": "2026-09-02T13:55:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "FrA2-cMR AC",
+			"status": "None",
+			"pips": -4.7,
+			"aq_num": -4.7
+		},
+		{
+			"id": 38330,
+			"timestamp": "2026-09-02T13:55:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "cMRE-Landing",
+			"status": "None",
+			"pips": -4.7,
+			"aq_num": -4.7
+		},
+		{
+			"id": 38331,
+			"timestamp": "2026-09-02T13:55:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "regSVA",
+			"status": "None",
+			"pips": -4.7,
+			"aq_num": -4.7
+		},
+		{
+			"id": 38332,
+			"timestamp": "2026-09-02T16:24:00+00:00",
+			"pair": "poly-ethusd",
+			"story_action": "1SP cMCE #Set=1",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		}
+	],
+	"expectedWindows": [
+		{
+			"pair": "poly-ethusd",
+			"day": "2026-09-02",
+			"open": "2026-09-02 04:56",
+			"close": "2026-09-02 05:16",
+			"closedBy": "dePrio",
+			"pipsCentis": 510,
+			"records": 4,
+			"pipsCentisLiteral": 510
+		}
+	]
+}
