@@ -1,12 +1,15 @@
 // Package service holds the Pipeline Data rules of FastAPI pipeline.py: alias lookup, stripped values, the
-// time[:10] string date filter, time ASC sort, then the cap.
+// time[:10] string date filter, time ASC sort, then the cap. Go API, D-48: while the live Single Story switch is on,
+// the trading days above its horizon come from the live ledger (view pipeline_live_row) instead of the CSV files.
 package service
 
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/apperror"
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/pipeline/rows/model"
@@ -19,6 +22,9 @@ const (
 	MaxLimit = 5000
 
 	dateLength = 10
+
+	// tradingDayShift moves 17:00 ET to the next midnight: the trading day is the date of time + 7 h (D19).
+	tradingDayShift = 7 * time.Hour
 )
 
 // Repository is the CSV access the Service needs.
@@ -27,15 +33,67 @@ type Repository interface {
 	Read(ctx context.Context, chart model.Chart) (model.Table, error)
 }
 
+// LiveRepository is the live Single Story ledger access (views of migration P3_032), SELECT only.
+type LiveRepository interface {
+	// Serving reads the switch and the horizon; a ledger that is not installed reads as switched off.
+	Serving(ctx context.Context) (model.Live, error)
+	// Rows reads the served live rows of chart (trading day above the horizon, not withdrawn), oldest first, seq
+	// order inside a minute; span may narrow the read, the service still applies the v1 filter.
+	Rows(ctx context.Context, chart model.Chart, span model.Range) ([]model.LiveRecord, error)
+}
+
 // Service serves the Pipeline Data rows.
 type Service struct {
 	repository Repository
 	allColumns bool
+	live       LiveRepository
+	logger     *slog.Logger
 }
 
-// New returns a Service; allColumns appends every other CSV column after the 13 display columns.
-func New(repository Repository, allColumns bool) *Service {
-	return &Service{repository: repository, allColumns: allColumns}
+// Option configures a Service.
+type Option func(*Service)
+
+// WithLive serves the live Single Story rows of live (D-48); logger records an unreadable switch (nil discards).
+func WithLive(live LiveRepository, logger *slog.Logger) Option {
+	return func(s *Service) {
+		s.live = live
+		if logger != nil {
+			s.logger = logger
+		}
+	}
+}
+
+// New returns a Service; allColumns appends every other CSV column after the 13 display columns. Without WithLive it
+// serves the CSV rows only.
+func New(repository Repository, allColumns bool, options ...Option) *Service {
+	service := &Service{repository: repository, allColumns: allColumns, logger: slog.New(slog.DiscardHandler)}
+	for _, option := range options {
+		option(service)
+	}
+
+	return service
+}
+
+// Live reads the live Single Story switch once per request. No live adapter or an unreadable switch is serving off:
+// the CSV answer stays exactly the v1 answer (the cause is logged, never sent).
+func (s *Service) Live(ctx context.Context) (model.Live, error) {
+	if s.live == nil {
+		return model.Live{}, nil
+	}
+
+	live, err := s.live.Serving(ctx)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "live Single Story switch unreadable; serving the CSV rows only",
+			slog.String("error", err.Error()))
+
+		return model.Live{}, nil
+	}
+
+	if live.HorizonTD == "" {
+		return model.Live{}, nil
+	}
+
+	return live, nil
 }
 
 // ParseChart accepts one of the six chart keys, exactly as written; anything else is 404 as in v1.
@@ -83,29 +141,25 @@ func (s *Service) Columns(ctx context.Context) ([]string, error) {
 	return display, nil
 }
 
-// Rows returns the rows of chart inside span, oldest first, at most limit.
-func (s *Service) Rows(ctx context.Context, chart model.Chart, span model.Range, limit int, columns []string) ([]model.Row, error) {
-	table, err := s.repository.Read(ctx, chart)
-	if err != nil || !table.Exists {
+// Rows returns the rows of chart inside span, oldest first, at most limit. While live is enabled the CSV rows of the
+// trading days above live.HorizonTD are not served and the live rows of the ledger follow the CSV rows.
+func (s *Service) Rows(
+	ctx context.Context, chart model.Chart, span model.Range, limit int, columns []string, live model.Live,
+) ([]model.Row, error) {
+	unique := uniqueColumns(columns)
+
+	rows, err := s.csvRows(ctx, chart, span, unique, live)
+	if err != nil {
 		return []model.Row{}, err
 	}
 
-	index := headerIndex(table.Header)
-	unique := uniqueColumns(columns)
-	rows := make([]model.Row, 0, len(table.Records))
-
-	for _, record := range table.Records {
-		at := field(record, index, "time")
-		if at == "" || !inRange(prefix(at, dateLength), span) {
-			continue
+	if live.Enabled && s.live != nil {
+		records, err := s.live.Rows(ctx, chart, span)
+		if err != nil {
+			return []model.Row{}, fmt.Errorf("live Single Story rows of %s: %w", chart, err)
 		}
 
-		values := make([]string, len(unique))
-		for position, column := range unique {
-			values[position] = field(record, index, column)
-		}
-
-		rows = append(rows, model.Row{Columns: unique, Values: values})
+		rows = append(rows, liveRows(records, span, unique)...)
 	}
 
 	// Some files are not chronological (poly-ETH arrives newest first): sort, then cap, so the start of the range stays.
@@ -114,6 +168,84 @@ func (s *Service) Rows(ctx context.Context, chart model.Chart, span model.Range,
 	})
 
 	return rows[:min(limit, len(rows))], nil
+}
+
+// csvRows reads the CSV rows of chart inside span; with live enabled a row whose trading day is above the horizon
+// belongs to the live ledger and is skipped (a time without a trading day stays: nothing hide).
+func (s *Service) csvRows(
+	ctx context.Context, chart model.Chart, span model.Range, columns []string, live model.Live,
+) ([]model.Row, error) {
+	table, err := s.repository.Read(ctx, chart)
+	if err != nil || !table.Exists {
+		return []model.Row{}, err
+	}
+
+	index := headerIndex(table.Header)
+	rows := make([]model.Row, 0, len(table.Records))
+
+	for _, record := range table.Records {
+		at := field(record, index, "time")
+		if at == "" || !inRange(prefix(at, dateLength), span) {
+			continue
+		}
+
+		if day := tradingDayOf(at); live.Enabled && day != "" && day > live.HorizonTD {
+			continue
+		}
+
+		values := make([]string, len(columns))
+		for position, column := range columns {
+			values[position] = field(record, index, column)
+		}
+
+		rows = append(rows, model.Row{Columns: columns, Values: values})
+	}
+
+	return rows, nil
+}
+
+// liveRows maps the live records onto the served columns with the CSV alias and strip rules and the v1 date filter.
+func liveRows(records []model.LiveRecord, span model.Range, columns []string) []model.Row {
+	rows := make([]model.Row, 0, len(records))
+
+	for _, record := range records {
+		at := cell(record.Cells, "time")
+		if at == "" || !inRange(prefix(at, dateLength), span) {
+			continue
+		}
+
+		values := make([]string, len(columns))
+		for position, column := range columns {
+			values[position] = cell(record.Cells, column)
+		}
+
+		rows = append(rows, model.Row{Columns: columns, Values: values})
+	}
+
+	return rows
+}
+
+// cell returns the stripped value of the first alias of column present in cells, or "".
+func cell(cells map[string]string, column string) string {
+	for _, alias := range model.Aliases(column) {
+		if value, ok := cells[alias]; ok {
+			return strings.TrimSpace(value)
+		}
+	}
+
+	return ""
+}
+
+// tradingDayOf returns D of the trading day [D-1 17:00 ET, D 17:00 ET) of an ET clock value as stored (D19), or ""
+// when the text is no clock value.
+func tradingDayOf(at string) string {
+	for _, layout := range []string{time.DateTime, "2006-01-02T15:04:05"} {
+		if parsed, err := time.Parse(layout, at); err == nil {
+			return parsed.Add(tradingDayShift).Format(time.DateOnly)
+		}
+	}
+
+	return ""
 }
 
 // headerIndex maps each header name to its last position, as a Python DictReader keeps the last duplicate.

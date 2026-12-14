@@ -107,7 +107,8 @@ export function withLiveTradingDays(
 	]);
 }
 
-function toLiveDay(day: SstLiveDayWire): SstLiveDay {
+/** One live day wire -> domain; shared with the live Single Story status (D-48). */
+export function toLiveDay(day: SstLiveDayWire): SstLiveDay {
 	return {
 		tradingDay: day.trading_day,
 		runStatus: day.run_status,

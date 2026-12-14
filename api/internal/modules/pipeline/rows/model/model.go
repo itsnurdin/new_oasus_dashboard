@@ -76,3 +76,16 @@ type Range struct {
 	From *string
 	To   *string
 }
+
+// Live is the live Single Story switch as read once per request (D-48, view pipeline_live_serving of P3_032). Enabled
+// is true only while the switch is on and a horizon is known; HorizonTD is the api_v1 pipeline release horizon
+// 'YYYY-MM-DD': the trading days after it are served from the live ledger, never from the CSV files.
+type Live struct {
+	Enabled   bool
+	HorizonTD string
+}
+
+// LiveRecord is one served live row of view pipeline_live_row: its cells (the 17 served columns, verbatim text).
+type LiveRecord struct {
+	Cells map[string]string
+}

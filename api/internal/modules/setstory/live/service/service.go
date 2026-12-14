@@ -89,6 +89,13 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 		return status, nil
 	}
 
+	horizon, err := s.repository.Horizon(ctx)
+	if err != nil {
+		return Status{}, err
+	}
+
+	status.HorizonTD = horizon
+
 	rows, err := s.repository.Days(ctx)
 	if err != nil {
 		return Status{}, err

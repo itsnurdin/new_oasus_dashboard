@@ -18,16 +18,21 @@ import (
 
 const (
 	tag            = "Pipeline"
-	tagDescription = "System B Single Story CSV rows ({chart}_V5_maincrypto.csv) from the read-only rows folder. No database."
-	routePrefix    = "/pipeline"
+	tagDescription = "System B Single Story CSV rows ({chart}_V5_maincrypto.csv) from the read-only rows folder; the " +
+		"live Single Story rows above the release horizon from view pipeline_live_row while its switch is on (D-48)."
+	routePrefix = "/pipeline"
 )
 
 // Service is what the pipeline routes need from the service.
 type Service interface {
 	// Columns returns the columns every row carries.
 	Columns(ctx context.Context) ([]string, error)
-	// Rows returns the rows of chart in span, oldest first, at most limit.
-	Rows(ctx context.Context, chart model.Chart, span model.Range, limit int, columns []string) ([]model.Row, error)
+	// Live reads the live Single Story switch once per request (D-48); serving off is the zero value.
+	Live(ctx context.Context) (model.Live, error)
+	// Rows returns the rows of chart in span, oldest first, at most limit, with the live rows while live is enabled.
+	Rows(
+		ctx context.Context, chart model.Chart, span model.Range, limit int, columns []string, live model.Live,
+	) ([]model.Row, error)
 }
 
 // Handler serves the pipeline endpoints.
@@ -90,13 +95,18 @@ func (h *Handler) all(ctx context.Context, query dto.RangeQuery) (dto.AllRespons
 		return dto.AllResponse{}, err
 	}
 
+	live, err := h.service.Live(ctx)
+	if err != nil {
+		return dto.AllResponse{}, err
+	}
+
 	charts := model.Charts()
 	data := make(response.Object, 0, len(charts))
 	names := make([]string, 0, len(charts))
 	total := 0
 
 	for _, chart := range charts {
-		rows, err := h.service.Rows(ctx, chart, dto.ToRange(query), limitOf(query), columns)
+		rows, err := h.service.Rows(ctx, chart, dto.ToRange(query), limitOf(query), columns, live)
 		if err != nil {
 			return dto.AllResponse{}, err
 		}
@@ -122,7 +132,12 @@ func (h *Handler) chart(ctx context.Context, input dto.ChartInput) (dto.ChartRes
 		return dto.ChartResponse{}, err
 	}
 
-	rows, err := h.service.Rows(ctx, chart, dto.ToRange(input.RangeQuery), limitOf(input.RangeQuery), columns)
+	live, err := h.service.Live(ctx)
+	if err != nil {
+		return dto.ChartResponse{}, err
+	}
+
+	rows, err := h.service.Rows(ctx, chart, dto.ToRange(input.RangeQuery), limitOf(input.RangeQuery), columns, live)
 	if err != nil {
 		return dto.ChartResponse{}, err
 	}

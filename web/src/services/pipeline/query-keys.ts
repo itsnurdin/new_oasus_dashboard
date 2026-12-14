@@ -6,6 +6,7 @@ import type { PipelineRange } from '@/types/pipeline';
  */
 export const pipelineQueryKeys = {
 	all: ['pipeline'] as const,
+	liveStatus: () => [...pipelineQueryKeys.all, 'live-status'] as const,
 	range: ({ from, to, limit }: PipelineRange) =>
 		[...pipelineQueryKeys.all, 'all', { from, to, limit }] as const,
 };

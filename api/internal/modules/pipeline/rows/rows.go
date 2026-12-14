@@ -1,9 +1,13 @@
-// Package rows is the Pipeline Data module (kind: adapter, reads CSV files, owns no table); see README.md.
+// Package rows is the Pipeline Data module (kind: adapter, reads CSV files and the live Single Story views, owns no
+// table); see README.md.
 package rows
 
 import (
+	"log/slog"
+
 	"github.com/gin-gonic/gin"
 	"github.com/swaggest/openapi-go/openapi31"
+	"gorm.io/gorm"
 
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/pipeline/rows/handler"
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/pipeline/rows/repository"
@@ -16,6 +20,10 @@ type Dependencies struct {
 	RowsDir string
 	// AllColumns appends every other CSV column after the 13 display columns.
 	AllColumns bool
+	// Database is the read-only session of the live Single Story views (D-48); nil serves the CSV rows only.
+	Database *gorm.DB
+	// Logger records an unreadable live switch; nil discards.
+	Logger *slog.Logger
 }
 
 // Module owns the pipeline handler.
@@ -25,7 +33,14 @@ type Module struct {
 
 // New builds the module from its repository, service and handler.
 func New(dependencies Dependencies) *Module {
-	return &Module{handler: handler.New(service.New(repository.New(dependencies.RowsDir), dependencies.AllColumns))}
+	var options []service.Option
+	if dependencies.Database != nil {
+		options = append(options, service.WithLive(repository.NewLive(dependencies.Database), dependencies.Logger))
+	}
+
+	return &Module{handler: handler.New(
+		service.New(repository.New(dependencies.RowsDir), dependencies.AllColumns, options...),
+	)}
 }
 
 // RegisterRoutes mounts the pipeline endpoints onto group.

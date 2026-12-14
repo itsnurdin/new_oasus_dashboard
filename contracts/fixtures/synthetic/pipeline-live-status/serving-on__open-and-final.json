@@ -1,0 +1,183 @@
+{
+  "data": {
+    "serving_enabled": true,
+    "horizon_td": "2026-11-30",
+    "days": [
+      {
+        "trading_day": "2026-12-15",
+        "run_status": "loading",
+        "is_final": false,
+        "rows_served": 42,
+        "rows_provisional": 42,
+        "rows_withdrawn": 1,
+        "last_cycle_at_et": "2026-12-14T21:05:31-05:00",
+        "last_closed_minute_et": "2026-12-14T21:04:00-05:00",
+        "coverage_complete": null,
+        "coverage": [],
+        "data_age_seconds": 29,
+        "outcome": "degraded",
+        "charts": [
+          {
+            "chart": "peth",
+            "pair": "poly-ethusd",
+            "state": "ok",
+            "reason": null,
+            "last_bar_et": "2026-12-14T21:04:00-05:00",
+            "sr_added_below": 9,
+            "sr_added_above": 0
+          },
+          {
+            "chart": "pbtc",
+            "pair": "poly-btcusd",
+            "state": "ok",
+            "reason": null,
+            "last_bar_et": "2026-12-14T21:04:00-05:00",
+            "sr_added_below": 0,
+            "sr_added_above": 0
+          },
+          {
+            "chart": "fxeth",
+            "pair": "fx-ethusd",
+            "state": "down",
+            "reason": "circuit_open",
+            "last_bar_et": "2026-12-14T20:51:00-05:00",
+            "sr_added_below": null,
+            "sr_added_above": null
+          },
+          {
+            "chart": "fxbtc",
+            "pair": "fx-btcusd",
+            "state": "held_sr_edge",
+            "reason": "SR edge hit 2026-12-14T19:12:00-05:00",
+            "last_bar_et": "2026-12-14T21:04:00-05:00",
+            "sr_added_below": 0,
+            "sr_added_above": 0
+          },
+          {
+            "chart": "aeth",
+            "pair": "amarket-ethusd",
+            "state": "ok",
+            "reason": null,
+            "last_bar_et": "2026-12-14T21:04:00-05:00",
+            "sr_added_below": 0,
+            "sr_added_above": 0
+          },
+          {
+            "chart": "abtc",
+            "pair": "amarket-btcusd",
+            "state": "unknown",
+            "reason": null,
+            "last_bar_et": null,
+            "sr_added_below": null,
+            "sr_added_above": null
+          }
+        ],
+        "alerts": [
+          "ALERT fxeth: feed start -> down (circuit_open)"
+        ]
+      },
+      {
+        "trading_day": "2026-12-14",
+        "run_status": "complete",
+        "is_final": true,
+        "rows_served": 120,
+        "rows_provisional": 0,
+        "rows_withdrawn": 0,
+        "last_cycle_at_et": "2026-12-14T21:05:31-05:00",
+        "last_closed_minute_et": "2026-12-14T21:04:00-05:00",
+        "coverage_complete": false,
+        "coverage": [
+          {
+            "chart": "peth",
+            "state": "ok"
+          },
+          {
+            "chart": "pbtc",
+            "state": "ok"
+          },
+          {
+            "chart": "fxeth",
+            "state": "incomplete"
+          },
+          {
+            "chart": "fxbtc",
+            "state": "held_sr_edge"
+          },
+          {
+            "chart": "aeth",
+            "state": "ok"
+          },
+          {
+            "chart": "abtc",
+            "state": "absent"
+          }
+        ],
+        "data_age_seconds": 29,
+        "outcome": "degraded",
+        "charts": [
+          {
+            "chart": "peth",
+            "pair": "poly-ethusd",
+            "state": "ok",
+            "reason": null,
+            "last_bar_et": "2026-12-14T21:04:00-05:00",
+            "sr_added_below": 9,
+            "sr_added_above": 0
+          },
+          {
+            "chart": "pbtc",
+            "pair": "poly-btcusd",
+            "state": "ok",
+            "reason": null,
+            "last_bar_et": "2026-12-14T21:04:00-05:00",
+            "sr_added_below": 0,
+            "sr_added_above": 0
+          },
+          {
+            "chart": "fxeth",
+            "pair": "fx-ethusd",
+            "state": "down",
+            "reason": "circuit_open",
+            "last_bar_et": "2026-12-14T20:51:00-05:00",
+            "sr_added_below": null,
+            "sr_added_above": null
+          },
+          {
+            "chart": "fxbtc",
+            "pair": "fx-btcusd",
+            "state": "held_sr_edge",
+            "reason": "SR edge hit 2026-12-14T19:12:00-05:00",
+            "last_bar_et": "2026-12-14T21:04:00-05:00",
+            "sr_added_below": 0,
+            "sr_added_above": 0
+          },
+          {
+            "chart": "aeth",
+            "pair": "amarket-ethusd",
+            "state": "ok",
+            "reason": null,
+            "last_bar_et": "2026-12-14T21:04:00-05:00",
+            "sr_added_below": 0,
+            "sr_added_above": 0
+          },
+          {
+            "chart": "abtc",
+            "pair": "amarket-btcusd",
+            "state": "unknown",
+            "reason": null,
+            "last_bar_et": null,
+            "sr_added_below": null,
+            "sr_added_above": null
+          }
+        ],
+        "alerts": [
+          "ALERT fxeth: feed start -> down (circuit_open)"
+        ]
+      }
+    ]
+  },
+  "meta": {
+    "total": 2,
+    "as_of_et": "2026-12-14T21:06:00-05:00"
+  }
+}

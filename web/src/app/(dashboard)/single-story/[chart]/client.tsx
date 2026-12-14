@@ -18,6 +18,7 @@ import { rangeGapOf } from '@/lib/data-gaps';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
 import { calendarSpanOf, daysInRange, rangeLabel } from '@/lib/trading-range';
 import { useGetPipelineAll } from '@/services/pipeline/get-pipeline-all';
+import { usePipelineLiveStatus } from '@/services/pipeline/get-pipeline-live-status';
 import { useSstOwnerDays } from '@/services/sst/get-sst-owner-days';
 import { useSstRange } from '@/services/sst/get-sst-range';
 import { useSstZones } from '@/services/sst/get-sst-zones';
@@ -28,10 +29,12 @@ import { computeKpis } from '../../set-story/_lib/stats';
 import type { ViewLayout } from '../../set-story/_lib/view-model';
 import { PipelineNotices } from '../../tsp-log/_components/pipeline-notices';
 import { ChartSwitcher } from '../_components/chart-switcher';
+import { SingleStoryLiveStrip } from '../_components/live-strip';
 import { LogicCard } from '../_components/logic-card';
 import { McSection } from '../_components/mc-section';
 import { SingleKpis } from '../_components/single-kpis';
 import { StoryDay } from '../_components/story-day';
+import { openLiveDaysInRange } from '../_lib/live-days';
 import {
 	buildPipelineView,
 	carryPointersOf,
@@ -80,13 +83,19 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 	const settings = useViewSettings();
 	const layout: ViewLayout = url.layout ?? settings.defaultLayout;
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
-	const sst = useSstRange(days, zone);
+	// D-48: live Single Story status, 30 s poll; days only while its serving switch is on. Only the queries of an
+	// open live day of the range poll; with serving off the page sends the queries of today.
+	const liveStatus = usePipelineLiveStatus();
+	const live = hydrated ? liveStatus.data : undefined;
+	const openLive = useMemo(() => openLiveDaysInRange(live, days), [live, days]);
+	const sst = useSstRange(days, zone, openLive);
 	// D44: the recap and the KPIs read the records by OWNER day (the day their MC started); `sst` (clock) feeds the grey index.
-	const owner = useSstOwnerDays(days, zone);
+	const owner = useSstOwnerDays(days, zone, openLive);
 	const span = range ? calendarSpanOf(range) : { from: '', to: '' };
 	const pipeline = useGetPipelineAll(
 		{ from: span.from, to: span.to, limit: PIPELINE_MAX_LIMIT },
 		range !== undefined,
+		openLive.size > 0,
 	);
 
 	useEffect(() => {
@@ -154,6 +163,7 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 				}
 			/>
 			<ChartSwitcher active={chartId} search={search === '' ? '' : `?${search}`} />
+			<SingleStoryLiveStrip chart={chartId} live={live} shown={days} />
 			{!range && !datesPending && !datesError ? (
 				<EmptyState
 					kind="no-data"

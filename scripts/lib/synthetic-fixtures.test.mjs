@@ -151,3 +151,20 @@ test('coveredTemplates: a served route with no live capture is covered by a synt
 	assert.equal(coveredTemplates({ entries: [] }, errorsOnly).has('/api/v2/x'), false);
 	assert.equal(coveredTemplates(live, null).has('/api/v1/sst/dates'), true, 'no synthetic folder is fine');
 });
+
+test('pipeline live-status (D-48): checker applies the live rules and the horizon rules', () => {
+	const file = 'pipeline-live-status/serving-on__open-and-final.json';
+	const { index, readJson } = load();
+	assert.deepEqual(verifySyntheticFixtures(spec, index, readJson, dir), []);
+	const cases = [
+		[(b) => { b.data.horizon_td = b.data.days[0].trading_day; }, /horizon/],
+		[(b) => { b.data.days.reverse(); }, /newest-first/],
+		[(b) => { b.meta.total += 1; }, /total/],
+	];
+	for (const [change, pattern] of cases) {
+		const { index: i, reader } = mutated(file, change);
+		assert.ok(verifySyntheticFixtures(spec, i, reader, dir).some((l) => pattern.test(l)), String(pattern));
+	}
+	const off = mutated('pipeline-live-status/serving-off.json', (b) => { b.data.horizon_td = '2026-11-30'; });
+	assert.ok(verifySyntheticFixtures(spec, off.index, off.reader, dir).some((l) => /horizon_td/.test(l)));
+});

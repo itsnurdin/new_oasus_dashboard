@@ -45,6 +45,10 @@ vi.mock('@/services/sst/get-sst-owner-days', () => ({
 		refetch: () => undefined,
 	}),
 }));
+// D-48: no live Single Story day (the status is unknown, as after a 503 ledger not installed).
+vi.mock('@/services/pipeline/get-pipeline-live-status', () => ({
+	usePipelineLiveStatus: () => ({ data: undefined }),
+}));
 vi.mock('@/services/pipeline/get-pipeline-all', () => ({
 	useGetPipelineAll: () => ({
 		data: {

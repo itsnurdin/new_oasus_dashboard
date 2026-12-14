@@ -51,12 +51,26 @@ function pipelineBody(from: string, to: string) {
 	return { data, pairs: CHART_IDS, columns: COLUMNS, date_from: from, date_to: to, total };
 }
 
-async function stubApi(page: Page) {
+const SYNTHETIC = join(process.cwd(), '..', 'contracts', 'fixtures', 'synthetic');
+
+interface StubOptions {
+	/** Body of `v2/pipeline/live-status` (D-48); unset = 404, so no live day (the page of today). */
+	readonly live?: unknown;
+	/** Extra rows of `/pipeline/all` for peth (the live Single Story rows the Go API merges after the CSV). */
+	readonly liveRows?: readonly Record<string, string>[];
+	/** Counts the requests per pathname. */
+	readonly calls?: Map<string, number>;
+}
+
+const EMPTY_GROUPED = { success: true, pairs_count: 0, data: [] };
+
+async function stubApi(page: Page, options: StubOptions = {}) {
 	await page.route('**/api/**', async (route) => {
 		const url = new URL(route.request().url());
 		if (url.pathname === '/api/health' || url.pathname === '/api/session') {
 			return route.continue();
 		}
+		options.calls?.set(url.pathname, (options.calls.get(url.pathname) ?? 0) + 1);
 		const json = (body: unknown) =>
 			route.fulfill({
 				status: 200,
@@ -69,14 +83,23 @@ async function stubApi(page: Page) {
 			const day = url.searchParams.get('date_filter') ?? '';
 			const file = `sst-grouped/date_filter_${day}__zone_Zone-1.json`;
 			if (existsSync(join(FIXTURES, file))) return json(fixture(file));
+			if (options.live && day >= '2026-12-01') return json(EMPTY_GROUPED);
+		}
+		if (url.pathname === '/api/v2/pipeline/live-status' && options.live) {
+			return json(options.live);
 		}
 		if (url.pathname === '/api/pipeline/all') {
-			return json(
-				pipelineBody(
-					url.searchParams.get('date_from') ?? '',
-					url.searchParams.get('date_to') ?? '',
-				),
+			const from = url.searchParams.get('date_from') ?? '';
+			const to = url.searchParams.get('date_to') ?? '';
+			const body = pipelineBody(from, to);
+			const live = (options.liveRows ?? []).filter(
+				(row) => row.time.slice(0, 10) >= from && row.time.slice(0, 10) <= to,
 			);
+			return json({
+				...body,
+				data: { ...body.data, peth: [...body.data.peth, ...live] },
+				total: body.total + live.length,
+			});
 		}
 		return route.fulfill({
 			status: 404,
@@ -265,4 +288,103 @@ test('the Single Story header lists Tag and the twelve pipeline columns in order
 		'Action',
 		'Route',
 	]);
+});
+
+/** D-48 synthetic live Single Story status: TD 2026-12-15 open (and 2026-12-14 final), horizon 2026-11-30. */
+function liveStatusOn(): unknown {
+	return JSON.parse(
+		readFileSync(
+			join(SYNTHETIC, 'pipeline-live-status', 'serving-on__open-and-final.json'),
+			'utf8',
+		),
+	);
+}
+
+function liveRow(time: string, mcId: string, action: string): Record<string, string> {
+	return {
+		time,
+		crossnum: '1xn',
+		MR: '1',
+		TpPdLnum: '',
+		TpPdLtime: '',
+		MC_id: mcId,
+		action,
+		route: 'r',
+		EntryType: '',
+		ExitType: '',
+		AQnum: '',
+		AQGTAtype: '',
+	};
+}
+
+const LIVE_ROWS = [
+	liveRow('2026-12-14 18:02:00', 'c0ffee01-live', 'nothing'),
+	liveRow('2026-12-14 19:15:00', 'c0ffee01-live', 'nothing'),
+];
+
+test.describe('live Single Story (D-48)', () => {
+	test.skip(
+		!existsSync(join(SYNTHETIC, 'INDEX.json')),
+		'contracts/fixtures/synthetic is not present',
+	);
+
+	test('an open live day shows LIVE · provisional, the alert once (role=status), its rows, and polls every 30 s', async ({
+		page,
+	}) => {
+		const calls = new Map<string, number>();
+		await page.clock.install();
+		await stubApi(page, { live: liveStatusOn(), liveRows: LIVE_ROWS, calls });
+		await page.goto('/single-story/peth?start=2026-12-15&end=2026-12-15');
+		const strip = page.locator('[data-slot="live-day-status"][data-day="2026-12-15"]');
+		await expect(strip).toBeVisible();
+		await expect(strip.getByText('LIVE · provisional')).toBeVisible();
+		await expect(strip).toHaveAttribute(
+			'aria-label',
+			/^Live Single Story trading day 14-15 Dec \(2026-12-15\), times ET$/,
+		);
+		// The pipeline pills of other charts are not shown on the peth page.
+		await expect(strip.locator('[data-slot="live-chart-pill"]')).toHaveCount(0);
+		const alerts = page.locator('[data-slot="live-cycle-alerts"]');
+		await expect(alerts).toHaveAttribute('role', 'status');
+		await expect(alerts.locator('li')).toHaveCount(1);
+		await expect(page.getByText('ALERT fxeth: feed start -> down (circuit_open)')).toHaveCount(
+			1,
+		);
+		await expect(page.getByText(/ALERT ALERT/)).toHaveCount(0);
+		await expect(page.locator('[data-slot="pipeline-row"]')).toHaveCount(2);
+
+		const results = await new AxeBuilder({ page }).analyze();
+		expect(results.violations.map((violation) => violation.id)).toEqual([]);
+
+		const before = {
+			status: calls.get('/api/v2/pipeline/live-status') ?? 0,
+			rows: calls.get('/api/pipeline/all') ?? 0,
+		};
+		await page.clock.fastForward(31_000);
+		await expect
+			.poll(() => calls.get('/api/v2/pipeline/live-status') ?? 0)
+			.toBeGreaterThan(before.status);
+		await expect.poll(() => calls.get('/api/pipeline/all') ?? 0).toBeGreaterThan(before.rows);
+	});
+
+	test('serving off: the page of today (no live strip, the same rows, no polling of the rows)', async ({
+		page,
+	}) => {
+		const calls = new Map<string, number>();
+		const off = JSON.parse(
+			readFileSync(join(SYNTHETIC, 'pipeline-live-status', 'serving-off.json'), 'utf8'),
+		);
+		await page.clock.install();
+		await stubApi(page, { live: off, calls });
+		await page.goto('/single-story/peth?start=2026-09-08&end=2026-09-08');
+		await expect(page.getByRole('heading', { name: 'Single Story · peth' })).toBeVisible();
+		await expect(page.locator('[data-slot="sst-subrow"]')).toHaveCount(9);
+		expect(await countAcrossWindows(page, '[data-slot="pipeline-row"]')).toBe(47);
+		await expect(page.locator('[data-slot="single-story-live"]')).toHaveCount(0);
+		await expect(page.getByText('LIVE · provisional')).toHaveCount(0);
+		const rows = calls.get('/api/pipeline/all') ?? 0;
+		await page.clock.fastForward(31_000);
+		await page.waitForTimeout(500);
+		expect(calls.get('/api/pipeline/all') ?? 0).toBe(rows);
+	});
 });

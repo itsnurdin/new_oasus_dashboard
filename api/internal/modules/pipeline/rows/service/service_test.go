@@ -39,7 +39,7 @@ func TestRowsFilterSortAndStripLikeV1(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, columns, 13)
 
-	rows, err := service.Rows(t.Context(), model.PETH, model.Range{From: new("2026-09-01"), To: new("2026-09-30")}, 500, columns)
+	rows, err := service.Rows(t.Context(), model.PETH, model.Range{From: new("2026-09-01"), To: new("2026-09-30")}, 500, columns, model.Live{})
 	require.NoError(t, err)
 	require.Len(t, rows, 2, "31 Aug 22:17 is outside the September filter; a row without time is skipped")
 
@@ -56,7 +56,7 @@ func TestRowsCapAfterSorting(t *testing.T) {
 	service := New(repository.New(writeRows(t)), false)
 	columns, _ := service.Columns(t.Context())
 
-	rows, err := service.Rows(t.Context(), model.PETH, model.Range{}, 1, columns)
+	rows, err := service.Rows(t.Context(), model.PETH, model.Range{}, 1, columns, model.Live{})
 	require.NoError(t, err)
 	require.Len(t, rows, 1)
 	assert.Equal(t, "2026-08-31 22:17:00", rows[0].Value("time"), "the cap keeps the start of the range")
@@ -83,7 +83,7 @@ func TestMissingFolderOrFileAnswersEmpty(t *testing.T) {
 		require.NoError(t, err)
 		assert.Len(t, columns, 13)
 
-		rows, err := service.Rows(t.Context(), model.AETH, model.Range{}, 500, columns)
+		rows, err := service.Rows(t.Context(), model.AETH, model.Range{}, 500, columns, model.Live{})
 		require.NoError(t, err)
 		assert.NotNil(t, rows)
 		assert.Empty(t, rows)
@@ -98,7 +98,7 @@ func TestTheCacheFollowsTheFileModificationTime(t *testing.T) {
 	service := New(reader, false)
 	columns, _ := service.Columns(t.Context())
 
-	first, err := service.Rows(t.Context(), model.PETH, model.Range{}, 500, columns)
+	first, err := service.Rows(t.Context(), model.PETH, model.Range{}, 500, columns, model.Live{})
 	require.NoError(t, err)
 	require.Len(t, first, 3)
 
@@ -108,7 +108,7 @@ func TestTheCacheFollowsTheFileModificationTime(t *testing.T) {
 	later := time.Now().Add(time.Minute)
 	require.NoError(t, os.Chtimes(path, later, later))
 
-	second, err := service.Rows(t.Context(), model.PETH, model.Range{}, 500, columns)
+	second, err := service.Rows(t.Context(), model.PETH, model.Range{}, 500, columns, model.Live{})
 	require.NoError(t, err)
 	assert.Len(t, second, 4)
 }

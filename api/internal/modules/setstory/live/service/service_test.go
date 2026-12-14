@@ -20,12 +20,21 @@ type fakeRepository struct {
 	servingErr   error
 	daysErr      error
 	daysCalls    int
+	horizon      *string
+	horizonErr   error
+	horizonCalls int
 }
 
 func (f *fakeRepository) Installed(context.Context) (bool, error) { return f.installed, f.installedErr }
 
 func (f *fakeRepository) ServingEnabled(context.Context) (bool, error) {
 	return f.serving, f.servingErr
+}
+
+func (f *fakeRepository) Horizon(context.Context) (*string, error) {
+	f.horizonCalls++
+
+	return f.horizon, f.horizonErr
 }
 
 func (f *fakeRepository) Days(context.Context) ([]DayRow, error) {
@@ -92,6 +101,7 @@ func TestRepositoryErrorsPassThrough(t *testing.T) {
 		"installed": {installedErr: boom},
 		"serving":   {installed: true, servingErr: boom},
 		"days":      {installed: true, serving: true, daysErr: boom},
+		"horizon":   {installed: true, serving: true, horizonErr: boom},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -274,4 +284,28 @@ func TestANilClockReadsTheWallClock(t *testing.T) {
 	status, err := New(&fakeRepository{installed: true}, nil).Status(t.Context())
 	require.NoError(t, err)
 	assert.False(t, status.AsOf.IsZero())
+}
+
+func TestTheHorizonIsReadOnlyWhileServing(t *testing.T) {
+	t.Parallel()
+
+	on := &fakeRepository{installed: true, serving: true, horizon: new("2026-11-30")}
+	status, err := New(on, fixed).Status(t.Context())
+	require.NoError(t, err)
+	require.NotNil(t, status.HorizonTD)
+	assert.Equal(t, "2026-11-30", *status.HorizonTD)
+
+	off := &fakeRepository{installed: true, serving: false, horizon: new("2026-11-30")}
+	status, err = New(off, fixed).Status(t.Context())
+	require.NoError(t, err)
+	assert.Nil(t, status.HorizonTD, "serving off reads nothing past the switch")
+	assert.Zero(t, off.horizonCalls)
+}
+
+func TestALedgerWithoutHorizonStaysNull(t *testing.T) {
+	t.Parallel()
+
+	status, err := New(&fakeRepository{installed: true, serving: true}, fixed).Status(t.Context())
+	require.NoError(t, err)
+	assert.Nil(t, status.HorizonTD, "the sst ledger has no horizon column")
 }

@@ -2,7 +2,23 @@
 
 **What it holds.** The Pipeline Data page source: the six System B Single Story files `{chart}_V5_maincrypto.csv`
 (`aeth`, `abtc`, `peth`, `pbtc`, `fxeth`, `fxbtc`) in the read-only folder `OASUS_PIPELINE__ROWS_DIR`. Kind: adapter;
-no database, no table, never writes. Routes: `GET /api/v1/pipeline/all` and `GET /api/v1/pipeline/{pair}`.
+never writes, owns no table. Routes: `GET /api/v1/pipeline/all` and `GET /api/v1/pipeline/{pair}`.
+
+**Live Single Story rows (D-48, release v0.1.30).** Source: views `pipeline_live_serving` (`serving_enabled`,
+`horizon_td`) and `pipeline_live_row` of migration P3_032 (`new_main_dashboard/backend/migrations/oasus/sql/`), found
+through the session search_path (`oasus_v1,public` on the VM), read as role `oasus_ro` with SELECT only
+(`repository/live.go`; parameters: the chart enum and ISO dates only).
+- The switch is read ONCE per request (`Service.Live`): `to_regclass` of both views (applying P3_032 needs no restart),
+  then the switch and the horizon. Missing views, switch off, no horizon, a nil database (exportopenapi) or an
+  unreadable switch (logged at error level with the cause, never sent) = serving off: the CSV answer exactly as v1.
+- Serving on: the CSV rows whose trading day (`time + 7 h`, ET clock as stored) is above `horizon_td` are not served
+  (the ledger owns those days; a time that does not parse stays: nothing hide), and the live rows of the chart
+  (not withdrawn, oldest first, `seq` order inside a minute) are appended. Each live row is projected onto the same
+  `columns` (13, or 17 in all-columns mode) with the CSV alias and strip rules from its `cells` (a string as stored,
+  null = `""`, another JSON value = its JSON text), then the same `time[:10]` filter, the same stable sort and the cap.
+  The response shape does not change.
+- A live rows read error while serving is on is an error (503 / 504 / 500): an answer without the live rows would hide
+  them.
 
 **Rules (FastAPI `pipeline.py`).**
 - File names come only from the chart allow-list in `repository/`; the path is the configured folder plus that name.
@@ -19,6 +35,8 @@ no database, no table, never writes. Routes: `GET /api/v1/pipeline/all` and `GET
 - Parsed files are cached in process and re-read when the modification time or size changes (v1 re-read every file on
   every request: the month-wide `/all` took 5.7-9.3 s).
 
-**How to test.** `go test ./internal/modules/pipeline/rows/...` (real CSV files in a temp folder).
+**How to test.** `go test ./internal/modules/pipeline/rows/...` (real CSV files in a temp folder; the live merge with a
+fake live repository in `service/live_test.go`). Real SQL: `go test -tags=integration ./internal/modules/pipeline/rows/repository/`
+against a throwaway Postgres whose database name contains `test` (`OASUS_POSTGRES__*`), on a fixture of the two views.
 Expected live numbers for `date_from=2026-09-01&date_to=2026-09-30&limit=5000`: `pipelineSeptTotal` and `pipelineSeptPerChart` in
 `contracts/fixtures/v1/INDEX.json` (a dated snapshot, not an invariant; 11,266 rows on 2026-11-26).

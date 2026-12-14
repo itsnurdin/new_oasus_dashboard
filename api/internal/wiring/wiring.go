@@ -41,7 +41,9 @@ func New(config Config) *App {
 		sst.New(sst.Dependencies{Database: config.Database}),
 		pairs.New(pairs.Dependencies{Database: config.Database, Clock: config.Clock}),
 		quotes.New(quotes.Dependencies{Database: config.Database, Clock: config.Clock}),
-		rows.New(rows.Dependencies{RowsDir: config.RowsDir, AllColumns: config.AllColumns}),
+		rows.New(rows.Dependencies{
+			RowsDir: config.RowsDir, AllColumns: config.AllColumns, Database: config.Database, Logger: config.Logger,
+		}),
 	}, MountableV2: []api.Module{
 		candles.New(candles.Dependencies{Database: config.Database}),
 		live.New(live.Dependencies{Database: config.Database, Clock: config.Clock}),

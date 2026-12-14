@@ -30,7 +30,8 @@ const liveCoverageWireSchema = z.object({
 	state: z.string(),
 });
 
-const liveDayWireSchema = z.object({
+/** One live trading day; shared with the live Single Story status (D-48, `schemas/pipeline/live-status.ts`). */
+export const liveDayWireSchema = z.object({
 	trading_day: z.string(),
 	run_status: z.enum(['loading', 'complete']),
 	is_final: z.boolean(),

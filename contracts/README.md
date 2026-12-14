@@ -51,6 +51,8 @@ node scripts/verify-fixtures.mjs                                                
   `scripts/lib/synthetic-fixtures.mjs`: candle times on the 17:00 ET bucket grid, ascending, inside the window,
   `meta.total` equal to `data` length; `max_cap` and `max_cap_cum` both set or both null and non-negative (`max_cap_cum` may be below `max_cap`).
   Test: `node --test scripts/lib/synthetic-fixtures.test.mjs`.
+- `/api/v2/pipeline/live-status` (D-48): `pipeline-live-status/` (serving on with an open and a final day, serving off,
+  503 ledger not installed); the checker adds `horizon_td` null exactly while serving is off and every day after it.
 - Coverage: a served route (no `x-status: planned`) needs a fixture; a live v1 capture or a synthetic 200 body counts
   (`coveredTemplates`). `/api/v2/pairs/{chart}/candles` is served by the Go API since the GO-API stage and is covered
   by the synthetic bodies only, because table `candles_m1` does not exist on the VM yet (no read-only capture

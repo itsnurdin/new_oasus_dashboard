@@ -1,5 +1,17 @@
 # setstory/live
 
+Live-ledger status for two ledgers (one repository / service / handler per ledger, selected by the compile-time
+`repository.Ledger` enum, never by request input):
+
+| Route | Ledger | Views | Extra field |
+|---|---|---|---|
+| `GET /api/v2/sst/live-status` (`getSstLiveStatus`, tag `sst-v2`) | Set Story (P3_031, D-43) | `sst_live_status`, `sst_live_serving` | - |
+| `GET /api/v2/pipeline/live-status` (`getPipelineLiveStatus`, tag `pipeline-v2`) | Single Story / Pipeline Data (P3_032, D-48) | `pipeline_live_status`, `pipeline_live_serving` | `data.horizon_td` = the api_v1 pipeline release horizon, read only while serving is on (null otherwise) |
+
+Both answer the same day shape with the same rules below (for the pipeline ledger the counts are pipeline rows and the
+switch is `oasus.live_pipeline_serving`, independent of the Set Story switch). The text below describes the Set Story
+route; every rule holds for the pipeline route too.
+
 **What it holds.** The status of the live (provisional) Set Story trading days that the per-minute worker `oasus-live`
 writes (P3, decision D-43): `GET /api/v2/sst/live-status`. Kind: adapter. The module owns no table, runs no migration
 and never writes. Source: the views `oasus_v1.sst_live_status` and `oasus_v1.sst_live_serving` of migration
@@ -37,7 +49,7 @@ last_cycle_at_et, last_closed_minute_et, coverage_complete, coverage, data_age_s
 
 **Errors.** `application/problem+json`; a database outage 503, a deadline 504, anything else 500 without the cause.
 
-**How to test.** `go test -race -cover ./internal/modules/setstory/live/...` (service rules, handler per status with a
-fake repository, dto). Real SQL: `go test -tags=integration ./internal/modules/setstory/live/repository/` against a
+**How to test.** `go test -race -cover ./internal/modules/setstory/live/...` (service rules incl. the horizon,
+handler per status for both routes with a fake repository, dto). Real SQL: `go test -tags=integration ./internal/modules/setstory/live/repository/` against a
 throwaway Postgres whose database name contains `test` (`OASUS_POSTGRES__*`); the test builds a minimal fixture of the
-two views and reads them as a role with SELECT on the views only.
+views of both ledgers and reads them as a role with SELECT on the views only.

@@ -252,7 +252,7 @@ export interface paths {
         };
         /**
          * Pipeline CSV rows of all 6 charts.
-         * @description date_from/date_to compare as strings against time[:10]. Each chart is sorted by time ASC, then capped at limit.
+         * @description date_from/date_to compare as strings against time[:10]. Each chart is sorted by time ASC, then capped at limit. Go API, D-48: while the live Single Story switch is on (view oasus_v1.pipeline_live_serving, migration P3_032) the rows of the trading days above its horizon_td come from view oasus_v1.pipeline_live_row (not withdrawn, provisional until the day is final) and the CSV rows of those trading days are not served (the ledger owns them); the live rows use the same columns list and the same row shape, after the CSV rows of earlier days. Serving off, view missing or the switch unreadable: CSV rows only, as before.
          */
         get: operations["listPipelineAll"];
         put?: never;
@@ -270,7 +270,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Pipeline CSV rows of one chart. */
+        /**
+         * Pipeline CSV rows of one chart.
+         * @description Same rules as /api/v1/pipeline/all for one chart, including the live Single Story rows of the Go API (D-48).
+         */
         get: operations["listPipelinePair"];
         put?: never;
         post?: never;
@@ -366,6 +369,26 @@ export interface paths {
          * @description Source: views oasus_v1.sst_live_status and oasus_v1.sst_live_serving (migration P3_031, read with SELECT only by role oasus_ro through the search_path). data.serving_enabled is the page kill switch oasus.live_serving.enabled. data.days lists the live runs whose trading day is after the current v1 batch release, newest first, at most 3; it is always [] while serving_enabled is false (the view returns no day then, and the API enforces it again). All instants are ET with offset (ISO-8601, D-28). data_age_seconds is the API clock (meta.as_of_et) minus the finish of the last worker cycle. charts always holds the six charts in gsheet order; a chart the last cycle did not report has state 'unknown'. State and outcome tokens are passed through as stored. Answers 503 'live ledger not installed' while either view is missing (before P3_031 or after its rollback).
          */
         get: operations["getSstLiveStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/pipeline/live-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Status of the live (provisional) Single Story / Pipeline Data trading days written by the per-minute worker (D-48).
+         * @description Source: views oasus_v1.pipeline_live_status and oasus_v1.pipeline_live_serving (migration P3_032, read with SELECT only by role oasus_ro through the search_path). data.serving_enabled is the live Single Story switch oasus.live_pipeline_serving.enabled (its own switch, independent of the Set Story switch). data.horizon_td is the trading day of the current api_v1 pipeline release; /api/v1/pipeline serves the live rows of the days after it; null while serving_enabled is false. data.days has the same shape and rules as /api/v2/sst/live-status (newest first, at most 3, [] while serving is off; counts are pipeline rows). Answers 503 'live ledger not installed' while either view is missing (before P3_032 or after its rollback).
+         */
+        get: operations["getPipelineLiveStatus"];
         put?: never;
         post?: never;
         delete?: never;
@@ -777,6 +800,29 @@ export interface components {
                 as_of_et: string;
             };
         };
+        PipelineLiveStatusV2: {
+            data: components["schemas"]["PipelineLiveStatus"];
+            meta: {
+                /** @description Number of entries in data.days. */
+                total: number;
+                /**
+                 * Format: date-time
+                 * @description API clock of this answer, ET with offset; data_age_seconds is measured against it.
+                 */
+                as_of_et: string;
+            };
+        };
+        PipelineLiveStatus: {
+            /** @description oasus.live_pipeline_serving.enabled. The web merges live days into the Single Story trading-day list only when true. */
+            serving_enabled: boolean;
+            /**
+             * Format: date
+             * @description Trading day (td_to) of the current api_v1 pipeline release; live rows are served for later days only. null while serving_enabled is false or no release exists.
+             */
+            horizon_td: string | null;
+            /** @description Live Single Story trading days after horizon_td, newest first; [] while serving_enabled is false. rows_* count pipeline rows. */
+            days: components["schemas"]["SstLiveDay"][];
+        };
         SstLiveStatus: {
             /** @description oasus.live_serving.enabled. The web merges live days into the trading-day list only when true. */
             serving_enabled: boolean;
@@ -951,6 +997,8 @@ export type SstDayV2 = components['schemas']['SstDayV2'];
 export type CandleV2 = components['schemas']['CandleV2'];
 export type CandleSeriesV2 = components['schemas']['CandleSeriesV2'];
 export type SstLiveStatusV2 = components['schemas']['SstLiveStatusV2'];
+export type PipelineLiveStatusV2 = components['schemas']['PipelineLiveStatusV2'];
+export type PipelineLiveStatus = components['schemas']['PipelineLiveStatus'];
 export type SstLiveStatus = components['schemas']['SstLiveStatus'];
 export type SstLiveDay = components['schemas']['SstLiveDay'];
 export type SstLiveCoverage = components['schemas']['SstLiveCoverage'];
@@ -1466,6 +1514,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SstLiveStatusV2"];
+                };
+            };
+            503: components["responses"]["Problem"];
+        };
+    };
+    getPipelineLiveStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live status; data.days is [] when serving is off or no live day is open. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineLiveStatusV2"];
                 };
             };
             503: components["responses"]["Problem"];

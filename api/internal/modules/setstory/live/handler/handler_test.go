@@ -24,6 +24,7 @@ type fakeRepository struct {
 	installed bool
 	serving   bool
 	days      []service.DayRow
+	horizon   *string
 	err       error
 }
 
@@ -32,6 +33,8 @@ func (f *fakeRepository) Installed(context.Context) (bool, error) { return f.ins
 func (f *fakeRepository) ServingEnabled(context.Context) (bool, error) { return f.serving, nil }
 
 func (f *fakeRepository) Days(context.Context) ([]service.DayRow, error) { return f.days, nil }
+
+func (f *fakeRepository) Horizon(context.Context) (*string, error) { return f.horizon, nil }
 
 func router(t *testing.T, repository *fakeRepository) *gin.Engine {
 	t.Helper()

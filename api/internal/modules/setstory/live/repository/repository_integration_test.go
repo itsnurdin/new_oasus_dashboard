@@ -67,7 +67,7 @@ func asRole(t *testing.T, database *gorm.DB, role string, check func(repository 
 			return err
 		}
 
-		check(New(tx))
+		check(New(tx, SetStory))
 
 		return nil
 	}))
@@ -163,4 +163,62 @@ func TestTheReadOnlyRoleCannotReadTheSourceTables(t *testing.T) {
 	})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "permission denied")
+}
+
+// pipelineFixture stands in for the P3_032 views pipeline_live_status (same columns as sst_live_status) and
+// pipeline_live_serving (serving_enabled + horizon_td).
+const pipelineFixture = `
+CREATE TABLE fixture_pipeline_switch (id boolean PRIMARY KEY DEFAULT true CHECK (id), enabled boolean NOT NULL,
+	horizon date);
+INSERT INTO fixture_pipeline_switch (enabled, horizon) VALUES (true, '2026-11-30');
+CREATE VIEW pipeline_live_serving AS SELECT s.enabled AS serving_enabled, s.horizon AS horizon_td
+	FROM fixture_pipeline_switch s;
+CREATE VIEW pipeline_live_status AS SELECT d.* FROM fixture_day d ORDER BY d.trading_day DESC LIMIT 3;`
+
+func TestRepositoryReadsThePipelineLedgerViews(t *testing.T) {
+	t.Parallel()
+
+	database := pgtest.Open(t, "pipeline_status_it")
+	role := readOnlyRole(t, database)
+	require.NoError(t, database.Exec(fixture).Error)
+	require.NoError(t, database.Exec(pipelineFixture).Error)
+
+	check := func(ledger Ledger, assertions func(repository *Repository)) {
+		require.NoError(t, database.Transaction(func(tx *gorm.DB) error {
+			if err := tx.Exec("SET LOCAL ROLE " + role).Error; err != nil {
+				return err
+			}
+
+			assertions(New(tx, ledger))
+
+			return nil
+		}))
+	}
+
+	require.NoError(t, database.Exec("GRANT SELECT ON pipeline_live_status, pipeline_live_serving TO "+role).Error)
+
+	check(Pipeline, func(repository *Repository) {
+		installed, err := repository.Installed(t.Context())
+		require.NoError(t, err)
+		assert.True(t, installed)
+
+		serving, err := repository.ServingEnabled(t.Context())
+		require.NoError(t, err)
+		assert.True(t, serving)
+
+		horizon, err := repository.Horizon(t.Context())
+		require.NoError(t, err)
+		require.NotNil(t, horizon)
+		assert.Equal(t, "2026-11-30", *horizon)
+
+		days, err := repository.Days(t.Context())
+		require.NoError(t, err)
+		assert.Len(t, days, 3)
+	})
+
+	check(SetStory, func(repository *Repository) {
+		horizon, err := repository.Horizon(t.Context())
+		require.NoError(t, err)
+		assert.Nil(t, horizon, "the sst ledger has no horizon")
+	})
 }

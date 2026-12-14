@@ -46,3 +46,6 @@ export interface SstLiveStatus {
 	readonly days: readonly SstLiveDay[];
 	readonly asOfEt: string;
 }
+
+/** Which live status merges its days into the day list: `sst` (Set Story, D54), `pipeline` (Single Story, D-48), none. */
+export type LiveSource = 'sst' | 'pipeline' | false;

@@ -21,11 +21,20 @@ export function combineSstRange(results: readonly DayResult[], zoneKnown: boolea
 	};
 }
 
-/** Grouped sst of every trading day of a range (one cached query per day, shared with the page). */
-export function useSstRange(days: readonly TradingDay[], zone: string | undefined): SstRangeResult {
+const NO_LIVE_DAYS: ReadonlySet<TradingDay> = new Set();
+
+/**
+ * Grouped sst of every trading day of a range (one cached query per day, shared with the page). `openLive` = the open
+ * live trading days (D-48 Single Story page): only their queries poll at LIVE_REFETCH_MS.
+ */
+export function useSstRange(
+	days: readonly TradingDay[],
+	zone: string | undefined,
+	openLive: ReadonlySet<TradingDay> = NO_LIVE_DAYS,
+): SstRangeResult {
 	return useQueries({
 		queries: days.map((day) => ({
-			...sstGroupedQueryOptions({ day, zone: zone ?? '' }),
+			...sstGroupedQueryOptions({ day, zone: zone ?? '' }, openLive.has(day)),
 			enabled: zone !== undefined,
 		})),
 		combine: (results) => combineSstRange(results as readonly DayResult[], zone !== undefined),

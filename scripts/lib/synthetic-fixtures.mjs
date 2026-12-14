@@ -146,10 +146,22 @@ function checkLiveStatus(body) {
 	return out;
 }
 
+// Pipeline live status (D-48): the live-status rules, horizon_td null exactly while serving is off, every day after it.
+function checkPipelineLiveStatus(body) {
+	const out = checkLiveStatus(body);
+	const { horizon_td: horizon, serving_enabled: serving, days } = body.data;
+	if (!serving && horizon !== null) out.push('horizon_td must be null while serving_enabled is false');
+	for (const day of days) {
+		if (horizon !== null && day.trading_day <= horizon) out.push(`day ${day.trading_day} is not after horizon_td ${horizon}`);
+	}
+	return out;
+}
+
 function domainChecks(entry, body) {
 	if (entry.status !== 200) return [];
 	if (entry.pathTemplate.endsWith('/candles')) return checkCandles(body);
 	if (entry.pathTemplate === '/api/v2/sst/live-status') return checkLiveStatus(body);
+	if (entry.pathTemplate === '/api/v2/pipeline/live-status') return checkPipelineLiveStatus(body);
 	if (!entry.pathTemplate.includes('/sst/')) return [];
 	const out = sstRecords(entry, body).flatMap(checkMaxCap);
 	return entry.pathTemplate.startsWith('/api/v2/') ? [...out, ...checkSstCounts(body)] : out;

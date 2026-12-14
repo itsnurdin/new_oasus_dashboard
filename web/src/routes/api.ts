@@ -25,5 +25,7 @@ export const apiRoutes = {
 	pipeline: {
 		all: '/pipeline/all',
 		chart: (key: string) => `/pipeline/${encodeURIComponent(key)}`,
+		/** v2 (Go api, D-48): live Single Story status; the BFF maps `/v2/...` to the upstream `/api/v2` root. */
+		liveStatus: '/v2/pipeline/live-status',
 	},
 } as const;

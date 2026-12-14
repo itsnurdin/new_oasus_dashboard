@@ -6,8 +6,11 @@ import "time"
 // the ET location too, so the wire layer only formats.
 type Status struct {
 	ServingEnabled bool
-	Days           []Day
-	AsOf           time.Time
+	// HorizonTD is the api_v1 release horizon of a ledger that has one (live pipeline, P3_032); nil while serving is off
+	// and for the sst ledger.
+	HorizonTD *string
+	Days      []Day
+	AsOf      time.Time
 }
 
 // Day is one live trading day. The nil pointers are the SQL NULLs of the view: no cycle recorded yet (LastCycleAt,

@@ -30,7 +30,9 @@ call the same-origin BFF.
 `GET /`, `/health`, `/ready`, `/api/v1/sst/` (trailing slash), `/api/v1/sst/{grouped,winners,zones,dates}`,
 `/api/v1/pairs/list`, `/api/v1/pairs/{pair_name}/history`, `/api/v1/crypto-test/{timezone}`, `/api/v1/pipeline/all`,
 `/api/v1/pipeline/{pair}`. Not ported: `/api/v1/crypto/{tz}`, `/api/v1/forex/{tz}` (D9) and the WebSockets (D7).
-v1 200 bodies keep the FastAPI shapes and text (Python floats `12.0`, `+00:00` timestamps). Errors are
+v2 (Go only): `/api/v2/pairs/{chart}/candles`, `/api/v2/sst/live-status`, `/api/v2/pipeline/live-status` (D-48).
+`/api/v1/pipeline/*` also serves the live Single Story rows above the release horizon while their switch is on (D-48,
+`internal/modules/pipeline/rows/README.md`). v1 200 bodies keep the FastAPI shapes and text (Python floats `12.0`, `+00:00` timestamps). Errors are
 `application/problem+json`; see each module README for the deliberate differences.
 
 ## Routes (v2)

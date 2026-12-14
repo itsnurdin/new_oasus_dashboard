@@ -14,16 +14,27 @@ import type { SstLiveDay } from '@/types/sst';
  * hidden: they stay readable in `oasus_v1.sst_live_withdrawn`), one pill per chart that is not ok and one info pill
  * per chart whose SR set was extended (D-44). The cycle alerts are page-level (`LivePageStrip`, LIVE-03), never here.
  */
-export function LiveDayStatus({ live }: { live: SstLiveDay }) {
+export function LiveDayStatus({
+	live,
+	chart,
+	noun = 'Live trading day',
+}: {
+	live: SstLiveDay;
+	/** D-48 Single Story page: only this chart's pills (the page shows one chart). */
+	chart?: string;
+	noun?: string;
+}) {
 	const dayLabel = labelOf(live.tradingDay);
 	const context = `${dayLabel} (${live.tradingDay})`;
-	const pills = live.isFinal ? [] : liveChartPillsOf(live);
-	const srPills = live.isFinal ? [] : liveSrPillsOf(live);
+	const mine = <T extends { chart: string }>(pills: T[]) =>
+		chart ? pills.filter((pill) => pill.chart === chart) : pills;
+	const pills = live.isFinal ? [] : mine(liveChartPillsOf(live));
+	const srPills = live.isFinal ? [] : mine(liveSrPillsOf(live));
 	return (
 		<section
 			data-slot="live-day-status"
 			data-day={live.tradingDay}
-			aria-label={`Live trading day ${context}, times ET`}
+			aria-label={`${noun} ${context}, times ET`}
 			className="flex flex-col gap-2 rounded-2xl border border-border/80 bg-card px-4 py-2"
 		>
 			<div className="flex flex-wrap items-center gap-2">
