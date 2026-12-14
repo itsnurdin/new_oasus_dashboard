@@ -130,6 +130,52 @@ describe('Single Story live wiring (D-48)', () => {
 		expect(lastOpen(state.ownerArgs, 2)).toEqual([DAY]);
 	});
 
+	it('D57: the status header reads the live day; charts lists no peth yet, so peth is pending (no bar yet)', () => {
+		state.live = {
+			servingEnabled: true,
+			horizonTd: '2026-11-30',
+			days: [openDay],
+			asOfEt: '2026-12-14T21:06:00-05:00',
+		};
+		const { container } = view();
+		const line = container.querySelector('[data-slot="status-day"]') as HTMLElement;
+		expect(line.getAttribute('data-day')).toBe(DAY);
+		expect(line.getAttribute('data-state')).toBe('pending');
+		expect(line.textContent).toContain('no bar yet');
+		expect(line.textContent).toContain('Latest HLOC none');
+		expect(screen.queryByText('Trading day result')).toBeNull();
+	});
+
+	it('D57: a peth bar in the live day makes it running, HLOC from the live status', () => {
+		state.live = {
+			servingEnabled: true,
+			horizonTd: '2026-11-30',
+			days: [
+				{
+					...openDay,
+					charts: [
+						{
+							chart: 'peth',
+							pair: 'poly-ethusd',
+							state: 'ok',
+							reason: null,
+							lastBarEt: '2026-12-14T21:04:00-05:00',
+							srAddedBelow: 0,
+							srAddedAbove: 0,
+						},
+					],
+				},
+			],
+			asOfEt: '2026-12-14T21:06:00-05:00',
+		};
+		const { container } = view();
+		const line = container.querySelector('[data-slot="status-day"]') as HTMLElement;
+		expect(line.getAttribute('data-state')).toBe('running');
+		expect(line.querySelector('[data-slot="status-hloc"]')?.textContent).toBe(
+			'Latest HLOC 21:04 ET',
+		);
+	});
+
 	it('serving off: no strip, nothing polls (the page of today)', () => {
 		state.live = {
 			servingEnabled: false,

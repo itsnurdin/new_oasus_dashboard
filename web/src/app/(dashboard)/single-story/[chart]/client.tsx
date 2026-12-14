@@ -33,6 +33,7 @@ import { SingleStoryLiveStrip } from '../_components/live-strip';
 import { LogicCard } from '../_components/logic-card';
 import { McSection } from '../_components/mc-section';
 import { SingleKpis } from '../_components/single-kpis';
+import { StatusHeader } from '../_components/status-header';
 import { StoryDay } from '../_components/story-day';
 import { openLiveDaysInRange } from '../_lib/live-days';
 import {
@@ -44,6 +45,7 @@ import {
 	splitCarry,
 	verdictOf,
 } from '../_lib/pipeline-view';
+import { dayStatusesOf } from '../_lib/status-header';
 import { singleStorySearchParams, singleStoryUrlOptions } from '../search-params';
 
 /** First guess of one day block in px; the real height is measured when the block mounts. */
@@ -67,7 +69,7 @@ function inputOf(row: PipelineRow): PipelineInput {
 }
 
 /**
- * Single Story of one chart over the shared trading-day range: KPI strip, the trading-day verdict,
+ * Single Story of one chart over the shared trading-day range: KPI strip, the status header (D57) with the 17:00 ET rule,
  * the Single Story recap (same chart group component as /set-story) and the Single Story encounter list (one card per MC).
  * Clock values are ET as stored (D19). Nothing is capped: the page scrolls.
  */
@@ -151,6 +153,13 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 	const crossing = mcGroups.filter((group) => group.carry > 0 || group.tail > 0);
 	const verdict = groups ? verdictOf(chartId, groups.groups, groups.pointers.length) : null;
 	const compact = settings.density === 'compact';
+	// D57: the status header (latest detection, latest HLOC, state pill) per shown trading day, newest first.
+	const pipelineRows = pipeline.data?.byChart[chartId];
+	const statuses = useMemo(
+		() =>
+			pipelineRows ? dayStatusesOf({ chart: chartId, days, rows: pipelineRows, live }) : null,
+		[chartId, days, pipelineRows, live],
+	);
 
 	return (
 		<PageShell>
@@ -176,8 +185,16 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 			) : (
 				<div className="flex flex-col gap-6">
 					<SingleKpis kpis={kpis} mcCount={mcGroups.length} crossing={crossing.length} />
-					{verdict ? (
-						<LogicCard chart={chart.label} verdict={verdict} crossing={crossing} />
+					{statuses ? (
+						<StatusHeader chart={chart.label} statuses={statuses}>
+							{verdict ? (
+								<LogicCard
+									chart={chart.label}
+									verdict={verdict}
+									crossing={crossing}
+								/>
+							) : null}
+						</StatusHeader>
 					) : null}
 					<section
 						aria-label={`Single Story recap of ${chart.label}`}

@@ -132,7 +132,8 @@ export interface LiveSrPill {
 	readonly title: string;
 }
 
-const HELD: Readonly<Record<string, string>> = {
+/** Display text of the held chart states (`held: SR edge`); shared with the Single Story status header (D57). */
+export const LIVE_HELD_TEXT: Readonly<Record<string, string>> = {
 	held_sr_edge: 'held: SR edge',
 	held_b_error: 'held: B error',
 };
@@ -150,7 +151,7 @@ const TONE: Readonly<Record<string, LiveTone>> = {
  * `peth held: SR edge (from 2026-12-09 17:00 ET)`.
  */
 function pillText(chart: SstLiveChart): string {
-	const held = HELD[chart.state];
+	const held = LIVE_HELD_TEXT[chart.state];
 	const label = `${chart.chart} ${held ?? chart.state}`;
 	if (!chart.reason) return label;
 	const at = held ? ET_ISO_IN_TEXT.exec(chart.reason) : null;

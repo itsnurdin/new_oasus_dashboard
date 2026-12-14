@@ -1,3 +1,4 @@
+import { BADGE_TONE_CLASS } from '@/components/ui/badge';
 import { type StoryTokenRole, splitStoryAction, storyTokenRole } from '@/lib/glossary-tokens';
 import { cn } from '@/lib/utils';
 
@@ -13,20 +14,26 @@ export const TOKEN_ROLE_CLASS: Record<StoryTokenRole, string> = {
 	generic: 'bg-muted text-foreground',
 };
 
+/** D57: status tones of a pill that names a page state (not a story token): the Badge tint of that tone. */
+export type TokenPillTone = 'success' | 'info' | 'warning' | 'destructive' | 'neutral' | 'muted';
+
 interface TokenPillProps {
 	token: string;
+	/** Colours the pill by a status tone instead of the story token role (same shape, D57). */
+	tone?: TokenPillTone;
 	className?: string;
 }
 
-export function TokenPill({ token, className }: TokenPillProps) {
+export function TokenPill({ token, tone, className }: TokenPillProps) {
 	const role = storyTokenRole(token);
 	return (
 		<span
 			data-slot="token-pill"
-			data-role={role}
+			data-role={tone ? undefined : role}
+			data-tone={tone}
 			className={cn(
 				'inline-flex h-5 items-center rounded-control px-1.5 font-mono text-[11px] leading-none whitespace-nowrap',
-				TOKEN_ROLE_CLASS[role],
+				tone ? BADGE_TONE_CLASS[tone] : TOKEN_ROLE_CLASS[role],
 				className,
 			)}
 		>

@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChartSwitcher } from '@/app/(dashboard)/single-story/_components/chart-switcher';
-import { LogicCard } from '@/app/(dashboard)/single-story/_components/logic-card';
+import { LOGIC_SUMMARY, LogicCard } from '@/app/(dashboard)/single-story/_components/logic-card';
 import { McSection } from '@/app/(dashboard)/single-story/_components/mc-section';
 import { SingleKpis } from '@/app/(dashboard)/single-story/_components/single-kpis';
 import {
@@ -62,7 +62,7 @@ describe('ChartSwitcher', () => {
 });
 
 describe('LogicCard', () => {
-	it('shows the verdict, keeps the rule closed and lists the crossing MCs inside', () => {
+	it('D57: the rule is a closed foot details; the verdict and the crossing MCs sit inside, no title', () => {
 		const view = buildPipelineView('peth', ROWS, input, createPrezoneIndex([]), BOTH_DAYS);
 		const groups = groupByMc(view);
 		const verdict = verdictOf('peth', groups);
@@ -73,11 +73,15 @@ describe('LogicCard', () => {
 				crossing={groups.filter((group) => group.mcId === 'm1')}
 			/>,
 		);
-		expect(screen.getByText('1 MC cross 17:00 ET in this range')).toBeTruthy();
 		const details = container.querySelector('details');
 		expect(details?.hasAttribute('open')).toBe(false);
+		expect(details?.querySelector('summary')?.textContent).toBe(LOGIC_SUMMARY);
+		expect(details?.querySelector('[data-slot="logic-verdict"]')?.textContent).toBe(
+			'1 MC cross 17:00 ET in this range',
+		);
+		expect(details?.querySelector('summary [data-slot="logic-verdict"]')).toBeNull();
 		expect(details?.textContent).toContain('MC-1 · m1');
-		expect(screen.getByText('Trading day result')).toBeTruthy();
+		expect(screen.queryByText('Trading day result')).toBeNull();
 		expect(screen.queryByText(/Trading day logic/)).toBeNull();
 		expect(container.innerHTML).not.toMatch(/Mother/i);
 	});

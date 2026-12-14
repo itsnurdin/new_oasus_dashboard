@@ -132,16 +132,51 @@ test('shows the KPI strip, the story set and the pipeline by MC of one day with 
 	expect(results.violations.map((violation) => violation.id)).toEqual([]);
 });
 
-test('the trading day logic card opens on a one-line verdict and lists the MC that crosses 17:00', async ({
+test('D57: the status header shows the state pill, latest detection and latest HLOC; the 17:00 rule sits closed below', async ({
 	page,
 }) => {
 	await stubApi(page);
 	await page.goto('/single-story/peth?start=2026-09-01&end=2026-09-01');
-	const verdict = page.locator('[data-slot="logic-verdict"]');
-	await expect(verdict).toContainText('MC cross 17:00 ET in this range');
-	await expect(page.locator('[data-slot="trading-day-logic"]')).not.toHaveAttribute('open', '');
-	await page.locator('[data-slot="trading-day-logic"] summary').click();
+	await expect(page.getByText('Trading day result')).toHaveCount(0);
+	const status = page.getByRole('region', { name: 'Single Story status of peth, times ET' });
+	const line = status.locator('[data-slot="status-day"]');
+	await expect(line).toHaveCount(1);
+	await expect(line).not.toHaveAttribute('role', 'status');
+	await expect(line).toHaveAttribute('data-state', 'historical');
+	await expect(line).toHaveAttribute(
+		'title',
+		/^peth · 31 Aug-1 Sep \(2026-09-01\) · historical · /,
+	);
+	// The live region announces chart, day and state only (no changing data age).
+	await expect(line.getByRole('status')).toHaveText('peth 31 Aug-1 Sep historical');
+	await expect(line.locator('[data-slot="token-pill"]')).toHaveText('historical');
+	await expect(line.locator('[data-slot="status-detection"]')).toHaveText(
+		/^Latest detection \d\d:\d\d ET$/,
+	);
+	// A batch day reads no candle: the visible label says the time is the newest row.
+	await expect(line.locator('[data-slot="status-hloc"]')).toHaveText(/^Latest row \d\d:\d\d ET$/);
+	const logic = status.locator('[data-slot="trading-day-logic"]');
+	await expect(logic).not.toHaveAttribute('open', '');
+	await expect(page.locator('[data-slot="logic-verdict"]')).toBeHidden();
+	await logic.locator('summary').click();
+	await expect(page.locator('[data-slot="logic-verdict"]')).toContainText(
+		'MC cross 17:00 ET in this range',
+	);
 	await expect(page.getByText(/MC-\d · d95ad096/).first()).toBeVisible();
+});
+
+test('D57: a range of several days lists the older days in a closed list', async ({ page }) => {
+	await stubApi(page);
+	await page.goto('/single-story/peth?start=2026-09-07&end=2026-09-08');
+	const status = page.locator('[data-slot="single-story-status"]');
+	await expect(status.locator('[data-slot="status-day"]').first()).toHaveAttribute(
+		'data-day',
+		'2026-09-08',
+	);
+	const older = status.locator('[data-slot="status-older"]');
+	await expect(older.locator('summary')).toHaveText('1 earlier trading day');
+	await older.locator('summary').click();
+	await expect(older.locator('[data-slot="status-day"][data-day="2026-09-07"]')).toBeVisible();
 });
 
 test('the next day lists no row of the MC from the day before and points to the day that does (D41)', async ({
@@ -161,6 +196,7 @@ test('the next day lists no row of the MC from the day before and points to the 
 		'href',
 		'/single-story/peth?start=2026-09-01&end=2026-09-01',
 	);
+	await page.locator('[data-slot="trading-day-logic"] summary').click();
 	await expect(page.locator('[data-slot="logic-verdict"]')).not.toContainText('cuts cleanly');
 });
 
@@ -352,6 +388,19 @@ test.describe('live Single Story (D-48)', () => {
 		);
 		await expect(page.getByText(/ALERT ALERT/)).toHaveCount(0);
 		await expect(page.locator('[data-slot="pipeline-row"]')).toHaveCount(2);
+		// D57: running (fresh cycle, peth ok), latest detection = newest live row, latest HLOC = peth last bar.
+		const line = page.locator('[data-slot="status-day"][data-day="2026-12-15"]');
+		await expect(line).toHaveAttribute('data-state', 'running');
+		await expect(line.locator('[data-slot="token-pill"]')).toHaveText('running');
+		await expect(line.locator('[data-slot="token-pill"]')).toHaveAttribute(
+			'data-tone',
+			'success',
+		);
+		await expect(line.locator('[data-slot="status-detection"]')).toHaveText(
+			'Latest detection 19:15 ET',
+		);
+		await expect(line.locator('[data-slot="status-hloc"]')).toHaveText('Latest HLOC 21:04 ET');
+		await expect(line.getByRole('status')).toHaveText('peth 14-15 Dec running');
 
 		const results = await new AxeBuilder({ page }).analyze();
 		expect(results.violations.map((violation) => violation.id)).toEqual([]);
@@ -365,6 +414,31 @@ test.describe('live Single Story (D-48)', () => {
 			.poll(() => calls.get('/api/v2/pipeline/live-status') ?? 0)
 			.toBeGreaterThan(before.status);
 		await expect.poll(() => calls.get('/api/pipeline/all') ?? 0).toBeGreaterThan(before.rows);
+	});
+
+	test('D57: the final live day is final, in the neutral tone, and passes axe', async ({
+		page,
+	}) => {
+		await stubApi(page, { live: liveStatusOn() });
+		await page.goto('/single-story/peth?start=2026-12-14&end=2026-12-14');
+		const line = page.locator('[data-slot="status-day"][data-day="2026-12-14"]');
+		await expect(line).toHaveAttribute('data-state', 'final');
+		await expect(line.locator('[data-slot="token-pill"]')).toHaveAttribute(
+			'data-tone',
+			'neutral',
+		);
+		await expect(line.locator('[data-slot="status-hloc"]')).toHaveText(
+			'Latest HLOC 2026-12-14 21:04 ET',
+		);
+		const results = await new AxeBuilder({ page })
+			.include('[data-slot="single-story-status"]')
+			.analyze();
+		expect(results.violations.map((violation) => violation.id)).toEqual([]);
+		await page.emulateMedia({ colorScheme: 'dark' });
+		const dark = await new AxeBuilder({ page })
+			.include('[data-slot="single-story-status"]')
+			.analyze();
+		expect(dark.violations.map((violation) => violation.id)).toEqual([]);
 	});
 
 	test('serving off: the page of today (no live strip, the same rows, no polling of the rows)', async ({
