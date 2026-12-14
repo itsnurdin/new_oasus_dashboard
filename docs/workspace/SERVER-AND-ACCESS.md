@@ -71,3 +71,6 @@ curl -s "http://54.183.150.92:3000/api/v1/sst/grouped?date_filter=2026-09-09" -o
 ```
 PowerShell: pipe a here-string (`@' ... '@ | ssh oasusserver '...'`); redirect with `> file` writes UTF-16 in Windows
 PowerShell 5.1 - use `| Out-File -Encoding utf8 file` or run the command through `cmd /c` when a byte-exact CSV is needed.
+
+## MT5 browser UI (tunnel, login)
+Step by step (which server hosts which MT5, SSH tunnel, where the nginx basic-auth login comes from, how to set a new password): `MT5-UI-ACCESS.md`.
