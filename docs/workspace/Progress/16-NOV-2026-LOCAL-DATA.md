@@ -99,3 +99,11 @@ Then (the lead) `sync_workspace_docs.py --apply` / `--check`. The web needs its 
 - fx-btc 11-12 10:08 carries two same-minute FSP rows (section 5), a rule-derived pattern without precedent.
 - fxbtc spread is a constant 6500 for 19 days (a broker spread cap or a feed change); any spread-dependent logic sees three regimes in one month.
 - No Oct-style hole documentation was needed (no fx server-history state, no holes longer than 4 minutes).
+
+## 11. D-45 / D-46 Nov regen (OA-INC-26, 2026-12-14; PREPARED, NOT APPLIED on the VM)
+- Operator 2026-12-14 'Go: MR1-only + reload'. B `b8f1ad5` (P41 / D-45: Personal AQH counts only MC-end markers strictly before the row), C `c3c92b8` (AMB-174 / D-46).
+- Canonical Nov B regenerated (`--no-single-story-hardcodes`): only pbtc and peth change, 1 row each, the 4 label cells: peth TD 24-25 Nov 25 Nov 03:19
+  `Personal-offPost AQH xPip | #2-postMCE marker` -> `Personal-offPre AQH xPip | #2-postMCE marker`; pbtc TD 29-30 Nov 30 Nov 01:12 -> `#2-postMCE marker`.
+  md5 pbtc 6967386a.. -> 6955dc811449222a37961f35b20ca2d6, peth 072cbdec.. -> d4412bfe063bd656d2bdc2ff7f69f78c; other 16 canonical files byte-identical.
+- C Nov 812 -> 808 rows (6 rows in, 10 out, list in `DEPLOYMENT-PLAN.md` top entry); Sept 898 / Oct 750 unchanged.
+- VM: rows patch `aqgta_personal_aqh_strict_before_20261214`, `sst` migration 109, v1 re-publish; each step its own go (R16).

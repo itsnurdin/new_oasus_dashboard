@@ -668,3 +668,14 @@ APPLIED ON THE VM 2026-12-10 (operator go: 'go terapkan opsi A ke VM'): nP-0SP A
 ## 2026-12-13 — oasus sst load_run 2 + v1 release 2, P1_012 (operator go)
 - load_run 2 = `legacy_import` of `public.sst` after 108 (2730 rows, COPY TEXT sha256 70486246...); dry-run then apply; v1 release 2 -> run 2 (guard 0 / 0); parity 2730 = 2730, md5 250566d7... both sides. Ids 1 were consumed by rolled-back dry-runs.
 - P1_012 guard hardening (after a read-only verification found 6 latent gaps; council review folded in): backup 09:46 ET, dry-run, apply ~09:47 ET (sha256 214463f0...). `public.sst` 2730 unchanged, API v1 still reads `public.sst`.
+
+## 2026-12-14 — migration 109 PREPARED (NOT APPLIED): Nov 2026 D-45 Personal AQH strict-before + D-46 gate scan (OA-INC-26)
+- Operator 2026-12-14 'Go: MR1-only + reload' (canonical Nov B write + VM reload approved; each VM step still needs its own fresh go, R16).
+- Order: rows patch `aqgta_personal_aqh_strict_before_20261214` (pbtc `d61d63eb` -> `cfb4959f`, peth `774ea46d` -> `457dd87a`, 1 `AQGTAtype` cell each),
+  then `109_update_sst_nov2026_personal_aqh_strict_before_gate_scan.sql` (md5 afd6e3fb..., 5 groups, 10 out / 6 in, sst 2730 -> 2726, max_cap 103),
+  then a new `legacy_import` load run + v1 release (API v1 reads `oasus_v1.sst`).
+- Rows (ET): poly-ethusd TD 24-25 Nov 25 Nov 03:19 `P-offPost AQH xPip` `#iSP` + `Inversion-P-offPost` -> `P-offPre AQH xPip` `#tSP-2`
+  (`pass Gate - {p-offPre.RTQ-1}`, `pass RTQ - {p-offPre.RTQ-1or1}`, `pass btSP - {neutral}`), `1-postMCE #Set=1` None -> `#dePrio`; poly-btcusd 04:27
+  `eGVA #tSP-2` -> `#tSP-3`; poly-ethusd 06:43 `FSP` removed; poly-btcusd TD 29-30 Nov 30 Nov 01:12 `P-offPost AQH xPip` removed, 16:57 `4-postMCE` removed.
+- Backup `sst_before_109_20261213.csv` (= after-108 COPY, 2730 rows, md5 cb2280b4...); scratch PG 18.7 simulation clean (DEPLOYMENT-PLAN top entry).
+- Rollback (operator go only): `109_*.rollback.sql` (md5 5168de7e, exact) then re-publish v1 run 2; rows `cp -a` from `rows_backup_pre_aqgta_personal_aqh_strict_before_20261214`.

@@ -50,7 +50,7 @@
 - **Update 2026-11-13 (user):** the reached RTQ gate bracket is its own token `pass Gate - {F.RTQ-N}` (sheet 'Gate {X}' / 'pass gate to {X}'),
   followed by the RTQ result: `pass RTQ - {F.RTQ-NorM}` (passed, e.g. 7-8 Sep FXETH 8 Sep 01:50 `pass Gate - {p-offPre.RTQ-3}`,
   `pass RTQ - {p-offPre.RTQ-3or6}`) or `fail RTQ - {F.RTQ-N}` (reached and failed; replaces the `pass {G}` reached token of 2026-11-03 (a)).
-  `Gate` is always `pass` on a numbered gate; nonP-0SP prints its passed gate alone. Audit: `audit_sst_standard.py` `GATE_REACHED`.
+  A reached numbered gate is `pass Gate - {F.RTQ-N}`; when NO gate of the family is reached every gate is listed as `fail Gate - {F.RTQ-N}` (update 2026-12-13 below, D-46); nonP-0SP prints its passed gate alone. Audit: `audit_sst_standard.py` `GATE_REACHED`.
 - **Update 2026-11-13 (user, whole September from System C, migrations 050 / 051):** `0SP pink cMCE` carries `#Set=N` like `0SP Blue cMCE`
   (Lucid '0.SP pink/Blue-MCE' is a Set marker; C AMB-78, own counter per action type). 'Never FHR' is a story-name rule: Lucid tags in the
   glossary keep their text (`pass interrupt - {FHR-EZreg.1-1}`). `audit_sst_standard.py` C_DAYS = every Sept 2026 trading day.
@@ -92,3 +92,8 @@
 - **Update 2026-12-02 (user, D-9 / AMB-154):** the vGVA btSP glossary uses only the tags under the heading 'vGVA xPip' of Lucid s0c-eZwWGlw7
   ({3} {3a} {3aa} {3b} {4} {5a-5b} {00} {01} {6}..{13}); the part above the heading ({vGVA.btSP-1} / {2} / {3c} / {3d} / {4a}, and the
   YES-eGVA note of its {4} copy) is disabled. No Sept row changes (C month byte-identical, 897 rows); no migration.
+- **Update 2026-12-13 (operator D-46 'List every gate scanned', System C AMB-174 `c3c92b8`, audit D `b8c9131`):** the RTQ gate scan is always
+  visible: when no gate of the AQH family is reached, the glossary lists every gate of that family in Lucid legend order as
+  `fail Gate - {F.RTQ-N}`, then `fail RTQ - {F.RTQ}` (void tokens first; family void / gate void / RT Scan lost / nonP-0SP unchanged).
+  `Gate` is no longer always `pass`. With D-45 (B P41, Personal AQH counts only MC-end markers strictly before the row) loaded by
+  migration 109 (Nov 2026, OA-INC-26; poly-ethusd TD 24-25 Nov 25 Nov 03:19 `P-offPre AQH xPip` `pass Gate - {p-offPre.RTQ-1}`).

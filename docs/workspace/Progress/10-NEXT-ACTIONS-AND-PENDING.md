@@ -2,12 +2,17 @@
 
 > Part of the `docs/Progress/` progress-tracking set (see `00-INDEX.md`). Living document — every item here
 > should be checked off (or moved to a per-track file) as it's resolved, and new items added the moment they're
-> discovered (see `.claude/rules/progress-docs.md`). Last updated: 2026-12-14 (P3 block added: D-43, `../deployment/P3-LIVE-DESIGN.md`); before that 2026-12-11 (OA-INC-24 batch APPLIED on the VM: rows reload `aqgta_pink_postoa_edge_20261211` + sst migration 103, live == C 0 differences; web v0.1.24 deployed (D45 MC start = TpPdL, D46 date rows, D47 `#setjoin=N` pill, D48 tail rule in two steps, D49 Set Story owner day = TpPdL); web F4 / F5 closed).
+> discovered (see `.claude/rules/progress-docs.md`). Last updated: 2026-12-14 (D-45 / D-46 Nov reload block, OA-INC-26 / sst 109 prepared; earlier the same day P3 block added: D-43, `../deployment/P3-LIVE-DESIGN.md`); before that 2026-12-11 (OA-INC-24 batch APPLIED on the VM: rows reload `aqgta_pink_postoa_edge_20261211` + sst migration 103, live == C 0 differences; web v0.1.24 deployed (D45 MC start = TpPdL, D46 date rows, D47 `#setjoin=N` pill, D48 tail rule in two steps, D49 Set Story owner day = TpPdL); web F4 / F5 closed).
 
 Prioritized checklist of everything currently open, blocked, or stale across the workspace. Each item names why
 it matters and a next step.
 
 ---
+
+## D-45 / D-46 Nov reload (OA-INC-26; `16-NOV-2026-LOCAL-DATA.md` section 11, `../DEPLOYMENT-PLAN.md` top entry) - local DONE 2026-12-14, NOT applied on the VM
+- [x] DONE locally 2026-12-14 (operator 'Go: MR1-only + reload'): canonical Nov B pbtc + peth (B `b8f1ad5`), C Nov 808 rows (C `c3c92b8`), rows patch package `aqgta_personal_aqh_strict_before_20261214`, `sst` migration 109 + tests, scratch PG 18 simulation incl. the v1 re-publish.
+- [ ] VM (each its own go, R16): rows patch -> sst 109 (dry-run, apply, verify) -> new `legacy_import` run + v1 release (API v1 reads `oasus_v1.sst`) -> parity. Then flip `ledger_manifest.csv` 109 to `applied`.
+- [ ] Open: no ledger record path for legacy migrations after P0_002 was applied (109 is not in `oasus.schema_migration` after the apply).
 
 ## fx live feed DOWN since 2026-12-12 23:22 ET (INC-004, `../ECC/incidents/INC-004-fx-mt5-build-6410-debugger-detected.md`) - OPEN, needs operator go
 - Broker KIRAMarkets enforces MT5 build 6410 ("Old version" 2026-12-13 04:53 UTC). Build 6410 installed 15:29 UTC but hangs on
