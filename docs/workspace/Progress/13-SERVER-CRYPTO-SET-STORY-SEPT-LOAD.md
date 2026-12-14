@@ -679,3 +679,13 @@ APPLIED ON THE VM 2026-12-10 (operator go: 'go terapkan opsi A ke VM'): nP-0SP A
   `eGVA #tSP-2` -> `#tSP-3`; poly-ethusd 06:43 `FSP` removed; poly-btcusd TD 29-30 Nov 30 Nov 01:12 `P-offPost AQH xPip` removed, 16:57 `4-postMCE` removed.
 - Backup `sst_before_109_20261213.csv` (= after-108 COPY, 2730 rows, md5 cb2280b4...); scratch PG 18.7 simulation clean (DEPLOYMENT-PLAN top entry).
 - Rollback (operator go only): `109_*.rollback.sql` (md5 5168de7e, exact) then re-publish v1 run 2; rows `cp -a` from `rows_backup_pre_aqgta_personal_aqh_strict_before_20261214`.
+
+## 2026-12-14 — migration 110 PREPARED (NOT APPLIED): Sept + Oct + Nov 2026 D-49 Personal-offPost needs the chart's own preMCE (OA-INC-27)
+- Operator 2026-12-14 (D-49 final): 'Yang di sheet keliru then, logic untuk offpost aqh wajib ada preMCE! Lucid logic selalu benar!'. Sheet override: 'sept 2026' fxbtc / abtc TD 4-5 Sep 10:57 `P-offPost AQH xPip` + route are wrong by this rule (Lucid wins).
+- Order: rows patch `aqgta_personal_offpost_needs_premce_20261214` (six charts, `AQGTAtype` / `DomainName` cells), then `110_update_sst_sept_nov2026_personal_offpost_needs_premce.sql`
+  (md5 e3a33145..., 64 groups, 84 out / 21 in, sst 2726 -> 2663, max_cap 103 -> 91), then a new `legacy_import` run + v1 release.
+- Removed `P-offPost AQH xPip` (ET): fx-btcusd + amarket-btcusd 5 Sep 10:57; poly-btcusd 13 Sep 06:17, 15 Sep 08:45; poly-ethusd 24 Sep 10:38; amarket-btcusd 28 Sep 06:59, 16:40;
+  poly-ethusd 19 Oct 10:28, 25 Oct 12:31, 30 Oct 08:58; poly-btcusd 24 Oct 06:28; amarket-ethusd 3 Nov 10:10, 24 Nov 05:06; amarket-btcusd + fx-btcusd 15 Nov 10:54; poly-ethusd 15 Nov 11:04; fx-ethusd 21 Nov 16:20.
+- Backup `sst_before_110_20261214.csv` (= after-109 COPY, 2726 rows, md5 8c72a820...); scratch PG 18 simulation clean (DEPLOYMENT-PLAN top entry).
+- Rollback (operator go only): `110_*.rollback.sql` (md5 5be30e1c, exact) then re-publish v1 run 10; rows `cp -a` from `rows_backup_pre_aqgta_personal_offpost_needs_premce_20261214`.
+

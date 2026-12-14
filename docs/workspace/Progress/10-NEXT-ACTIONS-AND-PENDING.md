@@ -2,12 +2,18 @@
 
 > Part of the `docs/Progress/` progress-tracking set (see `00-INDEX.md`). Living document — every item here
 > should be checked off (or moved to a per-track file) as it's resolved, and new items added the moment they're
-> discovered (see `.claude/rules/progress-docs.md`). Last updated: 2026-12-14 (D-45 / D-46 Nov reload block, OA-INC-26 / sst 109 prepared; earlier the same day P3 block added: D-43, `../deployment/P3-LIVE-DESIGN.md`); before that 2026-12-11 (OA-INC-24 batch APPLIED on the VM: rows reload `aqgta_pink_postoa_edge_20261211` + sst migration 103, live == C 0 differences; web v0.1.24 deployed (D45 MC start = TpPdL, D46 date rows, D47 `#setjoin=N` pill, D48 tail rule in two steps, D49 Set Story owner day = TpPdL); web F4 / F5 closed).
+> discovered (see `.claude/rules/progress-docs.md`). Last updated: 2026-12-14 (D-49 Sept-Nov reload block, OA-INC-27 / sst 110 prepared; D-45 / D-46 Nov reload block, OA-INC-26 / sst 109 prepared; earlier the same day P3 block added: D-43, `../deployment/P3-LIVE-DESIGN.md`); before that 2026-12-11 (OA-INC-24 batch APPLIED on the VM: rows reload `aqgta_pink_postoa_edge_20261211` + sst migration 103, live == C 0 differences; web v0.1.24 deployed (D45 MC start = TpPdL, D46 date rows, D47 `#setjoin=N` pill, D48 tail rule in two steps, D49 Set Story owner day = TpPdL); web F4 / F5 closed).
 
 Prioritized checklist of everything currently open, blocked, or stale across the workspace. Each item names why
 it matters and a next step.
 
 ---
+
+## D-49 Sept-Nov reload (OA-INC-27; `../DEPLOYMENT-PLAN.md` top entry) - local DONE 2026-12-14, NOT applied on the VM
+- [x] DONE locally 2026-12-14 (D-49 final, operator 'Yang di sheet keliru then, logic untuk offpost aqh wajib ada preMCE! Lucid logic selalu benar!'): B P42 broad rule, canonical B 11 files, C Sept 867 / Oct 733 / Nov 793, rows patch `aqgta_personal_offpost_needs_premce_20261214`, `sst` migration 110 + tests, scratch PG 18 simulation.
+- [ ] VM (each its own go, R16): rows patch -> sst 110 (dry-run, apply, verify) -> new `legacy_import` run + v1 release -> parity. Then `ledger_manifest.csv` 110 -> `applied`.
+- [ ] Operator to see: peth TD 18-19 Oct also loses the FSP / FrA1-cMR route of its next MC (12:02 .. 13:22, the FSP started at 10:29 from the removed offPost); C moves two Inversions to another chart (fx-btcusd 28 Sep 06:59, fx-ethusd 24 Nov 05:06).
+- [ ] Separate: live TD 12-13 pbtc 06:16 `P-offPost AQH xPip` withdrawal (P3_033 path).
 
 ## D-45 / D-46 Nov reload (OA-INC-26; `16-NOV-2026-LOCAL-DATA.md` section 11, `../DEPLOYMENT-PLAN.md` top entry) - local DONE 2026-12-14, NOT applied on the VM
 - [x] DONE locally 2026-12-14 (operator 'Go: MR1-only + reload'): canonical Nov B pbtc + peth (B `b8f1ad5`), C Nov 808 rows (C `c3c92b8`), rows patch package `aqgta_personal_aqh_strict_before_20261214`, `sst` migration 109 + tests, scratch PG 18 simulation incl. the v1 re-publish.

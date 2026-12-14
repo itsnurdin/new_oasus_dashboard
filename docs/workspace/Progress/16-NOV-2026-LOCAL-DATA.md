@@ -107,3 +107,10 @@ Then (the lead) `sync_workspace_docs.py --apply` / `--check`. The web needs its 
   md5 pbtc 6967386a.. -> 6955dc811449222a37961f35b20ca2d6, peth 072cbdec.. -> d4412bfe063bd656d2bdc2ff7f69f78c; other 16 canonical files byte-identical.
 - C Nov 812 -> 808 rows (6 rows in, 10 out, list in `DEPLOYMENT-PLAN.md` top entry); Sept 898 / Oct 750 unchanged.
 - VM: rows patch `aqgta_personal_aqh_strict_before_20261214`, `sst` migration 109, v1 re-publish; each step its own go (R16).
+
+## 12. D-49 Nov regen (OA-INC-27, 2026-12-14; PREPARED, NOT APPLIED on the VM)
+- B P42 / D-49 (operator 'Yang di sheet keliru then, logic untuk offpost aqh wajib ada preMCE! Lucid logic selalu benar!'): canonical Nov B peth, fxeth, fxbtc, aeth, abtc regenerated (`--no-single-story-hardcodes`), 138 rows, label-derived columns only; pbtc byte-identical.
+  6 Personal-offPost AQH gone (ET): aeth TD 02-03 Nov 3 Nov 10:10, fxbtc + abtc TD 14-15 Nov 15 Nov 10:54, peth 15 Nov 11:04, fxeth TD 20-21 Nov 21 Nov 16:20 (route past 17:00), aeth TD 23-24 Nov 24 Nov 05:06. md5 in `rows_nov_nmc_newaq_full_B/README.md`.
+- C Nov 808 -> 793 rows (Inversion of 24 Nov 05:06 moves to fx-ethusd); VM: rows patch + `sst` 110 (`DEPLOYMENT-PLAN.md` top entry).
+- Section 11 (OA-INC-26) was APPLIED on the VM 2026-12-13 (ledger_manifest 109 applied).
+

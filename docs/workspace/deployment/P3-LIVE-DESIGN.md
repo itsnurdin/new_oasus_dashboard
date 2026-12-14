@@ -1295,6 +1295,59 @@ Open after go-live:
   1570.25 of `allsr_ethusd_*`; live rows come from pbtc and abtc only. Fix = operator extends the ETH SR levels (env values).
 - fx (fxeth, fxbtc) down: INC-004 (operator: `switch-fx-job-v2.sh` on oasusserver2).
 - TDs 2026-12-01 .. 2026-12-12 are not on the page (v1 horizon 2026-11-30, live serves only the current TD).
-- crypto_live was restarted twice by its own health-watch (14:02 and 15:46 ET, 3 unhealthy checks each), before the worker
-  started; cause not found (read-only). Healthy since.
+- crypto_live was restarted twice by its own health-watch (14:20 and 15:46 ET, 3 unhealthy checks each; the earlier
+  "14:02" was one log entry off), before the worker started. Cause found 2026-12-14: a false positive of its own Docker
+  HEALTHCHECK, a chronic ~44 min restart loop unrelated to INC-004 (12.1).
 - 8.5 acceptance (2 h watch) and image v0.1.1 (smoke fix) still to do.
+
+### 12.1 crypto_live restart loop: root cause and fix (2026-12-14, D-48, read-only diagnosis)
+
+Root cause. `crypto_live` is restarted by the host timer `main-crypto-health-watch.timer` (every 2 min). The timer runs
+`main-crypto-health-watch.sh`, which does `docker compose restart app` after 3 `unhealthy` readings in a row. Docker's
+verdict comes from `VM_CRYPTO_LIVE/healthcheck.py` (`CMD python3 /app/healthcheck.py`, interval 60 s, retries 3, start
+period 180 s). That script called the container unhealthy when the newest `poly_eth_result` / `poly_btc_result` row was
+more than 35 min old (`FRESHNESS_MINUTES = 35`, plus 45 min for the 4 amarkets / fx tables while the forex market is
+open). Those `*_result` tables get a row only when a signal fires (MC_id not None), not every minute.
+- poly_btc on 2026-12-13: 36 distinct row minutes in 24 h, median gap 12 min, 4 gaps over 35 min, longest 7h10m.
+- A restart truncates and refills the 18 tables (`awal=True`), which writes a row for the current minute, so the age goes
+  back to 0.
+- The loop repeats about every 44 min: 35 min to unhealthy, about 3 min of Docker retries, then 3 watch runs of 2 min.
+- The workers were alive the whole time: the 6 `live_*.log` files and the docker logs show every source and pair
+  processing. Those files are written by the temporary "LIVE WEDGE INSTRUMENTATION" block of the VM's
+  `modules/cycles/__init__.py` (one line per live bar, not during `awal`, write wrapped in `try/except Exception: pass`).
+  They are not written every minute: 2026-11-25 .. 12-13 the workers stalled and recovered by themselves (gaps over 10 min:
+  poly_eth 34, poly_btc 12, longest 31 min; amarkets / fx only while the forex market was closed, plus one 45-min fx gap
+  on 12-09 19:27 ET).
+- The log shows 1064 restarts in total: 18 on 2026-12-13, 13 on 2026-12-12 and 19 on 2026-12-08. Every trigger on
+  12-12 and 12-13 was the poly check (healthcheck.log: 390 and 292 poly lines, 0 forex lines). The 17:39 and 18:23 ET
+  restarts on 12-13 came after fx recovered. The loop is not INC-004 and not oasus-live.
+- On 2026-12-14 00:46Z it was still running (streak 2/3).
+
+Fix (Option A, tracked in repo A, not yet installed on the VM):
+`new_main_crypto/deploy/main_crypto_config/legacy/healthcheck.py`, tests in
+`new_main_crypto/tests/unit/deploy/test_legacy_healthcheck.py` (33 cases).
+- Healthy only when every `live_*.log` heartbeat mtime is at most 10 min old. The poly files are always checked. The
+  amarkets and fx files are checked only while `is_forex_market_open()`.
+- The newest DB row must also be at most 480 min old, for poly always and for amarkets / fx while the forex market is
+  open. This is a coarse freeze guard, set above the longest quiet gap seen.
+- `healthcheck.log`, the messages, exit codes 0 and 1, and the env names `db_user` / `db_pass` / `db_port` / `db_host`
+  (loaded with `load_dotenv()`, no values in the file) are unchanged.
+- Residual restarts (gap profile in the legacy README, data in
+  `new_main_crypto/tests/unit/deploy/fixtures/heartbeat_gaps_2026-11-25_2026-12-13.json`, recomputed by
+  `test_legacy_healthcheck_docs.py`): a gap of `HEARTBEAT_MINUTES` + 9 min restarts for sure. With 10 min about 9 restarts
+  in 19 days remain (8 poly, 1 fx), up to 21 by timer phase; with 30 to 40 min 0 to 1 (only the 45-min fx gap). Far
+  fewer than 1064, but not zero. Operator decision before install: keep 10 or raise to about 30 to 40.
+- It was checked read-only in the container's Python 3.9 against the live heartbeat files with a fake DB: 6 heartbeats
+  under 10 min, HEALTHY.
+- Install, watch and rollback commands (operator only, R16): `new_main_crypto/deploy/main_crypto_config/legacy/README.md`.
+  The order is stop the timer, scp, back up, `install -m 644`, syntax check, inspect health, start the timer, watch 1 h.
+
+Known limit (writer). The heartbeat depends on the "LIVE WEDGE INSTRUMENTATION" debug block in the VM's
+`modules/cycles/__init__.py`. If it is removed or changed, or its write fails quietly (disk full, permissions), every
+heartbeat goes stale and the app is restarted about every 19 min forever. Removing or changing that block needs the timer
+stopped and `healthcheck.py` updated in the same change (operator decision, R16).
+
+Known limit (broker). A weekday broker outage stops that worker's heartbeat: `live_fx_ethusd.log` got no lines from 12-13 00:00
+to 17:53 ET during INC-004. With the new check this turns unhealthy while the forex market is open and restarts the app
+about every 19 min, and a restart cannot fix the broker. Workaround: stop the timer while the outage lasts. A possible
+follow-up is "at least one of the 4 forex heartbeats fresh" instead of "each". That is an operator decision.
