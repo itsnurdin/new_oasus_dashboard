@@ -6,6 +6,8 @@ import type { PipelineRow } from '@/types/pipeline';
 import {
 	brokerOrderOf,
 	invOf,
+	NO_ORDER,
+	NO_ORDER_EGVA,
 	type Phase,
 	type SideRead,
 	sideOfType,
@@ -27,6 +29,7 @@ import {
 	type TspRow,
 } from './tsp-view';
 import {
+	isEgvaTspHolder,
 	minuteOfPoint,
 	type SstPoint,
 	type TspWindow,
@@ -104,7 +107,7 @@ export interface TspLogData {
 	readonly unparsedClockRows: number;
 	/** Records that could not open a window because a window of the other kind was open (never silent). */
 	readonly anomalies: readonly WindowAnomaly[];
-	/** `InV` records of an iSP window (minutes with pipeline rows) whose side could not be joined to any row. */
+	/** `InV` records of an iSP window whose side could not be joined to any pipeline row (also a minute with no row). */
 	readonly unjoinedInversions: number;
 }
 
@@ -131,6 +134,8 @@ interface MinuteEvent {
 	readonly centis: number;
 	/** At least one record of the event is an `InV` record. */
 	readonly inv: boolean;
+	/** At least one record of the event is an `eGVA #tSP-N` holder record: it never trades (D-50). */
+	readonly egva: boolean;
 }
 
 /**
@@ -145,8 +150,13 @@ function minuteEvents(points: readonly SstPoint[]): MinuteEvent[] {
 		const centis = toCentis(point.pips);
 		const key = eventKey(point, centis);
 		const inv = invOf(point.storyAction) !== null;
+		const egva = isEgvaTspHolder(point.status);
 		const seen = events.get(key);
-		events.set(key, { centis, inv: inv || (seen?.inv ?? false) });
+		events.set(key, {
+			centis,
+			inv: inv || (seen?.inv ?? false),
+			egva: egva || (seen?.egva ?? false),
+		});
 	}
 	return [...events.values()];
 }
@@ -155,13 +165,24 @@ function minuteEvents(points: readonly SstPoint[]): MinuteEvent[] {
 const minutePips = (points: readonly SstPoint[]): number | null =>
 	sumCentis(minuteEvents(points).map((event) => event.centis));
 
-/** Broker pips of a minute: the same events, the sign of an InV event flipped (iSP only; `0 - x` keeps +0). */
+/**
+ * Broker pips of a minute: the same events, the sign of an InV event flipped (iSP only; `0 - x` keeps +0). An event of
+ * an eGVA holder never trades (D-50), so it has no broker pips at all.
+ */
 const minuteBrokerPips = (points: readonly SstPoint[]): number | null =>
-	sumCentis(minuteEvents(points).map((event) => (event.inv ? 0 - event.centis : event.centis)));
+	sumCentis(
+		minuteEvents(points)
+			.filter((event) => !event.egva)
+			.map((event) => (event.inv ? 0 - event.centis : event.centis)),
+	);
 
 const windowSuffix = (window: TspWindow): string =>
 	` · ${window.kind} window ${window.open.slice(11)}-${window.close.slice(11)} ET${
-		window.closedBy === 'day-end' ? ' (open at day end)' : ''
+		window.closedBy === 'day-end'
+			? ' (open at day end)'
+			: window.closedBy === 'tSP'
+				? ' (ended by a tSP window)'
+				: ''
 	}`;
 
 const INVERTED_NOTE = ' · inverted: broker order = opposite of the read side (UNVERIFIED rule)';
@@ -202,7 +223,32 @@ function orderInverted(row: TspRow, target: Target): RowOrder {
 				: null);
 	const field = phase === 'open' ? row.entry : phase === 'close' ? row.exit : '';
 	const side: SideRead = target.ambiguous || phase === null ? '?' : (sideOfType(field) ?? '?');
-	return { inverted: true, sideRead: side, brokerOrder: brokerOrderOf(side, phase, true) };
+	// A shadow (FSA) is never an order, so it is never an inverted action either.
+	return {
+		inverted: side !== 'Shadow',
+		sideRead: side,
+		brokerOrder: brokerOrderOf(side, phase, true),
+	};
+}
+
+/**
+ * The order of a pipeline row. A row joined to an InV record is inverted; any other row is as read, except in a
+ * chart-minute that holds an `eGVA #tSP-N` holder record: an eGVA holder never trades (D-50), so a real order of that
+ * minute shows `No order (eGVA holder)`. The sst has no link from a record to its row, so the minute is the join
+ * (UNVERIFIED, listed in D59); a `?` or a shadow stays as it is.
+ */
+function orderOfRow(
+	row: TspRow,
+	target: Target | undefined,
+	points: readonly SstPoint[],
+): RowOrder {
+	if (target) return orderInverted(row, target);
+	const order = orderAsRead(row);
+	const isOrder =
+		order.brokerOrder !== null && order.brokerOrder !== '?' && order.brokerOrder !== NO_ORDER;
+	return isOrder && points.some((point) => isEgvaTspHolder(point.status))
+		? { ...order, brokerOrder: NO_ORDER_EGVA }
+		: order;
 }
 
 const labelsOf = (row: TspRow): Set<string> =>
@@ -211,8 +257,10 @@ const labelsOf = (row: TspRow): Set<string> =>
 /**
  * Joins the `InV` records of one chart-minute to the pipeline rows of that minute. Per record: the rows whose
  * AQGTAtype holds its label (without `InV `) and whose EntryType (AO) / ExitType (AC) is set; else the unique non-FSA
- * entry / exit of the minute (the AO label can sit on the AQH exit row, aeth 28 Sep 06:16); several candidates are all
- * ambiguous (`?`); none = unjoined. Returns how many records stayed unjoined.
+ * entry / exit of the minute that has NO story label of its own (the AO label can sit on the AQH exit row, whose
+ * order row has an empty AQGTAtype, aeth 28 Sep 06:16); a row with a label of its own is another action and is never
+ * taken for the InV row. Several unlabelled candidates are all ambiguous (`?`); none = unjoined (the row stays as
+ * read). Returns how many records stayed unjoined.
  */
 function joinInversions(
 	minuteRows: readonly TspRow[],
@@ -250,7 +298,10 @@ function joinInversions(
 			inv.phase === null
 				? []
 				: minuteRows.filter(
-						(row) => fieldOf(row) !== '' && sideOfType(fieldOf(row)) !== 'Shadow',
+						(row) =>
+							fieldOf(row) !== '' &&
+							sideOfType(fieldOf(row)) !== 'Shadow' &&
+							labelsOf(row).size === 0,
 					);
 		if (candidates.length === 0) unjoined += 1;
 		for (const row of candidates) add(row, inv.phase, candidates.length > 1);
@@ -274,7 +325,7 @@ function pipelineLogRow(
 	const pips = carriesPips ? minute : null;
 	const isp = window.kind === 'iSP';
 	const brokerMinute = isp ? minuteBrokerPips(points) : null;
-	const order = target ? orderInverted(row, target) : orderAsRead(row);
+	const order = orderOfRow(row, target, points);
 	return {
 		...row,
 		origin: 'pipeline',
@@ -323,7 +374,16 @@ function sstLogRow(
 				invOf(other.storyAction) !== null &&
 				eventKey(other, toCentis(other.pips)) === eventKey(point, event),
 		);
-	const brokerEvent = event === null ? null : eventInverted ? 0 - event : event;
+	// An eGVA holder event never trades (D-50): no broker pips.
+	const eventEgva =
+		event !== null &&
+		minutePoints.some(
+			(other) =>
+				other.pips !== null &&
+				isEgvaTspHolder(other.status) &&
+				eventKey(other, toCentis(other.pips)) === eventKey(point, event),
+		);
+	const brokerEvent = event === null || eventEgva ? null : eventInverted ? 0 - event : event;
 	const source: PipelineRow = { id: `sst#${point.id}`, cells: { time, action } };
 	return {
 		id: source.id,
@@ -470,9 +530,13 @@ function rowsOfWindow(
 	for (const { point, minute } of points) {
 		if (minutesWithRow.has(minute) || claimed.points.has(point.id)) continue;
 		// Nothing hidden: a boundary record, or a record with pips, at a minute without a pipeline row is a row too.
+		// An InV record of an iSP window is an order of that window: with no pipeline row in its minute it is listed
+		// (side `?`) and counted as unjoined, whatever its pips.
 		const boundary = point.id === window.openId || point.id === window.closeId;
-		if (!boundary && point.pips === null) continue;
+		const unjoinedInv = window.kind === 'iSP' && invOf(point.storyAction) !== null;
+		if (!boundary && point.pips === null && !unjoinedInv) continue;
 		claimed.points.add(point.id);
+		if (unjoinedInv) unjoined += 1;
 		const key =
 			point.pips === null
 				? null

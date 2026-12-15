@@ -20,6 +20,8 @@ const INV_PREFIX = /^InV\s+(\S.*)$/;
 const TAG = /\s*\{[^}]*\}/g;
 
 export const NO_ORDER = 'No order (shadow)';
+/** An `eGVA #tSP-N` holder never trades (operator decision D-50): its minute shows no order. */
+export const NO_ORDER_EGVA = 'No order (eGVA holder)';
 
 /** Side read of an EntryType / ExitType value: null when empty, `?` when the prefix is not BA / SA / FSA. */
 export function sideOfType(value: string): SideRead | null {

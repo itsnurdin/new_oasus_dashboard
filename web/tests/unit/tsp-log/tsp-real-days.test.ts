@@ -127,6 +127,8 @@ describe.each([
 			(record) =>
 				inWindow(record) &&
 				(record.pips !== null ||
+					// an InV record of an iSP window is an order: listed even without pips (review R1)
+					(record.storyAction ?? '').startsWith('InV ') ||
 					tspWindowsOf(points).some(
 						(window) => window.openId === record.id || window.closeId === record.id,
 					)),

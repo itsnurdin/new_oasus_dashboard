@@ -314,14 +314,24 @@ describe('iSP windows (D-id AMB-175 sibling: TSP Log iSP kind)', () => {
 		]);
 	});
 
-	it('a tSP holder inside an open iSP window opens no second window and is flagged', () => {
+	it('a tSP holder inside an open iSP window keeps its own tSP window; the iSP window ends the minute before (flagged)', () => {
 		const holder = point('peth', '2026-09-08 01:30', '#tSP-1', 1);
 		const { windows, anomalies } = windowsOf([
 			point('peth', '2026-09-08 01:00', '#iSP'),
 			holder,
 			point('peth', '2026-09-08 02:00', '#dePrio'),
 		]);
-		expect(windows.map((entry) => entry.kind)).toEqual(['iSP']);
+		expect(
+			windows.map((entry) => [
+				entry.kind,
+				entry.open.slice(11),
+				entry.close.slice(11),
+				entry.closedBy,
+			]),
+		).toEqual([
+			['iSP', '01:00', '01:29', 'tSP'],
+			['tSP', '01:30', '02:00', 'dePrio'],
+		]);
 		expect(anomalies.map((entry) => [entry.kind, entry.id])).toEqual([
 			['tSP-in-iSP', holder.id],
 		]);

@@ -182,10 +182,14 @@ describe('real 24 Nov 2026 fxeth iSP day (fixtures: sst 44587-44593 + B rows 05:
 		const rows = sstOnly.rows.filter((row) => row.windowKind === 'iSP');
 		expect(rows.every((row) => row.origin === 'sst')).toBe(true);
 		const inv = rows.filter((row) => row.inverted);
+		// R1: the two InV AO records (no pips) are orders too: listed as "?" and counted, nothing hidden.
 		expect(inv.map((row) => [row.hhmm, row.sideRead, row.brokerOrder])).toEqual([
+			['05:21', '?', '?'],
+			['05:22', '?', '?'],
 			['05:22', '?', '?'],
 			['05:23', '?', '?'],
 		]);
+		expect(sstOnly.unjoinedInversions).toBe(4);
 		const plain = rows.filter((row) => !row.inverted);
 		expect(plain.every((row) => row.sideRead === null && row.brokerOrder === null)).toBe(true);
 		// the pips: 7.70 (AQH, as read) + 4.10 + -1.70 as read; broker flips only the InV ones.
@@ -304,9 +308,12 @@ describe('buildTspLogData: side and inversion join (synthetic)', () => {
 			],
 		);
 		expect(pipe(data).map(summary)).toEqual([
-			['01:30', 'iSP', true, 'Shadow', 'No order (shadow)'],
+			// R5: a shadow is never an order, so it is never flagged inverted either.
+			['01:30', 'iSP', false, 'Shadow', 'No order (shadow)'],
 			['01:40', 'iSP', false, 'Shadow', 'No order (shadow)'],
 		]);
+		expect(pipe(data)[0]?.ref).not.toContain('inverted');
+		expect(tspLogKpis(data, data.rows, false).invertedActions).toBe(0);
 	});
 
 	it('two non-FSA entries in the minute and no label match: both candidates show "?" (ambiguous)', () => {
@@ -315,12 +322,12 @@ describe('buildTspLogData: side and inversion join (synthetic)', () => {
 				cellsRow('peth', 0, {
 					time: `${T} 01:30:00`,
 					EntryType: 'BA(o)-1',
-					AQGTAtype: 'GTA x',
+					AQGTAtype: '',
 				}),
 				cellsRow('peth', 1, {
 					time: `${T} 01:30:00`,
 					EntryType: 'SA(o)-1',
-					AQGTAtype: 'GTA y',
+					AQGTAtype: '',
 				}),
 			],
 			[open(), sst('peth', `${T} 01:30`, 'None', null, 'InV FrA1-nMR AO'), close()],
@@ -356,6 +363,88 @@ describe('buildTspLogData: side and inversion join (synthetic)', () => {
 		);
 		expect(data.unjoinedInversions).toBe(1);
 		expect(pipe(data).map(summary)).toEqual([['01:30', 'iSP', false, null, null]]);
+	});
+
+	it('R2: a normal entry with a story label of its own is never taken for the InV row (as read, unjoined)', () => {
+		const data = build(
+			[
+				cellsRow('peth', 0, {
+					time: `${T} 01:30:00`,
+					EntryType: 'BA(o)-1',
+					AQGTAtype: 'GTA MR1-FpFA0',
+				}),
+			],
+			[open(), sst('peth', `${T} 01:30`, 'None', null, 'InV FrA1-nMR AO'), close()],
+		);
+		expect(pipe(data).map(summary)).toEqual([['01:30', 'iSP', false, 'Buy', 'Open BUY']]);
+		expect(data.unjoinedInversions).toBe(1);
+	});
+
+	it('R1: an InV AO with no pips and no pipeline row in its minute is listed as "?" and counted as unjoined', () => {
+		const data = build(
+			[cellsRow('peth', 0, { time: `${T} 01:10:00`, action: 'wait' })],
+			[open(), sst('peth', `${T} 01:30`, 'None', null, 'InV FrA1-nMR AO'), close()],
+		);
+		const inv = data.rows.filter((row) => row.origin === 'sst' && row.action.startsWith('InV'));
+		expect(inv.map((row) => [row.hhmm, row.sideRead, row.brokerOrder])).toEqual([
+			['01:30', '?', '?'],
+		]);
+		expect(data.unjoinedInversions).toBe(1);
+		expect(tspLogKpis(data, data.rows, false).unjoinedInversions).toBe(1);
+	});
+
+	it('R1: an InV record outside the iSP window is not listed and not counted', () => {
+		const data = build(
+			[],
+			[open(), close(), sst('peth', `${T} 04:00`, 'None', null, 'InV FrA1-nMR AO')],
+		);
+		expect(data.rows.some((row) => row.action.startsWith('InV'))).toBe(false);
+		expect(data.unjoinedInversions).toBe(0);
+	});
+
+	it('R3: an eGVA #tSP holder never trades: its minute shows "No order (eGVA holder)", no broker pips', () => {
+		const data = build(
+			[
+				cellsRow('peth', 0, {
+					time: `${T} 01:30:00`,
+					EntryType: 'BA(o)-1',
+					AQGTAtype: 'GTA MR1-FpFA0',
+				}),
+			],
+			[
+				sst('peth', `${T} 01:00`, '#tSP-1', 1),
+				sst('peth', `${T} 01:30`, 'eGVA #tSP-2', 2, 'Blue-VA1-XPip to eGVA', 2),
+				sst('peth', `${T} 03:00`, '#dePrio'),
+			],
+		);
+		const row = pipe(data)[0];
+		expect(row).toMatchObject({
+			windowKind: 'tSP',
+			sideRead: 'Buy',
+			brokerOrder: 'No order (eGVA holder)',
+			inverted: false,
+		});
+	});
+
+	it('R3: the pips of an eGVA holder event are not Broker pips, and an InV-joined row in that minute stays inverted', () => {
+		const data = build(
+			[
+				cellsRow('peth', 0, {
+					time: `${T} 01:30:00`,
+					EntryType: 'SA(o)-2',
+					AQGTAtype: 'FrA1-nMR AO',
+				}),
+			],
+			[
+				open(),
+				sst('peth', `${T} 01:30`, 'eGVA #tSP-2', 3, 'Blue-VA1-XPip to eGVA', 3),
+				sst('peth', `${T} 01:30`, 'None', null, 'InV FrA1-nMR AO'),
+				sst('peth', `${T} 02:00`, 'None', -2, 'InV FrA1-nMR AC', -2),
+				close(),
+			],
+		);
+		expect(pipe(data)[0]).toMatchObject({ inverted: true, brokerOrder: 'Open BUY' });
+		expect(dayTotalsOf(data.rows)[0]).toMatchObject({ pipsCentis: 100, brokerPipsCentis: 200 });
 	});
 
 	it('a pipeline row that is not a transaction of the window keeps side null (action only)', () => {

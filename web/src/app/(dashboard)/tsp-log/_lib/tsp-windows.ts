@@ -15,9 +15,11 @@ import { type TradingDay, tradingDayOf } from '@/lib/trading-day';
  *
  * iSP windows (AMB-175 sibling, TSP Log): the second kind. A window of kind `iSP` opens at the first record of a chart
  * whose status holds `#iSP` (and no dePrio token) and closes, inclusive, at the first later record of the same chart
- * and trading day with a dePrio token (`#dePrio #iSP`, legacy plain `#dePrio`), else at the day end. ONE state machine
- * runs per chart and trading day, so the two kinds never overlap: a `#iSP` record inside an open tSP window (or a
- * non-eGVA tSP holder inside an open iSP window) opens nothing and is returned as an anomaly (counted, never silent).
+ * and trading day with a dePrio token (`#dePrio #iSP`, legacy plain `#dePrio`), else at the day end. The tSP windows are computed first, by
+ * the v0.1.32 machine alone, so an iSP can never change them. The iSP windows are laid around them and the two kinds
+ * never overlap: a `#iSP` record inside a tSP window opens nothing (anomaly `iSP-in-tSP`); a tSP window opening inside
+ * an open iSP window ends that iSP window the minute before (`closedBy: 'tSP'`, anomaly `tSP-in-iSP`). Every
+ * anomaly is returned and counted, never silent.
  */
 export interface SstPoint {
 	readonly id: number;
@@ -43,7 +45,8 @@ export interface TspWindow {
 	/** First and last minute of the window, `YYYY-MM-DD HH:MM`, both inclusive. */
 	readonly open: string;
 	readonly close: string;
-	readonly closedBy: 'dePrio' | 'day-end';
+	/** `tSP`: an iSP window ended the minute before a tSP window opened on the same chart (never for a tSP window). */
+	readonly closedBy: 'dePrio' | 'day-end' | 'tSP';
 	readonly openId: number;
 	/** Null when the window runs to the end of the trading day. */
 	readonly closeId: number | null;
@@ -67,6 +70,15 @@ export function isNonEgvaTspHolder(status: string | null | undefined): boolean {
 	return (
 		tokens.some((token) => TSP_TOKEN.test(token)) &&
 		!tokens.some((token) => EGVA_TOKENS.has(token))
+	);
+}
+
+/** True for an `eGVA #tSP-N` holder record (D-50, operator: an eGVA holder never trades). */
+export function isEgvaTspHolder(status: string | null | undefined): boolean {
+	const tokens = tokensOf(status);
+	return (
+		tokens.some((token) => TSP_TOKEN.test(token)) &&
+		tokens.some((token) => EGVA_TOKENS.has(token))
 	);
 }
 
@@ -111,15 +123,9 @@ function datedOf(points: readonly SstPoint[]): Dated[] {
 	);
 }
 
-interface OpenWindow {
-	readonly kind: WindowKind;
-	readonly chart: ChartId;
-	readonly day: TradingDay;
-	readonly open: Dated;
-}
-
-/** A record that could not open a window because a window of the other kind was open. */
+/** A record that did not behave as a plain opener because a window of the other kind was involved (never silent). */
 export interface WindowAnomaly {
+	/** `iSP-in-tSP`: an `#iSP` record inside a tSP window opened nothing. `tSP-in-iSP`: a tSP window opened inside an iSP window and ended it. */
 	readonly kind: 'iSP-in-tSP' | 'tSP-in-iSP';
 	readonly chart: ChartId;
 	readonly day: TradingDay;
@@ -127,82 +133,172 @@ export interface WindowAnomaly {
 	readonly id: number;
 }
 
-function windowOf(open: OpenWindow, close: Dated | null): TspWindow {
+interface OpenWindow {
+	readonly kind: WindowKind;
+	readonly chart: ChartId;
+	readonly day: TradingDay;
+	readonly open: Dated;
+}
+
+interface Closing {
+	readonly by: TspWindow['closedBy'];
+	readonly minute: string;
+	readonly record: Dated | null;
+}
+
+function windowOf(open: OpenWindow, closing: Closing | null): TspWindow {
+	const record = closing?.record ?? null;
 	return {
 		key: `${open.chart}|${open.day}|${open.open.minute}${open.kind === 'iSP' ? '|iSP' : ''}`,
 		kind: open.kind,
 		chart: open.chart,
 		day: open.day,
 		open: open.open.minute,
-		close: close ? close.minute : `${open.day} ${DAY_END_MINUTE}`,
-		closedBy: close ? 'dePrio' : 'day-end',
+		close: closing ? closing.minute : `${open.day} ${DAY_END_MINUTE}`,
+		closedBy: closing ? closing.by : 'day-end',
 		openId: open.open.point.id,
-		closeId: close ? close.point.id : null,
+		closeId: record ? record.point.id : null,
 		openStatus: open.open.point.status ?? '',
-		closeStatus: close ? (close.point.status ?? '') : null,
+		closeStatus: record ? (record.point.status ?? '') : null,
 	};
 }
 
+const byDayOpenChart = (a: TspWindow, b: TspWindow): number =>
+	a.day !== b.day
+		? a.day < b.day
+			? -1
+			: 1
+		: a.open !== b.open
+			? a.open < b.open
+				? -1
+				: 1
+			: a.chart < b.chart
+				? -1
+				: 1;
+
 /**
- * Every window of the records (both kinds) and the anomalies, ordered by trading day, open minute, chart. One state
- * machine per chart and trading day: the first opener wins, a closer (dePrio) ends it, an opener of the other kind
- * inside an open window is an anomaly.
+ * The non-eGVA tSP windows. Exactly the v0.1.32 state machine (D58): one machine per chart and trading day, any
+ * dePrio closes the open window. The iSP records play no part in it, so a tSP window can never be lost or reshaped
+ * by an iSP.
  */
-export function windowsOf(points: readonly SstPoint[]): {
-	readonly windows: TspWindow[];
-	readonly anomalies: WindowAnomaly[];
-} {
+function tspWindowsOfDated(dated: readonly Dated[]): TspWindow[] {
 	const windows: TspWindow[] = [];
-	const anomalies: WindowAnomaly[] = [];
 	const open = new Map<string, OpenWindow>();
-	for (const entry of datedOf(points)) {
+	for (const entry of dated) {
 		const key = `${entry.point.chart}|${entry.day}`;
 		const current = open.get(key);
 		const status = entry.point.status;
-		const dePrio = isDePrio(status);
-		if (current && dePrio) {
-			windows.push(windowOf(current, entry));
+		if (current && isDePrio(status)) {
+			windows.push(windowOf(current, { by: 'dePrio', minute: entry.minute, record: entry }));
+			open.delete(key);
+		} else if (!current && isNonEgvaTspHolder(status) && !isDePrio(status)) {
+			open.set(key, { kind: 'tSP', chart: entry.point.chart, day: entry.day, open: entry });
+		}
+	}
+	for (const current of open.values()) windows.push(windowOf(current, null));
+	return windows;
+}
+
+/** `YYYY-MM-DD HH:MM` one minute before `minute` (UTC arithmetic on the stored clock text, no zone involved). */
+function minuteBefore(minute: string): string {
+	const date = new Date(`${minute.replace(' ', 'T')}:00Z`);
+	date.setUTCMinutes(date.getUTCMinutes() - 1);
+	return date.toISOString().slice(0, 16).replace('T', ' ');
+}
+
+/**
+ * The iSP windows, given the tSP windows. One machine per chart and trading day: an `#iSP` record opens a window
+ * unless a tSP window holds its minute (then it is an `iSP-in-tSP` anomaly); the first later dePrio closes it
+ * (inclusive); a tSP window that opens while it is open ends it the minute before (`closedBy: 'tSP'`, one
+ * `tSP-in-iSP` anomaly), so the two kinds never overlap and the tSP window is never swallowed. Else it runs to the
+ * day end.
+ */
+function ispWindowsOfDated(
+	dated: readonly Dated[],
+	tspWindows: readonly TspWindow[],
+): { readonly windows: TspWindow[]; readonly anomalies: WindowAnomaly[] } {
+	const windows: TspWindow[] = [];
+	const anomalies: WindowAnomaly[] = [];
+	const tspOf = (chart: ChartId, day: TradingDay) =>
+		tspWindows.filter((window) => window.chart === chart && window.day === day);
+	interface Active {
+		readonly window: OpenWindow;
+		/** The first tSP window opening after this iSP window opened, if any. */
+		readonly barrier: TspWindow | null;
+	}
+	const open = new Map<string, Active>();
+	const truncate = (key: string, active: Active, barrier: TspWindow) => {
+		windows.push(
+			windowOf(active.window, {
+				by: 'tSP',
+				minute: minuteBefore(barrier.open),
+				record: null,
+			}),
+		);
+		anomalies.push({
+			kind: 'tSP-in-iSP',
+			chart: active.window.chart,
+			day: active.window.day,
+			minute: barrier.open,
+			id: barrier.openId,
+		});
+		open.delete(key);
+	};
+	for (const entry of dated) {
+		const key = `${entry.point.chart}|${entry.day}`;
+		let current = open.get(key);
+		if (current?.barrier && entry.minute >= current.barrier.open) {
+			truncate(key, current, current.barrier);
+			current = undefined;
+		}
+		const status = entry.point.status;
+		if (current && isDePrio(status)) {
+			windows.push(
+				windowOf(current.window, { by: 'dePrio', minute: entry.minute, record: entry }),
+			);
 			open.delete(key);
 			continue;
 		}
-		const tspHolder = !dePrio && isNonEgvaTspHolder(status);
-		const ispHolder = !dePrio && isIspHolder(status);
-		if (!current) {
-			const kind: WindowKind | null = tspHolder ? 'tSP' : ispHolder ? 'iSP' : null;
-			if (kind)
-				open.set(key, { kind, chart: entry.point.chart, day: entry.day, open: entry });
-			continue;
-		}
-		const other =
-			current.kind === 'tSP' && ispHolder
-				? 'iSP-in-tSP'
-				: current.kind === 'iSP' && tspHolder
-					? 'tSP-in-iSP'
-					: null;
-		if (other)
+		if (current || isDePrio(status) || !isIspHolder(status)) continue;
+		const same = tspOf(entry.point.chart, entry.day);
+		if (same.some((window) => window.open <= entry.minute && entry.minute <= window.close)) {
 			anomalies.push({
-				kind: other,
+				kind: 'iSP-in-tSP',
 				chart: entry.point.chart,
 				day: entry.day,
 				minute: entry.minute,
 				id: entry.point.id,
 			});
+			continue;
+		}
+		open.set(key, {
+			window: { kind: 'iSP', chart: entry.point.chart, day: entry.day, open: entry },
+			barrier: same.find((window) => window.open > entry.minute) ?? null,
+		});
 	}
-	for (const current of open.values()) windows.push(windowOf(current, null));
-	windows.sort((a, b) =>
-		a.day !== b.day
-			? a.day < b.day
-				? -1
-				: 1
-			: a.open !== b.open
-				? a.open < b.open
-					? -1
-					: 1
-				: a.chart < b.chart
-					? -1
-					: 1,
-	);
+	for (const [key, active] of [...open.entries()]) {
+		if (active.barrier) truncate(key, active, active.barrier);
+		else windows.push(windowOf(active.window, null));
+	}
 	return { windows, anomalies };
+}
+
+/**
+ * Every window of the records (both kinds) and the anomalies, ordered by trading day, open minute, chart. The tSP
+ * windows are the ones of v0.1.32, untouched by any iSP record; the iSP windows are laid around them (see
+ * `ispWindowsOfDated`).
+ */
+export function windowsOf(points: readonly SstPoint[]): {
+	readonly windows: TspWindow[];
+	readonly anomalies: WindowAnomaly[];
+} {
+	const dated = datedOf(points);
+	const tsp = tspWindowsOfDated(dated);
+	const isp = ispWindowsOfDated(dated, tsp);
+	return {
+		windows: [...tsp, ...isp.windows].sort(byDayOpenChart),
+		anomalies: isp.anomalies,
+	};
 }
 
 /** Every window of the records, both kinds (`windowsOf` without the anomalies). */

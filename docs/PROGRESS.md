@@ -18,6 +18,15 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-15 (review round): TSP Log iSP review defects R1-R6 fixed (D59; web only, second LOCAL commit, NOT pushed, NOT deployed)
+- R4 (important): the tSP windows are again computed by the v0.1.32 machine alone; the iSP windows are laid around them (an iSP window ends the minute before a tSP window opens, `closedBy: 'tSP'`). Regression tests: a verbatim copy of the v0.1.32 machine against the new tSP windows on the 2 recorded real days, every real sst-list day of the contract fixtures and 400 random sequences; plus a no-overlap fuzz.
+- R1 (important): an InV record of an iSP window with no pipeline row in its minute is listed (`?`) and counted as not joined even without pips. On the real 24 Nov fxeth fixture the two InV AO records (05:21, 05:22) are now listed when the B rows are absent.
+- R2 (important): the fallback join only takes an order row with no story label of its own; a normal labelled entry is never inverted (unjoined, as read).
+- R3 (important): `eGVA #tSP-N` minute: order rows not joined to an InV record show `No order (eGVA holder)`, its pips are not Broker pips. UNVERIFIED: the join is the chart-minute (D59 point 9).
+- R5 (nit): a shadow row is never `inverted` (no note, no count).
+- R6 (process, admitted): the first commit wrote its tests before the code but did not run them first, and its later RED check restored only 3 lib files, so its `45 failed` count is not a clean RED baseline. This round did a real RED run first: 9 new or changed tests failed before the code change (windows: 3 + 1, view: 5), 243 passed after.
+- Operator decisions applied: D-50 eGVA holder never trades (R3); shadow FSA never an order (R5); unknown side shows `?` (R1, R2); inversion = broker order opposite of the read for InV opening rows, the close closes the opened ticket (unchanged). NOT applied (open point 12): 'eGVA never dePrios' on the window closers, to keep tSP identical to v0.1.32.
+
 ### 2026-12-15: TSP Log iSP windows, side as read and Broker order (D59; web only, local commit, NOT pushed, NOT deployed, no release tag)
 - Scope: operator request 2026-12-15 (quoted in D59). `/tsp-log` gets a second window kind, `iSP` (from a `#iSP` record to its dePrio, `#dePrio #iSP` or plain `#dePrio`, else day end), beside the tSP windows. New columns Kind, Side (read), Broker order (`UNVERIFIED rule` in the header, tooltip and docs), Broker pips; Kind filter (URL `windowKind`); iSP windows KPI tile; CSV columns; separate `Total pips (iSP)` rows. The tSP rows, keys and totals are unchanged.
 - Rule (operator note, UNVERIFIED until confirmed): no inversion in tSP; an `InV` record inside an iSP window is sent to the broker as the opposite of the side read, and its close closes that ticket. The side comes only from the pipeline row (EntryType / ExitType prefix BA / SA / FSA) joined by the StoryChar label, else the unique non-FSA entry / exit of the chart-minute; unjoinable = `?`, never a guess; FSA = no order.
