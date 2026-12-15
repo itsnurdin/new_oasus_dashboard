@@ -10,7 +10,10 @@ import { expectFrozenHeader } from './frozen-header';
  * Oracles (Sept 2026 fixtures, all charts; transactions of the day before the window filter 181 / 195 / 455):
  * 2026-09-01 = 5 rows (aeth 01:02-01:29, 6.20 pips), 2026-09-02 = 4 rows (peth 04:56-05:16, 5.10 pips),
  * 2026-09-08 = 34 rows (fxeth 01:50-02:55, pbtc 02:55-04:48; 26.40 pips, one count per event (33.20 as a plain sum); 422 of 455 transactions outside),
- * 2026-09-01..2026-09-10 = 116 rows in 6 trading days.
+ * 2026-09-01..2026-09-10 = 125 rows in 7 totals: 116 tSP rows in 6 trading days plus the 9 rows of the one iSP window
+ * of the range (fxbtc 2026-09-05 10:57-11:30; the iSP window rows are listed after the iSP kind was added to the TSP Log).
+ * 2026-09-05 = 11 rows: 2 tSP rows and the 9 iSP rows; the iSP Total row says -6.90 as read and 11.50 Broker pips
+ * (the broker rule is the operator's note of 2026-12-15, UNVERIFIED).
  */
 const FIXTURES = join(process.cwd(), '..', 'contracts', 'fixtures', 'v1');
 const CHART_IDS = ['peth', 'pbtc', 'fxeth', 'fxbtc', 'aeth', 'abtc'] as const;
@@ -118,12 +121,12 @@ test('the page scrolls to the very last item, the Total pips row of the last day
 }) => {
 	await stubApi(page);
 	await page.goto(LONG_RANGE);
-	await expect(page.getByText('116 rows', { exact: true })).toBeVisible();
+	await expect(page.getByText('125 rows', { exact: true })).toBeVisible();
 	await page.keyboard.press('End');
 	const total = page.locator('tr[data-slot="tsp-total"]').last();
 	await expect(total).toBeVisible();
 	await expect(total).toContainText('Total pips');
-	// 116 rows + 6 totals + date separators: the last item index is at least 122.
+	// 125 rows + 7 totals + date separators: the last item index is at least 121.
 	await expect
 		.poll(async () =>
 			Number(await page.locator('tr[data-index]').last().getAttribute('data-index')),
@@ -147,7 +150,7 @@ test('the Total pips row, Status badges and Pips colours pass axe in dark mode a
 	});
 	await stubApi(page);
 	await page.goto(LONG_RANGE);
-	await expect(page.getByText('116 rows', { exact: true })).toBeVisible();
+	await expect(page.getByText('125 rows', { exact: true })).toBeVisible();
 	await page.emulateMedia({ colorScheme: 'dark' });
 	const top = await new AxeBuilder({ page }).analyze();
 	expect(top.violations.map((violation) => violation.id)).toEqual([]);
@@ -294,7 +297,7 @@ for (const size of CROSS_SIZES) {
 		await page.setViewportSize({ width: size.width, height: size.height });
 		await stubApi(page);
 		await page.goto(LONG_RANGE);
-		await expect(page.getByText('116 rows', { exact: true })).toBeVisible();
+		await expect(page.getByText('125 rows', { exact: true })).toBeVisible();
 		await expectFrozenHeader(
 			page,
 			`tsp-log-${size.name}`,
@@ -303,7 +306,7 @@ for (const size of CROSS_SIZES) {
 	});
 }
 
-test('the TSP Log table shows Tag, Chart, Time, Status, Pips and the pipeline columns, no CrossNum', async ({
+test('the TSP Log table shows Tag, Chart, Time, Kind, Status, Pips, the broker columns and the pipeline columns, no CrossNum', async ({
 	page,
 }) => {
 	await stubApi(page);
@@ -315,8 +318,12 @@ test('the TSP Log table shows Tag, Chart, Time, Status, Pips and the pipeline co
 		'Tag',
 		'Chart',
 		'Time',
+		'Kind',
 		'Status',
 		'Pips',
+		'Broker pips',
+		'Side (read)',
+		'Broker order (UNVERIFIED rule)',
 		'MR',
 		'MC_id',
 		'EntryType',
@@ -328,4 +335,89 @@ test('the TSP Log table shows Tag, Chart, Time, Status, Pips and the pipeline co
 		'TpPdLnum',
 		'TpPdLtime',
 	]);
+});
+
+const ISP_DAY = day('2026-09-05');
+
+test('an iSP window lists its rows with the side as read, the inverted broker order and its own Total row', async ({
+	page,
+}) => {
+	await stubApi(page);
+	await page.goto(`${ISP_DAY}&windowKind=iSP`);
+	await expect(page.getByText('9 rows', { exact: true })).toBeVisible();
+	const rows = page.locator('tr[data-slot="tsp-row"]');
+	await expect(rows).toHaveCount(9);
+	await expect(rows.first()).toHaveAttribute('data-window-kind', 'iSP');
+	await expect(rows.first()).toHaveAttribute('data-ref', /iSP window 10:57-11:30 ET/);
+	const inverted = page.locator('tr[data-slot="tsp-row"][data-inverted="true"]');
+	await expect(inverted).toHaveCount(4);
+	// SA(o) read Short is sent as BUY, BA(o) read Buy as SELL; the closes close those tickets.
+	await expect(inverted.nth(0)).toContainText('Open BUY');
+	await expect(inverted.nth(1)).toContainText('Open SELL (short)');
+	await expect(inverted.nth(2)).toContainText('Close SELL');
+	await expect(inverted.nth(3)).toContainText('Close BUY');
+	await expect(inverted.nth(0)).toHaveAttribute('data-ref', /inverted: broker order = opposite/);
+	// The AQH row of the opener minute is no InV record: as read.
+	await expect(rows.nth(1)).not.toHaveAttribute('data-inverted', 'true');
+	await expect(rows.nth(1)).toContainText('Close BUY');
+	// The broker rule is labelled UNVERIFIED in the header and its tooltip.
+	await expect(
+		page.getByRole('columnheader', { name: /Broker order \(UNVERIFIED rule\)/ }).first(),
+	).toBeVisible();
+	await expect(
+		page.locator('[data-slot="column-strip"] th[title*="UNVERIFIED rule"]').first(),
+	).toBeVisible();
+	const totals = page.locator('tr[data-slot="tsp-total"]');
+	await expect(totals).toHaveCount(1);
+	await expect(totals).toContainText('Total pips (iSP)');
+	await expect(totals.locator('[data-slot="tsp-total-pips"]')).toHaveText('-6.90');
+	await expect(totals.locator('[data-slot="tsp-total-broker-pips"]')).toHaveText('11.50');
+	await expect(page.locator('[data-slot="tsp-isp-total-line"]')).toContainText(
+		'Broker pips 11.50',
+	);
+	const results = await new AxeBuilder({ page }).analyze();
+	expect(results.violations.map((violation) => violation.id)).toEqual([]);
+});
+
+test('the Kind filter splits the day: tSP rows and iSP rows never share a Total row', async ({
+	page,
+}) => {
+	await stubApi(page);
+	await page.goto(ISP_DAY);
+	await expect(page.getByText('11 rows', { exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'iSP', exact: true }).click();
+	await expect(page.getByText('9 rows', { exact: true })).toBeVisible();
+	await expect(page).toHaveURL(/windowKind=iSP/);
+	await page.getByRole('button', { name: 'tSP', exact: true }).click();
+	await expect(page.getByText('2 rows', { exact: true })).toBeVisible();
+	await expect(page.locator('tr[data-slot="tsp-row"][data-window-kind="iSP"]')).toHaveCount(0);
+	await expect(page.locator('tr[data-slot="tsp-total"]')).toContainText('Total pips');
+	await expect(page.locator('tr[data-slot="tsp-total"]')).not.toContainText('(iSP)');
+	await page.getByRole('button', { name: 'Clear filters' }).click();
+	await expect(page.getByText('11 rows', { exact: true })).toBeVisible();
+	await expect(page.locator('tr[data-slot="tsp-total"]')).toHaveCount(2);
+});
+
+test('the CSV export carries Kind, Side (read) and Broker order and one Total line per kind', async ({
+	page,
+}) => {
+	await stubApi(page);
+	await page.goto(ISP_DAY);
+	await expect(page.getByText('11 rows', { exact: true })).toBeVisible();
+	const download = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'Export CSV' }).click();
+	const file = await (await download).createReadStream();
+	const chunks: Buffer[] = [];
+	for await (const chunk of file) chunks.push(Buffer.from(chunk));
+	const lines = Buffer.concat(chunks).toString('utf8').trim().split('\r\n');
+	const header = lines[0] ?? '';
+	expect(header).toContain('Kind');
+	expect(header).toContain('Side (read)');
+	expect(header).toContain('Broker order (UNVERIFIED rule)');
+	expect(lines.some((line) => line.includes('Open SELL (short)'))).toBe(true);
+	expect(lines.filter((line) => line.startsWith('Total pips,'))).toHaveLength(1);
+	const isp = lines.filter((line) => line.startsWith('Total pips (iSP),'));
+	expect(isp).toHaveLength(1);
+	expect(isp[0]).toContain('-6.90');
+	expect(isp[0]).toContain('11.50');
 });

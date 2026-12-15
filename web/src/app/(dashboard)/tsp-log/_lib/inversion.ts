@@ -1,0 +1,68 @@
+/**
+ * Side and broker order of a TSP Log row. Pure.
+ *
+ * Operator rule (2026-12-15), UNVERIFIED until the operator confirms it; Lucid doc 7d4d5eba has no text for it:
+ * - no inversion in a tSP: the broker order is the side as read;
+ * - in an iSP the broker order is the OPPOSITE of what is read. An InV opening action read as Buy (BA(o)) is sent to
+ *   the broker as SELL (short), one read as Short (SA(o)) as BUY;
+ * - the closing of that position closes the ticket that was opened, so the broker close side is the opposite of the
+ *   broker open side.
+ * The side as read comes only from the pipeline (B) row: EntryType / ExitType prefix `BA` = buy, `SA` = short,
+ * `FSA` = shadow action (never an order). The sst has no side. An InV record is a Set Story record whose
+ * story_action starts with `InV `.
+ */
+export type SideRead = 'Buy' | 'Short' | 'Shadow' | '?';
+export type Phase = 'open' | 'close';
+
+const TYPE_PREFIX = /^(BA|SA|FSA)\((o|c)\)/;
+const SIDE_OF_PREFIX: Record<string, SideRead> = { BA: 'Buy', SA: 'Short', FSA: 'Shadow' };
+const INV_PREFIX = /^InV\s+(\S.*)$/;
+const TAG = /\s*\{[^}]*\}/g;
+
+export const NO_ORDER = 'No order (shadow)';
+
+/** Side read of an EntryType / ExitType value: null when empty, `?` when the prefix is not BA / SA / FSA. */
+export function sideOfType(value: string): SideRead | null {
+	const text = value.trim();
+	if (text === '') return null;
+	const match = TYPE_PREFIX.exec(text);
+	return match?.[1] ? (SIDE_OF_PREFIX[match[1]] ?? '?') : '?';
+}
+
+/** `open` for `(o)`, `close` for `(c)`, null when the value has no recognised prefix. */
+export function phaseOfType(value: string): Phase | null {
+	const match = TYPE_PREFIX.exec(value.trim());
+	return match ? (match[2] === 'o' ? 'open' : 'close') : null;
+}
+
+/** The InV label of a story_action (`InV FrA1-nMR AO` -> `FrA1-nMR AO`, phase from AO / AC) or null. */
+export function invOf(
+	storyAction: string | null | undefined,
+): { readonly label: string; readonly phase: Phase | null } | null {
+	const match = INV_PREFIX.exec((storyAction ?? '').trim());
+	if (!match?.[1]) return null;
+	const label = match[1].trim();
+	const phase = label.endsWith(' AO') ? 'open' : label.endsWith(' AC') ? 'close' : null;
+	return { label, phase };
+}
+
+/** One AQGTAtype part as a story label: its `{range = N minutes}` tags dropped, trimmed. */
+export const storyLabelOf = (part: string): string => part.replace(TAG, '').trim();
+
+/**
+ * The broker order text. `inverted` is true for an InV record inside an iSP window. A close of a Buy action position
+ * is a SELL, a close of a Short action position a BUY; inversion flips the broker side of both the open and the close.
+ */
+export function brokerOrderOf(
+	side: SideRead | null,
+	phase: Phase | null,
+	inverted: boolean,
+): string | null {
+	if (side === null) return null;
+	if (side === 'Shadow') return NO_ORDER;
+	if (side === '?' || phase === null) return '?';
+	const buyOpen = side === 'Buy';
+	const brokerBuy = phase === 'open' ? buyOpen !== inverted : buyOpen === inverted;
+	if (phase === 'open') return brokerBuy ? 'Open BUY' : 'Open SELL (short)';
+	return brokerBuy ? 'Close BUY' : 'Close SELL';
+}

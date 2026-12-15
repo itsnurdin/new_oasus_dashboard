@@ -35,11 +35,15 @@ interface RealDay {
 		open: string;
 		close: string;
 		closedBy: string;
+		/** Absent = tSP. */
+		kind?: 'tSP' | 'iSP';
 		/** One count per (chart, minute, aq_num, pips): the operator rule of 2026-12-15 (independent SQL). */
 		pipsCentis: number;
 		/** The plain sum of every record, for reference. */
 		pipsCentisLiteral: number;
 		records: number;
+		/** iSP only: the pips with the sign of the InV records flipped. */
+		brokerPipsCentis?: number;
 	}[];
 }
 
@@ -72,6 +76,7 @@ describe.each([
 			open: entry.open,
 			close: entry.close,
 			closedBy: entry.closedBy,
+			kind: entry.kind,
 		}));
 		const want = day.expectedWindows.map((entry) => ({
 			pair: chartOfSstPair(entry.pair),
@@ -79,19 +84,30 @@ describe.each([
 			open: entry.open,
 			close: entry.close,
 			closedBy: entry.closedBy,
+			kind: entry.kind ?? 'tSP',
 		}));
 		expect(got).toEqual(want);
 	});
 
-	it('the Total pips of the day equals the SQL sum of the distinct (minute, aq_num, pips) over the window (decimal safe)', () => {
-		const data = buildTspLogData(NO_ROWS, createPrezoneIndex([]), range, points);
-		const totals = dayTotalsOf(data.rows);
-		expect(totals).toHaveLength(1);
-		expect(totals[0]?.pipsCentis).toBe(
-			day.expectedWindows.reduce((sum, entry) => sum + entry.pipsCentis, 0),
-		);
-		expect(totals[0]?.windows).toBe(day.expectedWindows.length);
-	});
+	it.each(['tSP', 'iSP'] as const)(
+		'the %s Total pips of the day equals the SQL sum of the distinct (minute, aq_num, pips) over its windows (decimal safe)',
+		(kind) => {
+			const data = buildTspLogData(NO_ROWS, createPrezoneIndex([]), range, points);
+			const expected = day.expectedWindows.filter((entry) => (entry.kind ?? 'tSP') === kind);
+			const totals = dayTotalsOf(data.rows).filter((entry) => entry.windowKind === kind);
+			// One total per trading day AND kind: the tSP total never holds iSP pips.
+			expect(totals).toHaveLength(expected.length > 0 ? 1 : 0);
+			if (expected.length === 0) return;
+			expect(totals[0]?.pipsCentis).toBe(
+				expected.reduce((sum, entry) => sum + entry.pipsCentis, 0),
+			);
+			expect(totals[0]?.windows).toBe(expected.length);
+			if (kind === 'iSP')
+				expect(totals[0]?.brokerPipsCentis).toBe(
+					expected.reduce((sum, entry) => sum + (entry.brokerPipsCentis ?? 0), 0),
+				);
+		},
+	);
 
 	it('lists every record with pips of the window and both boundary records, nothing else', () => {
 		const data = buildTspLogData(NO_ROWS, createPrezoneIndex([]), range, points);
@@ -127,7 +143,8 @@ describe('real 24 Nov 2026: the window of poly-ethusd, row by row', () => {
 		{ from: '2026-11-24', to: '2026-11-24' },
 		points,
 	);
-	const rows = data.rows as readonly TspLogRow[];
+	// The poly-ethusd tSP window only; the same day's fx-ethusd iSP window is covered in tsp-log-isp.test.ts.
+	const rows = (data.rows as readonly TspLogRow[]).filter((entry) => entry.windowKind === 'tSP');
 
 	it('opens with #tSP-2 8.40 at 01:41 and closes with #dePrio at 02:08', () => {
 		expect(rows[0]).toMatchObject({ hhmm: '01:41', statuses: ['#tSP-2'], pipsCentis: 840 });

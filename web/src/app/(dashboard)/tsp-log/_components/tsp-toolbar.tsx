@@ -6,9 +6,10 @@ import { Segmented } from '@/components/segmented/segmented';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { KindFilter, SortDir } from '../_lib/tsp-view';
+import type { WindowKind } from '../_lib/tsp-windows';
 
 /**
- * Toolbar split by role. Row 1 = data filters (All / Entry / Exit / Action pills, search). Row 2 =
+ * Toolbar split by role. Row 1 = data filters (Type: All / Entry / Exit / Action pills, Kind: All / tSP / iSP pills, search). Row 2 =
  * view (Flat Chronological / Grouped by MC, Time asc / desc, Expand / Collapse, Export CSV).
  */
 export type TspMode = 'flat' | 'mc';
@@ -20,18 +21,26 @@ const KINDS: readonly { value: KindFilter; label: string }[] = [
 	{ value: 'action', label: 'Action' },
 ];
 
+const WINDOW_KINDS: readonly { value: WindowKind | 'all'; label: string }[] = [
+	{ value: 'all', label: 'All' },
+	{ value: 'tSP', label: 'tSP' },
+	{ value: 'iSP', label: 'iSP' },
+];
+
 const PILL =
 	'inline-flex h-8 items-center rounded-full border px-3 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
 interface TspToolbarProps {
 	q: string;
 	kind: KindFilter;
+	windowKind: WindowKind | 'all';
 	mode: TspMode;
 	dir: SortDir;
 	allOpen: boolean;
 	exportDisabled: boolean;
 	onSearch: (q: string) => void;
 	onKind: (kind: KindFilter) => void;
+	onWindowKind: (windowKind: WindowKind | 'all') => void;
 	onMode: (mode: TspMode) => void;
 	onDir: (dir: SortDir) => void;
 	onToggleAll: () => void;
@@ -52,6 +61,24 @@ export function TspToolbar(props: TspToolbarProps) {
 						className={cn(
 							PILL,
 							props.kind === entry.value
+								? 'border-primary bg-primary/15 font-semibold text-foreground'
+								: 'border-border bg-card text-muted-foreground hover:bg-raised',
+						)}
+					>
+						{entry.label}
+					</button>
+				))}
+				<span className="ml-2 text-[11px] text-muted-foreground">Kind</span>
+				{WINDOW_KINDS.map((entry) => (
+					<button
+						key={entry.value}
+						type="button"
+						data-slot="tsp-window-kind"
+						aria-pressed={props.windowKind === entry.value}
+						onClick={() => props.onWindowKind(entry.value)}
+						className={cn(
+							PILL,
+							props.windowKind === entry.value
 								? 'border-primary bg-primary/15 font-semibold text-foreground'
 								: 'border-border bg-card text-muted-foreground hover:bg-raised',
 						)}

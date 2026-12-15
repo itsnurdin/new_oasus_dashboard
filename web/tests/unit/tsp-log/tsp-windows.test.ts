@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
 	isDePrio,
+	isIspHolder,
 	isNonEgvaTspHolder,
 	type SstPoint,
 	tspWindowsOf,
+	windowsOf,
 } from '@/app/(dashboard)/tsp-log/_lib/tsp-windows';
 import type { ChartId } from '@/config/charts';
 
@@ -213,5 +215,158 @@ describe('tspWindowsOf', () => {
 		// 2026-03-08 is the DST start in New York; 2026-11-01 is its end. 2026-09-08 is EDT, 2026-11-24 EST.
 		expect(run('2026-09-08')).toEqual(run('2026-11-24'));
 		expect(run('2026-03-09')).toEqual(run('2026-11-02'));
+	});
+});
+
+describe('iSP windows (D-id AMB-175 sibling: TSP Log iSP kind)', () => {
+	it.each([
+		['#iSP', true],
+		['#dePrio #iSP', true],
+		['#iSP #dePrio', true],
+		['#tSP-2', false],
+		['None', false],
+		['dePrio #2 iSP-cC', false],
+		['', false],
+		[null, false],
+	])('iSP token of %j is %s', (status, expected) => {
+		expect(isIspHolder(status)).toBe(expected);
+	});
+
+	it('every tSP window carries kind tSP and keeps its key (no suffix)', () => {
+		const windows = tspWindowsOf([
+			point('peth', '2026-09-08 01:41', '#tSP-2', 8.4),
+			point('peth', '2026-09-08 02:08', '#dePrio'),
+		]);
+		expect(windows[0]).toMatchObject({ kind: 'tSP', key: 'peth|2026-09-08|2026-09-08 01:41' });
+	});
+
+	it('opens at the first #iSP record and closes, inclusive, at the first later #dePrio #iSP', () => {
+		const { windows, anomalies } = windowsOf([
+			point('fxeth', '2026-11-24 05:06', 'None', 7.7),
+			point('fxeth', '2026-11-24 05:06', '#iSP'),
+			point('fxeth', '2026-11-24 05:21', 'None'),
+			point('fxeth', '2026-11-24 05:23', '#dePrio #iSP', -1.7),
+		]);
+		expect(anomalies).toEqual([]);
+		expect(windows).toHaveLength(1);
+		expect(windows[0]).toMatchObject({
+			kind: 'iSP',
+			chart: 'fxeth',
+			day: '2026-11-24',
+			open: '2026-11-24 05:06',
+			close: '2026-11-24 05:23',
+			closedBy: 'dePrio',
+			openStatus: '#iSP',
+			closeStatus: '#dePrio #iSP',
+			key: 'fxeth|2026-11-24|2026-11-24 05:06|iSP',
+		});
+	});
+
+	it('closes on a legacy plain #dePrio too, and runs to 16:59 without a dePrio', () => {
+		const plain = windowsOf([
+			point('peth', '2026-09-08 01:00', '#iSP'),
+			point('peth', '2026-09-08 02:00', '#dePrio'),
+		]).windows;
+		expect(plain[0]).toMatchObject({
+			kind: 'iSP',
+			close: '2026-09-08 02:00',
+			closedBy: 'dePrio',
+		});
+		const open = windowsOf([point('peth', '2026-09-08 10:00', '#iSP')]).windows;
+		expect(open[0]).toMatchObject({
+			kind: 'iSP',
+			close: '2026-09-08 16:59',
+			closedBy: 'day-end',
+			closeId: null,
+		});
+	});
+
+	it('a second #iSP record inside an open iSP window extends it, no anomaly', () => {
+		const { windows, anomalies } = windowsOf([
+			point('peth', '2026-09-08 01:00', '#iSP'),
+			point('peth', '2026-09-08 01:00', '#iSP'),
+			point('peth', '2026-09-08 02:00', '#dePrio #iSP'),
+		]);
+		expect(windows).toHaveLength(1);
+		expect(anomalies).toEqual([]);
+	});
+
+	it('a #dePrio #iSP closer alone opens nothing', () => {
+		expect(windowsOf([point('peth', '2026-09-08 02:00', '#dePrio #iSP')]).windows).toEqual([]);
+	});
+
+	it('an #iSP record inside an open tSP window opens no second window and is flagged', () => {
+		const iSpRecord = point('peth', '2026-09-08 01:30', '#iSP');
+		const { windows, anomalies } = windowsOf([
+			point('peth', '2026-09-08 01:00', '#tSP-1', 1),
+			iSpRecord,
+			point('peth', '2026-09-08 02:00', '#dePrio'),
+		]);
+		expect(windows.map((entry) => entry.kind)).toEqual(['tSP']);
+		expect(anomalies).toEqual([
+			{
+				kind: 'iSP-in-tSP',
+				chart: 'peth',
+				day: '2026-09-08',
+				minute: '2026-09-08 01:30',
+				id: iSpRecord.id,
+			},
+		]);
+	});
+
+	it('a tSP holder inside an open iSP window opens no second window and is flagged', () => {
+		const holder = point('peth', '2026-09-08 01:30', '#tSP-1', 1);
+		const { windows, anomalies } = windowsOf([
+			point('peth', '2026-09-08 01:00', '#iSP'),
+			holder,
+			point('peth', '2026-09-08 02:00', '#dePrio'),
+		]);
+		expect(windows.map((entry) => entry.kind)).toEqual(['iSP']);
+		expect(anomalies.map((entry) => [entry.kind, entry.id])).toEqual([
+			['tSP-in-iSP', holder.id],
+		]);
+	});
+
+	it('an iSP window and a tSP window of different charts or consecutive windows of one chart coexist', () => {
+		const { windows, anomalies } = windowsOf([
+			point('peth', '2026-09-08 01:00', '#tSP-1', 1),
+			point('pbtc', '2026-09-08 01:10', '#iSP'),
+			point('peth', '2026-09-08 02:00', '#dePrio'),
+			point('peth', '2026-09-08 03:00', '#iSP'),
+			point('peth', '2026-09-08 04:00', '#dePrio #iSP'),
+			point('pbtc', '2026-09-08 05:00', '#dePrio #iSP'),
+		]);
+		expect(anomalies).toEqual([]);
+		expect(
+			windows.map((entry) => [
+				entry.chart,
+				entry.kind,
+				entry.open.slice(11),
+				entry.close.slice(11),
+			]),
+		).toEqual([
+			['peth', 'tSP', '01:00', '02:00'],
+			['pbtc', 'iSP', '01:10', '05:00'],
+			['peth', 'iSP', '03:00', '04:00'],
+		]);
+		expect(new Set(windows.map((entry) => entry.key)).size).toBe(3);
+	});
+
+	it('an eGVA holder does not count as a tSP holder inside an iSP window', () => {
+		const { windows, anomalies } = windowsOf([
+			point('peth', '2026-09-08 01:00', '#iSP'),
+			point('peth', '2026-09-08 01:30', 'eGVA #tSP-2', 2),
+			point('peth', '2026-09-08 02:00', '#dePrio'),
+		]);
+		expect(windows).toHaveLength(1);
+		expect(anomalies).toEqual([]);
+	});
+
+	it('an iSP window never crosses 17:00', () => {
+		const { windows } = windowsOf([
+			point('peth', '2026-09-08 16:59', '#iSP'),
+			point('peth', '2026-09-08 17:00', '#dePrio #iSP'),
+		]);
+		expect(windows[0]).toMatchObject({ day: '2026-09-08', closedBy: 'day-end' });
 	});
 });

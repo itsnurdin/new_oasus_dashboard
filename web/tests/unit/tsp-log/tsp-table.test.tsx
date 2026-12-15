@@ -96,11 +96,11 @@ describe('TspTable', () => {
 		expect(row.textContent).toContain('not in Prezone yet');
 		expect(screen.getByRole('columnheader', { name: 'extraCol' })).toBeTruthy();
 		expect(screen.getByText('Tue 8 Sep 2026 ET')).toBeTruthy();
-		// AQnum is empty on both rows and renders a dash.
-		expect(within(row).getAllByText('—')).toHaveLength(1);
+		// AQnum is empty on both rows and renders a dash; so do Broker pips, Side (read) and Broker order of an action row.
+		expect(within(row).getAllByText('—')).toHaveLength(4);
 	});
 
-	it('shows Tag, Chart, Time, Status, Pips and the pipeline columns in order, then extras, no CrossNum', async () => {
+	it('shows Tag, Chart, Time, Kind, Status, Pips, Broker pips, Side (read), Broker order and the pipeline columns in order, then extras, no CrossNum', async () => {
 		renderTable(flatItems(data.rows));
 		await screen.findByText('18:05');
 		const names = screen.getAllByRole('columnheader').map((header) => header.textContent);
@@ -110,7 +110,17 @@ describe('TspTable', () => {
 			...pipelineColumnsOf(COLUMNS, { variant: 'tsp-log' }).map((column) => column.label),
 		]);
 		expect(names).not.toContain('CrossNum');
-		expect(names.slice(0, 5)).toEqual(['Tag', 'Chart', 'Time', 'Status', 'Pips']);
+		expect(names.slice(0, 9)).toEqual([
+			'Tag',
+			'Chart',
+			'Time',
+			'Kind',
+			'Status',
+			'Pips',
+			'Broker pips',
+			'Side (read)',
+			'Broker order (UNVERIFIED rule)',
+		]);
 		expect(names.at(-1)).toBe('extraCol');
 	});
 
@@ -337,5 +347,72 @@ describe('TspTable: group header of an MC without MCEND (rule S)', () => {
 		expect(text[1]).toContain('still running');
 		expect(closedData.rows).toHaveLength(3);
 		expect(closedData.pipelineRowCount).toBe(3);
+	});
+});
+
+describe('TspTable: iSP window rows', () => {
+	const isp: PipelineRow[] = [
+		{
+			id: 'fxeth#0',
+			cells: {
+				time: '2026-09-09 02:00:00',
+				MC_id: 'm',
+				EntryType: 'SA(o)-2',
+				AQGTAtype: 'FrA1-nMR AO',
+			},
+		},
+		{
+			id: 'fxeth#1',
+			cells: {
+				time: '2026-09-09 02:10:00',
+				MC_id: 'm',
+				ExitType: 'SA(c)-2',
+				AQGTAtype: 'FrA1-nMR AC',
+			},
+		},
+	];
+	const ispData = buildTspLogData(
+		{ ...NONE, fxeth: isp },
+		createPrezoneIndex([]),
+		{ from: '2026-09-09', to: '2026-09-09' },
+		[
+			sst('2026-09-09 01:50', '#iSP', null, 'fxeth', 'Inversion-nP-1SP'),
+			sst('2026-09-09 02:00', 'None', null, 'fxeth', 'InV FrA1-nMR AO'),
+			sst('2026-09-09 02:10', '#dePrio #iSP', 4.1, 'fxeth', 'InV FrA1-nMR AC'),
+		],
+	);
+
+	it('shows the Kind pill, the side as read, the inverted broker order and Broker pips', async () => {
+		const { container } = renderTable(flatItems(ispData.rows));
+		const open = (await screen.findByText('02:00')).closest('tr') as HTMLElement;
+		const close = screen.getByText('02:10').closest('tr') as HTMLElement;
+		expect(open.dataset.windowKind).toBe('iSP');
+		expect(open.dataset.inverted).toBe('true');
+		expect(within(open).getByText('iSP')).toBeTruthy();
+		expect(within(open).getByText('Short')).toBeTruthy();
+		expect(within(open).getByText('Open BUY')).toBeTruthy();
+		expect(open.getAttribute('data-ref')).toContain('iSP window 01:50-02:10 ET');
+		expect(open.getAttribute('data-ref')).toContain('inverted');
+		expect(within(close).getByText('Close SELL')).toBeTruthy();
+		expect(within(close).getByText('4.10')).toBeTruthy();
+		expect(within(close).getByText('-4.10')).toBeTruthy();
+		const header = screen.getByRole('columnheader', { name: /Broker order/ });
+		expect(header.textContent).toContain('UNVERIFIED rule');
+		expect(
+			container.querySelector('[data-slot="tsp-total"] [data-slot="tsp-kind"]'),
+		).not.toBeNull();
+	});
+
+	it('closes the day with a Total pips (iSP) row that holds the as-read and the broker sum', async () => {
+		const { container } = renderTable(flatItems(ispData.rows));
+		await screen.findByText('02:00');
+		const total = container.querySelector('tr[data-slot="tsp-total"]') as HTMLElement;
+		expect(total.textContent).toContain('Total pips (iSP)');
+		expect(total.querySelector('[data-slot="tsp-total-pips"]')?.textContent).toBe('4.10');
+		expect(total.querySelector('[data-slot="tsp-total-broker-pips"]')?.textContent).toBe(
+			'-4.10',
+		);
+		expect(total.getAttribute('title')).toContain('iSP window');
+		expect(total.getAttribute('title')).toContain('UNVERIFIED rule');
 	});
 });

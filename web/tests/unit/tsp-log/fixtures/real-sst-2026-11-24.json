@@ -1,5 +1,5 @@
 {
-	"note": "Read-only SELECT of public.sst on the VM (2026-12-14), clock = stored timestamp as served (+00:00 text, ET as stored D19). expectedWindows = independent SQL (window functions), see docs/DECISIONS.md D58.",
+	"note": "Read-only SELECT of public.sst on the VM (2026-12-14), clock = stored timestamp as served (+00:00 text, ET as stored D19). expectedWindows = independent SQL (window functions), see docs/DECISIONS.md D58. The iSP entry (fx-ethusd) was added on 2026-12-15 by hand from the same rows (see its derivation field).",
 	"tradingDay": "2026-11-24",
 	"rows": [
 		{
@@ -345,7 +345,21 @@
 			"closedBy": "dePrio",
 			"pipsCentis": 370,
 			"records": 9,
-			"pipsCentisLiteral": 490
+			"pipsCentisLiteral": 490,
+			"kind": "tSP"
+		},
+		{
+			"pair": "fx-ethusd",
+			"day": "2026-11-24",
+			"open": "2026-11-24 05:06",
+			"close": "2026-11-24 05:23",
+			"closedBy": "dePrio",
+			"kind": "iSP",
+			"pipsCentis": 1010,
+			"pipsCentisLiteral": 1010,
+			"brokerPipsCentis": 530,
+			"records": 7,
+			"derivation": "iSP window added 2026-12-15: hand-derived from the rows of this fixture (opener id 44588 '#iSP', closer id 44593 '#dePrio #iSP'), NOT from the independent SQL query of the tSP entry; UNVERIFIED by SQL. Broker pips = -pips of the InV records (ids 44591, 44593), the AQH 7.7 as read."
 		}
 	]
 }

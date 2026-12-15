@@ -12,7 +12,15 @@ const KPIS: TspLogKpis = {
 	total: 33,
 	windows: 2,
 	openAtDayEnd: 1,
+	ispWindows: 0,
+	hasIspWindows: false,
+	ispOpenAtDayEnd: 0,
 	totalPipsCentis: 3320,
+	ispPipsCentis: null,
+	brokerPipsCentis: null,
+	invertedActions: 0,
+	overlapAnomalies: 0,
+	unjoinedInversions: 0,
 	days: 1,
 	transactionCount: 455,
 	outsideWindows: 422,
@@ -41,5 +49,35 @@ describe('TspKpiStrip', () => {
 	it('does not mention them when there are none', () => {
 		render(<TspKpiStrip kpis={KPIS} />);
 		expect(screen.queryByText(/unparseable/)).toBeNull();
+	});
+});
+
+describe('TspKpiStrip with iSP windows', () => {
+	const ISP: TspLogKpis = {
+		...KPIS,
+		ispWindows: 1,
+		hasIspWindows: true,
+		ispPipsCentis: 1010,
+		brokerPipsCentis: 530,
+		invertedActions: 4,
+		overlapAnomalies: 2,
+		unjoinedInversions: 1,
+	};
+
+	it('adds an iSP windows tile with the inverted actions, the broker pips and the flags', () => {
+		render(<TspKpiStrip kpis={ISP} />);
+		expect(screen.getByText('iSP windows')).toBeTruthy();
+		expect(
+			screen.getByText(
+				/4 inverted actions, broker pips 5\.30, 2 overlap anomalies, 1 InV records not joined/,
+			),
+		).toBeTruthy();
+		expect(screen.getByText(/422 of 455 transactions outside tSP\/iSP windows/)).toBeTruthy();
+	});
+
+	it('keeps the iSP pips out of the Total pips tile (tSP rows only)', () => {
+		render(<TspKpiStrip kpis={ISP} />);
+		expect(screen.getByText('33.20')).toBeTruthy();
+		expect(screen.queryByText('10.10')).toBeNull();
 	});
 });

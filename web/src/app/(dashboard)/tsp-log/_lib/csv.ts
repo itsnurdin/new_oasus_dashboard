@@ -1,12 +1,16 @@
 import {
 	type PipelineColumn,
 	pipelineTag,
+	TSP_LOG_BROKER_KEY,
+	TSP_LOG_BROKER_PIPS_KEY,
+	TSP_LOG_KIND_KEY,
 	TSP_LOG_PIPS_KEY,
+	TSP_LOG_SIDE_KEY,
 	TSP_LOG_STATUS_KEY,
 } from '@/lib/pipeline-columns';
 import type { PipelineRow } from '@/types/pipeline';
 import { formatCentis } from './pips';
-import { type TspLogItem, type TspLogRow, totalCounts } from './tsp-log-view';
+import { type TspLogItem, type TspLogRow, totalCounts, totalTitle } from './tsp-log-view';
 
 /**
  * RFC 4180 CSV of the rows the user sees (current chart, search and sort), columns in table order.
@@ -30,17 +34,26 @@ export function toCsv(columns: readonly string[], rows: readonly PipelineRow[]):
 	return `${[header, ...body].join('\r\n')}\r\n`;
 }
 
-/** Text of one TSP Log column of a row: stored cell text verbatim, the sst status and the pips of the minute. */
+/**
+ * Text of one TSP Log column of a row: stored cell text verbatim, the window kind, the sst status, the pips of the
+ * minute, the broker pips (iSP), the side as read and the broker order (UNVERIFIED rule; `?` = side not joined).
+ */
 function logCellText(row: TspLogRow, key: string): string {
+	if (key === TSP_LOG_KIND_KEY) return row.windowKind;
 	if (key === TSP_LOG_STATUS_KEY) return row.statuses.join(' ');
 	if (key === TSP_LOG_PIPS_KEY)
 		return row.pipsCentis === null ? '' : formatCentis(row.pipsCentis);
+	if (key === TSP_LOG_BROKER_PIPS_KEY)
+		return row.brokerPipsCentis === null ? '' : formatCentis(row.brokerPipsCentis);
+	if (key === TSP_LOG_SIDE_KEY) return row.sideRead ?? '';
+	if (key === TSP_LOG_BROKER_KEY) return row.brokerOrder ?? '';
 	return row.source.cells[key] ?? '';
 }
 
 /**
- * CSV of the TSP Log as shown (D58): Tag, Chart, then the table columns by their header labels (no CrossNum; Status and
- * Pips after Time), one line per listed row, and one `Total pips` line after the last row of each trading day (the
+ * CSV of the TSP Log as shown (D58): Tag, Chart, then the table columns by their header labels (no CrossNum; Kind,
+ * Status, Pips, Broker pips, Side (read) and Broker order after Time), one line per listed row, and one `Total pips`
+ * line (`Total pips (iSP)` for the iSP windows, with Broker pips) after the last row of each trading day and kind (the
  * `total` items of the list; date separators and group headers are left out). The quoting rules are those of `csvCell`.
  * The total line carries the charts it covers in the Chart column, the trading day in the Time column, its counts in
  * the Action column and the sum in Pips.
@@ -69,12 +82,15 @@ export function toTspLogCsv(
 			const { total } = item;
 			const cells: Record<string, string> = {
 				time: `${total.label} (${total.day})`,
+				[TSP_LOG_KIND_KEY]: total.windowKind,
 				[TSP_LOG_PIPS_KEY]: total.pipsCentis === null ? '' : formatCentis(total.pipsCentis),
+				[TSP_LOG_BROKER_PIPS_KEY]:
+					total.brokerPipsCentis === null ? '' : formatCentis(total.brokerPipsCentis),
 				action: totalCounts(total),
 			};
 			body.push(
 				[
-					'Total pips',
+					totalTitle(total),
 					total.charts.join(' '),
 					...columns.map((column) => cells[column.key] ?? ''),
 				]

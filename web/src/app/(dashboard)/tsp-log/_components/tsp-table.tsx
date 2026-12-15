@@ -5,15 +5,21 @@ import { useCallback, useMemo } from 'react';
 import { DataGapPill } from '@/components/display-pill/data-gap-pill';
 import { PAIR_STRIPE_CLASS, PAIR_TINT_CLASS } from '@/components/pair-filter/pair-style';
 import { StatusBadge } from '@/components/status-badge';
+import { Badge } from '@/components/ui/badge';
 import { type RowAttributes, type VirtualColumn, VirtualTable } from '@/components/virtual-table';
 import { chartById } from '@/config/charts';
 import { mcClosureTitle, mcEndText } from '@/lib/mc-closure';
 import {
+	BROKER_RULE_NOTE,
 	type PipelineColumn,
 	pipelineColumnsOf,
 	pipelineTag,
 	TAG_WIDTH,
+	TSP_LOG_BROKER_KEY,
+	TSP_LOG_BROKER_PIPS_KEY,
+	TSP_LOG_KIND_KEY,
 	TSP_LOG_PIPS_KEY,
+	TSP_LOG_SIDE_KEY,
 	TSP_LOG_STATUS_KEY,
 } from '@/lib/pipeline-columns';
 import { cn } from '@/lib/utils';
@@ -22,11 +28,13 @@ import { PairChip } from '../../set-story/_components/pair-chip';
 import { centisText } from '../_lib/pips';
 import {
 	type DayTotal,
+	groupIspPips,
 	groupPipsCentis,
 	type TspLogItem,
 	type TspLogRow,
 	totalCounts,
 	totalRef,
+	totalTitle,
 } from '../_lib/tsp-log-view';
 
 /**
@@ -75,6 +83,8 @@ function itemRowProps(item: TspLogItem, greyTint: boolean): RowAttributes {
 		'data-kind': row.kind || 'own',
 		'data-origin': row.origin,
 		'data-day': row.tradingDay,
+		'data-window-kind': row.windowKind,
+		'data-inverted': row.inverted ? 'true' : undefined,
 		'data-grey': row.grey ? 'true' : undefined,
 		className: rowClass(row, greyTint),
 	};
@@ -85,17 +95,59 @@ function pipsTone(centis: number | null): string {
 	return centis > 0 ? 'text-success' : centis < 0 ? 'text-destructive' : 'text-foreground';
 }
 
-function PipsCell({ centis }: { centis: number | null }) {
+function PipsCell({ centis, slot = 'tsp-pips' }: { centis: number | null; slot?: string }) {
 	return (
-		<span data-slot="tsp-pips" className={cn('font-mono tabular-nums', pipsTone(centis))}>
+		<span data-slot={slot} className={cn('font-mono tabular-nums', pipsTone(centis))}>
 			{centisText(centis)}
 			{centis === null ? <span className="sr-only"> (no value)</span> : null}
 		</span>
 	);
 }
 
+/** The window kind pill: tSP = success tone (the `#tSP-N` status class), iSP = info tone (the `#iSP` status class). */
+function KindPill({ kind }: { kind: TspLogRow['windowKind'] }) {
+	return (
+		<Badge
+			data-slot="tsp-kind"
+			data-window-kind={kind}
+			variant={kind === 'iSP' ? 'info' : 'success'}
+			className="font-mono"
+		>
+			{kind}
+		</Badge>
+	);
+}
+
 function cellOf(row: TspLogRow, column: PipelineColumn): React.ReactNode {
 	switch (column.key) {
+		case TSP_LOG_KIND_KEY:
+			return <KindPill kind={row.windowKind} />;
+		case TSP_LOG_SIDE_KEY:
+			return (
+				<span data-slot="tsp-side" className="font-mono">
+					{row.sideRead ?? <span className="text-muted-foreground">—</span>}
+				</span>
+			);
+		case TSP_LOG_BROKER_KEY:
+			return row.brokerOrder === null ? (
+				<span data-slot="tsp-broker" className="font-mono text-muted-foreground">
+					—
+				</span>
+			) : (
+				<span
+					data-slot="tsp-broker"
+					data-inverted={row.inverted ? 'true' : undefined}
+					title={row.inverted ? `Inverted. ${BROKER_RULE_NOTE}` : BROKER_RULE_NOTE}
+					className={cn('font-mono', row.inverted && 'font-semibold text-info')}
+				>
+					{row.brokerOrder}
+					{row.inverted ? (
+						<span className="sr-only"> (inverted, UNVERIFIED rule)</span>
+					) : null}
+				</span>
+			);
+		case TSP_LOG_BROKER_PIPS_KEY:
+			return <PipsCell centis={row.brokerPipsCentis} slot="tsp-broker-pips" />;
 		case TSP_LOG_STATUS_KEY:
 			return row.statuses.length === 0 ? (
 				<span className="font-mono text-muted-foreground">—</span>
@@ -133,7 +185,22 @@ function cellOf(row: TspLogRow, column: PipelineColumn): React.ReactNode {
 function totalCellOf(total: DayTotal, key: string): React.ReactNode {
 	switch (key) {
 		case 'tag':
-			return <span className="font-mono text-foreground">Total pips · {total.label}</span>;
+			return (
+				<span className="font-mono text-foreground">
+					{totalTitle(total)} · {total.label}
+				</span>
+			);
+		case TSP_LOG_KIND_KEY:
+			return <KindPill kind={total.windowKind} />;
+		case TSP_LOG_BROKER_PIPS_KEY:
+			return total.brokerPipsCentis === null ? null : (
+				<span
+					data-slot="tsp-total-broker-pips"
+					className="font-mono text-foreground tabular-nums"
+				>
+					{centisText(total.brokerPipsCentis)}
+				</span>
+			);
 		case TSP_LOG_PIPS_KEY:
 			return (
 				<span data-slot="tsp-total-pips" className="font-mono text-foreground tabular-nums">
@@ -196,7 +263,11 @@ function columnsOf(served: readonly string[]): VirtualColumn<TspLogItem>[] {
 				header: column.label,
 				width: column.width,
 				sortable: false,
-				align: column.key === TSP_LOG_PIPS_KEY ? 'end' : undefined,
+				headerHint: column.hint,
+				align:
+					column.key === TSP_LOG_PIPS_KEY || column.key === TSP_LOG_BROKER_PIPS_KEY
+						? 'end'
+						: undefined,
 				cell: on(column.key, (row) => cellOf(row, column)),
 			}),
 		),
@@ -269,6 +340,17 @@ export function TspTable({
 										? 'no pips'
 										: `${centisText(groupPipsCentis(group))} pips`}
 								</span>
+								{groupIspPips(group) ? (
+									<span
+										data-slot="tsp-group-isp-pips"
+										title={BROKER_RULE_NOTE}
+										className="font-mono text-xs text-foreground tabular-nums"
+									>
+										iSP {centisText(groupIspPips(group)?.pipsCentis ?? null)}{' '}
+										read, broker{' '}
+										{centisText(groupIspPips(group)?.brokerPipsCentis ?? null)}
+									</span>
+								) : null}
 								{group.running ? (
 									<span
 										data-slot="mc-end"

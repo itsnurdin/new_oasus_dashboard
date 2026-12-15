@@ -14,6 +14,8 @@ export interface PipelineColumn {
 	readonly label: string;
 	/** Fixed width in px (the header strip and the rows share it). */
 	readonly width: number;
+	/** Tooltip of the header cell (a rule note); absent for the pipeline columns. */
+	readonly hint?: string;
 }
 
 const KNOWN: readonly PipelineColumn[] = [
@@ -32,14 +34,31 @@ const KNOWN: readonly PipelineColumn[] = [
 ];
 
 /**
- * TSP Log only (D58): the sst status and the pips of the minute of a row. They are not pipeline cells, so their
- * keys are prefixed to never meet a served column; both sit right after Time.
+ * TSP Log only (D58): the window kind, the sst status and the pips of the minute of a row, then the broker pips,
+ * the side as read and the broker order (iSP, UNVERIFIED rule). They are not pipeline cells, so their keys are
+ * prefixed to never meet a served column; all sit right after Time.
  */
+export const TSP_LOG_KIND_KEY = 'tsp_kind';
 export const TSP_LOG_STATUS_KEY = 'sst_status';
 export const TSP_LOG_PIPS_KEY = 'sst_pips';
+export const TSP_LOG_BROKER_PIPS_KEY = 'tsp_broker_pips';
+export const TSP_LOG_SIDE_KEY = 'tsp_side';
+export const TSP_LOG_BROKER_KEY = 'tsp_broker';
+/** Header tooltip of the Broker order column and of Broker pips: the rule is the operator's note, not yet confirmed. */
+export const BROKER_RULE_NOTE =
+	'UNVERIFIED rule (operator note 2026-12-15): no inversion in a tSP; in an iSP an InV action is sent to the broker as the opposite of the side read (BA(o) -> SELL short, SA(o) -> BUY) and its close closes the ticket that was opened. A Shadow action (FSA) is never an order. ? = the side could not be joined to a pipeline row.';
 const TSP_LOG_COLUMNS: readonly PipelineColumn[] = [
+	{ key: TSP_LOG_KIND_KEY, label: 'Kind', width: 64 },
 	{ key: TSP_LOG_STATUS_KEY, label: 'Status', width: 240 },
 	{ key: TSP_LOG_PIPS_KEY, label: 'Pips', width: 88 },
+	{ key: TSP_LOG_BROKER_PIPS_KEY, label: 'Broker pips', width: 104, hint: BROKER_RULE_NOTE },
+	{ key: TSP_LOG_SIDE_KEY, label: 'Side (read)', width: 96 },
+	{
+		key: TSP_LOG_BROKER_KEY,
+		label: 'Broker order (UNVERIFIED rule)',
+		width: 232,
+		hint: BROKER_RULE_NOTE,
+	},
 ];
 const TSP_LOG_DROPPED = new Set(['crossnum']);
 

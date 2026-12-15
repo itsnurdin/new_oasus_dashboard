@@ -620,9 +620,19 @@ describe('toTspLogCsv', () => {
 	const csv = toTspLogCsv(columns, items);
 	const lines = csv.trimEnd().split('\r\n');
 
-	it('has the table columns: Tag, Chart, then the tsp-log columns, no CrossNum, with Status and Pips', () => {
+	it('has the table columns: Tag, Chart, then the tsp-log columns, no CrossNum, with Kind, Status, Pips and the broker columns', () => {
 		const header = lines[0]?.split(',') ?? [];
-		expect(header.slice(0, 5)).toEqual(['Tag', 'Chart', 'Time', 'Status', 'Pips']);
+		expect(header.slice(0, 9)).toEqual([
+			'Tag',
+			'Chart',
+			'Time',
+			'Kind',
+			'Status',
+			'Pips',
+			'Broker pips',
+			'Side (read)',
+			'Broker order (UNVERIFIED rule)',
+		]);
 		expect(header).not.toContain('CrossNum');
 		expect(header).toContain('Action');
 	});

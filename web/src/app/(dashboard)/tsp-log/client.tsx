@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { PIPELINE_MAX_LIMIT } from '@/config/paging';
 import { useActiveRange } from '@/hooks/use-active-range';
 import { useIsHydrated } from '@/hooks/use-is-hydrated';
-import { pipelineColumnsOf } from '@/lib/pipeline-columns';
+import { BROKER_RULE_NOTE, pipelineColumnsOf } from '@/lib/pipeline-columns';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
 import { calendarSpanOf, daysInRange, rangeLabel } from '@/lib/trading-range';
 import { useGetPipelineAll } from '@/services/pipeline/get-pipeline-all';
@@ -32,10 +32,10 @@ import {
 	flatLogItems,
 	groupedLogItems,
 	groupTspRows,
+	isLogFiltered,
 	sortTspRows,
 	tspLogKpis,
 } from './_lib/tsp-log-view';
-import { isFiltered } from './_lib/tsp-view';
 import type { SstPoint } from './_lib/tsp-windows';
 import { pipelineSearchParams, pipelineUrlOptions } from './search-params';
 
@@ -111,10 +111,10 @@ export function PipelineClient() {
 	}, [range, pipeline.data, sst.charts, sst.isPending, sst.isError]);
 
 	const filters = useMemo(
-		() => ({ kind: url.kind, q: url.q, hidden }),
-		[url.kind, url.q, hidden],
+		() => ({ kind: url.kind, windowKind: url.windowKind, q: url.q, hidden }),
+		[url.kind, url.windowKind, url.q, hidden],
 	);
-	const filtered = isFiltered(filters);
+	const filtered = isLogFiltered(filters);
 	const shown = useMemo(
 		() => (data ? sortTspRows(applyTspFilters(data.rows, filters), url.order) : []),
 		[data, filters, url.order],
@@ -133,7 +133,7 @@ export function PipelineClient() {
 	);
 
 	function clearFilters() {
-		void setUrl({ q: null, kind: null });
+		void setUrl({ q: null, kind: null, windowKind: null });
 		usePairFilter.getState().showAll();
 	}
 	function toggleGroup(key: string) {
@@ -169,6 +169,7 @@ export function PipelineClient() {
 		if (zones.isError) void zones.refetch();
 	}
 	const allOpen = collapsed.size === 0;
+	const windowsText = kpis?.hasIspWindows ? 'tSP/iSP windows' : 'tSP windows';
 
 	return (
 		<PageShell>
@@ -176,7 +177,7 @@ export function PipelineClient() {
 				title="TSP Log"
 				info={
 					range
-						? `${rangeLabel(range)} · non-eGVA tSP windows (#tSP-N until #dePrio) · trading day 17:00-17:00 ET · times are ET`
+						? `${rangeLabel(range)} · non-eGVA tSP windows (#tSP-N until #dePrio) and iSP windows (#iSP until #dePrio) · trading day 17:00-17:00 ET · times are ET`
 						: 'Trading day starts 17:00 ET'
 				}
 			/>
@@ -184,12 +185,16 @@ export function PipelineClient() {
 			<TspToolbar
 				q={url.q}
 				kind={url.kind}
+				windowKind={url.windowKind}
 				mode={url.mode}
 				dir={url.order}
 				allOpen={allOpen}
 				exportDisabled={shown.length === 0}
 				onSearch={(q) => void setUrl({ q: q || null })}
 				onKind={(kind) => void setUrl({ kind: kind === 'all' ? null : kind })}
+				onWindowKind={(windowKind) =>
+					void setUrl({ windowKind: windowKind === 'all' ? null : windowKind })
+				}
 				onMode={(mode) => void setUrl({ mode: mode === 'flat' ? null : mode })}
 				onDir={(order) => void setUrl({ order: order === 'asc' ? null : order })}
 				onToggleAll={() =>
@@ -222,7 +227,7 @@ export function PipelineClient() {
 						</span>
 						<span data-slot="tsp-outside">
 							{fmt(data.outsideWindows)} of {fmt(data.transactionCount)} transactions
-							of this range are outside tSP windows and not listed
+							of this range are outside {windowsText} and not listed
 						</span>
 						{data.unparsedClockRows > 0 ? (
 							<span data-slot="tsp-unparsed">
@@ -232,7 +237,21 @@ export function PipelineClient() {
 						) : null}
 						<span data-slot="tsp-total-line">
 							Total pips of the rows shown: {centisText(kpis.totalPipsCentis)}
+							{kpis.hasIspWindows ? ' (tSP rows; iSP pips are separate)' : ''}
 						</span>
+						{kpis.ispWindows > 0 ? (
+							<span data-slot="tsp-isp-total-line" title={BROKER_RULE_NOTE}>
+								iSP pips as read {centisText(kpis.ispPipsCentis)}, Broker pips{' '}
+								{centisText(kpis.brokerPipsCentis)} (UNVERIFIED rule), never added
+								to the tSP total
+							</span>
+						) : null}
+						{data.anomalies.length > 0 ? (
+							<span data-slot="tsp-anomalies">
+								{fmt(data.anomalies.length)} record(s) of one window kind inside an
+								open window of the other kind opened no window
+							</span>
+						) : null}
 						{filtered ? (
 							<>
 								<span>

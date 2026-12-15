@@ -17,6 +17,8 @@ export interface StripColumn {
 	/** Fixed width in px. */
 	readonly width: number;
 	readonly align?: 'start' | 'end';
+	/** Tooltip (`title`) of the visible header cell. */
+	readonly hint?: string;
 }
 
 export const widthOf = (columns: readonly StripColumn[]): number =>
@@ -80,6 +82,7 @@ export function ColumnStrip({
 							<th
 								key={column.id}
 								scope="col"
+								title={column.hint}
 								className={cn(
 									HEADER_CELL_CLASS,
 									column.align === 'end' && 'text-right',

@@ -1,3 +1,4 @@
+import { BROKER_RULE_NOTE } from '@/lib/pipeline-columns';
 import { Tile } from '../../set-story/_components/kpi-strip';
 import { centisText } from '../_lib/pips';
 import type { TspLogKpis } from '../_lib/tsp-log-view';
@@ -5,16 +6,22 @@ import type { TspLogKpis } from '../_lib/tsp-log-view';
 const fmt = (value: number) => value.toLocaleString('en-US');
 
 /**
- * Four left-aligned stat tiles (D22): tSP windows (non-eGVA, `#tSP-N` until `#dePrio`), Rows ("N of M" when
- * filtered, with the transactions of the range that lie outside every window), Total pips of the shown rows,
- * Last record. Every number follows the filters except the baselines named in the sub-lines (D58).
+ * Five left-aligned stat tiles (D22): tSP windows (non-eGVA, `#tSP-N` until `#dePrio`), iSP windows (`#iSP` until
+ * `#dePrio`, with the inverted actions and the broker pips), Rows ("N of M" when filtered, with the transactions of
+ * the range that lie outside every window), Total pips of the shown tSP rows (iSP pips never added), Last record.
+ * Every number follows the filters except the baselines named in the sub-lines (D58).
  */
 export function TspKpiStrip({ kpis }: { kpis: TspLogKpis }) {
+	const flags = [
+		kpis.overlapAnomalies > 0 ? `${fmt(kpis.overlapAnomalies)} overlap anomalies` : '',
+		kpis.unjoinedInversions > 0 ? `${fmt(kpis.unjoinedInversions)} InV records not joined` : '',
+	].filter(Boolean);
+	const windowsText = kpis.hasIspWindows ? 'tSP/iSP windows' : 'tSP windows';
 	return (
 		<dl
 			data-slot="kpi-strip"
 			aria-label="TSP Log summary"
-			className="m-0 grid grid-cols-2 gap-2 lg:grid-cols-4"
+			className="m-0 grid grid-cols-2 gap-2 lg:grid-cols-5"
 		>
 			<Tile
 				label="tSP windows"
@@ -24,14 +31,23 @@ export function TspKpiStrip({ kpis }: { kpis: TspLogKpis }) {
 				title="Non-eGVA #tSP-N holders, from the holder record to its #dePrio (inclusive) or to the end of the trading day (17:00 ET). An eGVA #tSP-N holder is not listed."
 			/>
 			<Tile
+				label="iSP windows"
+				value={fmt(kpis.ispWindows)}
+				sub={`${fmt(kpis.invertedActions)} inverted actions, broker pips ${centisText(kpis.brokerPipsCentis)}${
+					flags.length > 0 ? `, ${flags.join(', ')}` : ''
+				}`}
+				wrap
+				title={`Inversion windows: from a record with #iSP to the first later #dePrio of the chart (inclusive) or the end of the trading day (17:00 ET). As read ${centisText(kpis.ispPipsCentis)}; Broker pips = -pips of the InV events. ${BROKER_RULE_NOTE}`}
+			/>
+			<Tile
 				label="Rows"
 				value={kpis.filtered ? `${fmt(kpis.shown)} of ${fmt(kpis.total)}` : fmt(kpis.total)}
-				sub={`${fmt(kpis.outsideWindows)} of ${fmt(kpis.transactionCount)} transactions outside tSP windows${
+				sub={`${fmt(kpis.outsideWindows)} of ${fmt(kpis.transactionCount)} transactions outside ${windowsText}${
 					kpis.unparsedClockRows > 0
 						? `, ${fmt(kpis.unparsedClockRows)} with an unparseable clock`
 						: ''
 				}`}
-				title={`${fmt(kpis.outsideWindows)} transactions of the range lie outside every non-eGVA tSP window and are not listed${
+				title={`${fmt(kpis.outsideWindows)} transactions of the range lie outside every tSP / iSP window and are not listed${
 					kpis.unparsedClockRows > 0
 						? `; ${fmt(kpis.unparsedClockRows)} more have a clock that does not parse and cannot be placed in a window`
 						: ''
@@ -43,7 +59,7 @@ export function TspKpiStrip({ kpis }: { kpis: TspLogKpis }) {
 				value={centisText(kpis.totalPipsCentis)}
 				sub={`${fmt(kpis.days)} ${kpis.days === 1 ? 'trading day' : 'trading days'}, shown rows`}
 				wrap
-				title="Sum of the Pips column of the rows shown (after the pair filter, kind filter and search)"
+				title="Sum of the Pips column of the tSP rows shown (after the pair filter, type filter and search); the pips of iSP rows are never added, they have their own Total row"
 			/>
 			<Tile
 				label="Last record"

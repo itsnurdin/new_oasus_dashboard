@@ -33,6 +33,8 @@ export interface VirtualSort {
 export interface VirtualColumn<TRow> {
 	readonly id: string;
 	readonly header: string;
+	/** Tooltip (`title`) of the header cell. */
+	readonly headerHint?: string;
 	readonly align?: 'start' | 'end';
 	/** Minimum width in px (columns keep their width while rows scroll in and out). */
 	readonly minWidth?: number;
@@ -117,6 +119,7 @@ function HeaderCell<TRow>({
 		<th
 			scope="col"
 			aria-sort={canSort ? ariaSortOf(sort, column.id) : undefined}
+			title={column.headerHint}
 			style={column.minWidth ? { minWidth: column.minWidth } : undefined}
 			className={cn(
 				'h-9 bg-raised px-3 text-left align-middle text-[10px] font-semibold tracking-wider whitespace-nowrap text-muted-foreground first:pl-4 last:pr-4',
@@ -345,6 +348,7 @@ function stripColumnsOf<TRow>(columns: readonly VirtualColumn<TRow>[]): StripCol
 	return columns.map((column) => ({
 		id: column.id,
 		label: column.header,
+		hint: column.headerHint,
 		width: column.width ?? column.minWidth ?? DEFAULT_COLUMN_WIDTH,
 		align: column.align,
 	}));
