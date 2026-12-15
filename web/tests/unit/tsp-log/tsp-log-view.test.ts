@@ -631,7 +631,7 @@ describe('toTspLogCsv', () => {
 			'Pips',
 			'Broker pips',
 			'Side (read)',
-			'Broker order (UNVERIFIED rule)',
+			'Broker order',
 		]);
 		expect(header).not.toContain('CrossNum');
 		expect(header).toContain('Action');

@@ -35,7 +35,7 @@ const KNOWN: readonly PipelineColumn[] = [
 
 /**
  * TSP Log only (D58): the window kind, the sst status and the pips of the minute of a row, then the broker pips,
- * the side as read and the broker order (iSP, UNVERIFIED rule). They are not pipeline cells, so their keys are
+ * the side as read and the broker order (D60). They are not pipeline cells, so their keys are
  * prefixed to never meet a served column; all sit right after Time.
  */
 export const TSP_LOG_KIND_KEY = 'tsp_kind';
@@ -44,9 +44,9 @@ export const TSP_LOG_PIPS_KEY = 'sst_pips';
 export const TSP_LOG_BROKER_PIPS_KEY = 'tsp_broker_pips';
 export const TSP_LOG_SIDE_KEY = 'tsp_side';
 export const TSP_LOG_BROKER_KEY = 'tsp_broker';
-/** Header tooltip of the Broker order column and of Broker pips: the rule is the operator's note, not yet confirmed. */
+/** Header tooltip of the Broker order column and of Broker pips: the decided rule (operator D-51, D60). */
 export const BROKER_RULE_NOTE =
-	'UNVERIFIED rule (operator note 2026-12-15): no inversion in a tSP; in an iSP an InV action is sent to the broker as the opposite of the side read (BA(o) -> SELL short, SA(o) -> BUY) and its close closes the ticket that was opened. A Shadow action (FSA) is never an order. ? = the side could not be joined to a pipeline row.';
+	'Only a Set Story FrA<n>-<cMR|nMR> AO / AC record is an order; any other row shows a dash. No inversion in a tSP; in an iSP an InV action is sent to the broker as the opposite of the side read (BA(o) -> SELL short, SA(o) -> BUY) and its close closes the ticket that was opened. No order: #shadowVoid, an FSA (shadow) read, a chart in the eGVA state, an InV open outside an iSP window, an anomaly, a stale ticket. ? = the side could not be joined to a pipeline row.';
 const TSP_LOG_COLUMNS: readonly PipelineColumn[] = [
 	{ key: TSP_LOG_KIND_KEY, label: 'Kind', width: 64 },
 	{ key: TSP_LOG_STATUS_KEY, label: 'Status', width: 240 },
@@ -55,7 +55,7 @@ const TSP_LOG_COLUMNS: readonly PipelineColumn[] = [
 	{ key: TSP_LOG_SIDE_KEY, label: 'Side (read)', width: 96 },
 	{
 		key: TSP_LOG_BROKER_KEY,
-		label: 'Broker order (UNVERIFIED rule)',
+		label: 'Broker order',
 		width: 232,
 		hint: BROKER_RULE_NOTE,
 	},

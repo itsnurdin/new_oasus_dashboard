@@ -1,14 +1,14 @@
 /**
- * Side and broker order of a TSP Log row. Pure.
- *
- * Operator rule (2026-12-15), UNVERIFIED until the operator confirms it; Lucid doc 7d4d5eba has no text for it:
+ * Side and broker order of a TSP Log row. Pure. DECIDED (operator D-51, 2026-12-15; D60):
+ * - only a Set Story AO / AC label is an order (`broker-orders.ts`); every other row has no broker order (a dash);
  * - no inversion in a tSP: the broker order is the side as read;
- * - in an iSP the broker order is the OPPOSITE of what is read. An InV opening action read as Buy (BA(o)) is sent to
- *   the broker as SELL (short), one read as Short (SA(o)) as BUY;
+ * - in an iSP the broker order of an `InV` action is the OPPOSITE of what is read. An InV opening action read as Buy
+ *   (BA(o)) is sent to the broker as SELL (short), one read as Short (SA(o)) as BUY;
  * - the closing of that position closes the ticket that was opened, so the broker close side is the opposite of the
  *   broker open side.
  * The side as read comes only from the pipeline (B) row: EntryType / ExitType prefix `BA` = buy, `SA` = short,
- * `FSA` = shadow action (never an order). The sst has no side. An InV record is a Set Story record whose
+ * `FSA` = shadow action (an AO read as FSA opens no ticket; an AC read as FSA still closes an existing ticket, F1). The
+ * sst has no side. An InV record is a Set Story record whose
  * story_action starts with `InV `.
  */
 export type SideRead = 'Buy' | 'Short' | 'Shadow' | '?';
@@ -20,8 +20,20 @@ const INV_PREFIX = /^InV\s+(\S.*)$/;
 const TAG = /\s*\{[^}]*\}/g;
 
 export const NO_ORDER = 'No order (shadow)';
-/** An `eGVA #tSP-N` holder never trades (operator decision D-50): its minute shows no order. */
+/** A chart in the eGVA state (from an `eGVA #tSP-N` record to its dePrio) never trades (D-50, D-51 E5). */
 export const NO_ORDER_EGVA = 'No order (eGVA holder)';
+/** A record with `#shadowVoid` never opens an order (D-51 E1, E11). */
+export const NO_ORDER_SHADOWVOID = 'No order (shadowVoid)';
+/** An InV AO outside an iSP window is no order (D-51 E4). */
+export const NO_ORDER_INV_OUTSIDE = 'No order (InV outside iSP)';
+/** An AO the machine reports as an anomaly (InV AO after the dePrio row, a plain FrA AO inside an iSP window). */
+export const NO_ORDER_ANOMALY = 'No order (anomaly)';
+/** An AC of a ticket opened on an earlier trading day: not sent, the operator closes it by hand (D-51 E3). */
+export const NO_ORDER_STALE = 'No order (stale ticket)';
+/** A plain FrA AO outside every tSP / iSP window is never an order (D-51 F3, fail closed). */
+export const NO_ORDER_OUTSIDE_WINDOW = 'No order (outside window)';
+/** An AC with no open ledger ticket of its chart and position key. */
+export const NO_ORDER_NO_TICKET = 'No order (no open ticket)';
 
 /** Side read of an EntryType / ExitType value: null when empty, `?` when the prefix is not BA / SA / FSA. */
 export function sideOfType(value: string): SideRead | null {

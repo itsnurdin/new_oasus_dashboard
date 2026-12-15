@@ -242,8 +242,13 @@ export function PipelineClient() {
 						{kpis.ispWindows > 0 ? (
 							<span data-slot="tsp-isp-total-line" title={BROKER_RULE_NOTE}>
 								iSP pips as read {centisText(kpis.ispPipsCentis)}, Broker pips{' '}
-								{centisText(kpis.brokerPipsCentis)} (UNVERIFIED rule), never added
-								to the tSP total
+								{centisText(kpis.brokerPipsCentis)}, never added to the tSP total
+							</span>
+						) : null}
+						{data.orderAnomalies.length > 0 ? (
+							<span data-slot="tsp-order-anomalies">
+								{fmt(data.orderAnomalies.length)} order record(s) did not fit their
+								window and are no order (anomaly)
 							</span>
 						) : null}
 						{data.anomalies.length > 0 ? (

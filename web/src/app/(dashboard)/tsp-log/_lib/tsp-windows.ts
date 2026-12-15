@@ -3,23 +3,30 @@ import { minuteOf } from '@/lib/prezone-grey';
 import { type TradingDay, tradingDayOf } from '@/lib/trading-day';
 
 /**
- * tSP windows of the TSP Log (D58). Pure; reads only sst records.
+ * Windows of the TSP Log (D58, D59, D60 = operator decisions D-51). Pure; reads only sst records. The executor
+ * (`oasus_trade` derive.py) ports THIS file and `broker-orders.ts` one to one; every rule below is DECIDED.
  *
- * A window of one chart opens at the first record whose status holds a `#tSP` token without an eGVA prefix
- * (`#tSP-N`, `#tSP-N #shadowVoid`, legacy `#tSP`, `#tSP #5`) and closes, inclusive, at the first later record of the
- * SAME chart and the SAME trading day whose status holds `#dePrio`. Without a dePrio it closes at the end of its
- * trading day (16:59, `closedBy: 'day-end'`): a window never crosses 17:00. A later non-eGVA holder record inside an
- * open window extends the same window. An `eGVA #tSP-N` holder opens nothing. Clock values are ET as stored (D19);
- * the trading day is `tradingDayOf(timestamp)`, never the sst `date` column (that column is the calendar date of
- * the clock in the VM table).
+ * Order of records: ascending by the stored clock text to the second, then by sst id. A window is a set of MINUTES
+ * (`YYYY-MM-DD HH:MM`, both ends inclusive); membership of a record is by its minute. Clock values are ET as stored
+ * (D19); the trading day is `tradingDayOf(timestamp)`, never the sst `date` column.
  *
- * iSP windows (AMB-175 sibling, TSP Log): the second kind. A window of kind `iSP` opens at the first record of a chart
- * whose status holds `#iSP` (and no dePrio token) and closes, inclusive, at the first later record of the same chart
- * and trading day with a dePrio token (`#dePrio #iSP`, legacy plain `#dePrio`), else at the day end. The tSP windows are computed first, by
- * the v0.1.32 machine alone, so an iSP can never change them. The iSP windows are laid around them and the two kinds
- * never overlap: a `#iSP` record inside a tSP window opens nothing (anomaly `iSP-in-tSP`); a tSP window opening inside
- * an open iSP window ends that iSP window the minute before (`closedBy: 'tSP'`, anomaly `tSP-in-iSP`). Every
- * anomaly is returned and counted, never silent.
+ * Pass 1, tSP windows (the v0.1.32 machine, never changed by any iSP record). One machine per (chart, trading day).
+ * A window opens at the first record whose status holds a `#tSP` token without an eGVA prefix (`#tSP-N`,
+ * `#tSP-N #shadowVoid`, legacy `#tSP`, `#tSP #5`) and no dePrio token. ANY record of the same chart and trading day
+ * whose status holds a dePrio token (`#dePrio`, `dePrio`; so also `#dePrio #iSP`, `#isoeGVA #dePrio`) closes it,
+ * inclusive (`closedBy: 'dePrio'`). Without one it closes at 16:59 of its trading day (`closedBy: 'day-end'`): a window
+ * never crosses 17:00. A later non-eGVA holder inside an open window extends it. An `eGVA #tSP-N` record opens
+ * nothing and closes nothing. A dePrio with no open window is ignored.
+ *
+ * Pass 2, iSP windows (D-51 E4, E6), laid around the tSP windows, never overlapping them. One machine per (chart,
+ * trading day). A record whose status holds `#iSP` (and no dePrio token) opens a window, unless its minute lies inside
+ * a tSP window of the chart (then it opens nothing: anomaly `iSP-in-tSP`). ONLY an iSP dePrio closes an iSP window,
+ * inclusive: a status with a dePrio token AND the `#iSP` token (`#dePrio #iSP`) or the legacy token `iSP-cC`
+ * (`dePrio #n iSP-cC`). A plain `#dePrio` (or `#isoeGVA #dePrio`) closes the tSP window only and leaves an iSP window
+ * open. Without an iSP dePrio the window runs to 16:59 (`closedBy: 'day-end'`). A tSP window that opens while the iSP
+ * window is open ends it the minute before (`closedBy: 'tSP'`, anomaly `tSP-in-iSP`); the iSP window does not resume.
+ *
+ * Window keys: `chart|day|open minute`, an iSP window has the suffix `|iSP`.
  */
 export interface SstPoint {
 	readonly id: number;
@@ -33,7 +40,7 @@ export interface SstPoint {
 	readonly storyAction: string | null;
 }
 
-/** Window kind: `tSP` (a non-eGVA tSP holder until dePrio) or `iSP` (an Inversion window until dePrio). */
+/** Window kind: `tSP` (a non-eGVA tSP holder until any dePrio) or `iSP` (an Inversion window until an iSP dePrio). */
 export type WindowKind = 'tSP' | 'iSP';
 
 export interface TspWindow {
@@ -58,6 +65,9 @@ const TSP_TOKEN = /^#tSP(-\d+)?$/;
 const ISP_TOKEN = '#iSP';
 const EGVA_TOKENS = new Set(['eGVA', '#eGVA']);
 const DEPRIO_TOKENS = new Set(['#dePrio', 'dePrio']);
+/** Legacy spelling of the iSP closer: `dePrio #n iSP-cC`. */
+const ISP_LEGACY_TOKEN = 'iSP-cC';
+const SHADOW_VOID_TOKEN = '#shadowVoid';
 /** Last minute of a trading day D: the window is [D-1 17:00, D 17:00). */
 const DAY_END_MINUTE = '16:59';
 
@@ -92,6 +102,20 @@ export function isDePrio(status: string | null | undefined): boolean {
 	return tokensOf(status).some((token) => DEPRIO_TOKENS.has(token));
 }
 
+/** True for a dePrio that closes an iSP window: a dePrio token together with `#iSP` (or the legacy `iSP-cC`). */
+export function isIspDePrio(status: string | null | undefined): boolean {
+	const tokens = tokensOf(status);
+	return (
+		tokens.some((token) => DEPRIO_TOKENS.has(token)) &&
+		(tokens.includes(ISP_TOKEN) || tokens.includes(ISP_LEGACY_TOKEN))
+	);
+}
+
+/** True when the status holds the `#shadowVoid` token (D-51 E1, E11). */
+export function isShadowVoid(status: string | null | undefined): boolean {
+	return tokensOf(status).includes(SHADOW_VOID_TOKEN);
+}
+
 /** `YYYY-MM-DD HH:MM` of an sst clock, or null when it does not parse. */
 export const minuteOfPoint = (point: SstPoint): string | null => minuteOf(point.timestamp);
 
@@ -103,14 +127,14 @@ function tradingDayOfMinute(minute: string): TradingDay | null {
 	}
 }
 
-interface Dated {
+export interface Dated {
 	readonly point: SstPoint;
 	readonly minute: string;
 	readonly day: TradingDay;
 	readonly sort: string;
 }
 
-function datedOf(points: readonly SstPoint[]): Dated[] {
+export function datedOf(points: readonly SstPoint[]): Dated[] {
 	const dated: Dated[] = [];
 	for (const point of points) {
 		const minute = minuteOfPoint(point);
@@ -209,7 +233,7 @@ function minuteBefore(minute: string): string {
 /**
  * The iSP windows, given the tSP windows. One machine per chart and trading day: an `#iSP` record opens a window
  * unless a tSP window holds its minute (then it is an `iSP-in-tSP` anomaly); the first later dePrio closes it
- * (inclusive); a tSP window that opens while it is open ends it the minute before (`closedBy: 'tSP'`, one
+ * (inclusive, only an iSP dePrio, E6); a tSP window that opens while it is open ends it the minute before (`closedBy: 'tSP'`, one
  * `tSP-in-iSP` anomaly), so the two kinds never overlap and the tSP window is never swallowed. Else it runs to the
  * day end.
  */
@@ -252,7 +276,7 @@ function ispWindowsOfDated(
 			current = undefined;
 		}
 		const status = entry.point.status;
-		if (current && isDePrio(status)) {
+		if (current && isIspDePrio(status)) {
 			windows.push(
 				windowOf(current.window, { by: 'dePrio', minute: entry.minute, record: entry }),
 			);

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
 	isDePrio,
+	isIspDePrio,
 	isIspHolder,
 	isNonEgvaTspHolder,
+	isShadowVoid,
 	type SstPoint,
 	tspWindowsOf,
 	windowsOf,
@@ -262,16 +264,43 @@ describe('iSP windows (D-id AMB-175 sibling: TSP Log iSP kind)', () => {
 		});
 	});
 
-	it('closes on a legacy plain #dePrio too, and runs to 16:59 without a dePrio', () => {
-		const plain = windowsOf([
-			point('peth', '2026-09-08 01:00', '#iSP'),
-			point('peth', '2026-09-08 02:00', '#dePrio'),
-		]).windows;
-		expect(plain[0]).toMatchObject({
-			kind: 'iSP',
-			close: '2026-09-08 02:00',
-			closedBy: 'dePrio',
-		});
+	it.each([
+		['#dePrio #iSP', true],
+		['#iSP #dePrio', true],
+		['dePrio #2 iSP-cC', true],
+		['#dePrio', false],
+		['dePrio', false],
+		['#isoeGVA #dePrio', false],
+		['#iSP', false],
+		['iSP-cC', false],
+		['#tSP-2', false],
+		[null, false],
+	])('E6: iSP dePrio of %j is %s', (status, expected) => {
+		expect(isIspDePrio(status)).toBe(expected);
+	});
+
+	it.each([
+		['#shadowVoid', true],
+		['#tSP-1 #shadowVoid', true],
+		['shadowVoid', false],
+		['#tSP-1', false],
+		[null, false],
+	])('shadowVoid of %j is %s', (status, expected) => {
+		expect(isShadowVoid(status)).toBe(expected);
+	});
+
+	it('E6: closes at the iSP dePrio (`#dePrio #iSP`, legacy `dePrio #n iSP-cC`) and runs to 16:59 without one', () => {
+		for (const closer of ['#dePrio #iSP', 'dePrio #2 iSP-cC']) {
+			const closed = windowsOf([
+				point('peth', '2026-09-08 01:00', '#iSP'),
+				point('peth', '2026-09-08 02:00', closer),
+			]).windows;
+			expect(closed[0]).toMatchObject({
+				kind: 'iSP',
+				close: '2026-09-08 02:00',
+				closedBy: 'dePrio',
+			});
+		}
 		const open = windowsOf([point('peth', '2026-09-08 10:00', '#iSP')]).windows;
 		expect(open[0]).toMatchObject({
 			kind: 'iSP',
@@ -279,6 +308,42 @@ describe('iSP windows (D-id AMB-175 sibling: TSP Log iSP kind)', () => {
 			closedBy: 'day-end',
 			closeId: null,
 		});
+	});
+
+	it('E6: a plain #dePrio and `#isoeGVA #dePrio` do NOT close an iSP window', () => {
+		for (const plainClosers of [
+			['#dePrio'],
+			['#isoeGVA #dePrio'],
+			['#dePrio', '#isoeGVA #dePrio'],
+		]) {
+			const { windows, anomalies } = windowsOf([
+				point('pbtc', '2026-12-15 05:21', '#iSP'),
+				...plainClosers.map((status, index) =>
+					point('pbtc', `2026-12-15 05:${30 + index}`, status),
+				),
+			]);
+			expect(anomalies).toEqual([]);
+			expect(windows).toHaveLength(1);
+			expect(windows[0]).toMatchObject({
+				kind: 'iSP',
+				close: '2026-12-15 16:59',
+				closedBy: 'day-end',
+				closeId: null,
+			});
+		}
+	});
+
+	it('E6: a plain #dePrio inside an open iSP window (no tSP window open) is ignored; the iSP window stays one', () => {
+		const { windows } = windowsOf([
+			point('peth', '2026-09-08 01:00', '#iSP'),
+			point('peth', '2026-09-08 01:30', '#dePrio'),
+			point('peth', '2026-09-08 02:00', '#iSP'),
+			point('peth', '2026-09-08 03:00', '#dePrio #iSP'),
+		]);
+		// one iSP window from the first #iSP to the first iSP dePrio; the plain dePrio at 01:30 closed nothing.
+		expect(
+			windows.map((entry) => [entry.kind, entry.open.slice(11), entry.close.slice(11)]),
+		).toEqual([['iSP', '01:00', '03:00']]);
 	});
 
 	it('a second #iSP record inside an open iSP window extends it, no anomaly', () => {

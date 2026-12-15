@@ -78,7 +78,7 @@ describe('pipelineColumnsOf', () => {
 			'Pips',
 			'Broker pips',
 			'Side (read)',
-			'Broker order (UNVERIFIED rule)',
+			'Broker order',
 			'MR',
 			'MC_id',
 			'EntryType',

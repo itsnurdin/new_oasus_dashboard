@@ -8,7 +8,7 @@ import {
 } from '@/app/(dashboard)/tsp-log/_lib/inversion';
 
 /**
- * Side and broker order of the TSP Log (operator rule 2026-12-15, UNVERIFIED until confirmed): no inversion in tSP; in
+ * Side and broker order of the TSP Log (operator decisions D-51, D60): no inversion in tSP; in
  * an iSP the broker order is the OPPOSITE of the side as read, and the close of an inverted position closes the ticket
  * that was opened (the opposite of the broker open side).
  */

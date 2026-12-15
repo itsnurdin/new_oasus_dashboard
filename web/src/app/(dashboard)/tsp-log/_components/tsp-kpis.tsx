@@ -14,7 +14,8 @@ const fmt = (value: number) => value.toLocaleString('en-US');
 export function TspKpiStrip({ kpis }: { kpis: TspLogKpis }) {
 	const flags = [
 		kpis.overlapAnomalies > 0 ? `${fmt(kpis.overlapAnomalies)} overlap anomalies` : '',
-		kpis.unjoinedInversions > 0 ? `${fmt(kpis.unjoinedInversions)} InV records not joined` : '',
+		kpis.orderAnomalies > 0 ? `${fmt(kpis.orderAnomalies)} order anomalies` : '',
+		kpis.unjoinedOrders > 0 ? `${fmt(kpis.unjoinedOrders)} order records not joined` : '',
 	].filter(Boolean);
 	const windowsText = kpis.hasIspWindows ? 'tSP/iSP windows' : 'tSP windows';
 	return (

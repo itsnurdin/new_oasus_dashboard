@@ -12,8 +12,9 @@ import { expectFrozenHeader } from './frozen-header';
  * 2026-09-08 = 34 rows (fxeth 01:50-02:55, pbtc 02:55-04:48; 26.40 pips, one count per event (33.20 as a plain sum); 422 of 455 transactions outside),
  * 2026-09-01..2026-09-10 = 125 rows in 7 totals: 116 tSP rows in 6 trading days plus the 9 rows of the one iSP window
  * of the range (fxbtc 2026-09-05 10:57-11:30; the iSP window rows are listed after the iSP kind was added to the TSP Log).
- * 2026-09-05 = 11 rows: 2 tSP rows and the 9 iSP rows; the iSP Total row says -6.90 as read and 11.50 Broker pips
- * (the broker rule is the operator's note of 2026-12-15, UNVERIFIED).
+ * 2026-09-05 = 11 rows: 2 tSP rows and the 9 iSP rows; the iSP Total row says -6.90 as read and no Broker pips (the chart is in the
+ * eGVA state since 02:11, D-51 E5)
+ * (the broker rule is decided: operator D-51, D60).
  */
 const FIXTURES = join(process.cwd(), '..', 'contracts', 'fixtures', 'v1');
 const CHART_IDS = ['peth', 'pbtc', 'fxeth', 'fxbtc', 'aeth', 'abtc'] as const;
@@ -323,7 +324,7 @@ test('the TSP Log table shows Tag, Chart, Time, Kind, Status, Pips, the broker c
 		'Pips',
 		'Broker pips',
 		'Side (read)',
-		'Broker order (UNVERIFIED rule)',
+		'Broker order',
 		'MR',
 		'MC_id',
 		'EntryType',
@@ -339,7 +340,7 @@ test('the TSP Log table shows Tag, Chart, Time, Kind, Status, Pips, the broker c
 
 const ISP_DAY = day('2026-09-05');
 
-test('an iSP window lists its rows with the side as read, the inverted broker order and its own Total row', async ({
+test('an iSP window lists its rows, refuses the orders of an eGVA chart state and has its own Total row', async ({
 	page,
 }) => {
 	await stubApi(page);
@@ -349,32 +350,32 @@ test('an iSP window lists its rows with the side as read, the inverted broker or
 	await expect(rows).toHaveCount(9);
 	await expect(rows.first()).toHaveAttribute('data-window-kind', 'iSP');
 	await expect(rows.first()).toHaveAttribute('data-ref', /iSP window 10:57-11:30 ET/);
-	const inverted = page.locator('tr[data-slot="tsp-row"][data-inverted="true"]');
-	await expect(inverted).toHaveCount(4);
-	// SA(o) read Short is sent as BUY, BA(o) read Buy as SELL; the closes close those tickets.
-	await expect(inverted.nth(0)).toContainText('Open BUY');
-	await expect(inverted.nth(1)).toContainText('Open SELL (short)');
-	await expect(inverted.nth(2)).toContainText('Close SELL');
-	await expect(inverted.nth(3)).toContainText('Close BUY');
-	await expect(inverted.nth(0)).toHaveAttribute('data-ref', /inverted: broker order = opposite/);
-	// The AQH row of the opener minute is no InV record: as read.
-	await expect(rows.nth(1)).not.toHaveAttribute('data-inverted', 'true');
-	await expect(rows.nth(1)).toContainText('Close BUY');
-	// The broker rule is labelled UNVERIFIED in the header and its tooltip.
+	// D-51 E5 (chart state): fx-btcusd holds `eGVA #tSP-3` since 02:11 and no dePrio came before the iSP, so the chart
+	// does not trade in this window: the three FrA orders are refused, the closing AC has no open ticket. Nothing is
+	// inverted, nothing is sent.
+	await expect(page.locator('tr[data-slot="tsp-row"][data-inverted="true"]')).toHaveCount(0);
+	await expect(rows.nth(2)).toContainText('No order (eGVA holder)');
+	await expect(rows.nth(3)).toContainText('No order (eGVA holder)');
+	await expect(rows.nth(4)).toContainText('No order (eGVA holder)');
+	await expect(rows.nth(8)).toContainText('No order (no open ticket)');
+	// E2: the AQH row of the opener minute is no order: a dash, side as read.
+	await expect(rows.nth(1).locator('[data-slot="tsp-broker"]')).toContainText('—');
+	await expect(rows.nth(1)).toContainText('Short');
+	// The header says Broker order (no UNVERIFIED label anywhere) and its tooltip states the decided rule.
 	await expect(
-		page.getByRole('columnheader', { name: /Broker order \(UNVERIFIED rule\)/ }).first(),
+		page.getByRole('columnheader', { name: 'Broker order', exact: true }),
 	).toBeVisible();
 	await expect(
-		page.locator('[data-slot="column-strip"] th[title*="UNVERIFIED rule"]').first(),
+		page.locator('[data-slot="column-strip"] th[title*="Only a Set Story"]').first(),
 	).toBeVisible();
+	await expect(page.getByText('UNVERIFIED')).toHaveCount(0);
 	const totals = page.locator('tr[data-slot="tsp-total"]');
 	await expect(totals).toHaveCount(1);
 	await expect(totals).toContainText('Total pips (iSP)');
 	await expect(totals.locator('[data-slot="tsp-total-pips"]')).toHaveText('-6.90');
-	await expect(totals.locator('[data-slot="tsp-total-broker-pips"]')).toHaveText('11.50');
-	await expect(page.locator('[data-slot="tsp-isp-total-line"]')).toContainText(
-		'Broker pips 11.50',
-	);
+	// every event of the window lies in the eGVA state: no broker pips at all
+	await expect(totals.locator('[data-slot="tsp-total-broker-pips"]')).toHaveCount(0);
+	await expect(page.locator('[data-slot="tsp-isp-total-line"]')).toContainText('Broker pips —');
 	const results = await new AxeBuilder({ page }).analyze();
 	expect(results.violations.map((violation) => violation.id)).toEqual([]);
 });
@@ -413,11 +414,11 @@ test('the CSV export carries Kind, Side (read) and Broker order and one Total li
 	const header = lines[0] ?? '';
 	expect(header).toContain('Kind');
 	expect(header).toContain('Side (read)');
-	expect(header).toContain('Broker order (UNVERIFIED rule)');
-	expect(lines.some((line) => line.includes('Open SELL (short)'))).toBe(true);
+	expect(header).toContain('Broker order');
+	expect(lines.some((line) => line.includes('No order (eGVA holder)'))).toBe(true);
+	expect(lines.some((line) => line.includes('UNVERIFIED'))).toBe(false);
 	expect(lines.filter((line) => line.startsWith('Total pips,'))).toHaveLength(1);
 	const isp = lines.filter((line) => line.startsWith('Total pips (iSP),'));
 	expect(isp).toHaveLength(1);
 	expect(isp[0]).toContain('-6.90');
-	expect(isp[0]).toContain('11.50');
 });

@@ -1,0 +1,32 @@
+{
+	"note": "The three real sst records with #shadowVoid on an AO that the operator named (D-51 E1): aeth 21 Sep 02:02, abtc 30 Oct 01:21, fx-btcusd 30 Nov 11:08. Hand-written, NOT a VM export: ids are placeholders (910001+), status is reduced to the #shadowVoid token (the other tokens of the real rows are not recorded here), pips null.",
+	"rows": [
+		{
+			"id": 910001,
+			"timestamp": "2026-09-21T02:02:00+00:00",
+			"pair": "amarket-ethusd",
+			"story_action": "FrA1-nMR AO",
+			"status": "#shadowVoid",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 910002,
+			"timestamp": "2026-10-30T01:21:00+00:00",
+			"pair": "amarket-btcusd",
+			"story_action": "FrA1-cMR AO",
+			"status": "#shadowVoid",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 910003,
+			"timestamp": "2026-11-30T11:08:00+00:00",
+			"pair": "fx-btcusd",
+			"story_action": "InV FrA1-nMR AO",
+			"status": "#shadowVoid",
+			"pips": null,
+			"aq_num": null
+		}
+	]
+}

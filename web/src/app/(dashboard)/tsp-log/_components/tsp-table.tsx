@@ -125,13 +125,17 @@ function cellOf(row: TspLogRow, column: PipelineColumn): React.ReactNode {
 		case TSP_LOG_SIDE_KEY:
 			return (
 				<span data-slot="tsp-side" className="font-mono">
-					{row.sideRead ?? <span className="text-muted-foreground">—</span>}
+					{row.sideRead ?? (
+						<span className="text-muted-foreground">
+							—<span className="sr-only"> (no side)</span>
+						</span>
+					)}
 				</span>
 			);
 		case TSP_LOG_BROKER_KEY:
 			return row.brokerOrder === null ? (
 				<span data-slot="tsp-broker" className="font-mono text-muted-foreground">
-					—
+					—<span className="sr-only"> (no order)</span>
 				</span>
 			) : (
 				<span
@@ -141,9 +145,7 @@ function cellOf(row: TspLogRow, column: PipelineColumn): React.ReactNode {
 					className={cn('font-mono', row.inverted && 'font-semibold text-info')}
 				>
 					{row.brokerOrder}
-					{row.inverted ? (
-						<span className="sr-only"> (inverted, UNVERIFIED rule)</span>
-					) : null}
+					{row.inverted ? <span className="sr-only"> (inverted)</span> : null}
 				</span>
 			);
 		case TSP_LOG_BROKER_PIPS_KEY:

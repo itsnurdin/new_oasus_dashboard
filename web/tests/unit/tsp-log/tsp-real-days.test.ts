@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { orderLabelOf } from '@/app/(dashboard)/tsp-log/_lib/broker-orders';
 import {
 	buildTspLogData,
 	dayTotalsOf,
@@ -127,8 +128,8 @@ describe.each([
 			(record) =>
 				inWindow(record) &&
 				(record.pips !== null ||
-					// an InV record of an iSP window is an order: listed even without pips (review R1)
-					(record.storyAction ?? '').startsWith('InV ') ||
+					// an order record (FrA AO / AC) of a window is listed even without pips (D-51 E2)
+					orderLabelOf(record.storyAction) !== null ||
 					tspWindowsOf(points).some(
 						(window) => window.openId === record.id || window.closeId === record.id,
 					)),

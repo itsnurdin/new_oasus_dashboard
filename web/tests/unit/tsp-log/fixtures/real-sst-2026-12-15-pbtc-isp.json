@@ -1,0 +1,60 @@
+{
+	"note": "Hand-written from the operator's list of the real pbtc (poly-btcusd) iSP records of trading day 14-15 Dec 2026 (D-51). It is NOT a VM export: ids are placeholders (900001+), pips are unknown and left null, and only the records the operator named are present. Clock = stored ET text (D19).",
+	"tradingDay": "2026-12-15",
+	"rows": [
+		{
+			"id": 900001,
+			"timestamp": "2026-12-15T05:21:00+00:00",
+			"pair": "poly-btcusd",
+			"story_action": "P-offPre AQH xPip",
+			"status": "#iSP",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 900002,
+			"timestamp": "2026-12-15T05:21:00+00:00",
+			"pair": "poly-btcusd",
+			"story_action": "Inversion-P-offPre",
+			"status": "#iSP",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 900003,
+			"timestamp": "2026-12-15T05:21:00+00:00",
+			"pair": "poly-btcusd",
+			"story_action": "InV FrA1-cMR AO",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 900004,
+			"timestamp": "2026-12-15T05:22:00+00:00",
+			"pair": "poly-btcusd",
+			"story_action": "InV FrA1-cMR AC",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 900005,
+			"timestamp": "2026-12-15T05:22:00+00:00",
+			"pair": "poly-btcusd",
+			"story_action": "InV FrA2-cMR AO",
+			"status": "None",
+			"pips": null,
+			"aq_num": null
+		},
+		{
+			"id": 900006,
+			"timestamp": "2026-12-15T05:31:00+00:00",
+			"pair": "poly-btcusd",
+			"story_action": "InV FrA2-cMR AC",
+			"status": "#dePrio #iSP",
+			"pips": null,
+			"aq_num": null
+		}
+	]
+}

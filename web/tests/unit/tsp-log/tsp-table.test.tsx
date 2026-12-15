@@ -119,7 +119,7 @@ describe('TspTable', () => {
 			'Pips',
 			'Broker pips',
 			'Side (read)',
-			'Broker order (UNVERIFIED rule)',
+			'Broker order',
 		]);
 		expect(names.at(-1)).toBe('extraCol');
 	});
@@ -397,7 +397,9 @@ describe('TspTable: iSP window rows', () => {
 		expect(within(close).getByText('4.10')).toBeTruthy();
 		expect(within(close).getByText('-4.10')).toBeTruthy();
 		const header = screen.getByRole('columnheader', { name: /Broker order/ });
-		expect(header.textContent).toContain('UNVERIFIED rule');
+		expect(header.textContent).toBe('Broker order');
+		expect(header.getAttribute('title') ?? '').not.toContain('UNVERIFIED');
+		expect(document.body.textContent).not.toContain('UNVERIFIED');
 		expect(
 			container.querySelector('[data-slot="tsp-total"] [data-slot="tsp-kind"]'),
 		).not.toBeNull();
@@ -413,6 +415,56 @@ describe('TspTable: iSP window rows', () => {
 			'-4.10',
 		);
 		expect(total.getAttribute('title')).toContain('iSP window');
-		expect(total.getAttribute('title')).toContain('UNVERIFIED rule');
+		expect(total.getAttribute('title')).not.toContain('UNVERIFIED');
+		expect(total.getAttribute('title')).toContain('Broker pips');
+	});
+});
+
+describe('TspTable: Broker order of a row that is no order (D-51 E2)', () => {
+	const rows: PipelineRow[] = [
+		{
+			id: 'fxeth#0',
+			cells: {
+				time: '2026-09-09 02:00:00',
+				MC_id: 'm',
+				EntryType: 'BA(o)-1',
+				AQGTAtype: 'GTA MR1-FpFA0',
+			},
+		},
+		{
+			id: 'fxeth#1',
+			cells: {
+				time: '2026-09-09 02:05:00',
+				MC_id: 'm',
+				EntryType: 'BA(o)-1',
+				AQGTAtype: 'FrA1-nMR AO',
+			},
+		},
+	];
+	const data = buildTspLogData(
+		{ ...NONE, fxeth: rows },
+		createPrezoneIndex([]),
+		{ from: '2026-09-09', to: '2026-09-09' },
+		[
+			sst('2026-09-09 01:50', '#tSP-1', null, 'fxeth', 'FSP'),
+			sst('2026-09-09 02:05', '#shadowVoid', null, 'fxeth', 'FrA1-nMR AO'),
+			sst('2026-09-09 03:00', '#dePrio', null, 'fxeth', 'cMCE'),
+		],
+	);
+
+	it('shows a dash for a row with no order record and the reason for a refused order, no UNVERIFIED anywhere', async () => {
+		renderTable(flatItems(data.rows));
+		const plain = (await screen.findByText('02:00')).closest('tr') as HTMLElement;
+		const shadow = screen.getByText('02:05').closest('tr') as HTMLElement;
+		const broker = plain.querySelector('[data-slot="tsp-broker"]');
+		expect(broker?.textContent).toContain('—');
+		// F6: the bare dash has a text for a screen reader, like the pips cells.
+		expect(broker?.querySelector('.sr-only')?.textContent).toBe(' (no order)');
+		expect(within(shadow).getByText('No order (shadowVoid)')).toBeTruthy();
+		const holder = screen.getByText('01:50').closest('tr') as HTMLElement;
+		expect(holder.querySelector('[data-slot="tsp-side"] .sr-only')?.textContent).toBe(
+			' (no side)',
+		);
+		expect(document.body.textContent).not.toContain('UNVERIFIED');
 	});
 });

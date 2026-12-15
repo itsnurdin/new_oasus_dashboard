@@ -20,7 +20,8 @@ const KPIS: TspLogKpis = {
 	brokerPipsCentis: null,
 	invertedActions: 0,
 	overlapAnomalies: 0,
-	unjoinedInversions: 0,
+	unjoinedOrders: 0,
+	orderAnomalies: 0,
 	days: 1,
 	transactionCount: 455,
 	outsideWindows: 422,
@@ -61,7 +62,8 @@ describe('TspKpiStrip with iSP windows', () => {
 		brokerPipsCentis: 530,
 		invertedActions: 4,
 		overlapAnomalies: 2,
-		unjoinedInversions: 1,
+		unjoinedOrders: 1,
+		orderAnomalies: 0,
 	};
 
 	it('adds an iSP windows tile with the inverted actions, the broker pips and the flags', () => {
@@ -69,7 +71,7 @@ describe('TspKpiStrip with iSP windows', () => {
 		expect(screen.getByText('iSP windows')).toBeTruthy();
 		expect(
 			screen.getByText(
-				/4 inverted actions, broker pips 5\.30, 2 overlap anomalies, 1 InV records not joined/,
+				/4 inverted actions, broker pips 5\.30, 2 overlap anomalies, 1 order records not joined/,
 			),
 		).toBeTruthy();
 		expect(screen.getByText(/422 of 455 transactions outside tSP\/iSP windows/)).toBeTruthy();
