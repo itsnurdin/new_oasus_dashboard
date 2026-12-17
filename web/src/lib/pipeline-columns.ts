@@ -16,6 +16,8 @@ export interface PipelineColumn {
 	readonly width: number;
 	/** Tooltip of the header cell (a rule note); absent for the pipeline columns. */
 	readonly hint?: string;
+	/** Header text of the CSV file when it differs from the table header (the file has no tooltip). */
+	readonly csvLabel?: string;
 }
 
 const KNOWN: readonly PipelineColumn[] = [
@@ -60,6 +62,64 @@ const TSP_LOG_COLUMNS: readonly PipelineColumn[] = [
 		hint: BROKER_RULE_NOTE,
 	},
 ];
+
+/**
+ * TSP Log only (D61): the real MT5 orders of the demo executor, an ADDITIONAL group of columns after Broker order. They
+ * come from the trade ledger (`GET /v2/trade/orders`), never from the derived Broker order and never into Broker pips.
+ * `MT5 time (server)` is the broker SERVER label (Europe/Athens), not UTC; `Fill time (ET)` is the primary time (D-28).
+ */
+export const TSP_LOG_MT5_STATUS_KEY = 'mt5_status';
+export const TSP_LOG_MT5_SYMBOL_KEY = 'mt5_symbol';
+export const TSP_LOG_MT5_TICKET_KEY = 'mt5_ticket';
+export const TSP_LOG_MT5_FILL_ET_KEY = 'mt5_fill_et';
+export const TSP_LOG_MT5_SERVER_TIME_KEY = 'mt5_server_time';
+export const TSP_LOG_MT5_TYPE_KEY = 'mt5_type';
+export const TSP_LOG_MT5_VOLUME_KEY = 'mt5_volume';
+export const TSP_LOG_MT5_PRICE_OPEN_KEY = 'mt5_price_open';
+export const TSP_LOG_MT5_SL_KEY = 'mt5_sl';
+export const TSP_LOG_MT5_TP_KEY = 'mt5_tp';
+export const TSP_LOG_MT5_PRICE_CLOSE_KEY = 'mt5_price_close';
+export const TSP_LOG_MT5_SWAP_KEY = 'mt5_swap';
+export const TSP_LOG_MT5_COMMISSION_KEY = 'mt5_commission';
+export const TSP_LOG_MT5_PROFIT_KEY = 'mt5_profit';
+export const TSP_LOG_MT5_COMMENT_KEY = 'mt5_comment';
+/** Header tooltip of the first MT5 column. */
+export const MT5_GROUP_NOTE =
+	'Real orders of the demo executor, read from the MT5 ledger. Independent of the derived Broker order column: nothing here feeds Broker pips.';
+/** Header tooltip, cell title and screen-reader text of the MT5 server time. */
+export const MT5_TIME_NOTE =
+	'Broker server time as the MT5 terminal prints it (Europe/Athens, UTC+2 in winter, UTC+3 in summer). Not UTC. The ET time is the column on its left.';
+/** Screen-reader text after the broker label, and the tooltip when the executor could not convert the label (fail closed). */
+export const MT5_TIME_SR_NOTE = 'broker server time, Europe/Athens, not UTC';
+export const MT5_ET_MISSING_NOTE = 'The broker label could not be converted to UTC; not guessed.';
+export const MT5_MONEY_NOTE = 'Position total in the account currency, as MT5 prints it.';
+const TSP_LOG_MT5_COLUMNS: readonly PipelineColumn[] = [
+	{ key: TSP_LOG_MT5_STATUS_KEY, label: 'MT5 status', width: 200, hint: MT5_GROUP_NOTE },
+	{ key: TSP_LOG_MT5_SYMBOL_KEY, label: 'Symbol', width: 88 },
+	{ key: TSP_LOG_MT5_TICKET_KEY, label: 'Ticket', width: 96 },
+	{ key: TSP_LOG_MT5_FILL_ET_KEY, label: 'Fill time (ET)', width: 168 },
+	{
+		key: TSP_LOG_MT5_SERVER_TIME_KEY,
+		label: 'MT5 time (server)',
+		// The CSV has no tooltip, so the zone goes into the header text.
+		csvLabel: 'MT5 time (server, Europe/Athens)',
+		width: 168,
+		hint: MT5_TIME_NOTE,
+	},
+	{ key: TSP_LOG_MT5_TYPE_KEY, label: 'Type', width: 64 },
+	{ key: TSP_LOG_MT5_VOLUME_KEY, label: 'Volume', width: 72 },
+	{ key: TSP_LOG_MT5_PRICE_OPEN_KEY, label: 'Price (open)', width: 112 },
+	{ key: TSP_LOG_MT5_SL_KEY, label: 'S/L', width: 88 },
+	{ key: TSP_LOG_MT5_TP_KEY, label: 'T/P', width: 88 },
+	{ key: TSP_LOG_MT5_PRICE_CLOSE_KEY, label: 'Price (close/current)', width: 128 },
+	{ key: TSP_LOG_MT5_SWAP_KEY, label: 'Swap', width: 80, hint: MT5_MONEY_NOTE },
+	{ key: TSP_LOG_MT5_COMMISSION_KEY, label: 'Commission', width: 96, hint: MT5_MONEY_NOTE },
+	{ key: TSP_LOG_MT5_PROFIT_KEY, label: 'Profit', width: 88, hint: MT5_MONEY_NOTE },
+	{ key: TSP_LOG_MT5_COMMENT_KEY, label: 'Comment', width: 152 },
+];
+const MT5_KEYS: ReadonlySet<string> = new Set(TSP_LOG_MT5_COLUMNS.map((column) => column.key));
+/** True for the key of an MT5 column (the table and the CSV give these cells to the MT5 join). */
+export const isMt5Key = (key: string): boolean => MT5_KEYS.has(key);
 const TSP_LOG_DROPPED = new Set(['crossnum']);
 
 const EXTRA_WIDTH = 168;
@@ -74,14 +134,21 @@ export const PIPELINE_LABELS: readonly string[] = KNOWN.map((column) => column.l
  */
 export function pipelineColumnsOf(
 	served: readonly string[],
-	options: { readonly variant?: 'tsp-log' | 'single-story' } = {},
+	options: { readonly variant?: 'tsp-log' | 'single-story'; readonly mt5?: boolean } = {},
 ): PipelineColumn[] {
 	const extras = served
 		.filter((key) => !KNOWN_KEYS.has(key))
 		.map((key): PipelineColumn => ({ key, label: key, width: EXTRA_WIDTH }));
 	if (options.variant === 'tsp-log') {
 		const [time, ...rest] = KNOWN.filter((column) => !TSP_LOG_DROPPED.has(column.key));
-		return [time, ...TSP_LOG_COLUMNS, ...rest, ...extras];
+		// D61: the MT5 group sits right after Broker order, before the pipeline columns (the TSP Log only).
+		return [
+			time,
+			...TSP_LOG_COLUMNS,
+			...(options.mt5 ? TSP_LOG_MT5_COLUMNS : []),
+			...rest,
+			...extras,
+		];
 	}
 	if (options.variant !== 'single-story') return [...KNOWN, ...extras];
 	// Single Story: TpPdLtime then TpPdLnum right after AQnum, and AQGTAtype is labelled StoryChar.

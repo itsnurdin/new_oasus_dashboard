@@ -4,7 +4,7 @@ The API contract is the single source of truth between `web/` and `api/` (ADR 00
 
 | Path | What |
 |---|---|
-| `openapi.yaml` | OpenAPI 3.1, written by hand. v1 paths = the current FastAPI exactly (14 GET paths incl. `/` and `/health`). v2 paths carry `x-status: planned` and are implemented only by the Go API |
+| `openapi.yaml` | OpenAPI 3.1, written by hand. v1 paths = the current FastAPI exactly (14 GET paths incl. `/` and `/health`). v2 paths carry `x-status: planned` until the Go API serves them, then `implemented` |
 | `redocly.yaml` | Lint config (Redocly CLI, `recommended` with two documented relaxations) |
 | `fixtures/v1/` | Golden JSON bodies captured read-only from the live FastAPI, with `INDEX.json` and `MANIFEST.sha256` |
 | `fixtures/synthetic/` | Hand-written bodies for contract changes no live capture covers yet (Max CAP fields D25/D26, v2 candles D23), with their own `INDEX.json` whose `provenance` says synthetic. Never part of the v1 snapshot; re-capturing v1 does not touch it |
@@ -53,6 +53,12 @@ node scripts/verify-fixtures.mjs                                                
   Test: `node --test scripts/lib/synthetic-fixtures.test.mjs`.
 - `/api/v2/pipeline/live-status` (D-48): `pipeline-live-status/` (serving on with an open and a final day, serving off,
   503 ledger not installed); the checker adds `horizon_td` null exactly while serving is off and every day after it.
+- `/api/v2/trade/orders` (D61, `x-status: implemented`): `trade-orders/` (three positions from the demo smoke, empty window, not-filled /
+  unknown / orphan rows, closed by the terminal and several close attempts, the byte-wise order tie-break, the amarkets fall-back day
+  2026-10-25, 422 window too long, 503 ledger not installed); the checker adds the byte-wise API order, state coherence (state, close_source,
+  close_attempts, money null unless closed), mode demo, and the Athens label: `time_label` minus `time_utc` must equal the Europe/Athens
+  offset of that date exactly (computed with Intl), a repeated or missing label hour has `time_utc` null unless its fold is verified
+  (amarkets 2026-10-25). Design: `docs/design/tsp-log-mt5-orders.md`.
 - Coverage: a served route (no `x-status: planned`) needs a fixture; a live v1 capture or a synthetic 200 body counts
   (`coveredTemplates`). `/api/v2/pairs/{chart}/candles` is served by the Go API since the GO-API stage and is covered
   by the synthetic bodies only, because table `candles_m1` does not exist on the VM yet (no read-only capture

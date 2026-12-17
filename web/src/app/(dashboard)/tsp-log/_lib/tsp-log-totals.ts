@@ -158,6 +158,10 @@ export type TspLogItem =
 	| TspItem<TspLogRow>
 	| { readonly type: 'total'; readonly key: string; readonly total: DayTotal };
 
+/** The rows of a list in the order the list shows them (date separators, group headers and totals left out). */
+export const logRowsOf = (items: readonly TspLogItem[]): TspLogRow[] =>
+	items.flatMap((item) => (item.type === 'row' ? [item.row] : []));
+
 const totalItem = (total: DayTotal): TspLogItem => ({
 	type: 'total',
 	// The tSP key stays `total|<day>`; the iSP total of the day has its own key.

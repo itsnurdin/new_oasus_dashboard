@@ -45,6 +45,7 @@ var v2Routes = []string{
 	"/api/v2/pairs/{chart}/candles",
 	"/api/v2/pipeline/live-status",
 	"/api/v2/sst/live-status",
+	"/api/v2/trade/orders",
 }
 
 func init() { gin.SetMode(gin.TestMode) }

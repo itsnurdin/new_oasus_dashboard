@@ -1,4 +1,5 @@
 import {
+	isMt5Key,
 	type PipelineColumn,
 	pipelineTag,
 	TSP_LOG_BROKER_KEY,
@@ -9,8 +10,15 @@ import {
 	TSP_LOG_STATUS_KEY,
 } from '@/lib/pipeline-columns';
 import type { PipelineRow } from '@/types/pipeline';
+import { type Mt5Join, mt5Text } from './mt5-orders';
 import { formatCentis } from './pips';
-import { type TspLogItem, type TspLogRow, totalCounts, totalTitle } from './tsp-log-view';
+import {
+	logRowsOf,
+	type TspLogItem,
+	type TspLogRow,
+	totalCounts,
+	totalTitle,
+} from './tsp-log-view';
 
 /**
  * RFC 4180 CSV of the rows the user sees (current chart, search and sort), columns in table order.
@@ -38,7 +46,8 @@ export function toCsv(columns: readonly string[], rows: readonly PipelineRow[]):
  * Text of one TSP Log column of a row: stored cell text verbatim, the window kind, the sst status, the pips of the
  * minute, the broker pips (iSP), the side as read and the broker order (`?` = side not joined; empty = the row is no order).
  */
-function logCellText(row: TspLogRow, key: string): string {
+function logCellText(row: TspLogRow, key: string, mt5?: Mt5Join): string {
+	if (isMt5Key(key)) return mt5 ? mt5Text(mt5.cellOf(row.id), key, 'csv') : '';
 	if (key === TSP_LOG_KIND_KEY) return row.windowKind;
 	if (key === TSP_LOG_STATUS_KEY) return row.statuses.join(' ');
 	if (key === TSP_LOG_PIPS_KEY)
@@ -56,15 +65,19 @@ function logCellText(row: TspLogRow, key: string): string {
  * line (`Total pips (iSP)` for the iSP windows, with Broker pips) after the last row of each trading day and kind (the
  * `total` items of the list; date separators and group headers are left out). The quoting rules are those of `csvCell`.
  * The total line carries the charts it covers in the Chart column, the trading day in the Time column, its counts in
- * the Action column and the sum in Pips.
+ * the Action column and the sum in Pips. D61: with `mt5` the MT5 columns carry the real order values (empty for a row
+ * that is no order, the state text in `MT5 status` for an order without a ledger row); a total line leaves them empty.
  */
 export function toTspLogCsv(
 	columns: readonly PipelineColumn[],
 	items: readonly TspLogItem[],
+	mt5?: Mt5Join,
 ): string {
-	const header = ['Tag', 'Chart', ...columns.map((column) => column.label)]
+	const header = ['Tag', 'Chart', ...columns.map((column) => column.csvLabel ?? column.label)]
 		.map(csvCell)
 		.join(',');
+	// The carrier of an order several rows share is chosen over the rows of this file, in the order written.
+	const shown = mt5?.carry(logRowsOf(items));
 	const body: string[] = [];
 	for (const item of items) {
 		if (item.type === 'row') {
@@ -73,7 +86,7 @@ export function toTspLogCsv(
 				[
 					pipelineTag(row.kind, row.grey, row.time),
 					row.chart,
-					...columns.map((column) => logCellText(row, column.key)),
+					...columns.map((column) => logCellText(row, column.key, shown)),
 				]
 					.map(csvCell)
 					.join(','),

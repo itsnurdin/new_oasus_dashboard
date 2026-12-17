@@ -11,6 +11,7 @@ import { chartById } from '@/config/charts';
 import { mcClosureTitle, mcEndText } from '@/lib/mc-closure';
 import {
 	BROKER_RULE_NOTE,
+	isMt5Key,
 	type PipelineColumn,
 	pipelineColumnsOf,
 	pipelineTag,
@@ -18,6 +19,14 @@ import {
 	TSP_LOG_BROKER_KEY,
 	TSP_LOG_BROKER_PIPS_KEY,
 	TSP_LOG_KIND_KEY,
+	TSP_LOG_MT5_COMMISSION_KEY,
+	TSP_LOG_MT5_PRICE_CLOSE_KEY,
+	TSP_LOG_MT5_PRICE_OPEN_KEY,
+	TSP_LOG_MT5_PROFIT_KEY,
+	TSP_LOG_MT5_SL_KEY,
+	TSP_LOG_MT5_SWAP_KEY,
+	TSP_LOG_MT5_TP_KEY,
+	TSP_LOG_MT5_VOLUME_KEY,
 	TSP_LOG_PIPS_KEY,
 	TSP_LOG_SIDE_KEY,
 	TSP_LOG_STATUS_KEY,
@@ -25,6 +34,7 @@ import {
 import { cn } from '@/lib/utils';
 import { useViewSettings } from '@/stores/view-settings';
 import { PairChip } from '../../set-story/_components/pair-chip';
+import type { Mt5Join } from '../_lib/mt5-orders';
 import { centisText } from '../_lib/pips';
 import {
 	type DayTotal,
@@ -36,6 +46,7 @@ import {
 	totalRef,
 	totalTitle,
 } from '../_lib/tsp-log-view';
+import { Mt5CellView } from './mt5-cells';
 
 /**
  * The TSP Log table (D58): ONE virtualized table (page is the scroller) for both modes. A separator, a
@@ -118,7 +129,9 @@ function KindPill({ kind }: { kind: TspLogRow['windowKind'] }) {
 	);
 }
 
-function cellOf(row: TspLogRow, column: PipelineColumn): React.ReactNode {
+function cellOf(row: TspLogRow, column: PipelineColumn, mt5?: Mt5Join): React.ReactNode {
+	if (isMt5Key(column.key) && mt5)
+		return <Mt5CellView cell={mt5.cellOf(row.id)} column={column.key} />;
 	switch (column.key) {
 		case TSP_LOG_KIND_KEY:
 			return <KindPill kind={row.windowKind} />;
@@ -232,8 +245,22 @@ function totalCellOf(total: DayTotal, key: string): React.ReactNode {
 	}
 }
 
+/** Numeric columns: the Pips columns and the numeric MT5 columns align to the end. */
+const NUMERIC_KEYS: ReadonlySet<string> = new Set([
+	TSP_LOG_PIPS_KEY,
+	TSP_LOG_BROKER_PIPS_KEY,
+	TSP_LOG_MT5_VOLUME_KEY,
+	TSP_LOG_MT5_PRICE_OPEN_KEY,
+	TSP_LOG_MT5_SL_KEY,
+	TSP_LOG_MT5_TP_KEY,
+	TSP_LOG_MT5_PRICE_CLOSE_KEY,
+	TSP_LOG_MT5_SWAP_KEY,
+	TSP_LOG_MT5_COMMISSION_KEY,
+	TSP_LOG_MT5_PROFIT_KEY,
+]);
+
 /** Tag, Chart, Time, Status, Pips, the other pipeline columns in the fixed order (no CrossNum), then any extra served column. */
-function columnsOf(served: readonly string[]): VirtualColumn<TspLogItem>[] {
+function columnsOf(served: readonly string[], mt5?: Mt5Join): VirtualColumn<TspLogItem>[] {
 	const on =
 		(key: string, read: (row: TspLogRow) => React.ReactNode) =>
 		(item: TspLogItem): React.ReactNode =>
@@ -259,18 +286,15 @@ function columnsOf(served: readonly string[]): VirtualColumn<TspLogItem>[] {
 			sortable: false,
 			cell: on('chart', (row) => <PairChip chart={chartById(row.chart)} label={row.chart} />),
 		},
-		...pipelineColumnsOf(served, { variant: 'tsp-log' }).map(
+		...pipelineColumnsOf(served, { variant: 'tsp-log', mt5: mt5 !== undefined }).map(
 			(column): VirtualColumn<TspLogItem> => ({
 				id: column.key,
 				header: column.label,
 				width: column.width,
 				sortable: false,
 				headerHint: column.hint,
-				align:
-					column.key === TSP_LOG_PIPS_KEY || column.key === TSP_LOG_BROKER_PIPS_KEY
-						? 'end'
-						: undefined,
-				cell: on(column.key, (row) => cellOf(row, column)),
+				align: NUMERIC_KEYS.has(column.key) ? 'end' : undefined,
+				cell: on(column.key, (row) => cellOf(row, column, mt5)),
 			}),
 		),
 	];
@@ -283,6 +307,7 @@ export function TspTable({
 	label,
 	onToggleGroup,
 	empty,
+	mt5,
 }: {
 	items: readonly TspLogItem[];
 	/** Every CSV column as served; the twelve known ones always show, extras follow them. */
@@ -291,14 +316,17 @@ export function TspTable({
 	label: string;
 	onToggleGroup: (key: string) => void;
 	empty: React.ReactNode;
+	/** D61: the real MT5 orders joined to the rows; absent = the MT5 column group is not shown. */
+	mt5?: Mt5Join;
 }) {
 	const greyTint = useViewSettings((state) => state.greyNotInPrezone);
 	const rowProps = useCallback((item: TspLogItem) => itemRowProps(item, greyTint), [greyTint]);
-	const tableColumns = useMemo(() => columnsOf(columns), [columns]);
+	const tableColumns = useMemo(() => columnsOf(columns, mt5), [columns, mt5]);
 	return (
 		<div className="rounded-2xl border border-border/80 bg-card">
 			<VirtualTable<TspLogItem>
 				scroll="page"
+				srHints
 				label={label}
 				columns={tableColumns}
 				rows={items}

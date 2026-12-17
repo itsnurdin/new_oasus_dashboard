@@ -1,5 +1,5 @@
 {
-  "provenance": "synthetic: hand-written bodies for the Max CAP fields (D25, D26), the v2 candles route (D23) the v2 live-status route (P3, D-43) and the v2 pipeline live-status route (D-48); not captured from the VM, not part of the live v1 snapshot (contracts/fixtures/v1), all values invented",
+  "provenance": "synthetic: hand-written bodies for the Max CAP fields (D25, D26), the v2 candles route (D23) the v2 live-status route (P3, D-43) the v2 pipeline live-status route (D-48) and the v2 trade orders route (D61); not captured from the VM, not part of the live v1 snapshot (contracts/fixtures/v1), all values invented",
   "entries": [
     {
       "file": "candles/peth__tf15__gap.json",
@@ -115,6 +115,64 @@
       "pathTemplate": "/api/v2/pipeline/live-status",
       "request": "/api/v2/pipeline/live-status",
       "status": 503,
+      "contentType": "application/problem+json"
+    },
+    {
+      "file": "trade-orders/three-positions.json",
+      "operation": "trade-orders",
+      "pathTemplate": "/api/v2/trade/orders",
+      "request": "/api/v2/trade/orders?from=2026-12-17&to=2026-12-17",
+      "status": 200
+    },
+    {
+      "file": "trade-orders/empty-window.json",
+      "operation": "trade-orders",
+      "pathTemplate": "/api/v2/trade/orders",
+      "request": "/api/v2/trade/orders?from=2026-12-16&to=2026-12-16",
+      "status": 200
+    },
+    {
+      "file": "trade-orders/not-filled-and-orphan.json",
+      "operation": "trade-orders",
+      "pathTemplate": "/api/v2/trade/orders",
+      "request": "/api/v2/trade/orders?from=2026-12-17&to=2026-12-17",
+      "status": 200
+    },
+    {
+      "file": "trade-orders/terminal-and-attempts.json",
+      "operation": "trade-orders",
+      "pathTemplate": "/api/v2/trade/orders",
+      "request": "/api/v2/trade/orders?from=2026-12-17&to=2026-12-17",
+      "status": 200
+    },
+    {
+      "file": "trade-orders/order-tiebreak.json",
+      "operation": "trade-orders",
+      "pathTemplate": "/api/v2/trade/orders",
+      "request": "/api/v2/trade/orders?from=2026-12-17&to=2026-12-17",
+      "status": 200
+    },
+    {
+      "file": "trade-orders/amarkets-fold.json",
+      "operation": "trade-orders",
+      "pathTemplate": "/api/v2/trade/orders",
+      "request": "/api/v2/trade/orders?from=2026-10-25&to=2026-10-25",
+      "status": 200
+    },
+    {
+      "file": "trade-orders/ledger-not-installed.json",
+      "operation": "trade-orders",
+      "pathTemplate": "/api/v2/trade/orders",
+      "request": "/api/v2/trade/orders?from=2026-12-17&to=2026-12-17",
+      "status": 503,
+      "contentType": "application/problem+json"
+    },
+    {
+      "file": "trade-orders/window-too-long.json",
+      "operation": "trade-orders",
+      "pathTemplate": "/api/v2/trade/orders",
+      "request": "/api/v2/trade/orders?from=2025-01-01&to=2026-12-17",
+      "status": 422,
       "contentType": "application/problem+json"
     }
   ]

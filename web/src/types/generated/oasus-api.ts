@@ -397,6 +397,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/trade/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Demo executor orders, one row per position, with the MT5 terminal columns (TSP Log, D61).
+         * @description Source: view oasus_v1.trade_orders (migration P3_036 over the ledger tables of P3_035, read with SELECT only by role oasus_ro through the search_path) and view oasus_v1.trade_switch for meta.switch. One row per position: the demo open intent, the close intent that targets it, and the MT5 columns of the entry deal and the exit deal. State is derived from the intents and from the reconciled deals: open (filled, no exit), closed (a filled close intent or an exit deal read from the terminal; close_source says which), not_filled (the open never filled, every MT5 value null), unknown (the ledger does not know the broker outcome: open intent unresolved, sending or pending, or a filled close with an unfilled open), orphan_close (a close intent whose open intent is not in the demo ledger). Every intent is listed. When several close intents target one open the row shows the filled one, else the newest, and close_attempts counts all of them (the others stay in the ledger for the audit). Mode dry is never listed. Window: from and to are trading days D (the window is [from-1 17:00 ET, to 17:00 ET), the trading day of a row is the one of its open minute, of its close minute for an orphan_close); at most 366 trading days (422 beyond; 422 also when to is before from, a date does not parse, chart is not a chart id or limit is out of range). Order, compared byte-wise (code point, never the database locale): coalesce(minute_et, close_minute_et) ASC, chart ASC, position_key ASC (null last), coalesce(open_idem_key, close_idem_key) ASC. At most limit rows; meta.truncated is true when more rows matched (never silent). While the kill switch is engaged and no order exists the answer is 200 with data [] and the switch in meta.switch (kill, armed, changed_at_et; the free-text reason of the switch is not exposed). Times: minute_et and close_minute_et are the ET wall clock of the signal minute (D-28). time_et / close_time_et are ET with offset, time_utc / close_time_utc are true UTC, time_label / close_time_label are the broker SERVER LABEL as the MT5 terminal prints it ('YYYY.MM.DD HH:MM:SS', the Europe/Athens wall clock on amarkets, UTC+2 winter / UTC+3 summer, NOT UTC); time_utc and time_et are null when the label is a repeated or missing hour without a verified fold (fail closed, never guessed; the fold of 2026-10-25 is verified for amarkets: label 03:30 = 00:30 UTC). Numbers are JSON numbers as stored (numeric(18,8)); null = not recorded or not known yet, never 0 (sl / tp 0 = not set). price_close_or_current is the exit deal price and null while the position is open (the ledger holds no mark-to-market price). While the state is open, profit, swap and fee are null and commission is the entry-deal commission when known; when the state is closed, swap, commission, profit and fee are position totals (entry deal + exit deal) and null when either side was not recorded. Answers 503 'trade ledger not installed' while a view is missing (before P3_035 / P3_036 or after the rollback of P3_036).
+         */
+        get: operations["listTradeOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -897,6 +917,138 @@ export interface components {
             data: components["schemas"]["ZoneCount"][];
             meta: components["schemas"]["ListMeta"];
         };
+        TradeOrdersV2: {
+            data: components["schemas"]["TradeOrder"][];
+            meta: {
+                /** @description Number of entries in data. */
+                total: number;
+                /** @description true when more rows matched than limit; the newest are then missing, narrow the window. */
+                truncated: boolean;
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+                /** @description The chart filter as asked; null when none. */
+                chart: string | null;
+                /**
+                 * Format: date-time
+                 * @description API clock of this answer, ET with offset.
+                 */
+                as_of_et: string;
+                /** @description The order switch (view oasus_v1.trade_switch); null when the view holds no row. */
+                switch: components["schemas"]["TradeSwitch"] | null;
+            };
+        };
+        TradeSwitch: {
+            /** @description oasus.trade_control.kill: true = no order of any kind. */
+            kill: boolean;
+            /** @description oasus.trade_control.armed: true = a real order_send is allowed (needs kill false). */
+            armed: boolean;
+            /**
+             * Format: date-time
+             * @description ET with offset.
+             */
+            changed_at_et: string;
+        };
+        TradeOrder: {
+            /** @enum {string} */
+            chart: "aeth" | "abtc";
+            /**
+             * Format: date
+             * @description D of the trading day [D-1 17:00 ET, D 17:00 ET) of minute_et (of close_minute_et for an orphan_close).
+             */
+            trading_day: string;
+            /** @description ET wall clock 'YYYY-MM-DD HH:MM' of the signal minute of the OPEN (the TSP Log join key with chart and position_key); null only for an orphan_close. */
+            minute_et: string | null;
+            /** @description Signal minute of the close intent; null when no close intent targets the open. */
+            close_minute_et: string | null;
+            /** @description FrA<n>-<cMR|nMR>; null when the intent has none. */
+            position_key: string | null;
+            /** @description sha256 hex (64) of the open intent; null only for an orphan_close. */
+            open_idem_key: string | null;
+            /** @description sha256 hex of the close intent shown (a filled one first, else the newest); null when none. */
+            close_idem_key: string | null;
+            /** @constant */
+            mode: "demo";
+            /** @description InV record: the broker side is the opposite of the side read. */
+            inverted: boolean;
+            /** @description Side as read from the B row: buy, short or shadow; null = could not be joined (shown ?). */
+            logged_side: string | null;
+            /** @description Status of the open intent as stored (pending, sending, filled, rejected_guard, rejected_check, failed, unresolved, retry, dry_run_ok); null only for an orphan_close. */
+            status: string | null;
+            /** @description Status of the close intent shown as stored; null when no close intent exists (the position may still be closed by the terminal, see close_source). */
+            close_status: string | null;
+            /** @description Reason text of the open intent as stored ('' when none); null only for an orphan_close. */
+            reason: string | null;
+            /** @description Reason text of the close intent as stored; null when no close intent exists. */
+            close_reason: string | null;
+            /**
+             * @description open = open intent filled, no exit deal, no filled close intent and no filled trail row of the close intent; closed = open filled and (a filled close intent, a filled trail row of the close intent, or an exit deal read from the terminal), see close_source; not_filled = the open intent never filled (rejected_guard, rejected_check, failed, retry, dry_run_ok) and the trail holds no fill or deal, every MT5 value null; unknown = the ledger does not know the broker outcome, in three cases: (1) the open intent is unresolved, sending or pending, (2) a close intent is filled while the open intent is not, (3) the open intent holds any other status that is not filled (failed, rejected_guard, rejected_check, retry, dry_run_ok) while the trail holds a filled event or a reconciled entry or exit deal (the status contradicts the trail); MT5 values only where a trail row proves them; orphan_close = a close intent whose open intent is not in the demo ledger.
+             * @enum {string}
+             */
+            state: "closed" | "open" | "not_filled" | "unknown" | "orphan_close";
+            /**
+             * @description Only when state is closed: ledger = the close intent shown is filled, or its own trail holds the filled event while its status lags; terminal = the exit deal was read from the terminal history while the ledger holds no close fill (manual close, S/L, T/P, or a close whose outcome the ledger did not record). null for every other state.
+             * @enum {string|null}
+             */
+            close_source: "ledger" | "terminal" | null;
+            /** @description How many demo close intents target the open (any status). The row shows one of them (a filled one first, else the newest); a number above 1 says that more exist in the ledger. */
+            close_attempts: number;
+            /** @description MT5 Symbol: ETHUSD or BTCUSD. */
+            symbol: string | null;
+            /** @description MT5 Ticket = position ticket; null until the broker answered. */
+            ticket: number | null;
+            /** @description MT5 Time of the OPEN as the terminal prints it: broker server label, Europe/Athens wall clock, NOT UTC. Show it only labelled 'MT5 time (server)'. */
+            time_label: string | null;
+            /**
+             * Format: date-time
+             * @description True UTC of time_label; null when the label could not be converted.
+             */
+            time_utc: string | null;
+            /**
+             * Format: date-time
+             * @description ET with offset of the same instant (the primary time, D-28); null when time_utc is null.
+             */
+            time_et: string | null;
+            /** @description MT5 Type of the open deal as sent: buy or sell. */
+            type: string | null;
+            volume: number | null;
+            /** @description MT5 Price of the entry deal. */
+            price_open: number | null;
+            /** @description S/L of the position; 0 = not set; null = not read. */
+            sl: number | null;
+            /** @description T/P of the position; 0 = not set; null = not read. */
+            tp: number | null;
+            /** @description Exit deal price; null while the position is open. */
+            price_close_or_current: number | null;
+            /** @description Entry + exit deal when state is closed and both sides were recorded; null otherwise (never 0 for an unknown value). */
+            swap: number | null;
+            /** @description state closed: entry + exit deal, null when either side was not recorded; state open: the entry-deal commission when known (reconciled entry deal, else the fill row), else null; null for every other state. */
+            commission: number | null;
+            /** @description state closed: exit deal profit + entry deal profit, null when either side was not recorded; null for every other state, including open. */
+            profit: number | null;
+            /** @description state closed: entry + exit deal, null when either side was not recorded; null for every other state; kept for the audit, not an MT5 terminal column. */
+            fee: number | null;
+            /** @description MT5 Comment of the open order (ot:<12 hex>:o). */
+            comment: string | null;
+            /** @description buy or sell of the closing order; null unless the ledger proves an exit (a filled close intent, a filled trail row of it, or an exit deal): a close intent that never reached the broker shows only close_status, close_reason and close_attempts. */
+            close_type: string | null;
+            /** @description Comment of the closing order (ot:<12 hex>:c); null unless the ledger proves an exit, like close_type. */
+            close_comment: string | null;
+            /** @description Broker server label of the exit deal, same rule as time_label. */
+            close_time_label: string | null;
+            /** Format: date-time */
+            close_time_utc: string | null;
+            /** Format: date-time */
+            close_time_et: string | null;
+            deal_ticket_open: number | null;
+            deal_ticket_close: number | null;
+            /**
+             * Format: date-time
+             * @description Last update of the newest intent of the row, ET with offset.
+             */
+            updated_at_et: string | null;
+        };
     };
     responses: {
         /** @description Invalid timezone. */
@@ -1004,6 +1156,9 @@ export type SstLiveDay = components['schemas']['SstLiveDay'];
 export type SstLiveCoverage = components['schemas']['SstLiveCoverage'];
 export type SstLiveChart = components['schemas']['SstLiveChart'];
 export type ZoneListV2 = components['schemas']['ZoneListV2'];
+export type TradeOrdersV2 = components['schemas']['TradeOrdersV2'];
+export type TradeSwitch = components['schemas']['TradeSwitch'];
+export type TradeOrder = components['schemas']['TradeOrder'];
 export type ResponseFastApiBadRequest = components['responses']['FastApiBadRequest'];
 export type ResponseFastApiServerError = components['responses']['FastApiServerError'];
 export type ResponseFastApiValidation = components['responses']['FastApiValidation'];
@@ -1537,6 +1692,37 @@ export interface operations {
                     "application/json": components["schemas"]["PipelineLiveStatusV2"];
                 };
             };
+            503: components["responses"]["Problem"];
+        };
+    };
+    listTradeOrders: {
+        parameters: {
+            query: {
+                /** @description First trading day D (inclusive); the window opens at the previous calendar day 17:00 ET. */
+                from: string;
+                /** @description Last trading day D (inclusive); the window closes before to 17:00 ET (exclusive). to minus from is at most 365. */
+                to: string;
+                /** @description Only the rows of this chart. Only aeth and abtc ever have orders (demo scope); any other chart id answers 200 with data []. An unknown id answers 422. */
+                chart?: "peth" | "pbtc" | "fxeth" | "fxbtc" | "aeth" | "abtc";
+                /** @description Most rows returned; meta.truncated tells when more matched. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Orders of the window, ASC; data is [] when none exists. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeOrdersV2"];
+                };
+            };
+            422: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };
     };

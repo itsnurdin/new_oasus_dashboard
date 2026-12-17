@@ -3,6 +3,14 @@
 Living status of the migration from `new_main_dashboard` to this repo. Newest log entry first. Phases follow the
 migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
+## Log
+
+### 2026-12-17 - TSP Log: real MT5 orders (D61), built and verified locally, NOT deployed
+- New read-only route `GET /api/v2/trade/orders` (Go module `trade/orders`, reads only `oasus_v1.trade_orders` + `trade_switch`), contract + 8 synthetic fixtures, web column group in the TSP Log (MT5 status, symbol, ticket, fill time ET, MT5 time (server), type, volume, price, S/L, T/P, close price, swap, commission, profit, comment), CSV columns, empty state (the ledger is empty and auto execution is off).
+- Three adversarial review rounds; fixed: truncated list read as 'No MT5 order', one order double counted on several rows (carrier re-assigned after filters/sort/grouping), open positions showing profit 0, terminal closes, extra close intents (`close_attempts`), collation-dependent order (`COLLATE "C"`), Athens offset check per date, free-text switch reason removed.
+- Gates: web biome + tsc clean, vitest 2084 passed / 77 skipped, Playwright tsp-log 24 passed (axe incl.); fixtures PASS (165 v1 + 24 synthetic); Go (container) vet, race tests, golangci-lint 0 issues; migrations repo scratch PostgreSQL 18: p3_031/032/035/036 integration passed.
+- Open: apply of `P3_036` on the VM and the web deploy need the operator's go (R16); the first real filled order read through the view confirms the pairing assumptions of the design (sections 1.5 and 4.3).
+
 ## Phase table (status 2026-11-27)
 
 | Phase | Deliverables | Exit gate | Status |

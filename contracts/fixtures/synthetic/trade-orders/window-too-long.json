@@ -1,0 +1,12 @@
+{
+  "type": "https://github.com/itsnurdin/new_oasus_dashboard/problems/validation-error",
+  "title": "The request has invalid values",
+  "status": 422,
+  "detail": "window exceeds 366 trading days",
+  "errors": [
+    {
+      "detail": "to minus from is at most 365 days",
+      "parameter": "to"
+    }
+  ]
+}

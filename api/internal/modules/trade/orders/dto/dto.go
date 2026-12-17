@@ -1,0 +1,120 @@
+// Package dto holds the v2 trade-orders wire shapes and their mapper. v2 bodies are {data, meta} with plain JSON
+// numbers; a value the ledger did not record is null, never 0.
+package dto
+
+import (
+	"time"
+
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/trade/orders/model"
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/trade/orders/service"
+)
+
+// Input is the query of GET /api/v2/trade/orders. The service validates the values so that every bad parameter is
+// named in one 422; the binding only requires from and to.
+type Input struct {
+	From  string  `query:"from" binding:"required" required:"true" format:"date" description:"First trading day D (inclusive); the window opens at the previous calendar day 17:00 ET."`
+	To    string  `query:"to" binding:"required" required:"true" format:"date" description:"Last trading day D (inclusive); the window closes before to 17:00 ET (exclusive). to minus from is at most 365."`
+	Chart *string `query:"chart" enum:"peth,pbtc,fxeth,fxbtc,aeth,abtc" description:"Only the rows of this chart. Only aeth and abtc ever have orders (demo scope); any other chart id answers 200 with data []."`
+	Limit *int    `query:"limit" minimum:"1" maximum:"5000" default:"1000" description:"Most rows returned; meta.truncated tells when more matched."`
+}
+
+// ToRequest maps the input onto the service request.
+func (i Input) ToRequest() service.Request {
+	return service.Request{From: i.From, To: i.To, Chart: i.Chart, Limit: i.Limit}
+}
+
+// OrderResponse is one demo position. Its fields mirror model.Order one to one; time_label and close_time_label are
+// the broker server label as MT5 prints it (Europe/Athens wall clock, NOT UTC), time_utc / time_et the same instant in
+// UTC and ET with offset, null together when the label could not be converted.
+type OrderResponse struct {
+	Chart         string  `json:"chart"`
+	TradingDay    string  `json:"trading_day"`
+	MinuteET      *string `json:"minute_et"`
+	CloseMinuteET *string `json:"close_minute_et"`
+	PositionKey   *string `json:"position_key"`
+	OpenIdemKey   *string `json:"open_idem_key"`
+	CloseIdemKey  *string `json:"close_idem_key"`
+	Mode          string  `json:"mode"`
+	Inverted      bool    `json:"inverted"`
+	LoggedSide    *string `json:"logged_side"`
+	Status        *string `json:"status"`
+	CloseStatus   *string `json:"close_status"`
+	Reason        *string `json:"reason"`
+	CloseReason   *string `json:"close_reason"`
+	State         string  `json:"state"`
+	CloseSource   *string `json:"close_source"`
+	CloseAttempts int     `json:"close_attempts"`
+
+	Symbol              *string  `json:"symbol"`
+	Ticket              *int64   `json:"ticket"`
+	TimeLabel           *string  `json:"time_label"`
+	TimeUTC             *string  `json:"time_utc"`
+	TimeET              *string  `json:"time_et"`
+	Type                *string  `json:"type"`
+	Volume              *float64 `json:"volume"`
+	PriceOpen           *float64 `json:"price_open"`
+	SL                  *float64 `json:"sl"`
+	TP                  *float64 `json:"tp"`
+	PriceCloseOrCurrent *float64 `json:"price_close_or_current"`
+	Swap                *float64 `json:"swap"`
+	Commission          *float64 `json:"commission"`
+	Profit              *float64 `json:"profit"`
+	Fee                 *float64 `json:"fee"`
+	Comment             *string  `json:"comment"`
+
+	CloseType       *string `json:"close_type"`
+	CloseComment    *string `json:"close_comment"`
+	CloseTimeLabel  *string `json:"close_time_label"`
+	CloseTimeUTC    *string `json:"close_time_utc"`
+	CloseTimeET     *string `json:"close_time_et"`
+	DealTicketOpen  *int64  `json:"deal_ticket_open"`
+	DealTicketClose *int64  `json:"deal_ticket_close"`
+	UpdatedAtET     *string `json:"updated_at_et"`
+}
+
+// SwitchResponse is the order switch: kill true = no order of any kind, armed true = a real order_send is allowed.
+type SwitchResponse struct {
+	Kill        bool   `json:"kill"`
+	Armed       bool   `json:"armed"`
+	ChangedAtET string `json:"changed_at_et"`
+}
+
+// MetaResponse describes the answer. Truncated is true when more rows matched than the limit; Chart is the filter as
+// asked (null when none); AsOfET is the API clock; Switch is null when the view holds no row.
+type MetaResponse struct {
+	Total     int             `json:"total"`
+	Truncated bool            `json:"truncated"`
+	From      string          `json:"from"`
+	To        string          `json:"to"`
+	Chart     *string         `json:"chart"`
+	AsOfET    string          `json:"as_of_et"`
+	Switch    *SwitchResponse `json:"switch"`
+}
+
+// Response is the body of GET /api/v2/trade/orders.
+type Response struct {
+	Data []OrderResponse `json:"data"`
+	Meta MetaResponse    `json:"meta"`
+}
+
+// ToResponse maps one list; data is always an array, [] for an empty window.
+func ToResponse(list model.List) Response {
+	data := make([]OrderResponse, 0, len(list.Orders))
+	for _, order := range list.Orders {
+		data = append(data, OrderResponse(order))
+	}
+
+	var switchState *SwitchResponse
+	if list.Switch != nil {
+		value := SwitchResponse(*list.Switch)
+		switchState = &value
+	}
+
+	return Response{
+		Data: data,
+		Meta: MetaResponse{
+			Total: len(data), Truncated: list.Truncated, From: list.From.Format(time.DateOnly),
+			To: list.To.Format(time.DateOnly), Chart: list.Chart, AsOfET: list.AsOf.Format(time.RFC3339), Switch: switchState,
+		},
+	}
+}

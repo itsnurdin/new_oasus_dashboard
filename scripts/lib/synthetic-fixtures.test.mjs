@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { makeReadJson } from './fixture-counts.mjs';
 import { validate } from './schema-check.mjs';
-import { coveredTemplates, loadSyntheticIndex, verifySyntheticFixtures } from './synthetic-fixtures.mjs';
+import { athensCandidates, athensWallSeconds, compareOrders, coveredTemplates, loadSyntheticIndex, verifySyntheticFixtures } from './synthetic-fixtures.mjs';
 import { parseYamlSubset } from './yaml-subset.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -167,4 +167,138 @@ test('pipeline live-status (D-48): checker applies the live rules and the horizo
 	}
 	const off = mutated('pipeline-live-status/serving-off.json', (b) => { b.data.horizon_td = '2026-11-30'; });
 	assert.ok(verifySyntheticFixtures(spec, off.index, off.reader, dir).some((l) => /horizon_td/.test(l)));
+});
+
+test('trade orders (D61): the route is documented, implemented, additive and its fixtures verify clean', () => {
+	const op = spec.paths['/api/v2/trade/orders'].get;
+	assert.equal(op.operationId, 'listTradeOrders');
+	assert.equal(op['x-status'], 'implemented');
+	assert.deepEqual(op.parameters.filter((p) => p.required).map((p) => p.name), ['from', 'to']);
+	assert.equal(op.parameters.find((p) => p.name === 'limit').schema.maximum, 5000);
+	const order = schemas.TradeOrder;
+	for (const key of ['symbol', 'ticket', 'time_label', 'type', 'volume', 'price_open', 'sl', 'tp', 'price_close_or_current', 'swap', 'commission', 'profit', 'comment', 'close_source', 'close_attempts']) {
+		assert.ok(order.required.includes(key), `MT5 key ${key}`);
+	}
+	assert.deepEqual(order.properties.state.enum, ['closed', 'open', 'not_filled', 'unknown', 'orphan_close']);
+	assert.deepEqual(order.properties.close_source.enum, ['ledger', 'terminal', null]);
+	assert.deepEqual(schemas.TradeSwitch.required, ['kill', 'armed', 'changed_at_et']);
+	assert.deepEqual(verifySyntheticFixtures(spec, ...Object.values(load()), dir).filter((l) => /trade-orders/.test(l)), []);
+});
+
+test('trade orders (D61): the 422 fixture is the validation-error problem the handler returns', () => {
+	const problem = JSON.parse(readFileSync(join(dir, 'trade-orders', 'window-too-long.json'), 'utf8'));
+	assert.equal(problem.type, 'https://github.com/itsnurdin/new_oasus_dashboard/problems/validation-error');
+	assert.equal(problem.title, 'The request has invalid values');
+});
+
+test('trade orders (D61): Athens offsets are computed per date, the fall-back fold is verified, folds fail closed', () => {
+	const wall = (iso) => athensWallSeconds(Date.parse(iso) / 1000) - Date.parse(iso) / 1000;
+	assert.equal(wall('2026-12-17T15:08:08Z'), 7200);
+	assert.equal(wall('2026-07-01T12:00:00Z'), 10800);
+	assert.equal(wall('2026-10-25T00:59:59Z'), 10800);
+	assert.equal(wall('2026-10-25T01:00:00Z'), 7200);
+	const label = (iso) => Date.parse(iso) / 1000;
+	assert.deepEqual(athensCandidates(label('2026-10-25T03:30:10Z')).map((u) => new Date(u * 1000).toISOString()), ['2026-10-25T00:30:10.000Z', '2026-10-25T01:30:10.000Z']);
+	assert.deepEqual(athensCandidates(label('2026-10-25T04:00:00Z')).map((u) => new Date(u * 1000).toISOString()), ['2026-10-25T02:00:00.000Z']);
+	assert.deepEqual(athensCandidates(label('2026-03-29T03:30:00Z')), []);
+});
+
+test('trade orders (D61): checker rejects a UTC label, an incoherent state, a wrong total and a wrong order', () => {
+	const file = 'trade-orders/three-positions.json';
+	const cases = [
+		[(b) => { b.data[0].time_label = '2026.12.17 15:08:08'; }, /Athens offset/],
+		[(b) => { b.data[0].price_close_or_current = null; }, /closed needs/],
+		[(b) => { b.data[2].price_close_or_current = 1479; }, /open needs/],
+		[(b) => { b.data[2].profit = 0; }, /null unless the state is closed/],
+		[(b) => { b.data[0].close_source = 'terminal'; }, /terminal means/],
+		[(b) => { b.data[2].close_source = 'ledger'; }, /close_source is null unless/],
+		[(b) => { b.data[0].close_attempts = 0; }, /close_attempts is 0 exactly/],
+		[(b) => { b.meta.total = 2; }, /meta\.total/],
+		[(b) => { b.data.reverse(); }, /ASC order/],
+		[(b) => { b.data[0].time_et = null; }, /both set or both null/],
+	];
+	for (const [change, pattern] of cases) {
+		const { index, reader } = mutated(file, change);
+		assert.ok(verifySyntheticFixtures(spec, index, reader, dir).some((l) => pattern.test(l)), String(pattern));
+	}
+	const orphan = mutated('trade-orders/not-filled-and-orphan.json', (b) => { b.data[0].ticket = 7; });
+	assert.ok(verifySyntheticFixtures(spec, orphan.index, orphan.reader, dir).some((l) => /carries no MT5 values/.test(l)));
+});
+
+test('trade orders (D61): a winter label flipped to a +3 offset is rejected; a summer label needs +3', () => {
+	const winter = mutated('trade-orders/three-positions.json', (b) => {
+		b.data[0].time_label = '2026.12.17 18:08:08';
+	});
+	assert.ok(verifySyntheticFixtures(spec, winter.index, winter.reader, dir).some((l) => /Athens offset of that date is 7200s/.test(l)));
+	const summer = mutated('trade-orders/three-positions.json', (b) => {
+		const row = b.data[0];
+		row.time_label = '2026.07.01 16:08:08';   // +2 in July: wrong
+		row.time_utc = '2026-07-01T14:08:08+00:00';
+		row.time_et = '2026-07-01T10:08:08-04:00';
+	});
+	assert.ok(verifySyntheticFixtures(spec, summer.index, summer.reader, dir).some((l) => /Athens offset of that date is 10800s/.test(l)));
+});
+
+test('trade orders (D61 round 3): the third unknown case, a lagging close status and the gated close side', () => {
+	// the state doc names the three unknown cases
+	const doc = schemas.TradeOrder.properties.state.description;
+	assert.match(doc, /\(3\)/);
+	assert.match(doc, /trail holds a filled event or a reconciled/);
+	// third unknown case: a failed open with a fill proven by the trail verifies clean; without any trail value it is rejected
+	const third = mutated('trade-orders/not-filled-and-orphan.json', () => {});
+	assert.deepEqual(verifySyntheticFixtures(spec, third.index, third.reader, dir).filter((l) => /not-filled-and-orphan/.test(l)), []);
+	assert.ok(third.reader('trade-orders/not-filled-and-orphan.json').data.some((r) => r.state === 'unknown' && r.status === 'failed' && r.close_status === null));
+	const noTrail = mutated('trade-orders/not-filled-and-orphan.json', (b) => {
+		const row = b.data.find((r) => r.position_key === 'FrA5-nMR');
+		for (const k of ['symbol', 'ticket', 'time_label', 'time_utc', 'time_et', 'type', 'volume', 'price_open', 'sl', 'tp', 'comment', 'deal_ticket_open']) row[k] = null;
+	});
+	assert.ok(verifySyntheticFixtures(spec, noTrail.index, noTrail.reader, dir).some((l) => /unknown needs/.test(l)));
+	// a close whose status lags its filled trail row: closed + ledger with close_status sending verifies; ledger with no close intent does not
+	const lag = mutated('trade-orders/terminal-and-attempts.json', () => {});
+	assert.deepEqual(verifySyntheticFixtures(spec, lag.index, lag.reader, dir).filter((l) => /terminal-and-attempts/.test(l)), []);
+	assert.ok(lag.reader('trade-orders/terminal-and-attempts.json').data.some((r) => r.state === 'closed' && r.close_source === 'ledger' && r.close_status === 'sending'));
+	const lagNull = mutated('trade-orders/terminal-and-attempts.json', (b) => { b.data[3].close_status = null; });
+	assert.ok(verifySyntheticFixtures(spec, lagNull.index, lagNull.reader, dir).some((l) => /ledger needs the close intent shown/.test(l)));
+	// the close side of a close intent that never reached the broker is null; a proven exit carries it
+	const side = mutated('trade-orders/three-positions.json', (b) => { b.data[2].close_type = 'sell'; });
+	assert.ok(verifySyntheticFixtures(spec, side.index, side.reader, dir).some((l) => /null unless the ledger proves an exit/.test(l)));
+	const comment = mutated('trade-orders/terminal-and-attempts.json', (b) => { b.data[2].close_comment = 'ot:bbbbbbbbbbbb:c'; });
+	assert.ok(verifySyntheticFixtures(spec, comment.index, comment.reader, dir).some((l) => /null unless the ledger proves an exit/.test(l)));
+	const missing = mutated('trade-orders/three-positions.json', (b) => { b.data[0].close_type = null; });
+	assert.ok(verifySyntheticFixtures(spec, missing.index, missing.reader, dir).some((l) => /carries its close_type/.test(l)));
+});
+
+test('trade orders (D61): the 2026-10-25 fall-back day holds, other repeated or missing hours need time_utc null', () => {
+	const file = 'trade-orders/amarkets-fold.json';
+	const ok = mutated(file, () => {});
+	assert.deepEqual(verifySyntheticFixtures(spec, ok.index, ok.reader, dir).filter((l) => /amarkets-fold/.test(l)), []);
+	const second = mutated(file, (b) => {   // the second pass of the repeated hour is not the verified one
+		b.data[0].time_utc = '2026-10-25T01:30:10+00:00';
+		b.data[0].time_et = '2026-10-24T21:30:10-04:00';
+	});
+	assert.ok(verifySyntheticFixtures(spec, second.index, second.reader, dir).some((l) => /repeated Athens hour without a verified fold/.test(l)));
+	const spring = mutated(file, (b) => {   // 2026-03-29 03:30 does not exist (03:00 -> 04:00)
+		b.data[0].time_label = '2026.03.29 03:30:10';
+	});
+	assert.ok(verifySyntheticFixtures(spec, spring.index, spring.reader, dir).some((l) => /missing Athens hour without a verified fold/.test(l)));
+	const unique = mutated(file, (b) => { b.data[2].time_utc = null; b.data[2].time_et = null; });
+	assert.ok(verifySyntheticFixtures(spec, unique.index, unique.reader, dir).some((l) => /unique Athens time and needs time_utc/.test(l)));
+	const wrongFold = mutated(file, (b) => { b.data[2].time_utc = '2026-10-25T01:00:00+00:00'; b.data[2].time_et = '2026-10-24T21:00:00-04:00'; });
+	assert.ok(verifySyntheticFixtures(spec, wrongFold.index, wrongFold.reader, dir).some((l) => /Athens offset of that date/.test(l)));
+});
+
+test('trade orders (D61): not_filled and an unknown row without a trail deal carry no MT5 value; the order is byte-wise', () => {
+	const notFilled = mutated('trade-orders/not-filled-and-orphan.json', (b) => { b.data[0].symbol = 'ETHUSD'; });
+	assert.ok(verifySyntheticFixtures(spec, notFilled.index, notFilled.reader, dir).some((l) => /a not_filled row carries no MT5 values/.test(l)));
+	const unknown = mutated('trade-orders/not-filled-and-orphan.json', (b) => { b.data[3].volume = 0.01; });
+	assert.ok(verifySyntheticFixtures(spec, unknown.index, unknown.reader, dir).some((l) => /unknown row without a trail deal/.test(l)));
+	const filledClose = mutated('trade-orders/not-filled-and-orphan.json', (b) => { b.data[0].close_status = 'filled'; });
+	assert.ok(verifySyntheticFixtures(spec, filledClose.index, filledClose.reader, dir).some((l) => /not_filled needs/.test(l)));
+	// FrA1-nMR sorts before FrA10-cMR ('-' is below '0'); a locale compare would swap them; a null position_key is last
+	const tie = mutated('trade-orders/order-tiebreak.json', (b) => { [b.data[1], b.data[2]] = [b.data[2], b.data[1]]; });
+	assert.ok(verifySyntheticFixtures(spec, tie.index, tie.reader, dir).some((l) => /byte-wise ASC order/.test(l)));
+	const nullFirst = mutated('trade-orders/order-tiebreak.json', (b) => { b.data.splice(1, 0, b.data.pop()); });
+	assert.ok(verifySyntheticFixtures(spec, nullFirst.index, nullFirst.reader, dir).some((l) => /byte-wise ASC order/.test(l)));
+	assert.ok(compareOrders({ minute_et: 'm', chart: 'aeth', position_key: 'FrA1-nMR', open_idem_key: 'a' }, { minute_et: 'm', chart: 'aeth', position_key: 'FrA10-cMR', open_idem_key: 'b' }) < 0);
+	assert.ok(compareOrders({ minute_et: 'm', chart: 'aeth', position_key: null, open_idem_key: 'a' }, { minute_et: 'm', chart: 'aeth', position_key: 'Z', open_idem_key: 'b' }) > 0);
 });

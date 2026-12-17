@@ -28,4 +28,8 @@ export const apiRoutes = {
 		/** v2 (Go api, D-48): live Single Story status; the BFF maps `/v2/...` to the upstream `/api/v2` root. */
 		liveStatus: '/v2/pipeline/live-status',
 	},
+	trade: {
+		/** v2 (Go api, D61): real MT5 orders of the demo executor; the BFF maps `/v2/...` to the upstream `/api/v2` root. */
+		orders: '/v2/trade/orders',
+	},
 } as const;

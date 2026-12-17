@@ -11,6 +11,7 @@ import {
 } from './broker-orders';
 import { invOf, type SideRead } from './inversion';
 import { sliceByMinute } from './minute-slice';
+import type { OrderLink } from './mt5-orders';
 import { centisText, sumCentis, toCentis } from './pips';
 import { joinOrders, orderAsRead, orderJoined, sideOfDecision, type Target } from './row-orders';
 import { groupBy } from './tsp-log-totals';
@@ -39,6 +40,7 @@ export {
 	groupIspPips,
 	groupPipsCentis,
 	isLogFiltered,
+	logRowsOf,
 	totalCounts,
 	totalRef,
 	totalTitle,
@@ -94,6 +96,11 @@ export interface TspLogRow extends TspRow {
 	readonly sideRead: SideRead | null;
 	/** Broker order text; `?` = unknown; `No order (...)` = refused; null = the row is no order (a dash). */
 	readonly brokerOrder: string | null;
+	/**
+	 * D61: the effective order record (AO / AC) this row is joined to, for the join to the MT5 ledger; null = the row is no
+	 * order, or its join is ambiguous or the order is refused (no real order exists then).
+	 */
+	readonly orderLink?: OrderLink | null;
 	/** Broker pips (iSP rows only, null on a tSP row): the pips of the row with the InV events' sign flipped. */
 	readonly brokerPipsCentis: number | null;
 	/** Broker pips of the whole chart-minute (iSP rows only), whichever row of the minute carries them. */
@@ -123,6 +130,11 @@ export interface TspLogData {
 
 const CLOCK = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/;
 const NONE_STATUS = 'none';
+
+function linkOf(decision: OrderDecision, phase: OrderDecision['phase'] | null): OrderLink | null {
+	if (!decision.effective || phase === null) return null;
+	return { chart: decision.chart, minute: decision.minute, key: decision.key, phase };
+}
 
 const minuteOfRow = (row: TspRow): string | null =>
 	row.clock === null ? null : row.clock.slice(0, 16);
@@ -233,6 +245,7 @@ function pipelineLogRow(
 		minutePipsCentis: minute,
 		windowKind: window.kind,
 		...order,
+		orderLink: target && !target.ambiguous ? linkOf(target.decision, target.phase) : null,
 		brokerPipsCentis: carriesPips ? brokerMinute : null,
 		minuteBrokerPipsCentis: brokerMinute,
 		ref: `${row.ref}${windowSuffix(window)}${closeOnly ? CLOSE_ONLY_NOTE : ''}${order.inverted ? INVERTED_NOTE : ''}`,
@@ -281,6 +294,8 @@ function sstLogRow(
 	const pips = carriesPips ? event : null;
 	const isp = window.kind === 'iSP';
 	const order = sstOrder(point, orders);
+	const decision = orders.decisions.get(point.id);
+	const link = decision ? linkOf(decision, decision.phase) : null;
 	// One count per event: the event of this record, over the records of its minute (inverted, never trades).
 	const eventOf =
 		event === null
@@ -324,6 +339,7 @@ function sstLogRow(
 		minutePipsCentis: event,
 		windowKind: window.kind,
 		...order,
+		orderLink: link,
 		brokerPipsCentis: isp && carriesPips ? brokerEvent : null,
 		minuteBrokerPipsCentis: isp ? brokerEvent : null,
 	};

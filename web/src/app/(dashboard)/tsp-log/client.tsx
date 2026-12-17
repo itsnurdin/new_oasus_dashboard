@@ -18,13 +18,16 @@ import { useGetPipelineAll } from '@/services/pipeline/get-pipeline-all';
 import { useSstRange } from '@/services/sst/get-sst-range';
 import { useSstZones } from '@/services/sst/get-sst-zones';
 import { defaultZoneOf } from '@/services/sst/mappers';
+import { tradeOrdersWindow, useTradeOrders } from '@/services/trade/get-trade-orders';
 import { usePairFilter } from '@/stores/pair-filter';
 import { useViewSettings } from '@/stores/view-settings';
+import { Mt5Notices } from './_components/mt5-notice';
 import { PipelineNotices } from './_components/pipeline-notices';
 import { TspKpiStrip } from './_components/tsp-kpis';
 import { TspTable } from './_components/tsp-table';
 import { TspToolbar } from './_components/tsp-toolbar';
 import { csvFileName, downloadCsv, toTspLogCsv } from './_lib/csv';
+import { joinMt5Orders, type Mt5Source, readySource } from './_lib/mt5-orders';
 import { centisText } from './_lib/pips';
 import {
 	applyTspFilters,
@@ -33,6 +36,7 @@ import {
 	groupedLogItems,
 	groupTspRows,
 	isLogFiltered,
+	logRowsOf,
 	sortTspRows,
 	tspLogKpis,
 } from './_lib/tsp-log-view';
@@ -64,6 +68,11 @@ export function PipelineClient() {
 		{ from: span.from, to: span.to, limit: PIPELINE_MAX_LIMIT },
 		range !== undefined,
 	);
+	// D61: the real MT5 orders of the demo executor, an additional column group. A failure never breaks the page. The window
+	// starts one day before the range (`tradeOrdersWindow`); a range over 365 days is not asked for.
+	const ordersWindow = range ? tradeOrdersWindow(range) : null;
+	const tooLong = range !== undefined && ordersWindow === null;
+	const orders = useTradeOrders(ordersWindow ?? { from: '', to: '' }, ordersWindow !== null);
 	const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
 	const rangeKey = range ? `${range.start}:${range.end}` : '';
 
@@ -110,6 +119,24 @@ export function PipelineClient() {
 		);
 	}, [range, pipeline.data, sst.charts, sst.isPending, sst.isError]);
 
+	const mt5Source = useMemo<Mt5Source>(
+		() =>
+			orders.data
+				? readySource(orders.data.orders, orders.data.truncated)
+				: tooLong
+					? { state: 'too-long' }
+					: orders.isError
+						? { state: 'unavailable' }
+						: { state: 'pending' },
+		[orders.data, orders.isError, tooLong],
+	);
+	// Joined over every listed row (not the filtered ones), so a filter never changes the unmatched count. The carrier of an
+	// order that several rows share is chosen later, over the rows shown (`mt5Shown`).
+	const mt5 = useMemo(
+		() => (data && range ? joinMt5Orders(data.rows, mt5Source, range) : undefined),
+		[data, range, mt5Source],
+	);
+
 	const filters = useMemo(
 		() => ({ kind: url.kind, windowKind: url.windowKind, q: url.q, hidden }),
 		[url.kind, url.windowKind, url.q, hidden],
@@ -127,6 +154,7 @@ export function PipelineClient() {
 				: flatLogItems(shown, url.order),
 		[url.mode, url.order, groups, collapsed, shown],
 	);
+	const mt5Shown = useMemo(() => mt5?.carry(logRowsOf(items)), [mt5, items]);
 	const kpis = useMemo(
 		() => (data ? tspLogKpis(data, shown, filtered) : null),
 		[data, shown, filtered],
@@ -149,8 +177,9 @@ export function PipelineClient() {
 		downloadCsv(
 			csvFileName('all', range.start, range.end),
 			toTspLogCsv(
-				pipelineColumnsOf(pipeline.data.columns, { variant: 'tsp-log' }),
+				pipelineColumnsOf(pipeline.data.columns, { variant: 'tsp-log', mt5: true }),
 				flatLogItems(shown, url.order),
+				mt5,
 			),
 		);
 	}
@@ -216,6 +245,13 @@ export function PipelineClient() {
 			) : (
 				<div className="flex flex-col gap-3">
 					{pipeline.data ? <PipelineNotices data={pipeline.data} /> : null}
+					<Mt5Notices
+						query={orders}
+						tooLong={tooLong}
+						unmatched={mt5?.unmatched ?? []}
+						range={range}
+						onRetry={() => void orders.refetch()}
+					/>
 					<TspKpiStrip kpis={kpis} />
 					<p
 						data-slot="tsp-count"
@@ -279,6 +315,7 @@ export function PipelineClient() {
 						rowHeight={ROW_HEIGHT[settings.density]}
 						label={`tSP window rows of all charts, ${rangeLabel(range)}, times in ET`}
 						onToggleGroup={toggleGroup}
+						mt5={mt5Shown}
 						empty={
 							<EmptyState
 								kind={data.rows.length > 0 ? 'search' : 'no-data'}

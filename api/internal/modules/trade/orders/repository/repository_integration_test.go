@@ -1,0 +1,148 @@
+//go:build integration
+
+package repository
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/trade/orders/service"
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/testsupport/pgtest"
+)
+
+// seed opens a throwaway schema and returns it with the reader over it. The two views of migration P3_036 are stood in
+// by plain tables of the same column types, created later by createViews, so Installed can be asked before and after.
+// Seeding writes only into the throwaway database; the code under test never does. The real views (their SQL and the
+// state rules) are exercised by the hub test new_main_dashboard/backend/migrations/oasus/tests/test_oasus_p3_036_integration.py,
+// which also pins the column list of the view that this module selects.
+func seed(t *testing.T) (admin *gorm.DB, reader *Repository) {
+	t.Helper()
+
+	admin = pgtest.Open(t, "trade_it")
+
+	return admin, New(admin)
+}
+
+func createViews(t *testing.T, admin *gorm.DB) {
+	t.Helper()
+
+	require.NoError(t, admin.Exec(`CREATE TABLE trade_orders (
+		chart text NOT NULL, trading_day date NOT NULL, minute_et text, close_minute_et text, position_key text,
+		open_idem_key text, close_idem_key text, mode text NOT NULL, inverted boolean NOT NULL, logged_side text,
+		status text, close_status text, reason text, close_reason text, state text NOT NULL, close_source text,
+		close_attempts integer NOT NULL DEFAULT 0, symbol text, ticket bigint,
+		time_label text, time_utc text, time_et text, type text, volume numeric(12,4), price_open numeric(18,8),
+		sl numeric(18,8), tp numeric(18,8), price_close_or_current numeric(18,8), swap numeric(18,8),
+		commission numeric(18,8), profit numeric(18,8), fee numeric(18,8), comment text, close_type text,
+		close_comment text, close_time_label text, close_time_utc text, close_time_et text, deal_ticket_open bigint,
+		deal_ticket_close bigint, updated_at_et text)`).Error)
+	require.NoError(t, admin.Exec(`CREATE TABLE trade_switch (kill boolean, armed boolean, changed_at_et text)`).Error)
+}
+
+type position struct {
+	chart, day, minute, key, idem, state string
+	price, profit                        *float64
+}
+
+func insert(t *testing.T, admin *gorm.DB, positions []position) {
+	t.Helper()
+
+	for _, entry := range positions {
+		require.NoError(t, admin.Exec(`INSERT INTO trade_orders (chart, trading_day, minute_et, position_key, open_idem_key,
+			mode, inverted, state, price_open, profit, swap, sl) VALUES (?, ?::date, ?, ?, ?, 'demo', false, ?, ?, ?, 0, 0)`,
+			entry.chart, entry.day, entry.minute, entry.key, entry.idem, entry.state, entry.price, entry.profit).Error)
+	}
+}
+
+func day(t *testing.T, value string) time.Time {
+	t.Helper()
+
+	parsed, err := time.Parse(time.DateOnly, value)
+	require.NoError(t, err)
+
+	return parsed
+}
+
+func TestInstalledFollowsTheViewsPerRequest(t *testing.T) {
+	t.Parallel()
+
+	admin, reader := seed(t)
+
+	installed, err := reader.Installed(t.Context())
+	require.NoError(t, err)
+	assert.False(t, installed)
+
+	createViews(t, admin)
+
+	installed, err = reader.Installed(t.Context())
+	require.NoError(t, err)
+	assert.True(t, installed, "a later migration needs no restart")
+}
+
+func TestOrdersFilterOrderAndLimit(t *testing.T) {
+	t.Parallel()
+
+	admin, reader := seed(t)
+	createViews(t, admin)
+	insert(t, admin, []position{
+		{chart: "abtc", day: "2026-12-17", minute: "2026-12-17 12:41", key: "FrA1-cMR", idem: "c1", state: "closed", price: new(104210.5), profit: new(0.22)},
+		{chart: "aeth", day: "2026-12-17", minute: "2026-12-17 10:08", key: "FrA1-nMR", idem: "a1", state: "closed", price: new(1477.08), profit: new(-0.31)},
+		{chart: "aeth", day: "2026-12-17", minute: "2026-12-17 10:08", key: "FrA10-cMR", idem: "a2", state: "not_filled"},
+		{chart: "aeth", day: "2026-12-18", minute: "2026-12-18 09:00", key: "FrA1-nMR", idem: "a3", state: "open", price: new(1500.0)},
+		{chart: "aeth", day: "2026-12-10", minute: "2026-12-10 09:00", key: "FrA1-nMR", idem: "old", state: "closed"},
+	})
+
+	all, err := reader.Orders(t.Context(), service.Query{From: day(t, "2026-12-17"), To: day(t, "2026-12-18"), Limit: 10})
+	require.NoError(t, err)
+	require.Len(t, all, 4, "the day before the window is not read")
+
+	var keys []string
+	for _, order := range all {
+		keys = append(keys, *order.OpenIdemKey)
+	}
+
+	assert.Equal(t, []string{"a1", "a2", "c1", "a3"}, keys, "minute ASC, chart, position key byte-wise: FrA1-nMR before FrA10-cMR whatever the database locale")
+	assert.InDelta(t, 1477.08, *all[0].PriceOpen, 0)
+	assert.InDelta(t, -0.31, *all[0].Profit, 0)
+	assert.Nil(t, all[1].PriceOpen, "an unfilled intent keeps null, not 0")
+	assert.Nil(t, all[1].Profit)
+	assert.InDelta(t, 0.0, *all[0].SL, 0, "a stored 0 stays 0")
+	assert.Equal(t, "2026-12-17", all[0].TradingDay)
+
+	onlyAbtc, err := reader.Orders(t.Context(), service.Query{From: day(t, "2026-12-17"), To: day(t, "2026-12-18"), Chart: new("abtc"), Limit: 10})
+	require.NoError(t, err)
+	require.Len(t, onlyAbtc, 1)
+	assert.Equal(t, "abtc", onlyAbtc[0].Chart)
+
+	noDemoChart, err := reader.Orders(t.Context(), service.Query{From: day(t, "2026-12-17"), To: day(t, "2026-12-18"), Chart: new("peth"), Limit: 10})
+	require.NoError(t, err)
+	assert.Empty(t, noDemoChart)
+
+	limited, err := reader.Orders(t.Context(), service.Query{From: day(t, "2026-12-17"), To: day(t, "2026-12-18"), Limit: 2})
+	require.NoError(t, err)
+	assert.Len(t, limited, 2)
+}
+
+func TestSwitchReadsTheSingleRowAndNilWhenEmpty(t *testing.T) {
+	t.Parallel()
+
+	admin, reader := seed(t)
+	createViews(t, admin)
+
+	empty, err := reader.Switch(t.Context())
+	require.NoError(t, err)
+	assert.Nil(t, empty)
+
+	require.NoError(t, admin.Exec(`INSERT INTO trade_switch VALUES (true, false, '2026-12-16T21:00:00-05:00')`).Error)
+
+	state, err := reader.Switch(t.Context())
+	require.NoError(t, err)
+	require.NotNil(t, state)
+	assert.True(t, state.Kill)
+	assert.False(t, state.Armed)
+	assert.Equal(t, "2026-12-16T21:00:00-05:00", state.ChangedAtET)
+}

@@ -1,0 +1,549 @@
+import type { ChartId } from '@/config/charts';
+import {
+	TSP_LOG_MT5_COMMENT_KEY,
+	TSP_LOG_MT5_COMMISSION_KEY,
+	TSP_LOG_MT5_FILL_ET_KEY,
+	TSP_LOG_MT5_PRICE_CLOSE_KEY,
+	TSP_LOG_MT5_PRICE_OPEN_KEY,
+	TSP_LOG_MT5_PROFIT_KEY,
+	TSP_LOG_MT5_SERVER_TIME_KEY,
+	TSP_LOG_MT5_SL_KEY,
+	TSP_LOG_MT5_STATUS_KEY,
+	TSP_LOG_MT5_SWAP_KEY,
+	TSP_LOG_MT5_SYMBOL_KEY,
+	TSP_LOG_MT5_TICKET_KEY,
+	TSP_LOG_MT5_TP_KEY,
+	TSP_LOG_MT5_TYPE_KEY,
+	TSP_LOG_MT5_VOLUME_KEY,
+} from '@/lib/pipeline-columns';
+import { tradingDayOf } from '@/lib/trading-day';
+import type { TradeOrder } from '@/types/trade';
+import type { Phase } from './inversion';
+import { etFillText, MT5_DASH, mt5Number, mt5Ticket } from './mt5-format';
+
+/**
+ * The real MT5 orders of the demo executor joined to the TSP Log rows (D61). Pure. The ledger is an ADDITIONAL column
+ * group: it never replaces the derived Broker order (`broker-orders.ts`) and never feeds Broker pips or the KPIs.
+ *
+ * Join key: an effective AO order record matches the ledger row with the same (chart, `minute_et`, `position_key`); an
+ * effective AC record matches (chart, `close_minute_et`, `position_key`). The idempotency key of the executor needs
+ * `aq_num`, which the web does not know, so it is not used. Several ledger rows on one key: the first is shown (filled
+ * before unknown before not filled), the rest are listed as unmatched (nothing hidden). A position closed in the terminal
+ * has no normal close join for its AC row: the AC row takes the unclaimed terminal-closed order of the same chart and key
+ * that was opened at or before the AC minute (the latest such open), when the order's close day or open day is the trading
+ * day of the AC row (a position opened before the 17:00 ET roll and closed after it matches). An order a normal close join
+ * claimed is never taken.
+ *
+ * Role split (no double counting): the AO row shows the entry (times, type, volume, open price, S/L, T/P, comment); the
+ * AC row shows the exit (close time, close type, close price, swap, commission, profit, close comment). Swap,
+ * Commission and Profit are position totals and sit on the AC row only. One order decision can be joined to several TSP
+ * rows. The join keeps the full values on every such row with a group key (chart, minute, key, phase); `carry(rows)` then
+ * chooses the carrier over the rows really SHOWN, in the order shown (after the filters and the sort, as the pips carrier
+ * does): the first shown row of a group carries the ledger values, the other shown rows point to it. `cellOf` of a join
+ * made by `joinMt5Orders` carries over the rows given to it.
+ *
+ * Open check: the executor's `minute_et` equals the `decision.minute` clock; it is checked at the first real filled order.
+ */
+
+/** The effective order record a TSP Log row is joined to (from `broker-orders.ts`; absent = the row is no order). */
+export interface OrderLink {
+	readonly chart: ChartId;
+	/** ET clock `YYYY-MM-DD HH:MM` of the order record (the executor's signal minute). */
+	readonly minute: string;
+	/** Position key `FrA<n>-<cMR|nMR>`. */
+	readonly key: string;
+	readonly phase: Phase;
+}
+
+export type Mt5Kind =
+	| 'filled'
+	| 'open'
+	| 'terminal'
+	| 'not_filled'
+	| 'close_pending'
+	| 'unknown'
+	| 'see_first'
+	| 'none'
+	| 'truncated'
+	| 'out-of-scope'
+	| 'pending'
+	| 'unavailable'
+	| 'too-long'
+	| 'dash';
+
+export interface Mt5Cell {
+	readonly kind: Mt5Kind;
+	/** Text of the `MT5 status` column. */
+	readonly status: string;
+	/** Which side of the order the row shows (null when no ledger row is joined). */
+	readonly phase: Phase | null;
+	readonly order: TradeOrder | null;
+	/** Further ledger rows on the same key that are not shown here (they are in `unmatched`). */
+	readonly extra: number;
+	/** `chart|minute|key|phase` of a cell that holds ledger values: the first shown row of a group carries them. */
+	readonly group: string | null;
+}
+
+/**
+ * What the ledger query says: still loading, failed (503 or other), not asked (range over 365 days) or answered. A
+ * truncated answer lacks the LATER rows (the API cuts after the limit): `lastMinute` is the latest `minute_et` it holds.
+ */
+export type Mt5Source =
+	| { readonly state: 'pending' }
+	| { readonly state: 'unavailable' }
+	| { readonly state: 'too-long' }
+	| {
+			readonly state: 'ready';
+			readonly orders: readonly TradeOrder[];
+			readonly truncated?: boolean;
+			readonly lastMinute?: string | null;
+	  };
+
+/** The latest `minute_et` of the rows (null when none has one). ET clock text compares as text. */
+export function lastMinuteOf(orders: readonly TradeOrder[]): string | null {
+	let last: string | null = null;
+	for (const order of orders)
+		if (order.minuteEt !== null && (last === null || order.minuteEt > last))
+			last = order.minuteEt;
+	return last;
+}
+
+/** The answered source, with the truncation facts the join needs. */
+export const readySource = (orders: readonly TradeOrder[], truncated: boolean): Mt5Source => ({
+	state: 'ready',
+	orders,
+	truncated,
+	lastMinute: lastMinuteOf(orders),
+});
+
+export interface Mt5Join {
+	/** The MT5 cell of a TSP Log row id; a row that is no order has the dash cell. */
+	readonly cellOf: (rowId: string) => Mt5Cell;
+	/** Ledger rows no TSP Log row claimed (orphan close, key extras, outside the visible rows). Empty unless `ready`. */
+	readonly unmatched: readonly TradeOrder[];
+	/**
+	 * The same join with the carrier of each order chosen over the given rows in the given order (the rows shown, after the
+	 * filters and the sort): the first row of a group keeps the ledger values, the others get `See the first row`.
+	 */
+	readonly carry: (rows: readonly { readonly id: string }[]) => Mt5Join;
+}
+
+/** The part of the user's trading-day range that tells which unclaimed ledger rows are worth a notice. */
+export interface Mt5UserRange {
+	readonly start: string;
+	readonly end: string;
+}
+
+/** Charts that ever have orders (amarkets ETHUSD / BTCUSD). */
+const DEMO_CHARTS: ReadonlySet<string> = new Set<ChartId>(['aeth', 'abtc']);
+const DEMO_MODE = 'demo';
+
+export const MT5_NO_ORDER = 'No MT5 order';
+export const MT5_OUT_OF_SCOPE = 'Not in demo scope';
+export const MT5_PENDING = '...';
+export const MT5_UNAVAILABLE = 'Unavailable';
+export const MT5_NOT_REQUESTED = 'Not requested';
+export const MT5_TRUNCATED = 'Not loaded (truncated)';
+export const MT5_SEE_FIRST = 'See the first row of this order';
+/** CSV text of a row that points to the first row of its order (empty stays for a row that is no order). */
+export const MT5_SEE_FIRST_CSV = 'See first row';
+export const MT5_TERMINAL_CLOSE = 'Closed in the terminal (not by the executor)';
+/** CSV text of a cell whose ledger answer is missing (loading, failed, not asked): never a status look-alike. */
+export const MT5_NOT_LOADED = 'Not loaded';
+
+const cell = (kind: Mt5Kind, status: string): Mt5Cell => ({
+	kind,
+	status,
+	phase: null,
+	order: null,
+	extra: 0,
+	group: null,
+});
+
+/** A row that is no order: dashes everywhere. */
+export const DASH_CELL: Mt5Cell = cell('dash', MT5_DASH);
+
+/** Tooltip of the status cell per kind: why there is no value (the Broker order column stays valid). */
+export function mt5StatusTitle(value: Mt5Cell): string | undefined {
+	switch (value.kind) {
+		case 'none':
+			return 'The demo executor has not sent this order: the MT5 ledger holds no row for it (the order switch may be engaged).';
+		case 'truncated':
+			return 'The list was cut at the row limit; narrow the date range';
+		case 'out-of-scope':
+			return 'Only the charts aeth and abtc (ETHUSD, BTCUSD on amarkets) have orders in the demo ledger.';
+		case 'pending':
+			return 'The MT5 orders are loading.';
+		case 'unavailable':
+			return 'The MT5 orders could not be loaded; the derived Broker order column is still valid.';
+		case 'too-long':
+			return 'Range over 365 days: not requested';
+		case 'unknown':
+			return 'The ledger does not know whether the broker filled this order (no answer was recorded).';
+		case 'close_pending':
+			return 'The close is still being retried by the executor.';
+		case 'terminal':
+			return 'The exit deal was read from the terminal history: a manual close, S/L or T/P.';
+		case 'see_first':
+			return MT5_SEE_FIRST;
+		default:
+			return undefined;
+	}
+}
+
+const withReason = (head: string, status: string | null, reason: string | null): string =>
+	`${head}${status ? `: ${status}` : ''}${reason ? ` (${reason})` : ''}`;
+
+const attemptsText = (order: TradeOrder): string =>
+	order.closeAttempts > 1 ? ` · ${order.closeAttempts} close attempts` : '';
+
+/** A close that is still in flight (the executor retries it), not a final failure. */
+const CLOSE_IN_FLIGHT: ReadonlySet<string> = new Set(['retry', 'pending', 'sending']);
+
+/** The status cell of one ledger row for the role of the row (open = AO, close = AC). */
+function filledCell(order: TradeOrder, phase: Phase, extra: number, group: string): Mt5Cell {
+	const more = extra > 0 ? ` +${extra}` : '';
+	const make = (kind: Mt5Kind, status: string): Mt5Cell => ({
+		kind,
+		status: `${status}${more}`,
+		phase,
+		order,
+		extra,
+		group,
+	});
+	if (order.state === 'unknown') {
+		const shown = phase === 'open' ? order.status : (order.closeStatus ?? order.status);
+		return make(
+			'unknown',
+			`Broker outcome not known to the ledger${shown ? ` (${shown})` : ''}`,
+		);
+	}
+	if (phase === 'open') {
+		if (order.state === 'not_filled')
+			return make('not_filled', withReason('Not filled', order.status, order.reason));
+		return order.state === 'closed' ? make('filled', 'Filled') : make('open', 'Open');
+	}
+	if (order.state === 'closed')
+		return order.closeSource === 'terminal'
+			? make('terminal', `${MT5_TERMINAL_CLOSE}${attemptsText(order)}`)
+			: make('filled', `Filled${attemptsText(order)}`);
+	if (order.state === 'orphan_close')
+		return make(
+			'not_filled',
+			`${withReason('Orphan close', order.closeStatus, order.closeReason)}${attemptsText(order)}`,
+		);
+	if (order.closeStatus !== null && CLOSE_IN_FLIGHT.has(order.closeStatus))
+		return make(
+			'close_pending',
+			`${withReason('Close pending', order.closeStatus, order.closeReason)}${attemptsText(order)}`,
+		);
+	return make(
+		'not_filled',
+		`${withReason('Close not filled', order.closeStatus, order.closeReason)}${attemptsText(order)}`,
+	);
+}
+
+const RANK: Record<TradeOrder['state'], number> = {
+	closed: 0,
+	open: 1,
+	unknown: 2,
+	not_filled: 3,
+	orphan_close: 4,
+};
+
+/** Filled before unknown before not filled, then the API order (minute, chart, key, idem key). */
+function firstFirst(orders: readonly TradeOrder[]): TradeOrder[] {
+	return orders
+		.map((order, index) => ({ order, index }))
+		.sort((a, b) => RANK[a.order.state] - RANK[b.order.state] || a.index - b.index)
+		.map((entry) => entry.order);
+}
+
+/** Only a demo-mode row of a demo chart can match a TSP Log row; any other row stays in `unmatched`. */
+const joinable = (order: TradeOrder): boolean =>
+	order.mode === DEMO_MODE && DEMO_CHARTS.has(order.chart);
+
+function indexOrders(
+	orders: readonly TradeOrder[],
+	minuteOf: (order: TradeOrder) => string | null,
+): Map<string, TradeOrder[]> {
+	const map = new Map<string, TradeOrder[]>();
+	for (const order of orders) {
+		const minute = minuteOf(order);
+		if (!joinable(order) || minute === null || order.positionKey === null) continue;
+		const key = `${order.chart}|${minute}|${order.positionKey}`;
+		const bucket = map.get(key);
+		if (bucket) bucket.push(order);
+		else map.set(key, [order]);
+	}
+	return map;
+}
+
+/** Orders the terminal closed (manual close, S/L, T/P), by chart and key: candidates of an AC row with no normal join. */
+function indexTerminalCloses(orders: readonly TradeOrder[]): Map<string, TradeOrder[]> {
+	const map = new Map<string, TradeOrder[]>();
+	for (const order of orders) {
+		if (
+			!joinable(order) ||
+			order.state !== 'closed' ||
+			order.closeSource !== 'terminal' ||
+			order.minuteEt === null ||
+			order.positionKey === null
+		)
+			continue;
+		const key = `${order.chart}|${order.positionKey}`;
+		const bucket = map.get(key);
+		if (bucket) bucket.push(order);
+		else map.set(key, [order]);
+	}
+	return map;
+}
+
+/** The trading day D (`YYYY-MM-DD`) of an ET clock text `YYYY-MM-DD HH:MM`. */
+const dayOfMinute = (minute: string): string => tradingDayOf(`${minute.replace(' ', 'T')}:00Z`);
+
+/** The trading day of the close of an order (the ET wall clock of `close_time_et`, else its close minute), null when it has none. */
+function closeDayOf(order: TradeOrder): string | null {
+	if (order.closeTimeEt !== null) return tradingDayOf(`${order.closeTimeEt.slice(0, 19)}Z`);
+	return order.closeMinuteEt === null ? null : dayOfMinute(order.closeMinuteEt);
+}
+
+/**
+ * The terminal-closed order an AC row with no normal join takes: unclaimed, same chart and key, opened at or before the AC
+ * minute (the LATEST such open wins), its close day or open day being the trading day of the AC row.
+ */
+function terminalCloseFor(
+	link: OrderLink,
+	candidates: readonly TradeOrder[],
+	claimed: ReadonlySet<TradeOrder>,
+): TradeOrder | null {
+	const day = dayOfMinute(link.minute);
+	let best: TradeOrder | null = null;
+	for (const order of candidates) {
+		if (claimed.has(order) || order.minuteEt === null || order.minuteEt > link.minute) continue;
+		if (order.tradingDay !== day && closeDayOf(order) !== day) continue;
+		if (best === null || (best.minuteEt !== null && order.minuteEt > best.minuteEt))
+			best = order;
+	}
+	return best;
+}
+
+interface JoinRow {
+	readonly id: string;
+	readonly chart: ChartId;
+	readonly orderLink?: OrderLink | null;
+}
+
+/** The pending / unavailable / too-long cell of a linked row, or null when the ledger answered. */
+const placeholder = (source: Mt5Source): Mt5Cell | null =>
+	source.state === 'pending'
+		? cell('pending', MT5_PENDING)
+		: source.state === 'unavailable'
+			? cell('unavailable', MT5_UNAVAILABLE)
+			: source.state === 'too-long'
+				? cell('too-long', MT5_NOT_REQUESTED)
+				: null;
+
+/**
+ * True when a ledger row of this link could lie in the part the API cut. The API cuts the LATER rows by
+ * `coalesce(minute_et, close_minute_et)` (an orphan close sorts at its close minute), so an AO row at or after the last
+ * loaded minute, and any AC row (a close can sort anywhere), may have its order in the cut part. This stays conservative.
+ */
+function maybeCut(link: OrderLink, source: Mt5Source): boolean {
+	if (source.state !== 'ready' || !source.truncated) return false;
+	if (link.phase === 'close') return true;
+	const last = source.lastMinute === undefined ? lastMinuteOf(source.orders) : source.lastMinute;
+	return last === null || link.minute >= last;
+}
+
+const SEE_FIRST_CELL: Mt5Cell = cell('see_first', MT5_SEE_FIRST);
+
+/** A join whose carriers are chosen over `rows` in their order (see `Mt5Join.carry`). */
+function carried(
+	base: ReadonlyMap<string, Mt5Cell>,
+	unmatched: readonly TradeOrder[],
+	rows: readonly { readonly id: string }[],
+): Mt5Join {
+	const cells = new Map<string, Mt5Cell>();
+	const seen = new Set<string>();
+	for (const { id } of rows) {
+		const value = base.get(id);
+		if (!value) continue;
+		if (value.group !== null) {
+			if (seen.has(value.group)) {
+				cells.set(id, SEE_FIRST_CELL);
+				continue;
+			}
+			seen.add(value.group);
+		}
+		cells.set(id, value);
+	}
+	return {
+		cellOf: (rowId) => cells.get(rowId) ?? base.get(rowId) ?? DASH_CELL,
+		unmatched,
+		carry: (next) => carried(base, unmatched, next),
+	};
+}
+
+/** True when a ledger row nobody claimed is worth a notice: the user's range holds its trading day or its close day. */
+function inUserRange(order: TradeOrder, range: Mt5UserRange | undefined): boolean {
+	if (range === undefined) return true;
+	const within = (day: string | null) => day !== null && day >= range.start && day <= range.end;
+	return within(order.tradingDay) || within(closeDayOf(order));
+}
+
+interface LinkedRow {
+	readonly id: string;
+	readonly link: OrderLink;
+	readonly group: string;
+}
+
+/**
+ * Joins the effective order records of the TSP Log rows to the ledger rows. Every row with an `orderLink` gets a cell
+ * (a ledger match, `No MT5 order` (inside the loaded range only), `Not loaded (truncated)`, `Not in demo scope`, or the
+ * loading / unavailable text); every other row has the dash cell. A ledger row no row claimed is in `unmatched`, except an
+ * order of the extra day before the user's range (`userRange`) whose close day is outside it.
+ */
+export function joinMt5Orders(
+	rows: readonly JoinRow[],
+	source: Mt5Source,
+	userRange?: Mt5UserRange,
+): Mt5Join {
+	const base = new Map<string, Mt5Cell>();
+	const waiting = placeholder(source);
+	const orders = source.state === 'ready' ? source.orders : [];
+	const opens = indexOrders(orders, (order) => order.minuteEt);
+	const closes = indexOrders(orders, (order) => order.closeMinuteEt);
+	const terminal = indexTerminalCloses(orders);
+	const claimed = new Set<TradeOrder>();
+	const closeClaimed = new Set<TradeOrder>();
+	const linked: LinkedRow[] = [];
+	for (const row of rows) {
+		const link = row.orderLink;
+		if (!link) continue;
+		if (waiting) base.set(row.id, waiting);
+		else if (!DEMO_CHARTS.has(link.chart))
+			base.set(row.id, cell('out-of-scope', MT5_OUT_OF_SCOPE));
+		else
+			linked.push({
+				id: row.id,
+				link,
+				group: `${link.chart}|${link.minute}|${link.key}|${link.phase}`,
+			});
+	}
+	// Pass 1: the normal join of every group, once per group (the same match on every row of the group).
+	const found = new Map<string, TradeOrder[]>();
+	for (const { link, group } of linked) {
+		if (found.has(group)) continue;
+		const index = link.phase === 'open' ? opens : closes;
+		const list = firstFirst(index.get(`${link.chart}|${link.minute}|${link.key}`) ?? []);
+		found.set(group, list);
+		const [first] = list;
+		if (first) {
+			claimed.add(first);
+			if (link.phase === 'close') closeClaimed.add(first);
+		}
+	}
+	// Pass 2: an AC group with no normal join takes a terminal-closed order, never one a normal close join claimed.
+	const done = new Set<string>();
+	for (const { link, group } of linked) {
+		if (done.has(group)) continue;
+		done.add(group);
+		if (link.phase !== 'close' || (found.get(group) ?? []).length > 0) continue;
+		const pick = terminalCloseFor(
+			link,
+			terminal.get(`${link.chart}|${link.key}`) ?? [],
+			closeClaimed,
+		);
+		if (!pick) continue;
+		found.set(group, [pick]);
+		claimed.add(pick);
+		closeClaimed.add(pick);
+	}
+	for (const { id, link, group } of linked) {
+		const [first, ...rest] = found.get(group) ?? [];
+		base.set(
+			id,
+			first
+				? filledCell(first, link.phase, rest.length, group)
+				: maybeCut(link, source)
+					? cell('truncated', MT5_TRUNCATED)
+					: cell('none', MT5_NO_ORDER),
+		);
+	}
+	const unmatched = orders.filter(
+		(order) => !claimed.has(order) && inUserRange(order, userRange),
+	);
+	return carried(base, unmatched, rows);
+}
+
+type Raw = string | number | null;
+
+/** The raw values of the MT5 columns for the role of the row; a column the role does not show is null. */
+function rawOf(value: Mt5Cell): Record<string, Raw> {
+	const order = value.order;
+	const empty: Record<string, Raw> = { [TSP_LOG_MT5_STATUS_KEY]: value.status };
+	// A never-filled open carries no MT5 value (the API sends none); show status and reason only.
+	if (!order || value.phase === null || order.state === 'not_filled') return empty;
+	const entry = value.phase === 'open';
+	return {
+		...empty,
+		[TSP_LOG_MT5_SYMBOL_KEY]: order.symbol,
+		[TSP_LOG_MT5_TICKET_KEY]: order.ticket,
+		[TSP_LOG_MT5_FILL_ET_KEY]: entry ? order.timeEt : order.closeTimeEt,
+		[TSP_LOG_MT5_SERVER_TIME_KEY]: entry ? order.timeLabel : order.closeTimeLabel,
+		[TSP_LOG_MT5_TYPE_KEY]: entry ? order.type : order.closeType,
+		[TSP_LOG_MT5_VOLUME_KEY]: order.volume,
+		[TSP_LOG_MT5_PRICE_OPEN_KEY]: entry ? order.priceOpen : null,
+		[TSP_LOG_MT5_SL_KEY]: entry ? order.sl : null,
+		[TSP_LOG_MT5_TP_KEY]: entry ? order.tp : null,
+		[TSP_LOG_MT5_PRICE_CLOSE_KEY]: entry ? null : order.priceCloseOrCurrent,
+		[TSP_LOG_MT5_SWAP_KEY]: entry ? null : order.swap,
+		[TSP_LOG_MT5_COMMISSION_KEY]: entry ? null : order.commission,
+		[TSP_LOG_MT5_PROFIT_KEY]: entry ? null : order.profit,
+		[TSP_LOG_MT5_COMMENT_KEY]: entry ? order.comment : order.closeComment,
+	};
+}
+
+/** Raw number of a money column (for the sign colour), null when the row shows none. */
+export const mt5Money = (value: Mt5Cell, key: string): number | null => {
+	const raw = rawOf(value)[key];
+	return typeof raw === 'number' ? raw : null;
+};
+
+/** CSV text of the status column: empty for a row that is no order, `See first row` for a row that points to the first row of its order. */
+function csvStatus(value: Mt5Cell): string {
+	switch (value.kind) {
+		case 'dash':
+			return '';
+		case 'see_first':
+			return MT5_SEE_FIRST_CSV;
+		case 'pending':
+		case 'unavailable':
+		case 'too-long':
+			return MT5_NOT_LOADED;
+		default:
+			return value.status;
+	}
+}
+
+/**
+ * Text of one MT5 column of a row. `table`: formatted, a dash for no value, `Fill time (ET)` as `YYYY-MM-DD HH:MM:SS ET`.
+ * `csv`: values as the API sent them (numbers unformatted, `Fill time (ET)` the ISO time with offset, `MT5 time (server)`
+ * the broker label), empty for no value; `MT5 status` carries the state text in both (`Not loaded` when the ledger answer is missing).
+ */
+export function mt5Text(value: Mt5Cell, key: string, mode: 'table' | 'csv' = 'table'): string {
+	const raw = rawOf(value)[key] ?? null;
+	if (key === TSP_LOG_MT5_STATUS_KEY) return mode === 'csv' ? csvStatus(value) : value.status;
+	if (raw === null) return mode === 'csv' ? '' : MT5_DASH;
+	if (mode === 'csv') return String(raw);
+	if (key === TSP_LOG_MT5_FILL_ET_KEY) return etFillText(String(raw)) ?? MT5_DASH;
+	if (key === TSP_LOG_MT5_TICKET_KEY) return mt5Ticket(Number(raw));
+	return typeof raw === 'number' ? mt5Number(raw) : raw;
+}
+
+/** The broker label could not be converted to UTC by the executor: the label shows, the ET time does not. */
+export const mt5FillTimeMissing = (value: Mt5Cell): boolean => {
+	const raw = rawOf(value);
+	return raw[TSP_LOG_MT5_SERVER_TIME_KEY] != null && raw[TSP_LOG_MT5_FILL_ET_KEY] == null;
+};

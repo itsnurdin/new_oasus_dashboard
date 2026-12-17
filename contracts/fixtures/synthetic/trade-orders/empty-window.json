@@ -1,0 +1,16 @@
+{
+  "data": [],
+  "meta": {
+    "total": 0,
+    "truncated": false,
+    "from": "2026-12-16",
+    "to": "2026-12-16",
+    "chart": null,
+    "as_of_et": "2026-12-17T18:30:00-05:00",
+    "switch": {
+      "kill": true,
+      "armed": false,
+      "changed_at_et": "2026-12-16T21:00:00-05:00"
+    }
+  }
+}

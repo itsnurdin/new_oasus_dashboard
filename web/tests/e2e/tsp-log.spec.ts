@@ -17,6 +17,14 @@ import { expectFrozenHeader } from './frozen-header';
  * (the broker rule is decided: operator D-51, D60).
  */
 const FIXTURES = join(process.cwd(), '..', 'contracts', 'fixtures', 'v1');
+const TRADE_FIXTURES = join(
+	process.cwd(),
+	'..',
+	'contracts',
+	'fixtures',
+	'synthetic',
+	'trade-orders',
+);
 const CHART_IDS = ['peth', 'pbtc', 'fxeth', 'fxbtc', 'aeth', 'abtc'] as const;
 const COLUMNS = [
 	'time',
@@ -55,9 +63,26 @@ function pipelineBody(from: string, to: string) {
 	return { data, pairs: CHART_IDS, columns: COLUMNS, date_from: from, date_to: to, total };
 }
 
-async function stubApi(page: Page) {
+/** D61: the answer of GET /api/v2/trade/orders (the synthetic empty ledger by default; `status` 503 = not installed). */
+interface TradeStub {
+	readonly status?: number;
+	readonly body?: unknown;
+}
+
+function tradeFixture(name: string): unknown {
+	return JSON.parse(readFileSync(join(TRADE_FIXTURES, name), 'utf8'));
+}
+
+async function stubApi(page: Page, trade: TradeStub = {}) {
 	await page.route('**/api/**', async (route) => {
 		const url = new URL(route.request().url());
+		if (url.pathname === '/api/v2/trade/orders') {
+			return route.fulfill({
+				status: trade.status ?? 200,
+				contentType: trade.status ? 'application/problem+json' : 'application/json',
+				body: JSON.stringify(trade.body ?? tradeFixture('empty-window.json')),
+			});
+		}
 		if (url.pathname === '/api/health' || url.pathname === '/api/session') {
 			return route.continue();
 		}
@@ -307,7 +332,7 @@ for (const size of CROSS_SIZES) {
 	});
 }
 
-test('the TSP Log table shows Tag, Chart, Time, Kind, Status, Pips, the broker columns and the pipeline columns, no CrossNum', async ({
+test('the TSP Log table shows Tag, Chart, Time, Kind, Status, Pips, the broker columns, the MT5 columns and the pipeline columns, no CrossNum', async ({
 	page,
 }) => {
 	await stubApi(page);
@@ -325,6 +350,21 @@ test('the TSP Log table shows Tag, Chart, Time, Kind, Status, Pips, the broker c
 		'Broker pips',
 		'Side (read)',
 		'Broker order',
+		'MT5 status',
+		'Symbol',
+		'Ticket',
+		'Fill time (ET)',
+		'MT5 time (server)',
+		'Type',
+		'Volume',
+		'Price (open)',
+		'S/L',
+		'T/P',
+		'Price (close/current)',
+		'Swap',
+		'Commission',
+		'Profit',
+		'Comment',
 		'MR',
 		'MC_id',
 		'EntryType',
@@ -361,14 +401,14 @@ test('an iSP window lists its rows, refuses the orders of an eGVA chart state an
 	// E2: the AQH row of the opener minute is no order: a dash, side as read.
 	await expect(rows.nth(1).locator('[data-slot="tsp-broker"]')).toContainText('—');
 	await expect(rows.nth(1)).toContainText('Short');
-	// The header says Broker order (no UNVERIFIED label anywhere) and its tooltip states the decided rule.
+	// The header says Broker order (no verification-status label anywhere) and its tooltip states the decided rule.
 	await expect(
 		page.getByRole('columnheader', { name: 'Broker order', exact: true }),
 	).toBeVisible();
 	await expect(
 		page.locator('[data-slot="column-strip"] th[title*="Only a Set Story"]').first(),
 	).toBeVisible();
-	await expect(page.getByText('UNVERIFIED')).toHaveCount(0);
+	await expect(page.getByText(/unverif/i)).toHaveCount(0);
 	const totals = page.locator('tr[data-slot="tsp-total"]');
 	await expect(totals).toHaveCount(1);
 	await expect(totals).toContainText('Total pips (iSP)');
@@ -416,9 +456,161 @@ test('the CSV export carries Kind, Side (read) and Broker order and one Total li
 	expect(header).toContain('Side (read)');
 	expect(header).toContain('Broker order');
 	expect(lines.some((line) => line.includes('No order (eGVA holder)'))).toBe(true);
-	expect(lines.some((line) => line.includes('UNVERIFIED'))).toBe(false);
+	expect(lines.some((line) => /unverif/i.test(line))).toBe(false);
 	expect(lines.filter((line) => line.startsWith('Total pips,'))).toHaveLength(1);
 	const isp = lines.filter((line) => line.startsWith('Total pips (iSP),'));
 	expect(isp).toHaveLength(1);
 	expect(isp[0]).toContain('-6.90');
+});
+
+/**
+ * D61: the real MT5 orders of the demo executor next to the derived Broker order. 2026-09-01 holds one effective aeth order
+ * pair (FrA1-cMR AO 01:15, AC 01:29); the ledger rows below are synthetic (contracts/fixtures/synthetic/trade-orders).
+ */
+const MT5_DAY = day('2026-09-01');
+
+function smokeOrder() {
+	const three = tradeFixture('three-positions.json') as { data: Record<string, unknown>[] };
+	return {
+		...three.data[0],
+		trading_day: '2026-09-01',
+		minute_et: '2026-09-01 01:15',
+		close_minute_et: '2026-09-01 01:29',
+		position_key: 'FrA1-cMR',
+	};
+}
+
+function ledgerBody(rows: Record<string, unknown>[], truncated = false) {
+	return {
+		data: rows,
+		meta: {
+			total: rows.length,
+			truncated,
+			from: '2026-09-01',
+			to: '2026-09-01',
+			chart: null,
+			as_of_et: '2026-09-01T18:30:00-04:00',
+			switch: null,
+		},
+	};
+}
+
+test('an empty ledger says so, names the order switch and shows No MT5 order on the order rows', async ({
+	page,
+}) => {
+	await stubApi(page);
+	await page.goto(MT5_DAY);
+	await expect(page.getByText('5 rows', { exact: true })).toBeVisible();
+	await expect(page.locator('[data-slot="mt5-notice-empty"]')).toContainText(
+		'MT5 orders: none in this range',
+	);
+	await expect(page.locator('[data-slot="mt5-notice-empty"]')).toContainText(
+		'Order switch: kill engaged, auto execution off',
+	);
+	const orderRows = page.locator('tr[data-slot="tsp-row"]').filter({ hasText: 'No MT5 order' });
+	await expect(orderRows).toHaveCount(2);
+	// The derived column is untouched and a row that is no order shows a dash in the MT5 status.
+	await expect(page.locator('[data-slot="tsp-broker"]').first()).toBeVisible();
+	await expect(page.locator('[data-slot="mt5-status"][data-kind="dash"]').first()).toBeVisible();
+	const results = await new AxeBuilder({ page }).analyze();
+	expect(results.violations.map((violation) => violation.id)).toEqual([]);
+});
+
+test('the ledger is asked from the day before the range (a position opened before the 17:00 roll)', async ({
+	page,
+}) => {
+	await stubApi(page);
+	const asked = page.waitForRequest(
+		(request) => new URL(request.url()).pathname === '/api/v2/trade/orders',
+	);
+	await page.goto(MT5_DAY);
+	const query = new URL((await asked).url()).searchParams;
+	expect(query.get('from')).toBe('2026-08-31');
+	expect(query.get('to')).toBe('2026-09-01');
+	await expect(page.getByText('5 rows', { exact: true })).toBeVisible();
+});
+
+test('a ledger row shows the entry on the AO row, the exit and Profit on the AC row, and the server time labelled', async ({
+	page,
+}) => {
+	await stubApi(page, { body: ledgerBody([smokeOrder()]) });
+	await page.goto(MT5_DAY);
+	await expect(page.getByText('5 rows', { exact: true })).toBeVisible();
+	const open = page.locator('tr[data-slot="tsp-row"]').filter({ hasText: 'ot:aaaaaaaaaaaa:o' });
+	await expect(open).toHaveCount(1);
+	await expect(open.locator('[data-slot="mt5-status"]')).toHaveText('Filled');
+	await expect(open.locator('[data-slot="mt5-ticket"]')).toHaveText('1001');
+	await expect(open.locator('[data-slot="mt5-fill-et"]')).toHaveText('2026-12-17 10:08:08 ET');
+	await expect(open.locator('[data-slot="mt5-server-time"]')).toContainText(
+		'2026.12.17 17:08:08',
+	);
+	await expect(open.locator('[data-slot="mt5-server-time"]')).toContainText(
+		'broker server time, Europe/Athens, not UTC',
+	);
+	await expect(open.locator('[data-slot="mt5-price-open"]')).toHaveText('1477.08');
+	const close = page.locator('tr[data-slot="tsp-row"]').filter({ hasText: 'ot:bbbbbbbbbbbb:c' });
+	await expect(close).toHaveCount(1);
+	await expect(close.locator('[data-slot="mt5-profit"]')).toHaveText('-0.31');
+	await expect(close.locator('[data-slot="mt5-commission"]')).toHaveText('-0.06');
+	await expect(close.locator('[data-slot="mt5-price-close"]')).toHaveText('1473.98');
+	await expect(page.locator('[data-slot="mt5-notice-empty"]')).toHaveCount(0);
+	await expect(page.locator('[data-slot="mt5-notice-unmatched"]')).toHaveCount(0);
+	const hint = page.locator('[data-slot="column-strip"] th[title*="Europe/Athens"]');
+	await expect(hint).toHaveText('MT5 time (server)');
+	const results = await new AxeBuilder({ page }).analyze();
+	expect(results.violations.map((violation) => violation.id)).toEqual([]);
+});
+
+test('a ledger row no TSP Log row claims is counted and listed, never hidden', async ({ page }) => {
+	const stray = { ...smokeOrder(), minute_et: '2026-09-01 14:00', close_minute_et: null };
+	await stubApi(page, { body: ledgerBody([smokeOrder(), stray], true) });
+	await page.goto(MT5_DAY);
+	await expect(page.getByText('5 rows', { exact: true })).toBeVisible();
+	await expect(page.locator('[data-slot="mt5-notice-unmatched"]')).toContainText(
+		'1 MT5 order of this range match no TSP Log row',
+	);
+	await expect(page.locator('[data-slot="mt5-notice-unmatched"]')).toContainText(
+		'aeth · 2026-09-01 · 2026-09-01 14:00 ET · FrA1-cMR',
+	);
+	await expect(page.locator('[data-slot="mt5-notice-truncated"]')).toContainText(
+		'Showing the first 2 MT5 orders',
+	);
+});
+
+test('a missing ledger (503) is a notice; the page and the derived Broker order stay', async ({
+	page,
+}) => {
+	await stubApi(page, { status: 503, body: tradeFixture('ledger-not-installed.json') });
+	await page.goto(MT5_DAY);
+	await expect(page.getByText('5 rows', { exact: true })).toBeVisible();
+	await expect(page.locator('[data-slot="mt5-notice-not-installed"]')).toContainText(
+		'the trade ledger is not installed on this server',
+	);
+	await expect(
+		page.locator('tr[data-slot="tsp-row"]').filter({ hasText: 'Unavailable' }),
+	).toHaveCount(2);
+	await expect(page.locator('[data-slot="tsp-broker"]').first()).toBeVisible();
+});
+
+test('the CSV export carries the MT5 columns of the real order', async ({ page }) => {
+	await stubApi(page, { body: ledgerBody([smokeOrder()]) });
+	await page.goto(MT5_DAY);
+	await expect(page.getByText('5 rows', { exact: true })).toBeVisible();
+	const download = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'Export CSV' }).click();
+	const file = await (await download).createReadStream();
+	const chunks: Buffer[] = [];
+	for await (const chunk of file) chunks.push(Buffer.from(chunk));
+	const lines = Buffer.concat(chunks).toString('utf8').trim().split('\r\n');
+	const header = lines[0] ?? '';
+	for (const label of [
+		'MT5 status',
+		'Fill time (ET)',
+		'MT5 time (server, Europe/Athens)',
+		'Price (close/current)',
+	])
+		expect(header).toContain(label);
+	expect(lines.some((line) => line.includes('2026.12.17 17:08:08'))).toBe(true);
+	expect(lines.some((line) => line.includes('2026-12-17T10:08:08-05:00'))).toBe(true);
+	expect(lines.some((line) => line.includes('-0.31'))).toBe(true);
 });

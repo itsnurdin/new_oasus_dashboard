@@ -40,13 +40,22 @@ export function ColGroup({ columns }: { columns: readonly StripColumn[] }) {
 export const HEADER_CELL_CLASS =
 	'h-9 bg-raised px-3 text-left align-middle text-[10px] font-semibold tracking-wider whitespace-nowrap text-muted-foreground first:pl-4 last:pr-4';
 
-/** The sr-only header row each table carries (the strip is aria-hidden). */
-export function ScreenReaderHead({ columns }: { columns: readonly StripColumn[] }) {
+/**
+ * The sr-only header row each table carries (the strip is aria-hidden). `hints` (default off) puts each column hint on its
+ * header cell as `title`, so the accessible header carries the same rule note as the visible tooltip.
+ */
+export function ScreenReaderHead({
+	columns,
+	hints = false,
+}: {
+	columns: readonly StripColumn[];
+	hints?: boolean;
+}) {
 	return (
 		<thead className="sr-only">
 			<tr>
 				{columns.map((column) => (
-					<th key={column.id} scope="col">
+					<th key={column.id} scope="col" title={hints ? column.hint : undefined}>
 						{column.label}
 					</th>
 				))}

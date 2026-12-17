@@ -67,6 +67,8 @@ export interface VirtualTableProps<TRow> {
 	 * the strip following.
 	 */
 	readonly scroll?: 'box' | 'page';
+	/** Page mode: also put each column's `headerHint` on the screen-reader header cell (default off). */
+	readonly srHints?: boolean;
 	/** Extra attributes of a row (className, title, aria-label, data-*). */
 	readonly rowProps?: (row: TRow) => RowAttributes;
 	/** A node here makes the row one full-width cell (separators, group headers); null = normal row. */
@@ -174,6 +176,7 @@ function TableView<TRow>({
 	fixed,
 	rowProps,
 	fullRow,
+	srHints,
 	scrollMargin,
 }: Pick<
 	VirtualTableProps<TRow>,
@@ -186,6 +189,7 @@ function TableView<TRow>({
 	| 'empty'
 	| 'rowProps'
 	| 'fullRow'
+	| 'srHints'
 > & {
 	rowHeight: number;
 	window: RowWindow;
@@ -204,7 +208,7 @@ function TableView<TRow>({
 		>
 			{fixed ? <ColGroup columns={fixed} /> : null}
 			{fixed ? (
-				<ScreenReaderHead columns={fixed} />
+				<ScreenReaderHead columns={fixed} hints={srHints} />
 			) : (
 				<thead
 					className={cn(

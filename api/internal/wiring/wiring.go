@@ -15,6 +15,7 @@ import (
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/pipeline/rows"
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/setstory/live"
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/setstory/sst"
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/trade/orders"
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/transport/middleware"
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/transport/validation"
 )
@@ -47,6 +48,7 @@ func New(config Config) *App {
 	}, MountableV2: []api.Module{
 		candles.New(candles.Dependencies{Database: config.Database}),
 		live.New(live.Dependencies{Database: config.Database, Clock: config.Clock}),
+		orders.New(orders.Dependencies{Database: config.Database, Clock: config.Clock}),
 	}}}
 }
 
