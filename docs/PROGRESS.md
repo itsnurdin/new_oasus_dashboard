@@ -5,6 +5,13 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-18 - D61 DEPLOYED: P3_036 applied + web/api v0.1.35
+- `P3_036` dry-run (ROLLBACK) then applied on the VM (sha 6776c2664844; views `oasus_v1.trade_orders` and `trade_switch`, 0 rows, `oasus_ro` SELECT only, ledger row `applied`).
+- Operator pushed tag `v0.1.35` = commit `a1bbf54`; `deploy.sh v0.1.35` EXIT=0 (previous v0.1.34): `oasus-web` / `oasus-api` / `oasus-edge` `v0.1.35` healthy, `.release-current` v0.1.35, `.release-previous` v0.1.34, `crypto_live` healthy, 0 restarts, load 3.2 right after the build.
+- Smoke: `RESULT PARTIAL` (authenticated checks skipped: no tty for the password); `GET /api/v2/trade/orders` without a session = 401. Open: the TSP Log MT5 columns and the empty state read after login (operator).
+- CI of `a1bbf54`: tests green; `govulncheck` (x/net v0.58.0, Go 1.27.4) and Trivy (busybox in the base image) red, as for v0.1.33 / v0.1.34; follow-up item, not part of this release.
+- Rollback: `scripts/rollback.sh` (back to v0.1.34); `P3_036_trade_orders_v1_view.rollback.sql` drops only the two views.
+
 ### 2026-12-17 - TSP Log: real MT5 orders (D61), built and verified locally, NOT deployed
 - New read-only route `GET /api/v2/trade/orders` (Go module `trade/orders`, reads only `oasus_v1.trade_orders` + `trade_switch`), contract + 8 synthetic fixtures, web column group in the TSP Log (MT5 status, symbol, ticket, fill time ET, MT5 time (server), type, volume, price, S/L, T/P, close price, swap, commission, profit, comment), CSV columns, empty state (the ledger is empty and auto execution is off).
 - Three adversarial review rounds; fixed: truncated list read as 'No MT5 order', one order double counted on several rows (carrier re-assigned after filters/sort/grouping), open positions showing profit 0, terminal closes, extra close intents (`close_attempts`), collation-dependent order (`COLLATE "C"`), Athens offset check per date, free-text switch reason removed.
