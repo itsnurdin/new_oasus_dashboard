@@ -11,6 +11,7 @@ import { explicitRangeOf } from '@/lib/nuqs/range-params';
 import { getQueryClient } from '@/lib/query/get-client';
 import { calendarSpanOf } from '@/lib/trading-range';
 import { prefetchPipeline } from '@/services/pipeline/prefetch.server';
+import { DEFAULT_ZONE } from '@/services/sst/mappers';
 import { prefetchSetStory } from '@/services/sst/prefetch.server';
 import { loadSingleStorySearchParams } from '../search-params';
 import { SingleStoryClient } from './client';
@@ -42,7 +43,7 @@ export default async function SingleStoryPage({ params, searchParams }: SingleSt
 	await Promise.all([
 		prefetchSetStory(queryClient, {
 			day: explicit && explicit.start === explicit.end ? explicit.start : null,
-			zone: null,
+			zone: DEFAULT_ZONE,
 		}),
 		explicit
 			? prefetchPipeline(queryClient, {

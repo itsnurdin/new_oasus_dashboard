@@ -14,7 +14,7 @@ export function ZoneTabs({ zones, value, onChange }: ZoneTabsProps) {
 	if (zones.length === 0) return null;
 	return (
 		<Tabs value={value ?? null} onValueChange={(next) => onChange(String(next))}>
-			<TabsList aria-label="Zone">
+			<TabsList aria-label="Dataset zone">
 				{zones.map((zone) => (
 					<TabsTrigger key={zone.zone} value={zone.zone} count={zone.count}>
 						{zone.zone}

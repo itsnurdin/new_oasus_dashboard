@@ -11,9 +11,12 @@ import { daysInRange } from '@/lib/trading-range';
 import { routes } from '@/routes';
 import { useSstRange } from '@/services/sst/get-sst-range';
 import { useSstZones } from '@/services/sst/get-sst-zones';
-import { defaultZoneOf } from '@/services/sst/mappers';
+import { DEFAULT_ZONE, defaultZoneOf } from '@/services/sst/mappers';
 
-/** Connects the desk to the active range and the zone of the URL (default zone as Set Story). */
+/**
+ * Connects the desk to the active range. Only Set Story honours the zone of the URL (default zone as Set Story); every
+ * other page stays Zone 1 like its body, so a `?zone=Zone 2` URL never feeds Zone 2 summaries to its desk (D62).
+ */
 export function DeskPanel() {
 	const { range } = useActiveRange();
 	const [zoneParam] = useQueryState('zone', parseAsString);
@@ -24,7 +27,10 @@ export function DeskPanel() {
 		shallow: true,
 	});
 	const zones = useSstZones();
-	const zone = zoneParam || (zones.data ? defaultZoneOf(zones.data) : undefined);
+	const onSetStory = pathname.startsWith(routes.web.setStory.index);
+	const zone = onSetStory
+		? zoneParam || (zones.data ? defaultZoneOf(zones.data) : undefined)
+		: DEFAULT_ZONE;
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
 	const feed = useSstRange(days, zone);
 	const summaries = useMemo(() => summarizePairs(feed.charts), [feed.charts]);

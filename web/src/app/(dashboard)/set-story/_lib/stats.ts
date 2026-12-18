@@ -68,6 +68,7 @@ export function computeKpis(
 	charts: readonly SetStoryChart[],
 	shown: number,
 	day: string,
+	datasetZone?: string,
 ): SetStoryKpis {
 	let total = 0;
 	let active = 0;
@@ -79,7 +80,7 @@ export function computeKpis(
 		for (const record of entry.records) {
 			total += 1;
 			if (hasStatus(record.status)) active += 1;
-			const kind = zoneKindOf(record);
+			const kind = zoneKindOf(record, datasetZone);
 			if (kind === 'pre') pre += 1;
 			else if (kind === 'post') post += 1;
 			const ms = Date.parse(record.timestamp);

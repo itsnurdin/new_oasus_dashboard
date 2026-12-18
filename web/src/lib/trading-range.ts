@@ -93,7 +93,7 @@ export const SPAN_DAYS_AFTER = 1;
 
 /**
  * Calendar dates (inclusive) to fetch for a trading-day range. The clock rows of the range lie in
- * [start-1 17:00, end 17:00); one extra calendar day on each side makes every touching MC complete
+ * [start-1 17:00, end 17:00) (a superset of the Zone 2 window [start-1 23:00, end 17:00)); one extra calendar day on each side makes every touching MC complete
  * (its first row and its MCEND row after midnight), so ownership and the "running" state are right.
  * `rowsInRange` trims the surplus.
  */

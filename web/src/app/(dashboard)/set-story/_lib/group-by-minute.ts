@@ -6,6 +6,8 @@ import type { ShownRecord } from './rt-scan';
  * (nothing merged, nothing dropped): `sum(row.records.length) === records.length` always holds.
  * Input order is kept inside a minute, so pass records already sorted timestamp ASC, id ASC.
  * A record whose timestamp cannot be parsed gets its own row keyed by the raw text.
+ * `datasetZone` (default Zone 1) sets the PreZone / PostZone boundaries of `MinuteRow.zone`; a Zone 2 minute in the dead
+ * window (17:00-22:59) has `zone: null`.
  */
 export interface MinuteRow {
 	/** `YYYY-MM-DDTHH:MM` clock value as stored (ET, D19), or `raw:<timestamp>` for an unparseable timestamp. */
@@ -28,7 +30,7 @@ interface MinuteParts {
 	instant: string | null;
 }
 
-function minutePartsOf(timestamp: string): MinuteParts {
+function minutePartsOf(timestamp: string, datasetZone?: string): MinuteParts {
 	const time = Date.parse(timestamp);
 	if (Number.isNaN(time)) {
 		return { key: `raw:${timestamp}`, time: timestamp, date: '', zone: null, instant: null };
@@ -39,16 +41,16 @@ function minutePartsOf(timestamp: string): MinuteParts {
 		key: iso.slice(0, 16),
 		time: formatEtTime(minute),
 		date: iso.slice(0, 10),
-		zone: zoneOf(minute),
+		zone: zoneOf(minute, datasetZone),
 		instant: iso,
 	};
 }
 
-export function groupByMinute(records: readonly ShownRecord[]): MinuteRow[] {
+export function groupByMinute(records: readonly ShownRecord[], datasetZone?: string): MinuteRow[] {
 	const rows: MinuteRow[] = [];
 	const indexByKey = new Map<string, number>();
 	for (const record of records) {
-		const parts = minutePartsOf(record.timestamp);
+		const parts = minutePartsOf(record.timestamp, datasetZone);
 		const index = indexByKey.get(parts.key);
 		if (index === undefined) {
 			indexByKey.set(parts.key, rows.length);

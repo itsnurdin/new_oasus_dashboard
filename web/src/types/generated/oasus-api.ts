@@ -488,7 +488,7 @@ export interface components {
             pair: components["schemas"]["SstPair"];
             story_action: string | null;
             type: string;
-            /** @description Zone 1, or '' for the legacy id 55. */
+            /** @description Zone 1 or Zone 2 as stored (a plain string, no enum), or '' for the legacy id 55. Zone 2 clock zones: Prezone 23:00-06:59, Postzone 07:00-16:59 ET; Zone 1: Prezone 17:00-00:59, Postzone 01:00-16:59 ET. */
             zone: string;
             /** @description Prezone or Postzone as stored. */
             detection_zone: string | null;
@@ -1089,7 +1089,7 @@ export interface components {
         };
     };
     parameters: {
-        /** @description Zone name, e.g. Zone 1. */
+        /** @description Zone name as stored: 'Zone 1' or 'Zone 2' (exact text, no trim, no case folding). Zone 1 is the default of every page. Rows of both zones share a trading-day window [D-1 17:00Z, D 17:00Z); Zone 2 rows lie from 23:00 of D-1 to 16:59 of D, so the zone filter makes the cut. */
         Zone: string;
         /** @description YYYY-MM-DD = D of the trading day [D-1 17:00Z, D 17:00Z). Not validated by FastAPI. */
         DateFilter: string;
@@ -1244,7 +1244,7 @@ export interface operations {
     listSst: {
         parameters: {
             query?: {
-                /** @description Zone name, e.g. Zone 1. */
+                /** @description Zone name as stored: 'Zone 1' or 'Zone 2' (exact text, no trim, no case folding). Zone 1 is the default of every page. Rows of both zones share a trading-day window [D-1 17:00Z, D 17:00Z); Zone 2 rows lie from 23:00 of D-1 to 16:59 of D, so the zone filter makes the cut. */
                 zone?: components["parameters"]["Zone"];
                 /** @description YYYY-MM-DD = D of the trading day [D-1 17:00Z, D 17:00Z). Not validated by FastAPI. */
                 date_filter?: components["parameters"]["DateFilter"];
@@ -1271,7 +1271,7 @@ export interface operations {
     listSstGrouped: {
         parameters: {
             query?: {
-                /** @description Zone name, e.g. Zone 1. */
+                /** @description Zone name as stored: 'Zone 1' or 'Zone 2' (exact text, no trim, no case folding). Zone 1 is the default of every page. Rows of both zones share a trading-day window [D-1 17:00Z, D 17:00Z); Zone 2 rows lie from 23:00 of D-1 to 16:59 of D, so the zone filter makes the cut. */
                 zone?: components["parameters"]["Zone"];
                 /** @description YYYY-MM-DD = D of the trading day [D-1 17:00Z, D 17:00Z). Not validated by FastAPI. */
                 date_filter?: components["parameters"]["DateFilter"];
@@ -1296,7 +1296,7 @@ export interface operations {
     listSstWinners: {
         parameters: {
             query?: {
-                /** @description Zone name, e.g. Zone 1. */
+                /** @description Zone name as stored: 'Zone 1' or 'Zone 2' (exact text, no trim, no case folding). Zone 1 is the default of every page. Rows of both zones share a trading-day window [D-1 17:00Z, D 17:00Z); Zone 2 rows lie from 23:00 of D-1 to 16:59 of D, so the zone filter makes the cut. */
                 zone?: components["parameters"]["Zone"];
                 /** @description YYYY-MM-DD = D of the trading day [D-1 17:00Z, D 17:00Z). Not validated by FastAPI. */
                 date_filter?: components["parameters"]["DateFilter"];
@@ -1573,7 +1573,7 @@ export interface operations {
     getSstDay: {
         parameters: {
             query?: {
-                /** @description Zone name, e.g. Zone 1. */
+                /** @description Zone name as stored: 'Zone 1' or 'Zone 2' (exact text, no trim, no case folding). Zone 1 is the default of every page. Rows of both zones share a trading-day window [D-1 17:00Z, D 17:00Z); Zone 2 rows lie from 23:00 of D-1 to 16:59 of D, so the zone filter makes the cut. */
                 zone?: components["parameters"]["Zone"];
             };
             header?: never;

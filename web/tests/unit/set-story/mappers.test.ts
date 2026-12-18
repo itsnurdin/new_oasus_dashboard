@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_ZONE_NAME } from '@/lib/trading-day';
 import type { SstGrouped } from '@/schemas/sst';
 import {
+	DEFAULT_ZONE,
 	defaultZoneOf,
 	latestDayOf,
 	sortRecordsAsc,
@@ -134,6 +136,33 @@ describe('lookups', () => {
 		expect(defaultZoneOf(zones)).toBe('Zone 1');
 		expect(defaultZoneOf([{ zone: 'Zone 3', count: 1 }])).toBe('Zone 3');
 		expect(defaultZoneOf([])).toBe('Zone 1');
+	});
+
+	it('lists Zone 2 after Zone 1 and sorts zone names numerically (Zone 10 after Zone 2)', () => {
+		const zones = toZoneOptions({
+			success: true,
+			zones: [
+				{ zone: 'Zone 10', count: 1 },
+				{ zone: 'Zone 2', count: 42 },
+				{ zone: 'Zone 1', count: 1160 },
+			],
+		});
+		expect(zones).toEqual([
+			{ zone: 'Zone 1', count: 1160 },
+			{ zone: 'Zone 2', count: 42 },
+			{ zone: 'Zone 10', count: 1 },
+		]);
+	});
+
+	it('Zone 1 stays the default whenever it is listed; Zone 2 alone is the default of a Zone-2-only table', () => {
+		expect(
+			defaultZoneOf([
+				{ zone: 'Zone 1', count: 1 },
+				{ zone: 'Zone 2', count: 2 },
+			]),
+		).toBe('Zone 1');
+		expect(defaultZoneOf([{ zone: 'Zone 2', count: 2 }])).toBe('Zone 2');
+		expect(DEFAULT_ZONE).toBe(DEFAULT_ZONE_NAME);
 	});
 });
 

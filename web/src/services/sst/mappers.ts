@@ -1,6 +1,6 @@
 import { CHARTS, chartBySstPair, chartOrderOfSstPair } from '@/config/charts';
 import type { TradingDay } from '@/lib/trading-day';
-import { isTradingDay, labelOf } from '@/lib/trading-day';
+import { DEFAULT_ZONE_NAME, isTradingDay, labelOf } from '@/lib/trading-day';
 import type {
 	SstDates,
 	SstGrouped,
@@ -175,7 +175,8 @@ export function toZoneOptions(body: SstZones): ZoneOption[] {
 		.sort((a, b) => a.zone.localeCompare(b.zone, 'en', { numeric: true }));
 }
 
-export const DEFAULT_ZONE = 'Zone 1';
+/** Zone 1 stays the default of every page and path (the name comes from `lib/trading-day`, the zone table). */
+export const DEFAULT_ZONE: string = DEFAULT_ZONE_NAME;
 
 export function defaultZoneOf(options: readonly ZoneOption[]): string {
 	return (

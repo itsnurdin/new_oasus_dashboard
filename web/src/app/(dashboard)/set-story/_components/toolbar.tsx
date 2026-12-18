@@ -4,6 +4,7 @@ import { ChevronsDownUpIcon, ChevronsUpDownIcon } from 'lucide-react';
 import { DataTableSearchInput } from '@/components/data-table/search-input';
 import { Segmented } from '@/components/segmented/segmented';
 import { Button } from '@/components/ui/button';
+import { zoneRangesText } from '@/lib/trading-day';
 import { cn } from '@/lib/utils';
 import type { ZoneFilter } from '../_lib/filters';
 import type { SortDir, ViewLayout, ViewMode } from '../_lib/view-model';
@@ -15,6 +16,8 @@ import type { SortDir, ViewLayout, ViewMode } from '../_lib/view-model';
  */
 interface SstToolbarProps {
 	q: string;
+	/** The dataset zone on show: the detection-zone pills (Prezone / Postzone) follow its clock boundaries. */
+	datasetZone?: string;
 	zone: ZoneFilter | null;
 	withStatus: boolean;
 	mode: ViewMode;
@@ -38,16 +41,19 @@ const PILL =
 function Pill({
 	pressed,
 	onClick,
+	title,
 	children,
 }: {
 	pressed: boolean;
 	onClick: () => void;
+	title?: string;
 	children: React.ReactNode;
 }) {
 	return (
 		<button
 			type="button"
 			aria-pressed={pressed}
+			title={title}
 			onClick={onClick}
 			className={cn(
 				PILL,
@@ -63,17 +69,20 @@ function Pill({
 
 export function SstToolbar(props: SstToolbarProps) {
 	const { zone, mode } = props;
+	const ranges = zoneRangesText(props.datasetZone);
 	return (
 		<div data-slot="set-story-toolbar" className="flex flex-col gap-2">
 			<div className="flex flex-wrap items-center gap-2">
-				<span className="text-[11px] text-muted-foreground">Zone</span>
-				<Pill pressed={zone === null} onClick={() => props.onZone(null)}>
+				<span className="text-[11px] text-muted-foreground" title={ranges}>
+					Detection zone
+				</span>
+				<Pill pressed={zone === null} onClick={() => props.onZone(null)} title={ranges}>
 					All zones
 				</Pill>
-				<Pill pressed={zone === 'pre'} onClick={() => props.onZone('pre')}>
+				<Pill pressed={zone === 'pre'} onClick={() => props.onZone('pre')} title={ranges}>
 					Prezone
 				</Pill>
-				<Pill pressed={zone === 'post'} onClick={() => props.onZone('post')}>
+				<Pill pressed={zone === 'post'} onClick={() => props.onZone('post')} title={ranges}>
 					Postzone
 				</Pill>
 				<Pill

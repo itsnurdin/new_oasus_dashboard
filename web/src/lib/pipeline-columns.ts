@@ -210,7 +210,7 @@ const CLOCK = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?::(\d{2}))?/;
 
 /**
  * Tag text of a pipeline row. Grey rows say "not in Prezone yet"; every other row names its clock
- * zone ("Prezone" 17:00-00:59, "Postzone" 01:00-16:59, from `zoneOf`). A tail or carry kind keeps
+ * zone ("Prezone" 17:00-00:59, "Postzone" 01:00-16:59, from `zoneOf` with the default Zone 1: the pipeline is Zone 1 only). A tail or carry kind keeps
  * its prefix. A clock that does not parse gets no zone.
  */
 export function pipelineTag(

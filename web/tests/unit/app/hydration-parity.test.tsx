@@ -23,8 +23,12 @@ const DAY = '2026-09-30';
 function warmClient(): QueryClient {
 	const client = new QueryClient();
 	client.setQueryData(sstQueryKeys.dates(), [{ day: DAY, label: '29-30 Sep' }]);
-	client.setQueryData(sstQueryKeys.zones(), [{ zone: 'Zone 1', count: 3 }]);
+	client.setQueryData(sstQueryKeys.zones(), [
+		{ zone: 'Zone 1', count: 3 },
+		{ zone: 'Zone 2', count: 2 },
+	]);
 	client.setQueryData(sstQueryKeys.grouped({ day: DAY, zone: 'Zone 1' }), []);
+	client.setQueryData(sstQueryKeys.grouped({ day: DAY, zone: 'Zone 2' }), []);
 	return client;
 }
 
@@ -66,6 +70,7 @@ function html(client: QueryClient, search: string, ui: ReactElement): string {
 const CASES: [string, string, () => ReactElement][] = [
 	['Set Story, default range', '', () => <SetStoryClient />],
 	['Set Story, explicit day', `?start=${DAY}&end=${DAY}`, () => <SetStoryClient />],
+	['Set Story, Zone 2', `?start=${DAY}&end=${DAY}&zone=Zone%202`, () => <SetStoryClient />],
 	['Single Story, default range', '', () => <SingleStoryClient chartId="peth" />],
 	[
 		'Single Story, explicit day',

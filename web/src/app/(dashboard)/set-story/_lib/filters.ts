@@ -17,6 +17,8 @@ export interface SetStoryFilters {
 	readonly zone?: ZoneFilter | null;
 	/** "With status" pill: only records whose status is not None. */
 	readonly withStatus?: boolean;
+	/** The dataset zone on show (`Zone 1` / `Zone 2`); sets the clock boundaries of the detection-zone fallback. Default Zone 1. */
+	readonly datasetZone?: string;
 }
 
 export type ZoneFilter = 'pre' | 'post';
@@ -54,14 +56,19 @@ function haystackOf(record: ShownRecord): string {
 		.toLocaleLowerCase('en');
 }
 
-/** Detection zone of a record: its stored text, else the clock zone (ET, as-is); null if unknown. */
-export function zoneKindOf(record: SstRecord): ZoneFilter | null {
+/**
+ * Detection zone of a record: its stored text, else the clock zone of the dataset zone (ET, as-is, default Zone 1);
+ * null if unknown, or for a clock inside the dead window of Zone 2 (17:00-22:59).
+ */
+export function zoneKindOf(record: SstRecord, datasetZone?: string): ZoneFilter | null {
 	const stored = (record.detection_zone ?? '').trim().toLocaleLowerCase('en');
 	if (stored.startsWith('pre')) return 'pre';
 	if (stored.startsWith('post')) return 'post';
 	const time = Date.parse(record.timestamp);
 	if (Number.isNaN(time)) return null;
-	return zoneOf(time) === 'PreZone' ? 'pre' : 'post';
+	const clockZone = zoneOf(time, datasetZone);
+	if (clockZone === null) return null;
+	return clockZone === 'PreZone' ? 'pre' : 'post';
 }
 
 export function hasStatus(status: string | null | undefined): boolean {
@@ -70,7 +77,7 @@ export function hasStatus(status: string | null | undefined): boolean {
 }
 
 export function recordMatches(record: ShownRecord, filters: SetStoryFilters): boolean {
-	if (filters.zone && zoneKindOf(record) !== filters.zone) return false;
+	if (filters.zone && zoneKindOf(record, filters.datasetZone) !== filters.zone) return false;
 	if (filters.withStatus && !hasStatus(record.status)) return false;
 	const needle = filters.q.trim().toLocaleLowerCase('en');
 	if (needle !== '' && !haystackOf(record).includes(needle)) return false;

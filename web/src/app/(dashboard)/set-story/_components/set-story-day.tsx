@@ -68,7 +68,8 @@ interface SetStoryDayProps {
 
 function filterParts(filters: SetStoryFilters, hiddenCount: number): string[] {
 	const parts: string[] = [];
-	if (filters.zone) parts.push(`zone ${filters.zone === 'pre' ? 'Prezone' : 'Postzone'}`);
+	if (filters.zone)
+		parts.push(`detection zone ${filters.zone === 'pre' ? 'Prezone' : 'Postzone'}`);
 	if (filters.withStatus) parts.push('with status');
 	if (filters.chart !== 'all') parts.push(`chart ${filters.chart}`);
 	if (filters.statuses.length > 0) parts.push(`status ${filters.statuses.join(', ')}`);
@@ -121,14 +122,18 @@ export function SetStoryDay({
 			chart: url.chart,
 			zone: url.dz,
 			withStatus: url.ws,
+			datasetZone: zone,
 		}),
-		[url.q, url.status, url.chart, url.dz, url.ws],
+		[url.q, url.status, url.chart, url.dz, url.ws, zone],
 	);
 	const view = useMemo(
 		() => buildDayView({ charts, day, filters, hiddenCharts, dir }),
 		[charts, day, filters, hiddenCharts, dir],
 	);
-	const kpis = useMemo(() => computeKpis(charts, view.shown, day), [charts, view.shown, day]);
+	const kpis = useMemo(
+		() => computeKpis(charts, view.shown, day, zone),
+		[charts, view.shown, day, zone],
+	);
 	const dayLabel = labelOf(day);
 	// D44: a day with no record but with pointers says it once, in the pointer block (no second empty state).
 	const movedAwayOnly = view.empty === 'no-records' && view.pointers.length > 0;

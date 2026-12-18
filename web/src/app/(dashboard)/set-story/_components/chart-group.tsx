@@ -93,14 +93,21 @@ function TableBody({
 	section,
 	day,
 	dayLabel,
+	zone,
 	dir,
 	compact,
 	tone = 'detail',
-}: Pick<SetStoryChartGroupProps, 'section' | 'day' | 'dayLabel' | 'dir' | 'compact' | 'tone'>) {
+}: Pick<
+	SetStoryChartGroupProps,
+	'section' | 'day' | 'dayLabel' | 'zone' | 'dir' | 'compact' | 'tone'
+>) {
 	const minutes = useMemo(() => {
-		const grouped = groupByMinute(section.rows.map((row) => row.record));
+		const grouped = groupByMinute(
+			section.rows.map((row) => row.record),
+			zone,
+		);
 		return dir === 'asc' ? grouped : [...grouped].reverse();
-	}, [section.rows, dir]);
+	}, [section.rows, dir, zone]);
 	const withDates = new Set(minutes.map((minute) => minute.date).filter(Boolean)).size > 1;
 	let lastDate = '';
 	return (
@@ -272,6 +279,7 @@ export function SetStoryChartGroup(props: SetStoryChartGroupProps) {
 						section={section}
 						day={day}
 						dayLabel={dayLabel}
+						zone={zone}
 						dir={dir}
 						compact={compact}
 						tone={tone}

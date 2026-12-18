@@ -7,7 +7,7 @@ import type { McRowInput } from '@/lib/mc-ownership';
 import { pipelineChunksOf } from '@/lib/pipeline-chunks';
 import { OWNER_LOOKAHEAD_DAYS, ownerSpanOf } from '@/lib/sst-owner';
 import { ownerDaysOf } from '@/lib/sst-owner-days';
-import { addTradingDays, type TradingDay } from '@/lib/trading-day';
+import { addTradingDays, type TradingDay, zoneSpecOf } from '@/lib/trading-day';
 import { useGetPipelineChunks } from '@/services/pipeline/get-pipeline-chunks';
 import { pipelineQueryKeys } from '@/services/pipeline/query-keys';
 import type { PipelineAll } from '@/types/pipeline';
@@ -32,7 +32,13 @@ import { sstQueryKeys } from './query-keys';
  * instead of the clock-day listing, so a record never flashes on the wrong day. Fallback: a failed pipeline load, a
  * truncated chart (row limit) or a failed later clock window keeps the affected records on their CLOCK day and says so in
  * `notice`; an error on a REQUESTED day is an error.
+ *
+ * Zone bypass (`ZoneSpec.ownerDayJoin`): the pipeline rows are the Zone 1 Single Story rows, so a zone without a pipeline
+ * stream (Zone 2) is NOT joined to them. It reads only the requested clock windows and no pipeline chunk, lists every
+ * record on the clock window the API served it in, and says so in `notice` (`NO_OWNER_JOIN_NOTICE`).
  */
+export const NO_OWNER_JOIN_NOTICE =
+	'Zone 2 has no pipeline rows: its records are listed by their clock window, not by the day their MC started.';
 const NO_DAYS: ReadonlyMap<TradingDay, OwnerDayResult> = new Map();
 const NO_LIVE_DAYS: ReadonlySet<TradingDay> = new Set();
 
@@ -55,17 +61,20 @@ export function livePollingDaysOf(
 }
 
 /** The clock windows a set of requested days reads, ascending, without duplicates. */
-export function clockDaysOf(days: readonly TradingDay[]): TradingDay[] {
+export function clockDaysOf(days: readonly TradingDay[], zone?: string): TradingDay[] {
 	const all = new Set<TradingDay>();
+	const lookahead = zoneSpecOf(zone).ownerDayJoin ? OWNER_LOOKAHEAD_DAYS : 0;
 	for (const day of days)
-		for (let shift = 0; shift <= OWNER_LOOKAHEAD_DAYS; shift++)
-			all.add(addTradingDays(day, shift));
+		for (let shift = 0; shift <= lookahead; shift++) all.add(addTradingDays(day, shift));
 	return [...all].sort();
 }
 
 /** The pipeline chunks a set of requested days reads (`ownerSpanOf`, aligned chunks). */
-export function chunksOfDays(days: readonly TradingDay[]): { from: string; to: string }[] {
-	if (days.length === 0) return [];
+export function chunksOfDays(
+	days: readonly TradingDay[],
+	zone?: string,
+): { from: string; to: string }[] {
+	if (days.length === 0 || !zoneSpecOf(zone).ownerDayJoin) return [];
 	const sorted = [...days].sort();
 	return pipelineChunksOf(ownerSpanOf({ start: sorted[0], end: sorted[sorted.length - 1] }));
 }
@@ -101,7 +110,7 @@ export function pipelineRowsOf(chunks: readonly { data?: PipelineAll }[]): {
 
 /** Pure state of the hook: status, the owner-day listing of every requested day, and the fallback notice. */
 export function resolveOwnerDays(parts: OwnerDaysParts): SstOwnerDays {
-	const { days, clockDays, sst, chunks, zoneKnown } = parts;
+	const { days, clockDays, sst, chunks, zoneKnown, ownerJoin = true } = parts;
 	if (!zoneKnown || days.length === 0) {
 		return { status: 'pending', byDay: NO_DAYS, notice: null, error: null };
 	}
@@ -133,9 +142,11 @@ export function resolveOwnerDays(parts: OwnerDaysParts): SstOwnerDays {
 			'A later clock window could not be loaded: a record of an MC that started on this day may be listed late.',
 		);
 	}
-	const chunkFailed = chunks.some((chunk) => chunk.isError || !chunk.data);
-	const loaded = chunkFailed ? null : pipelineRowsOf(chunks);
-	if (chunkFailed) {
+	const chunkFailed = ownerJoin && chunks.some((chunk) => chunk.isError || !chunk.data);
+	const loaded = chunkFailed || !ownerJoin ? null : pipelineRowsOf(chunks);
+	if (!ownerJoin) {
+		notes.push(NO_OWNER_JOIN_NOTICE);
+	} else if (chunkFailed) {
 		notes.push(
 			'The pipeline rows could not be loaded: records are listed by their clock window, not by the day their MC started.',
 		);
@@ -182,8 +193,9 @@ export function useSstOwnerDays(
 	openLive: ReadonlySet<TradingDay> = NO_LIVE_DAYS,
 ) {
 	const queryClient = useQueryClient();
-	const clockDays = useMemo(() => clockDaysOf(days), [days]);
-	const chunkSpans = useMemo(() => chunksOfDays(days), [days]);
+	const ownerJoin = zoneSpecOf(zone).ownerDayJoin;
+	const clockDays = useMemo(() => clockDaysOf(days, zone), [days, zone]);
+	const chunkSpans = useMemo(() => chunksOfDays(days, zone), [days, zone]);
 	const polling = livePollingDaysOf(days, clockDays, openLive);
 	const sst = useQueries({
 		queries: clockDays.map((day) => ({
@@ -194,8 +206,16 @@ export function useSstOwnerDays(
 	});
 	const chunks = useGetPipelineChunks(chunkSpans, zone !== undefined);
 	const state = useMemo(
-		() => resolveOwnerDays({ days, clockDays, sst, chunks, zoneKnown: zone !== undefined }),
-		[days, clockDays, sst, chunks, zone],
+		() =>
+			resolveOwnerDays({
+				days,
+				clockDays,
+				sst,
+				chunks,
+				zoneKnown: zone !== undefined,
+				ownerJoin,
+			}),
+		[days, clockDays, sst, chunks, zone, ownerJoin],
 	);
 	const refetch = () => {
 		sst.forEach((part, index) => {

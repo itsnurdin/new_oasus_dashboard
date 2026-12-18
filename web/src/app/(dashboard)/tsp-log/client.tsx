@@ -8,6 +8,7 @@ import { PageHead } from '@/components/layout/page-head';
 import { PageShell } from '@/components/page-header';
 import { LegendChips } from '@/components/pair-filter/legend-chips';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ZoneOneNote } from '@/components/zone-note';
 import { PIPELINE_MAX_LIMIT } from '@/config/paging';
 import { useActiveRange } from '@/hooks/use-active-range';
 import { useIsHydrated } from '@/hooks/use-is-hydrated';
@@ -17,7 +18,7 @@ import { calendarSpanOf, daysInRange, rangeLabel } from '@/lib/trading-range';
 import { useGetPipelineAll } from '@/services/pipeline/get-pipeline-all';
 import { useSstRange } from '@/services/sst/get-sst-range';
 import { useSstZones } from '@/services/sst/get-sst-zones';
-import { defaultZoneOf } from '@/services/sst/mappers';
+import { DEFAULT_ZONE } from '@/services/sst/mappers';
 import { tradeOrdersWindow, useTradeOrders } from '@/services/trade/get-trade-orders';
 import { usePairFilter } from '@/stores/pair-filter';
 import { useViewSettings } from '@/stores/view-settings';
@@ -58,7 +59,8 @@ export function PipelineClient() {
 	const zones = useSstZones();
 	// The lookup can sit in the client cache while the server HTML was built without it (see use-active-range).
 	const hydrated = useIsHydrated();
-	const zone = hydrated && zones.data ? defaultZoneOf(zones.data) : undefined;
+	// Zone 1 only: the TSP Log never reads Zone 2 sst windows next to the Zone 1 MT5 orders, whatever the zone list holds.
+	const zone = hydrated && zones.data ? DEFAULT_ZONE : undefined;
 	const settings = useViewSettings();
 	const hidden = usePairFilter((state) => state.hidden);
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
@@ -210,7 +212,11 @@ export function PipelineClient() {
 						: 'Trading day starts 17:00 ET'
 				}
 			/>
-			<LegendChips />
+			{/* One row with the legend: the note adds no vertical gap, so the windowed rows keep their place. */}
+			<div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+				<LegendChips />
+				<ZoneOneNote />
+			</div>
 			<TspToolbar
 				q={url.q}
 				kind={url.kind}

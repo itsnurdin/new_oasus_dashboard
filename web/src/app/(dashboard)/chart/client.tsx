@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/empty-state';
 import { ProblemErrorState } from '@/components/error-state/problem-error-state';
 import { PageHead } from '@/components/layout/page-head';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ZoneOneNote } from '@/components/zone-note';
 import type { ChartId } from '@/config/charts';
 import { PIPELINE_MAX_LIMIT } from '@/config/paging';
 import { useActiveRange } from '@/hooks/use-active-range';
@@ -21,7 +22,7 @@ import { useGetPairCandles } from '@/services/pairs/get-pair-candles';
 import { useGetPipelineAll } from '@/services/pipeline/get-pipeline-all';
 import { useSstRange } from '@/services/sst/get-sst-range';
 import { useSstZones } from '@/services/sst/get-sst-zones';
-import { defaultZoneOf } from '@/services/sst/mappers';
+import { DEFAULT_ZONE } from '@/services/sst/mappers';
 import { useViewSettings } from '@/stores/view-settings';
 import type { PairCandle } from '@/types/pairs';
 import { buildTspData } from '../tsp-log/_lib/tsp-view';
@@ -87,7 +88,8 @@ export function ChartClient() {
 	const zones = useSstZones();
 	// The lookup can sit in the client cache while the server HTML was built without it (see use-active-range).
 	const hydrated = useIsHydrated();
-	const zone = hydrated && zones.data ? defaultZoneOf(zones.data) : undefined;
+	// Zone 1 only (the candles and the pipeline have no zone): the first listed zone is never the default.
+	const zone = hydrated && zones.data ? DEFAULT_ZONE : undefined;
 	const density = useViewSettings((state) => state.density);
 	const greyTint = useViewSettings((state) => state.greyNotInPrezone);
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
@@ -331,6 +333,7 @@ export function ChartClient() {
 						: 'Trading day starts 17:00 ET'
 				}
 			/>
+			<ZoneOneNote />
 			<ChartTabs value={chart} onChange={setChart} />
 			{error ? (
 				<ProblemErrorState error={error} onRetry={retry} />

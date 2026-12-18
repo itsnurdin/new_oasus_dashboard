@@ -1,7 +1,7 @@
 import type { DayZone } from '@/lib/trading-day';
 import { cn } from '@/lib/utils';
 
-/** PreZone (17:00-00:59 ET) / PostZone (01:00-16:59 ET) chip; the zone comes from lib/trading-day. */
+/** PreZone / PostZone chip (Zone 1: 17:00-00:59 / 01:00-16:59 ET; Zone 2: 23:00-06:59 / 07:00-16:59 ET); the zone comes from `zoneOf` in lib/trading-day. */
 const ZONE_CLASS: Record<DayZone, string> = {
 	PreZone: 'bg-violet/15 text-violet',
 	PostZone: 'bg-info/15 text-info',

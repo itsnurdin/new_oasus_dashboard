@@ -10,6 +10,7 @@ import { PageShell } from '@/components/page-header';
 import { Segmented } from '@/components/segmented/segmented';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WindowedList } from '@/components/windowed-list';
+import { ZoneOneNote } from '@/components/zone-note';
 import { type ChartId, chartById } from '@/config/charts';
 import { PIPELINE_MAX_LIMIT } from '@/config/paging';
 import { useActiveRange } from '@/hooks/use-active-range';
@@ -22,7 +23,7 @@ import { usePipelineLiveStatus } from '@/services/pipeline/get-pipeline-live-sta
 import { useSstOwnerDays } from '@/services/sst/get-sst-owner-days';
 import { useSstRange } from '@/services/sst/get-sst-range';
 import { useSstZones } from '@/services/sst/get-sst-zones';
-import { defaultZoneOf } from '@/services/sst/mappers';
+import { DEFAULT_ZONE } from '@/services/sst/mappers';
 import { useViewSettings } from '@/stores/view-settings';
 import type { PipelineRow } from '@/types/pipeline';
 import { computeKpis } from '../../set-story/_lib/stats';
@@ -81,7 +82,8 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 	const zones = useSstZones();
 	// Cache-dependent branches wait for hydration: the cache can hold data the server HTML lacks.
 	const hydrated = useIsHydrated();
-	const zone = hydrated && zones.data ? defaultZoneOf(zones.data) : undefined;
+	// Zone 1 only: the pipeline rows are the Zone 1 stream, so a Zone 2 sst record is never joined to them here.
+	const zone = hydrated && zones.data ? DEFAULT_ZONE : undefined;
 	const settings = useViewSettings();
 	const layout: ViewLayout = url.layout ?? settings.defaultLayout;
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
@@ -171,6 +173,7 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 						: 'Trading day starts 17:00 ET'
 				}
 			/>
+			<ZoneOneNote />
 			<ChartSwitcher active={chartId} search={search === '' ? '' : `?${search}`} />
 			<SingleStoryLiveStrip chart={chartId} live={live} shown={days} />
 			{!range && !datesPending && !datesError ? (

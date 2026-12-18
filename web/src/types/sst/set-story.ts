@@ -122,6 +122,8 @@ export interface OwnerDaysParts {
 	readonly chunks: readonly PipelineChunkPart[];
 	/** False while the zone is not known (nothing is requested yet). */
 	readonly zoneKnown: boolean;
+	/** False for a zone without a pipeline stream (Zone 2): no join, every record stays on its clock window. Default true. */
+	readonly ownerJoin?: boolean;
 }
 
 /** State of `useSstOwnerDays`. */

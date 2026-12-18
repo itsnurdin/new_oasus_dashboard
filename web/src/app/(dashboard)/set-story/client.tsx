@@ -10,6 +10,7 @@ import { LegendChips } from '@/components/pair-filter/legend-chips';
 import { WindowedList } from '@/components/windowed-list';
 import { useActiveRange } from '@/hooks/use-active-range';
 import { useIsHydrated } from '@/hooks/use-is-hydrated';
+import { zoneRangesText, zoneSpecOf, zoneWindowText } from '@/lib/trading-day';
 import { daysInRange, rangeLabel } from '@/lib/trading-range';
 import { useSstLiveStatus } from '@/services/sst/get-sst-live-status';
 import { useSstZones } from '@/services/sst/get-sst-zones';
@@ -40,7 +41,7 @@ export function SetStoryClient() {
 	// Cache-dependent branches wait for hydration: the cache can hold data the server HTML lacks.
 	const hydrated = useIsHydrated();
 	// D54: the open live days poll in every day block whose owner windows reach them.
-	const openLiveDays = useMemo(
+	const openLiveDaysAll = useMemo(
 		() => (hydrated ? openLiveDaysOf(liveStatus.data) : undefined),
 		[hydrated, liveStatus.data],
 	);
@@ -48,8 +49,13 @@ export function SetStoryClient() {
 		? url.zone || (zones.data ? defaultZoneOf(zones.data) : undefined)
 		: undefined;
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
+	const spec = zoneSpecOf(zone);
+	// A zone the live engine does not serve (Zone 2) shows no live strip, no live day block and no per-day
+	// clock-window polling; the zone-independent live-status query above still polls every 30 s.
+	const liveServed = spec.liveServed;
 	// D54 / LIVE-03: the cycle alerts and the open live days outside the range, once per page.
-	const liveDays = hydrated ? liveDaysOf(liveStatus.data) : [];
+	const liveDays = hydrated && liveServed ? liveDaysOf(liveStatus.data) : [];
+	const rangesPart = spec.name === 'Zone 1' ? '' : ` · ${zoneRangesText(zone)}`;
 	const lookupError = hydrated && !range && (datesError || zones.isError);
 	const settings = useViewSettings();
 	const mode = url.mode ?? settings.defaultMode;
@@ -79,7 +85,7 @@ export function SetStoryClient() {
 				title="Crypto Set Story"
 				info={
 					range
-						? `${rangeLabel(range)} · trading day starts 17:00 ET · times are ET · ${zone ?? ''}`
+						? `${rangeLabel(range)} · ${zoneWindowText(zone)}${rangesPart} · times are ET · ${zone ?? ''}`
 						: 'Trading day starts 17:00 ET'
 				}
 			/>
@@ -92,6 +98,7 @@ export function SetStoryClient() {
 			<LivePageStrip days={liveDays} shown={days} />
 			<SstToolbar
 				q={url.q}
+				datasetZone={zone}
 				zone={url.dz}
 				withStatus={url.ws}
 				mode={mode}
@@ -143,8 +150,10 @@ export function SetStoryClient() {
 							dir={url.order}
 							compact={compact}
 							bulk={bulk}
-							live={hydrated ? liveDayOf(liveStatus.data, day) : undefined}
-							openLiveDays={openLiveDays}
+							live={
+								hydrated && liveServed ? liveDayOf(liveStatus.data, day) : undefined
+							}
+							openLiveDays={liveServed ? openLiveDaysAll : undefined}
 							onClearFilters={clearFilters}
 						/>
 					)}

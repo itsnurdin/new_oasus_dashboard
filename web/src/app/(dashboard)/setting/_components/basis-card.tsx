@@ -19,7 +19,14 @@ export function BasisCard() {
 					A row moves to its own day, it is never dropped.
 				</li>
 				<li>
-					Prezone is the clock window 17:00 to 00:59 ET. Postzone is 01:00 to 16:59 ET.
+					Zone 1: Prezone is the clock window 17:00 to 00:59 ET. Postzone is 01:00 to
+					16:59 ET.
+				</li>
+				<li>
+					Zone 2 (Set Story only): the day starts at 23:00 ET and ends at 17:00 ET.
+					Prezone is 23:00 to 06:59 ET. Postzone is 07:00 to 16:59 ET. The hours 17:00 to
+					22:59 hold no Zone 2 record. The trading day carries the same name in both
+					zones.
 				</li>
 				<li>
 					A pipeline row in the Prezone window is grey while the chart has not entered

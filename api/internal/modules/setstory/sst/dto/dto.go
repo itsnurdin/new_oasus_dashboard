@@ -8,14 +8,14 @@ import (
 
 // ListQuery is the query of GET /api/v1/sst/.
 type ListQuery struct {
-	Zone       string `query:"zone" binding:"max=200" description:"Zone filter such as \"Zone 1\". As in v1, a row whose zone is empty matches every zone."`
+	Zone       string `query:"zone" binding:"max=200" description:"Zone filter: \"Zone 1\" or \"Zone 2\", as stored. As in v1, a row whose zone is empty matches every zone."`
 	DateFilter string `query:"date_filter" binding:"max=10" description:"Trading day D (YYYY-MM-DD): rows with timestamp in [D-1 17:00Z, D 17:00Z), named \"D-1 to D\"."`
 	Pair       string `query:"pair" binding:"max=200" description:"sst pair name such as fx-ethusd (amarkets charts are amarket-*)."`
 }
 
 // GroupQuery is the query of the grouped and winners views.
 type GroupQuery struct {
-	Zone       string `query:"zone" binding:"max=200" description:"Zone filter such as \"Zone 1\". As in v1, a row whose zone is empty matches every zone."`
+	Zone       string `query:"zone" binding:"max=200" description:"Zone filter: \"Zone 1\" or \"Zone 2\", as stored. As in v1, a row whose zone is empty matches every zone."`
 	DateFilter string `query:"date_filter" binding:"max=10" description:"Trading day D (YYYY-MM-DD): rows with timestamp in [D-1 17:00Z, D 17:00Z)."`
 }
 

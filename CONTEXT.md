@@ -37,6 +37,7 @@ Forex history pairs (no chart id): `amarkets-eurusd`, `amarkets-usdcad`, `metaq-
 | **trading-day label** | "D-1 to D" written `7-8 Sep` (for D = 2026-09-08); across a month end `31 Aug-1 Sep` | "8 Sep" alone |
 | **PreZone** | 17:00-00:59 UTC of a trading day | the old 13:00-17:00 New York rule |
 | **PostZone** | 01:00-16:59 UTC of a trading day | |
+| **Zone 2 window** | D62: the Zone 2 day runs 23:00 (D-1) -> 07:00 -> 17:00 (D) ET. PreZone 23:00-06:59, PostZone 07:00-16:59. 17:00-22:59 holds no Zone 2 record (exception: the legacy empty-zone row id 55 still comes with every zone filter, v1 clause; it has no detection zone there). The trading day keeps its name `D-1 to D` | a Zone 2 row on 17:00-22:59 |
 | **calendar date** | `sst.date`; listed by `/api/v1/sst/dates`. Not a trading day | |
 | **display timezone** | `newyork` (`America/New_York`, EST UTC-5 / EDT UTC-4), `mexico` (fixed UTC-6, table suffix `_utcmin6`), `rio` (fixed UTC-3, `_utcmin3`); selects the table variant. Market-data `time` is that zone's local wall clock (not UTC); the UI shows it verbatim with the zone label plus the derived UTC. Set Story and Pipeline always show UTC | |
 
@@ -52,7 +53,7 @@ Every row the UI shows names the chart, the trading-day label and the date + tim
 | **story_action** | The label, e.g. `1SP cMCE #Set=3`, `RT pink normal xPip #Set=2`, `regSVA`, `InV FrA1-nMR AO`. Rendered verbatim |
 | **`#Set=N`** | Nth occurrence of a Set action in the trading day across all six charts |
 | **`#setjoin=N`** | Token C writes after `#Set=N` on a row that joins a Set (N >= 1, printed on every such row, D47); rendered verbatim as a Set-family pill |
-| **zone** | `Zone 1` (1160 rows). One legacy row (id 55, May 2025) has `zone = ''` |
+| **zone** | `Zone 1` (1160 rows) or `Zone 2` (stored text, D62). One legacy row (id 55, May 2025) has `zone = ''` |
 | **detection_zone** | `Prezone` / `Postzone` as stored |
 | **status** | Short token: `#tSP-N`, `eGVA #tSP-N`, `#iSP`, `#dePrio`, `#dePrio #iSP`, `#isoeGVA`, `#isoeGVA #dePrio`, `#shadowVoid` (printed on every row of a chart that holds a ShadowVoid, may combine with other tokens), `None`. Older rows hold legacy values (`iWinner-1`, `#iso-egva`, free text): shown with a "legacy" marker, never rewritten |
 | **pair status** | Status of the latest record of a chart whose status is not `None` |
