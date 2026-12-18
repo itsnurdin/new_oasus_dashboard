@@ -3,7 +3,7 @@
 #                -> govulncheck
 #   integration: //go:build integration against a throwaway postgres service (database name contains "test")
 #   image:       hadolint -> build --target production -> assert User 65532:65532 and no Entrypoint -> Trivy
-# Go comes from api/go.mod (toolchain line). Tool pins equal the root Makefile (GOLANGCI_LINT_VERSION etc.): keep them
+# Go comes from api/go.mod (the go directive: setup-go reads it, not a toolchain line). Tool pins equal the root Makefile (GOLANGCI_LINT_VERSION etc.): keep them
 # equal in one change. Scanner images are pinned by digest.
 # TODO: pin third-party actions by commit SHA once resolved (tags used for now).
 name: api

@@ -1,6 +1,6 @@
 # Root Makefile: delegates to web/ (bun) and api/ (go). Every recipe is a plain command you can paste by hand
 # (make is often missing on Windows). Tool pins live in ONE place each: bun in web/package.json packageManager,
-# Go in api/go.mod toolchain, golangci-lint / govulncheck / redocly / scanners below. CI reads these same variables
+# Go in the api/go.mod go directive, golangci-lint / govulncheck / redocly / scanners below. CI reads these same variables
 # (.github/workflows/*.yml repeat the values with a comment pointing here; keep them equal).
 
 .PHONY: help setup dev dev-web dev-api check check-web check-api fmt test test-web test-api test-api-docker \

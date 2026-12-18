@@ -6,7 +6,7 @@
 
 # ---------------------------------------------------------------------------
 # builder: compiles oasus-server, oasus-healthcheck and oasus-exportopenapi.
-# The tag equals go.mod's `toolchain go1.27.5`, so GOTOOLCHAIN=local never downloads another compiler.
+# The tag equals go.mod's `go 1.27.5` directive, so GOTOOLCHAIN=local never downloads another compiler.
 # ---------------------------------------------------------------------------
 FROM golang:1.27.5-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c AS builder
 
