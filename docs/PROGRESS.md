@@ -5,11 +5,17 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
-### 2026-12-18 - CI scanners fixed (govulncheck + Trivy), not yet released
+### 2026-12-18 - v0.1.36 DEPLOYED (scanner fixes: Go 1.27.5, x/net, quic-go, apk upgrade)
+- Operator pushed tag `v0.1.36` = commit `31a0c88` (CI green: api all jobs, web green at `87c77b1`, web unchanged since). `deploy.sh v0.1.36` on the VM: EXIT=0, `oasus-api` / `oasus-web` / `oasus-edge` `v0.1.36` healthy, `.release-current` v0.1.36, `.release-previous` v0.1.35.
+- `smoke.sh`: PASS web health 200, `/api/sst/zones` 401, `/` redirects to `/login` (307), upstream crypto/newyork 200, api `/ready` healthy; authenticated checks SKIP (no tty password), RESULT PARTIAL.
+- No data change, no migration. The `oasus-trade-watch` connector (armed on the demo account) stayed active, `mode=armed`, 0 warnings after the deploy.
+- Rollback: `scripts/rollback.sh` back to v0.1.35.
+
+### 2026-12-18 - CI scanners fixed (govulncheck + Trivy)
 - Cause (red since 2026-12-13): `govulncheck` found 10 vulnerabilities (Go 1.27.4 stdlib: GO-2026-7038/7049/7051/7052; `golang.org/x/net` v0.58.0: GO-2026-6603/6610/6611/6612/6617 + 7051/7052; `quic-go` v0.59.0: GO-2026-5676). Trivy found 10 HIGH in the `oasus-web` runner image (busybox 1.37.0-r31 CVE-2026-140044 / CVE-2026-38754, openssl 3.5.9-r0 CVE-2026-107494 / CVE-2026-124709).
 - Go: the `go` directive (setup-go reads it, not the `toolchain` line; the first push still ran 1.27.4 in CI) and build image 1.27.4 -> 1.27.5 (`api/go.mod`, `api/docker/Dockerfile` digest pinned, both Makefiles, README, rules); `x/net` v0.64.0, `quic-go` v0.59.1; `go mod tidy` also moved `x/crypto` v0.60.0, `x/sys` v0.50.0, `x/text` v0.44.0, `x/sync` v0.25.0. Checked in `golang:1.27.5-trixie`: gofmt empty, `go mod verify`, build, vet, golangci-lint v2.15.0 0 issues, `go test -race` 34 packages ok, govulncheck v1.8.0 "No vulnerabilities found".
 - Web: `apk upgrade --no-cache` in the runner stage of `web/docker/Dockerfile` (amd64 simulation: busybox r35, openssl 3.5.10; every Trivy finding is fixed upstream). No `.trivyignore` entry. hadolint v2.15.1 (CI pin) passes on both Dockerfiles.
-- The running v0.1.35 images still carry the old Go and Alpine packages. They change only with a new tag and `deploy.sh` on the VM (operator).
+- Released in v0.1.36 (see the entry above).
 
 ### 2026-12-18 - D61 DEPLOYED: P3_036 applied + web/api v0.1.35
 - `P3_036` dry-run (ROLLBACK) then applied on the VM (sha 6776c2664844; views `oasus_v1.trade_orders` and `trade_switch`, 0 rows, `oasus_ro` SELECT only, ledger row `applied`).
