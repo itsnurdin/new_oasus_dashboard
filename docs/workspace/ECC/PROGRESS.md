@@ -2,6 +2,11 @@
 
 > Append-only session log. Newest session at top. Updated every session via `/checkpoint` or `/end-session`.
 
+**ZONE2-A-SLICE-20261219 (2026-12-19) - Zone 2 plumbing in repo A (local code + scratch only, nothing committed, no VM)**
+- `ZoneSpec` registry in `domain/clock/et.py` (explicit, `ZONE_1` default; no flag / global / env), one `pre_post_range` shared by the inline AQ pass, `AQTimeConfig`, `_window`; runners `--zone {1,2}` (Zone 2: explicit `*_zone2` out, no hardcodes, all raw rows fed, only 23:00-16:59 rows written). ADR-001 (A-ADR-001 in Progress 07).
+- Experiment: the Zone 2 A pass changes only `AQGTAtype` -> per-zone A run. Zone 1 identity: canonical Sept / Oct / Nov B 18/18 `cmp`. Smoke TD 2026-09-08 Zone 2 B + C `--zone 2`, 0 rows outside 23:00-16:59.
+- Tests: full A suite 5221 passed / 246 skipped / 0 failed (baseline 5125 / 246); ruff + format + mypy ratchet unchanged in total (1363 / 0 / 1). Mirrors: synced with `sync_workspace_docs.py --apply` / `--check`.
+
 **P3-LIVE-GO-20261213 (2026-12-13) - P3 live /set-story (D-43): worker oasus-live + api/web v0.1.28 deployed, live serving ON 16:18 ET**
 - VM steps 9.0-9.10 each on the operator's go (R16); operator ran the two secret scripts, the v0.1.28 tag and the O-13 chmod. Full log: `deployment/P3-LIVE-DESIGN.md` section 12.
 - Fixes found on the VM (TDD, regression tests): A `656c659` (no useradd in python:3.13-slim), A `69e5967` (smoke `--db` without READ ONLY), D `41910fb` (P3_031 shape check COLLATE "C").
