@@ -10,7 +10,7 @@
 GOLANGCI_LINT_VERSION := v2.15.0
 GOVULNCHECK_VERSION   := v1.8.0
 REDOCLY_VERSION       := 1.34.3
-GO_IMAGE              := golang:1.27.4-trixie
+GO_IMAGE              := golang:1.27.5-trixie
 HADOLINT_IMAGE        := ghcr.io/hadolint/hadolint:v2.15.1
 TRIVY_IMAGE           := ghcr.io/aquasecurity/trivy:0.74.0
 IMAGE_TAG             ?= local

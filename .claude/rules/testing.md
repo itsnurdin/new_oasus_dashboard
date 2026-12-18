@@ -42,7 +42,7 @@ Source: `../new_oasus_dashboard/CLAUDE.md` section 5 and its `Makefile`. `make` 
 ```bash
 make check && make test                                               # web: biome + tsc, vitest; api: gofmt + vet + golangci-lint, go test -race -cover
 cd web && bun run check && bun run typecheck && bun run test         # manual web ladder
-docker run --rm -v "<ROOT>/new_oasus_dashboard/api:/src" -w /src -e GOFLAGS=-buildvcs=false golang:1.27.4-trixie go test -race -cover ./...   # api tests in a container (= make test-api-docker; Windows Smart App Control can block self-built test binaries)
+docker run --rm -v "<ROOT>/new_oasus_dashboard/api:/src" -w /src -e GOFLAGS=-buildvcs=false golang:1.27.5-trixie go test -race -cover ./...   # api tests in a container (= make test-api-docker; Windows Smart App Control can block self-built test binaries)
 node scripts/verify-fixtures.mjs                                      # golden fixtures vs openapi.yaml (= make fixtures-verify; counts must equal the dated snapshot in contracts/fixtures/v1/INDEX.json)
 ```
 Also `make contract` (openapi lint + type generation, no diff allowed). Tests never touch the VM.

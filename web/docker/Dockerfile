@@ -32,6 +32,11 @@ WORKDIR /app
 
 ENV NODE_ENV=production PORT=3000 HOSTNAME="0.0.0.0" NEXT_TELEMETRY_DISABLED=1
 
+# Pull the Alpine security fixes published after the node base image was built (busybox, openssl, apk-tools, zlib). The
+# Trivy gate (HIGH/CRITICAL) failed on exactly these packages with the base image alone; this keeps the gate honest
+# without a .trivyignore entry. It floats within alpine 3.24 by design: a rebuild always takes the current fixes.
+RUN apk upgrade --no-cache
+
 RUN addgroup --system --gid 1001 nodejs \
   && adduser --system --uid 1001 nextjs
 

@@ -54,7 +54,7 @@ Local Go on Windows may be older than `go 1.27`; run Go in the container (`make 
 paste the recipe:
 
 ```bash
-docker run --rm -v "$PWD:/src" -w /src golang:1.27.4-trixie sh -c "go mod tidy && gofmt -l . && go vet ./... && go test ./..."
+docker run --rm -v "$PWD:/src" -w /src golang:1.27.5-trixie sh -c "go mod tidy && gofmt -l . && go vet ./... && go test ./..."
 make verify          # CI order: gofmt, mod verify, build, vet, golangci-lint v2.15.0, race tests, govulncheck
 make openapi         # build/openapi.json; CI compares it with ../contracts/openapi.yaml
 make docker-build    # production image oasus-api:local (distroless static, USER 65532:65532, CMD only)

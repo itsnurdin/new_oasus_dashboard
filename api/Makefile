@@ -14,7 +14,7 @@ HADOLINT_IMAGE        := ghcr.io/hadolint/hadolint:v2.15.1
 
 # Go in a Linux container: local Windows Go may be older than go.mod (go 1.27) and Smart App Control can block
 # self-built test binaries. The named volumes cache modules and build output across runs.
-GO_IMAGE   := golang:1.27.4-trixie
+GO_IMAGE   := golang:1.27.5-trixie
 GO_DOCKER  := docker run --rm -v "$(CURDIR):/src" -w /src -v oasus-gomod:/go/pkg/mod -v oasus-gocache:/root/.cache/go-build $(GO_IMAGE)
 
 IMAGE     := oasus-api
