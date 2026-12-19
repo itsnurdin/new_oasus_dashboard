@@ -5,6 +5,11 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-19 - TSP Log shows the orders of all six charts (D64, not deployed)
+- Operator: every Zone 1 detection of all six charts executes as a demo order at amarkets (hub D-52). `DEMO_CHARTS` of the TSP Log MT5 join is now the six charts; the tooltip and the contract text say so. An unknown chart id still shows `Not in demo scope`.
+- Contract text only (`chart` query description of `GET /api/v2/trade/orders`); types regenerate identical to the committed file; no route or schema change.
+- Checks: biome, tsc, vitest 2423 passed / 77 skipped, new per-chart join tests (6), fixtures verify PASS, Go tests `./...` in the golang container green.
+
 ### 2026-12-19 - v0.1.38 DEPLOYED (global Zone dropdown, Zone 2 on every page)
 - Operator pushed tag `v0.1.38` = `a3cdcb6` (CI api / web / contract green; the first push 76b450d had one testifylint failure, fixed in a3cdcb6). `deploy.sh v0.1.38` on the VM: EXIT=0, `oasus-api` / `oasus-web` / `oasus-edge` `v0.1.38` healthy, `.release-current` v0.1.38, `.release-previous` v0.1.37. No DB change, no migration.
 - Read-only proof (GET against the API container): `/sst/zones` = Zone 1 3199 + Zone 2 1824. `grouped` zone-less = Zone 1 (16 Sep 26 = 26, 14 Oct 22 = 22, 18 Nov 49 = 49); Zone 2 = 10 / 14 / 33 (the 36 = 26 + 10 leak of a zone-less call is closed). `/sst/dates`: zone-less 114 = Zone 1 114, Zone 2 90, unknown Zone 9 = 1 (the legacy zone '' row, as the contract says). Pipeline `peth` / `fxbtc` with `zone=Zone 2` differs from Zone 1 in content (action, route, AQnum, MC_id), zone-less = Zone 1 (same hash). Candles tf=240 14 Oct: Zone 2 = 5 buckets 23/03/07/11/15 with `meta.zone`, Zone 1 = 6 buckets from 17:00 without `meta.zone`, Zone 9 = 422.

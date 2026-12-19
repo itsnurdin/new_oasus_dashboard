@@ -545,14 +545,15 @@ describe('joinMt5Orders', () => {
 		expect(join.unmatched).toEqual([failed]);
 	});
 
-	it('a record of a chart outside the demo scope says Not in demo scope', () => {
+	it('a record of a chart id the executor does not trade says Not in demo scope', () => {
+		const stray = 'zzz' as unknown as ChartId;
 		const join = joinMt5Orders(
 			[
 				{
-					id: 'peth#1',
-					chart: 'peth',
+					id: 'zzz#1',
+					chart: stray,
 					orderLink: {
-						chart: 'peth',
+						chart: stray,
 						minute: '2026-12-17 10:08',
 						key: 'FrA1-nMR',
 						phase: 'open',
@@ -561,8 +562,41 @@ describe('joinMt5Orders', () => {
 			],
 			ready(),
 		);
-		expect(mt5Text(join.cellOf('peth#1'), TSP_LOG_MT5_STATUS_KEY)).toBe(MT5_OUT_OF_SCOPE);
+		expect(mt5Text(join.cellOf('zzz#1'), TSP_LOG_MT5_STATUS_KEY)).toBe(MT5_OUT_OF_SCOPE);
 	});
+
+	it.each([
+		['peth', 'ETHUSD'],
+		['pbtc', 'BTCUSD'],
+		['fxeth', 'ETHUSD'],
+		['fxbtc', 'BTCUSD'],
+		['aeth', 'ETHUSD'],
+		['abtc', 'BTCUSD'],
+	] as const)(
+		'the chart %s joins its demo order (executed at amarkets as %s)',
+		(chart, symbol) => {
+			const filled = order({ chart, symbol });
+			const join = joinMt5Orders(
+				[
+					{
+						id: `${chart}#1`,
+						chart,
+						orderLink: {
+							chart,
+							minute: '2026-12-17 10:08',
+							key: 'FrA1-nMR',
+							phase: 'open',
+						},
+					},
+				],
+				ready(filled),
+			);
+			const cellOfRow = join.cellOf(`${chart}#1`);
+			expect(cellOfRow.order).toBe(filled);
+			expect(mt5Text(cellOfRow, TSP_LOG_MT5_STATUS_KEY)).not.toBe(MT5_OUT_OF_SCOPE);
+			expect(join.unmatched).toEqual([]);
+		},
+	);
 
 	it('shows ... while loading and Unavailable when the query failed; the unmatched list stays empty', () => {
 		const pending = joinMt5Orders(data.rows, { state: 'pending' });

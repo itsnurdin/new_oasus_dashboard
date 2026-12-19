@@ -1,4 +1,4 @@
-import type { ChartId } from '@/config/charts';
+import { CHART_IDS, type ChartId } from '@/config/charts';
 import {
 	TSP_LOG_MT5_COMMENT_KEY,
 	TSP_LOG_MT5_COMMISSION_KEY,
@@ -140,8 +140,8 @@ export interface Mt5UserRange {
 	readonly end: string;
 }
 
-/** Charts that ever have orders (amarkets ETHUSD / BTCUSD). */
-const DEMO_CHARTS: ReadonlySet<string> = new Set<ChartId>(['aeth', 'abtc']);
+/** Charts that can have orders: all six (D64), each executed at amarkets by asset (ETHUSD / BTCUSD). */
+const DEMO_CHARTS: ReadonlySet<string> = new Set<ChartId>(CHART_IDS);
 const DEMO_MODE = 'demo';
 
 export const MT5_NO_ORDER = 'No MT5 order';
@@ -180,7 +180,7 @@ export function mt5StatusTitle(value: Mt5Cell): string | undefined {
 		case 'truncated':
 			return 'The list was cut at the row limit; narrow the date range';
 		case 'out-of-scope':
-			return 'Only the charts aeth and abtc (ETHUSD, BTCUSD on amarkets) have orders in the demo ledger.';
+			return 'This chart is not one of the six charts the demo executor trades (ETHUSD, BTCUSD at amarkets).';
 		case 'pending':
 			return 'The MT5 orders are loading.';
 		case 'unavailable':

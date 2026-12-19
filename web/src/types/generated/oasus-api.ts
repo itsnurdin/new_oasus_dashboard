@@ -1719,7 +1719,7 @@ export interface operations {
                 from: string;
                 /** @description Last trading day D (inclusive); the window closes before to 17:00 ET (exclusive). to minus from is at most 365. */
                 to: string;
-                /** @description Only the rows of this chart. Only aeth and abtc ever have orders (demo scope); any other chart id answers 200 with data []. An unknown id answers 422. */
+                /** @description Only the rows of this chart. Every chart can have orders (demo scope = all six charts, each executed at amarkets by asset); a chart without orders answers 200 with data []. An unknown id answers 422. */
                 chart?: "peth" | "pbtc" | "fxeth" | "fxbtc" | "aeth" | "abtc";
                 /** @description Most rows returned; meta.truncated tells when more matched. */
                 limit?: number;

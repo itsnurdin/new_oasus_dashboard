@@ -43,8 +43,8 @@ const (
 	easternZone = "America/New_York"
 )
 
-// Charts is the allow-list of chart ids in gsheet order. Only aeth and abtc ever have orders (demo scope); another
-// valid chart answers an empty list, an unknown id is 422.
+// Charts is the allow-list of chart ids in gsheet order. Every chart can have orders (demo scope = all six charts, each
+// executed at amarkets by asset); a chart without orders answers an empty list, an unknown id is 422.
 var Charts = []string{"peth", "pbtc", "fxeth", "fxbtc", "aeth", "abtc"}
 
 // eastern is the ET location; zoneinfo is embedded, so loading never fails at run time.

@@ -9,7 +9,7 @@ export type TradeCloseSource = 'ledger' | 'terminal';
  * (Europe/Athens, UTC+2 winter / UTC+3 summer, NOT UTC); `timeEt` / `closeTimeEt` are the same instants in ET (D-28).
  */
 export interface TradeOrder {
-	/** As served; the demo scope (aeth, abtc) is checked by the join, not by the schema. */
+	/** As served; the demo scope (the six charts, D64) is checked by the join, not by the schema. */
 	readonly chart: string;
 	readonly tradingDay: string;
 	readonly minuteEt: string | null;
