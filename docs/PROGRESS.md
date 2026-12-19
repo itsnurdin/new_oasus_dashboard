@@ -5,6 +5,13 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-19 - v0.1.37 DEPLOYED + Zone 2 static serving ON (Set Story Zone 2 button live)
+- Operator pushed tag `v0.1.37` = `a03947a` (code of `4724af8`, CI api / web / contract green). `deploy.sh v0.1.37` on the VM: EXIT=0, `oasus-api` / `oasus-web` / `oasus-edge` `v0.1.37` healthy, `.release-current` v0.1.37, `.release-previous` v0.1.36; load 0.8 before, 2.7 right after the build; `crypto_live`, `oasus-live` v0.1.5 and `oasus-trade-watch` unaffected. `smoke.sh`: PASS web health, `/api/sst/zones` 401, `/` 307 to `/login`, upstream 200, api healthy; authenticated checks SKIP (no tty password), RESULT PARTIAL.
+- Data (new_main_dashboard migrations 111-113 + ledger runs 90 / 92, published on `v1_z2` / `api_v1_z2`) and fence `zone_control` Zone 2: `write_enabled = false`, `serve_sst = true`, `serve_pipeline = true` (`live_zone_control.sql`, reason `Zone_2_static_Sept_Nov_serving_on_operator_go_2026_12_19`; the live Zone 2 worker is NOT deployed, so no live write).
+- Read-only proof after opening: `/api/v1/sst/zones` = Zone 1 3194 + Zone 2 1824; `grouped` Zone 2 16 Sep = 10 records = the DB window 15 Sep 23:00 .. 16 Sep 17:00 (1 + 9), 14 Oct 14, 18 Nov 33; Zone 1 counts equal the legacy viewer on 16 Sep / 14 Oct / 18 Nov (26 / 22 / 49). The trade connector views `oasus.sst_v2` and `oasus_v1.pipeline_live_row` are byte-identical before and after (3195 rows md5 e51d3900..., 7308 rows md5 c65cda55...), zones `,Zone 1` only; `oasus-trade-watch` kept cycling (`mode=armed`, 0 warnings).
+- Single Story page stays Zone 1 only by design (its rows are the Zone 1 stream); the Zone 2 pipeline rows are in the ledger (run 92) with no web page yet.
+- Rollback: `scripts/rollback.sh` to v0.1.36; close the fence with `live_zone_control.sql -v write_enabled=false -v serve_sst=false -v serve_pipeline=false -v apply=yes`.
+
 ### 2026-12-19 - Zone 2 in the Set Story: web + API text (D62, uncommitted, NOT deployed)
 - Scope: the `new_oasus_dashboard` slice of Zone 2 (Option B). No release tag, no deploy, no VM access, no data change, no fixture change.
 - `lib/trading-day.ts`: `ZONE_RANGES` (frozen `ZoneSpec`), optional zone on `zoneOf` / `windowOf` / `isInTradingDay`, `zoneWindowText`, `zoneRangesText`; defaults keep every Zone 1 call site and test unchanged.
