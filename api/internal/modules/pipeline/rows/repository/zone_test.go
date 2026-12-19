@@ -69,7 +69,7 @@ func TestZipReleasedCellsKeepsTheLastDuplicateHeaderAndEmptiesNulls(t *testing.T
 	assert.Equal(t, map[string]string{"time": "2026-09-08 07:00:00", "MR": "2", "note": ""}, cells)
 
 	_, err = zipCells(`{}`, `[]`)
-	assert.Error(t, err)
+	require.Error(t, err)
 
 	short, err := zipCells(`["a","b"]`, `["x"]`)
 	require.NoError(t, err)
