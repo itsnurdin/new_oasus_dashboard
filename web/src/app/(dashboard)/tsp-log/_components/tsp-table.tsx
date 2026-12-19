@@ -56,7 +56,8 @@ import { Mt5CellView } from './mt5-cells';
  * row's minute; a total row is a normal table row so its sum sits under the Pips header.
  */
 const cell = (row: TspLogRow, column: string) => row.source.cells[column] ?? '';
-const tagOf = (row: TspLogRow): string => pipelineTag(row.kind, row.grey, row.time);
+const tagOf = (row: TspLogRow, zone?: string | null): string =>
+	pipelineTag(row.kind, row.grey, row.time, { zone });
 
 function rowClass(row: TspLogRow, greyTint: boolean): string {
 	const stripe = PAIR_STRIPE_CLASS[row.chart];
@@ -260,7 +261,11 @@ const NUMERIC_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /** Tag, Chart, Time, Status, Pips, the other pipeline columns in the fixed order (no CrossNum), then any extra served column. */
-function columnsOf(served: readonly string[], mt5?: Mt5Join): VirtualColumn<TspLogItem>[] {
+function columnsOf(
+	served: readonly string[],
+	mt5?: Mt5Join,
+	zone?: string | null,
+): VirtualColumn<TspLogItem>[] {
 	const on =
 		(key: string, read: (row: TspLogRow) => React.ReactNode) =>
 		(item: TspLogItem): React.ReactNode =>
@@ -276,7 +281,7 @@ function columnsOf(served: readonly string[], mt5?: Mt5Join): VirtualColumn<TspL
 			width: TAG_WIDTH,
 			sortable: false,
 			cell: on('tag', (row) => (
-				<span className="font-mono text-muted-foreground">{tagOf(row)}</span>
+				<span className="font-mono text-muted-foreground">{tagOf(row, zone)}</span>
 			)),
 		},
 		{
@@ -308,6 +313,7 @@ export function TspTable({
 	onToggleGroup,
 	empty,
 	mt5,
+	zone,
 }: {
 	items: readonly TspLogItem[];
 	/** Every CSV column as served; the twelve known ones always show, extras follow them. */
@@ -318,10 +324,12 @@ export function TspTable({
 	empty: React.ReactNode;
 	/** D61: the real MT5 orders joined to the rows; absent = the MT5 column group is not shown. */
 	mt5?: Mt5Join;
+	/** Zone of the rows (default Zone 1): the Prezone / Postzone split of the Tag column. */
+	zone?: string | null;
 }) {
 	const greyTint = useViewSettings((state) => state.greyNotInPrezone);
 	const rowProps = useCallback((item: TspLogItem) => itemRowProps(item, greyTint), [greyTint]);
-	const tableColumns = useMemo(() => columnsOf(columns, mt5), [columns, mt5]);
+	const tableColumns = useMemo(() => columnsOf(columns, mt5, zone), [columns, mt5, zone]);
 	return (
 		<div className="rounded-2xl border border-border/80 bg-card">
 			<VirtualTable<TspLogItem>

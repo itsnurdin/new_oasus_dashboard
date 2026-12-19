@@ -9,9 +9,9 @@ import { KIND_RANK } from './chart-markers';
  */
 const MS_PER_SECOND = 1000;
 
-/** The bar (chart seconds) of an instant, or null when the instant is unknown. */
-export function barOf(ms: number | null, tfMinutes: number): number | null {
-	return ms === null ? null : bucketChartTime(ms / MS_PER_SECOND, tfMinutes);
+/** The bar (chart seconds) of an instant on the bar grid of the zone (Zone 1 default), or null when the instant is unknown. */
+export function barOf(ms: number | null, tfMinutes: number, zone?: string | null): number | null {
+	return ms === null ? null : bucketChartTime(ms / MS_PER_SECOND, tfMinutes, zone);
 }
 
 /** Sorted bar times that hold at least one record. */
@@ -58,17 +58,18 @@ export function originOfBar(
 	records: readonly ChartMarker[],
 	bar: number,
 	tfMinutes: number,
+	zone?: string | null,
 ): BarOrigin | null {
 	const ordered = [...records].sort((a, b) => KIND_RANK[a.kind] - KIND_RANK[b.kind]);
 	const seen = new Map<string, MarkerOrigin>();
 	for (const record of ordered) {
 		const origin = record.origin;
 		if (!origin || origin.ms === null) continue;
-		if (barOf(origin.ms, tfMinutes) === bar) continue;
+		if (barOf(origin.ms, tfMinutes, zone) === bar) continue;
 		const key = `${origin.clock}|${origin.num}`;
 		if (!seen.has(key)) seen.set(key, origin);
 	}
 	const first = [...seen.values()][0];
 	if (!first) return null;
-	return { origin: first, bar: barOf(first.ms, tfMinutes), others: seen.size - 1 };
+	return { origin: first, bar: barOf(first.ms, tfMinutes, zone), others: seen.size - 1 };
 }

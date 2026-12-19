@@ -25,7 +25,12 @@ vi.mock('@/hooks/use-active-range', () => ({
 	}),
 }));
 vi.mock('@/services/sst/get-sst-zones', () => ({
-	useSstZones: () => ({ data: [{ zone: 'Zone 1', count: 1 }] }),
+	useSstZones: () => ({
+		data: [{ zone: 'Zone 1', count: 1 }],
+		isSuccess: true,
+		isError: false,
+		isPending: false,
+	}),
 }));
 vi.mock('@/services/sst/get-sst-range', () => ({
 	useSstRange: () => ({

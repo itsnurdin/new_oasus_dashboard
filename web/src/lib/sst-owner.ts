@@ -11,7 +11,8 @@ import { addTradingDays, type TradingDay } from '@/lib/trading-day';
  * D44: the OWNER day of an sst record. Clock values are ET, as stored (D19).
  *
  * The API cuts sst by the clock (trading day D = [D-1 17:00, D 17:00); a Zone 2 record lies inside it, from 23:00 on, and is
- * NOT joined here: Zone 2 has no pipeline rows, see `ZoneSpec.ownerDayJoin`), but an MC that started before 17:00 and is still
+ * joined like a Zone 1 record: Zone 2 pipeline rows are served and `ZoneSpec.ownerDayJoin` is true for Zone 2; only a zone the
+ * registry does not configure is not joined), but an MC that started before 17:00 and is still
  * running belongs to the trading day it started in (D40, D41). A record that the System C engine counted AFTER 17:00 while
  * its MC had not ended (fxeth 17 Oct 06:55 `0SP pink cMCE`, MC started 16 Oct) therefore belongs to the MC's start day.
  * The record is matched to the pipeline row of its chart and ET minute (`sst.timestamp[:16] == time[:16]`); sst has no

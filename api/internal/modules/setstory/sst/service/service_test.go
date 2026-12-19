@@ -20,6 +20,8 @@ type stubRepository struct {
 	err        error
 	queries    []RecordQuery
 	childCalls []string
+	headZones  []string
+	dateZones  []string
 }
 
 func (s *stubRepository) Records(_ context.Context, query RecordQuery) ([]model.Record, error) {
@@ -28,7 +30,9 @@ func (s *stubRepository) Records(_ context.Context, query RecordQuery) ([]model.
 	return s.records, s.err
 }
 
-func (s *stubRepository) WinnerHeads(context.Context, string, *Window) ([]model.Record, error) {
+func (s *stubRepository) WinnerHeads(_ context.Context, zone string, _ *Window) ([]model.Record, error) {
+	s.headZones = append(s.headZones, zone)
+
 	return s.heads, s.err
 }
 
@@ -40,7 +44,11 @@ func (s *stubRepository) WinnerChildren(_ context.Context, zone string, _ *Windo
 
 func (s *stubRepository) Zones(context.Context) ([]model.ZoneCount, error) { return nil, s.err }
 
-func (s *stubRepository) Dates(context.Context) ([]time.Time, error) { return nil, s.err }
+func (s *stubRepository) Dates(_ context.Context, zone string) ([]time.Time, error) {
+	s.dateZones = append(s.dateZones, zone)
+
+	return nil, s.err
+}
 
 func row(id int64, pair, status string) model.Record {
 	return model.Record{ID: id, Pair: pair, Status: new(status), Zone: new("Zone 1")}

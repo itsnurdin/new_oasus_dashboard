@@ -18,10 +18,12 @@ type Candle struct {
 }
 
 // Series is the answer of one candles request. First and Last are the ET clock of the earliest and latest stored
-// minute of the chart, whatever the window, or nil when the chart has none.
+// minute of the chart, whatever the window, or nil when the chart has none. Zone is the exact name of a non-default
+// zone and "" for Zone 1.
 type Series struct {
 	Chart   string
 	TF      int
+	Zone    string
 	From    time.Time
 	To      time.Time
 	Candles []Candle

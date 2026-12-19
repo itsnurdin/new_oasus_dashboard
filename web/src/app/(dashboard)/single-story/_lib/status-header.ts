@@ -8,7 +8,13 @@ import {
 	liveFreshnessOf,
 } from '@/lib/live-day-status';
 import { dayOfClock, normaliseClock } from '@/lib/mc-ownership';
-import { addTradingDays, labelOf, type TradingDay } from '@/lib/trading-day';
+import {
+	addTradingDays,
+	labelOf,
+	nonDefaultZone,
+	type TradingDay,
+	zoneSpecOf,
+} from '@/lib/trading-day';
 import { liveDayOf } from '@/services/sst/mappers';
 import type { PipelineLiveStatus, PipelineRow } from '@/types/pipeline';
 import type { SstLiveDay } from '@/types/sst';
@@ -185,6 +191,7 @@ function batchVerdict(
 	day: TradingDay,
 	live: PipelineLiveStatus | undefined,
 	hasRows: boolean,
+	zone?: string | null,
 ): Verdict {
 	// Only a day after every listed live day waits for its first cycle; an older unlisted day stays a batch day.
 	const listed = live?.servingEnabled ? live.days.map((entry) => entry.tradingDay) : [];
@@ -200,13 +207,17 @@ function batchVerdict(
 			reason: 'waiting for the first live cycle of this trading day',
 		};
 	}
-	const start = `${addTradingDays(day, -1)} 17:00`;
+	// The window of the zone (Zone 1 17:00, Zone 2 23:00); a zone without a configured window claims no hole.
+	const spec = zoneSpecOf(zone);
+	const start = spec.configured
+		? `${addTradingDays(day, -1)} ${String(spec.dayStartHour).padStart(2, '0')}:00`
+		: null;
 	const end = `${day} 16:59`;
-	const holes = gapsOfInterval(chart, start, end);
-	const whole = holes.some((hole) => hole.start <= start && hole.end >= end);
+	const holes = start === null ? [] : gapsOfInterval(chart, start, end);
+	const whole = start !== null && holes.some((hole) => hole.start <= start && hole.end >= end);
 	// A day with rows after a partial hole is a normal batch day; only an empty or wholly missing day is the artefact.
 	if (whole || (holes.length > 0 && !hasRows)) {
-		const gap = rangeGapOf(chart, day, day);
+		const gap = rangeGapOf(chart, day, day, zone);
 		if (gap) return { state: 'data gap', text: 'data gap', reason: gap.note };
 	}
 	const partial = holes.map(
@@ -231,12 +242,16 @@ export function dayStatusesOf({
 	days,
 	rows,
 	live,
+	zone,
 }: {
 	chart: ChartId;
 	days: readonly TradingDay[];
 	rows: readonly PipelineRow[];
 	live: PipelineLiveStatus | undefined;
+	/** The zone of the page (default Zone 1): its window decides which candle holes count; a non-default zone is named in the title. */
+	zone?: string | null;
 }): SingleStoryDayStatus[] {
+	const named = nonDefaultZone(zone);
 	const newest = newestByDay(rows);
 	return [...days]
 		.sort((a, b) => b.localeCompare(a))
@@ -246,7 +261,7 @@ export function dayStatusesOf({
 				? liveDay.isFinal
 					? finalVerdict(chart, liveDay)
 					: openVerdict(chart, liveDay)
-				: batchVerdict(chart, day, live, newest.has(day));
+				: batchVerdict(chart, day, live, newest.has(day), zone);
 			const picked = newest.get(day);
 			const hlocLabel: HlocLabel = liveDay ? 'Latest HLOC' : 'Latest row';
 			const detection = picked?.detection ? clockOf(day, picked.detection) : null;
@@ -264,6 +279,7 @@ export function dayStatusesOf({
 				`${label} (${day})`,
 				verdict.text,
 				...(verdict.reason ? [verdict.reason] : []),
+				...(named === undefined ? [] : [named]),
 				`latest detection ${detection?.full ?? 'none'}`,
 				`${hlocLabel.toLowerCase()} ${hloc ? `${hloc.full} (${HLOC_SOURCE[hloc.source]})` : 'none'}`,
 			].join(' · ');

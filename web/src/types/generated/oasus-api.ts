@@ -70,7 +70,7 @@ export interface paths {
         };
         /**
          * SST rows, ORDER BY timestamp DESC, id DESC.
-         * @description date_filter=D selects the trading day [D-1 17:00Z, D 17:00Z). zone also matches rows with zone '' (id 55 leak, kept for v1 parity). Note the trailing slash. A malformed date answers HTTP 200 with success false.
+         * @description date_filter=D selects the trading day [D-1 17:00Z, D 17:00Z). A missing zone means Zone 1 plus the legacy rows with zone '' (DefaultZone), not all zones, so Zone 2 rows never leak into a zone-less caller. An explicit zone keeps the v1 rule and also matches rows with zone '' (id 55 leak, kept for v1 parity). Note the trailing slash. A malformed date answers HTTP 200 with success false.
          */
         get: operations["listSst"];
         put?: never;
@@ -90,7 +90,7 @@ export interface paths {
         };
         /**
          * SST rows grouped by chart; always 6 entries in gsheet order.
-         * @description Order peth, pbtc, fxeth, fxbtc, aeth, abtc (sst names poly-ethusd .. amarket-btcusd). An empty chart is {records [], count 0, status None}. Pair status = status of the latest record whose status is not None. Records are timestamp DESC, id DESC.
+         * @description A missing zone means Zone 1 plus the legacy rows with zone '' (DefaultZone), not all zones; an explicit zone selects that zone and the legacy rows with zone '' (unknown zone: six empty charts). Order peth, pbtc, fxeth, fxbtc, aeth, abtc (sst names poly-ethusd .. amarket-btcusd). An empty chart is {records [], count 0, status None}. Pair status = status of the latest record whose status is not None. Records are timestamp DESC, id DESC.
          */
         get: operations["listSstGrouped"];
         put?: never;
@@ -110,7 +110,7 @@ export interface paths {
         };
         /**
          * Legacy Type 1 winners view (status LIKE Winner or in eGVA, isoeGVA).
-         * @description Matches no Sept 2026 row (current status tokens differ); only two May 2025 rows match without a filter. Decision D8 decides its future.
+         * @description A missing zone means Zone 1 plus the legacy rows with zone '' (DefaultZone), not all zones; an explicit zone selects that zone and the legacy rows with zone ''. Matches no Sept 2026 row (current status tokens differ); only two May 2025 rows match without a filter. Decision D8 decides its future.
          */
         get: operations["listSstWinners"];
         put?: never;
@@ -145,7 +145,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Distinct calendar dates of sst.date, DESC (not trading days). */
+        /**
+         * Distinct calendar dates of sst.date, DESC (not trading days).
+         * @description Optional zone limits the dates to the rows of that zone (the web date picker lists only the days of the active zone). A missing zone means Zone 1 plus the legacy rows with zone '' (DefaultZone), not all zones. An unknown zone answers 200 with dates [] apart from the legacy zone '' rows.
+         */
         get: operations["listSstDates"];
         put?: never;
         post?: never;
@@ -252,7 +255,7 @@ export interface paths {
         };
         /**
          * Pipeline CSV rows of all 6 charts.
-         * @description date_from/date_to compare as strings against time[:10]. Each chart is sorted by time ASC, then capped at limit. Go API, D-48: while the live Single Story switch is on (view oasus_v1.pipeline_live_serving, migration P3_032) the rows of the trading days above its horizon_td come from view oasus_v1.pipeline_live_row (not withdrawn, provisional until the day is final) and the CSV rows of those trading days are not served (the ledger owns them); the live rows use the same columns list and the same row shape, after the CSV rows of earlier days. Serving off, view missing or the switch unreadable: CSV rows only, as before.
+         * @description Optional zone (max 200 characters). A missing, empty or default ('Zone 1') zone is the path described here, byte-identical to before. Any other zone reads the zone-keyed Single Story rows (tables oasus.pipeline_v1_row_zone and oasus_v1.pipeline_live_row_zone, ledger run of that zone) with the same envelope, columns, sort and limit; a zone without rows answers the six empty charts, never Zone 1 rows. date_from/date_to compare as strings against time[:10]. Each chart is sorted by time ASC, then capped at limit. Go API, D-48: while the live Single Story switch is on (view oasus_v1.pipeline_live_serving, migration P3_032) the rows of the trading days above its horizon_td come from view oasus_v1.pipeline_live_row (not withdrawn, provisional until the day is final) and the CSV rows of those trading days are not served (the ledger owns them); the live rows use the same columns list and the same row shape, after the CSV rows of earlier days. Serving off, view missing or the switch unreadable: CSV rows only, as before.
          */
         get: operations["listPipelineAll"];
         put?: never;
@@ -272,7 +275,7 @@ export interface paths {
         };
         /**
          * Pipeline CSV rows of one chart.
-         * @description Same rules as /api/v1/pipeline/all for one chart, including the live Single Story rows of the Go API (D-48).
+         * @description Same rules as /api/v1/pipeline/all for one chart, including the live Single Story rows of the Go API (D-48) and the optional zone (a missing, empty or default zone is the path unchanged; any other zone reads the zone-keyed rows, empty data when the zone has none).
          */
         get: operations["listPipelinePair"];
         put?: never;
@@ -346,7 +349,7 @@ export interface paths {
         };
         /**
          * OHLC candles of one chart (price series for the Chart page).
-         * @description Source (D23): table candles_m1 in database forex, 1-minute bars loaded from the System A archive; read with SELECT only. Times are the ET clock, the same clock as sst and pipeline rows (D19), as 'YYYY-MM-DD HH:MM:SS'. Buckets of tf minutes are aligned to the trading-day start 17:00 ET and time is the bucket open. Aggregation: first open, max high, min low, last close, sum of volume (null when every minute volume is null), spread of the last stored minute (D29; null for Polygon charts). A bucket with no stored minute is absent (a gap), never synthesised. Window: from and to are trading-day dates and the window is [from-1 17:00 ET, to 17:00 ET); at most 31 trading days (422 beyond; 422 also when to is before from or tf is not in the enum; an unknown chart answers 404). meta.first and meta.last are the ET clock of the earliest and latest stored minute of the chart (null when the chart has none), whatever the window. An empty window answers 200 with data []. Answers 503 'price feed not loaded' when table candles_m1 is missing. Every candle of the window is returned; nothing is sampled.
+         * @description Source (D23): table candles_m1 in database forex, 1-minute bars loaded from the System A archive; read with SELECT only. Times are the ET clock, the same clock as sst and pipeline rows (D19), as 'YYYY-MM-DD HH:MM:SS'. Buckets of tf minutes are aligned to the trading-day start of the zone (17:00 ET for Zone 1, 23:00 ET for Zone 2) and time is the bucket open. Aggregation: first open, max high, min low, last close, sum of volume (null when every minute volume is null), spread of the last stored minute (D29; null for Polygon charts). A bucket with no stored minute is absent (a gap), never synthesised. Window: from and to are trading-day dates and the window is [from-1 17:00 ET, to 17:00 ET) for Zone 1 and [from-1 23:00 ET, to 17:00 ET) for Zone 2 (optional zone, default Zone 1; meta.zone is present only for a non-default zone); at most 31 trading days (422 beyond; 422 also when to is before from or tf is not in the enum; an unknown chart answers 404). meta.first and meta.last are the ET clock of the earliest and latest stored minute of the chart (null when the chart has none), whatever the window. An empty window answers 200 with data []. Answers 503 'price feed not loaded' when table candles_m1 is missing. Every candle of the window is returned; nothing is sampled.
          */
         get: operations["getPairCandles"];
         put?: never;
@@ -780,7 +783,7 @@ export interface components {
             };
         };
         CandleV2: {
-            /** @description Bucket open on the ET clock 'YYYY-MM-DD HH:MM:SS' (D19), aligned to the trading-day start 17:00 ET. */
+            /** @description Bucket open on the ET clock 'YYYY-MM-DD HH:MM:SS' (D19), aligned to the trading-day start of the zone (17:00 ET for Zone 1, 23:00 ET for Zone 2). */
             time: string;
             open: number;
             high: number;
@@ -802,6 +805,8 @@ export interface components {
                 to: string;
                 /** @description Number of candles in data. */
                 total: number;
+                /** @description Requested zone. Present only for a non-default zone (not 'Zone 1'); absent for Zone 1, so a Zone 1 body is byte-identical to before. */
+                zone?: string;
                 /** @description ET clock 'YYYY-MM-DD HH:MM:SS' of the earliest stored minute of the chart, whatever the window; null when the chart has none. */
                 first: string | null;
                 /** @description ET clock 'YYYY-MM-DD HH:MM:SS' of the latest stored minute of the chart, whatever the window; null when the chart has none. */
@@ -1089,7 +1094,7 @@ export interface components {
         };
     };
     parameters: {
-        /** @description Zone name as stored: 'Zone 1' or 'Zone 2' (exact text, no trim, no case folding). Zone 1 is the default of every page. Rows of both zones share a trading-day window [D-1 17:00Z, D 17:00Z); Zone 2 rows lie from 23:00 of D-1 to 16:59 of D, so the zone filter makes the cut. */
+        /** @description Zone name as stored, e.g. 'Zone 1' or 'Zone 2' (exact text, no trim, no case folding; any string of at most 200 characters, no enum). Zone 1 is the default of every page. Rows of every zone share a trading-day window [D-1 17:00Z, D 17:00Z); Zone 2 rows lie from 23:00 of D-1 to 16:59 of D, so the zone filter makes the cut. Missing zone on /api/v1/sst/, /grouped, /winners and /dates means Zone 1 plus the legacy empty zone '' (DefaultZone), never all zones. An explicit zone keeps the v1 rule: it matches that zone and also the legacy rows with zone '' (id 55 leak, kept for v1 parity); an unknown zone answers 200 with an empty result (apart from those legacy rows), never an error. */
         Zone: string;
         /** @description YYYY-MM-DD = D of the trading day [D-1 17:00Z, D 17:00Z). Not validated by FastAPI. */
         DateFilter: string;
@@ -1097,6 +1102,8 @@ export interface components {
         Timezone: "newyork" | "mexico" | "rio";
         DateFrom: string;
         DateTo: string;
+        /** @description Zone name (exact text, no trim, no case folding), at most 200 characters. Missing, empty or 'Zone 1' = the default path, byte-identical to a request without zone. Any other value selects the zone-keyed Single Story rows; a zone without rows answers an empty result, never Zone 1 rows. A value longer than 200 characters answers 422. */
+        PipelineZone: string;
         PipelineLimit: number;
     };
     requestBodies: never;
@@ -1168,6 +1175,7 @@ export type ParameterDateFilter = components['parameters']['DateFilter'];
 export type ParameterTimezone = components['parameters']['Timezone'];
 export type ParameterDateFrom = components['parameters']['DateFrom'];
 export type ParameterDateTo = components['parameters']['DateTo'];
+export type ParameterPipelineZone = components['parameters']['PipelineZone'];
 export type ParameterPipelineLimit = components['parameters']['PipelineLimit'];
 export type $defs = Record<string, never>;
 export interface operations {
@@ -1244,7 +1252,7 @@ export interface operations {
     listSst: {
         parameters: {
             query?: {
-                /** @description Zone name as stored: 'Zone 1' or 'Zone 2' (exact text, no trim, no case folding). Zone 1 is the default of every page. Rows of both zones share a trading-day window [D-1 17:00Z, D 17:00Z); Zone 2 rows lie from 23:00 of D-1 to 16:59 of D, so the zone filter makes the cut. */
+                /** @description Zone name as stored, e.g. 'Zone 1' or 'Zone 2' (exact text, no trim, no case folding; any string of at most 200 characters, no enum). Zone 1 is the default of every page. Rows of every zone share a trading-day window [D-1 17:00Z, D 17:00Z); Zone 2 rows lie from 23:00 of D-1 to 16:59 of D, so the zone filter makes the cut. Missing zone on /api/v1/sst/, /grouped, /winners and /dates means Zone 1 plus the legacy empty zone '' (DefaultZone), never all zones. An explicit zone keeps the v1 rule: it matches that zone and also the legacy rows with zone '' (id 55 leak, kept for v1 parity); an unknown zone answers 200 with an empty result (apart from those legacy rows), never an error. */
                 zone?: components["parameters"]["Zone"];
                 /** @description YYYY-MM-DD = D of the trading day [D-1 17:00Z, D 17:00Z). Not validated by FastAPI. */
                 date_filter?: components["parameters"]["DateFilter"];
@@ -1271,7 +1279,7 @@ export interface operations {
     listSstGrouped: {
         parameters: {
             query?: {
-                /** @description Zone name as stored: 'Zone 1' or 'Zone 2' (exact text, no trim, no case folding). Zone 1 is the default of every page. Rows of both zones share a trading-day window [D-1 17:00Z, D 17:00Z); Zone 2 rows lie from 23:00 of D-1 to 16:59 of D, so the zone filter makes the cut. */
+                /** @description Zone name as stored, e.g. 'Zone 1' or 'Zone 2' (exact text, no trim, no case folding; any string of at most 200 characters, no enum). Zone 1 is the default of every page. Rows of every zone share a trading-day window [D-1 17:00Z, D 17:00Z); Zone 2 rows lie from 23:00 of D-1 to 16:59 of D, so the zone filter makes the cut. Missing zone on /api/v1/sst/, /grouped, /winners and /dates means Zone 1 plus the legacy empty zone '' (DefaultZone), never all zones. An explicit zone keeps the v1 rule: it matches that zone and also the legacy rows with zone '' (id 55 leak, kept for v1 parity); an unknown zone answers 200 with an empty result (apart from those legacy rows), never an error. */
                 zone?: components["parameters"]["Zone"];
                 /** @description YYYY-MM-DD = D of the trading day [D-1 17:00Z, D 17:00Z). Not validated by FastAPI. */
                 date_filter?: components["parameters"]["DateFilter"];
@@ -1296,7 +1304,7 @@ export interface operations {
     listSstWinners: {
         parameters: {
             query?: {
-                /** @description Zone name as stored: 'Zone 1' or 'Zone 2' (exact text, no trim, no case folding). Zone 1 is the default of every page. Rows of both zones share a trading-day window [D-1 17:00Z, D 17:00Z); Zone 2 rows lie from 23:00 of D-1 to 16:59 of D, so the zone filter makes the cut. */
+                /** @description Zone name as stored, e.g. 'Zone 1' or 'Zone 2' (exact text, no trim, no case folding; any string of at most 200 characters, no enum). Zone 1 is the default of every page. Rows of every zone share a trading-day window [D-1 17:00Z, D 17:00Z); Zone 2 rows lie from 23:00 of D-1 to 16:59 of D, so the zone filter makes the cut. Missing zone on /api/v1/sst/, /grouped, /winners and /dates means Zone 1 plus the legacy empty zone '' (DefaultZone), never all zones. An explicit zone keeps the v1 rule: it matches that zone and also the legacy rows with zone '' (id 55 leak, kept for v1 parity); an unknown zone answers 200 with an empty result (apart from those legacy rows), never an error. */
                 zone?: components["parameters"]["Zone"];
                 /** @description YYYY-MM-DD = D of the trading day [D-1 17:00Z, D 17:00Z). Not validated by FastAPI. */
                 date_filter?: components["parameters"]["DateFilter"];
@@ -1340,7 +1348,10 @@ export interface operations {
     };
     listSstDates: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Zone name as stored, e.g. 'Zone 1' or 'Zone 2' (exact text, no trim, no case folding; any string of at most 200 characters, no enum). Zone 1 is the default of every page. Rows of every zone share a trading-day window [D-1 17:00Z, D 17:00Z); Zone 2 rows lie from 23:00 of D-1 to 16:59 of D, so the zone filter makes the cut. Missing zone on /api/v1/sst/, /grouped, /winners and /dates means Zone 1 plus the legacy empty zone '' (DefaultZone), never all zones. An explicit zone keeps the v1 rule: it matches that zone and also the legacy rows with zone '' (id 55 leak, kept for v1 parity); an unknown zone answers 200 with an empty result (apart from those legacy rows), never an error. */
+                zone?: components["parameters"]["Zone"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1494,6 +1505,8 @@ export interface operations {
                 date_from?: components["parameters"]["DateFrom"];
                 date_to?: components["parameters"]["DateTo"];
                 limit?: components["parameters"]["PipelineLimit"];
+                /** @description Zone name (exact text, no trim, no case folding), at most 200 characters. Missing, empty or 'Zone 1' = the default path, byte-identical to a request without zone. Any other value selects the zone-keyed Single Story rows; a zone without rows answers an empty result, never Zone 1 rows. A value longer than 200 characters answers 422. */
+                zone?: components["parameters"]["PipelineZone"];
             };
             header?: never;
             path?: never;
@@ -1519,6 +1532,8 @@ export interface operations {
                 date_from?: components["parameters"]["DateFrom"];
                 date_to?: components["parameters"]["DateTo"];
                 limit?: components["parameters"]["PipelineLimit"];
+                /** @description Zone name (exact text, no trim, no case folding), at most 200 characters. Missing, empty or 'Zone 1' = the default path, byte-identical to a request without zone. Any other value selects the zone-keyed Single Story rows; a zone without rows answers an empty result, never Zone 1 rows. A value longer than 200 characters answers 422. */
+                zone?: components["parameters"]["PipelineZone"];
             };
             header?: never;
             path: {
@@ -1573,7 +1588,7 @@ export interface operations {
     getSstDay: {
         parameters: {
             query?: {
-                /** @description Zone name as stored: 'Zone 1' or 'Zone 2' (exact text, no trim, no case folding). Zone 1 is the default of every page. Rows of both zones share a trading-day window [D-1 17:00Z, D 17:00Z); Zone 2 rows lie from 23:00 of D-1 to 16:59 of D, so the zone filter makes the cut. */
+                /** @description Zone name as stored, e.g. 'Zone 1' or 'Zone 2' (exact text, no trim, no case folding; any string of at most 200 characters, no enum). Zone 1 is the default of every page. Rows of every zone share a trading-day window [D-1 17:00Z, D 17:00Z); Zone 2 rows lie from 23:00 of D-1 to 16:59 of D, so the zone filter makes the cut. Missing zone on /api/v1/sst/, /grouped, /winners and /dates means Zone 1 plus the legacy empty zone '' (DefaultZone), never all zones. An explicit zone keeps the v1 rule: it matches that zone and also the legacy rows with zone '' (id 55 leak, kept for v1 parity); an unknown zone answers 200 with an empty result (apart from those legacy rows), never an error. */
                 zone?: components["parameters"]["Zone"];
             };
             header?: never;
@@ -1624,12 +1639,14 @@ export interface operations {
     getPairCandles: {
         parameters: {
             query: {
-                /** @description First trading day D (inclusive); the window opens at the previous calendar day 17:00 ET (from-1 17:00 ET). */
+                /** @description First trading day D (inclusive); the window opens at the previous calendar day at the zone day start (from-1 17:00 ET for Zone 1, from-1 23:00 ET for Zone 2). */
                 from: string;
                 /** @description Last trading day D (inclusive); the window closes before to 17:00 ET (exclusive). to minus from is at most 30, so at most 31 trading days; a longer window answers 422. */
                 to: string;
-                /** @description Candle size in minutes; buckets start at 17:00 ET of the trading day. */
+                /** @description Candle size in minutes; buckets start at the trading-day start of the zone (17:00 ET for Zone 1, 23:00 ET for Zone 2). */
                 tf?: 1 | 5 | 15 | 60 | 240;
+                /** @description Zone name (exact text, no trim, no case folding), default 'Zone 1'. Missing or 'Zone 1' = the Zone 1 window and the 17:00 ET bucket origin, byte-identical to a request without zone. 'Zone 2' = window [from-1 23:00 ET, to 17:00 ET) (the dead window 17:00-22:59 ET holds no candle) and bucket origin 23:00 ET. A zone whose clock is not configured answers 422 naming the parameter zone (never the Zone 1 window). */
+                zone?: string;
             };
             header?: never;
             path: {

@@ -26,6 +26,8 @@ type stubService struct {
 	dates   []time.Time
 	err     error
 	filter  service.Filter
+	// datesZone is the zone the last /dates call passed to the service.
+	datesZone string
 }
 
 func (s *stubService) List(_ context.Context, filter service.Filter) ([]model.Record, error) {
@@ -53,7 +55,11 @@ func (s *stubService) Winners(context.Context, service.Filter) ([]service.Winner
 
 func (s *stubService) Zones(context.Context) ([]model.ZoneCount, error) { return s.zones, s.err }
 
-func (s *stubService) Dates(context.Context) ([]time.Time, error) { return s.dates, s.err }
+func (s *stubService) Dates(_ context.Context, zone string) ([]time.Time, error) {
+	s.datesZone = zone
+
+	return s.dates, s.err
+}
 
 func moment(value string) *time.Time {
 	parsed, err := time.Parse(time.RFC3339Nano, value)

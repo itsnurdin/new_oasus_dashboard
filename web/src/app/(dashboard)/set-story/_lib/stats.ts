@@ -99,7 +99,7 @@ export function computeKpis(
 			? {
 					time: formatEtTime(last.ms),
 					chart: last.chart,
-					ref: contextRefOf(last.chart, day, last.record).text,
+					ref: contextRefOf(last.chart, day, last.record, datasetZone).text,
 				}
 			: null,
 	};

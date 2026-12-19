@@ -1,21 +1,28 @@
 # pairs/candles
 
-**What it holds.** The v2 price series of one chart for the Chart page: `GET /api/v2/pairs/{chart}/candles?from&to&tf`.
+**What it holds.** The v2 price series of one chart for the Chart page: `GET /api/v2/pairs/{chart}/candles?from&to&tf&zone`.
 Kind: adapter. The module owns no table, runs no migration and never writes. Source (D23): table `candles_m1` of
 database `forex` (`chart text, ts timestamptz, open, high, low, close, volume NULL, source`, primary key `(chart, ts)`; since migration
 085 also `spread integer NULL`, D29),
 loaded from the System A 1-minute archive by the guarded flow in `new_main_dashboard/backend/migrations/` (R16).
 
-**Route.** `{data: [{time, open, high, low, close, volume, spread}], meta: {chart, tf, from, to, total, first, last}}`
+**Route.** `{data: [{time, open, high, low, close, volume, spread}], meta: {chart, tf, from, to, total, first, last[, zone]}}`
 (`contracts/openapi.yaml`, operation `getPairCandles`).
 
 **Rules (`service/`).**
 - `chart` is one of `peth, pbtc, fxeth, fxbtc, aeth, abtc` (lower case); anything else is 404.
 - `tf` in `1, 5, 15, 60, 240` minutes, default 15. `from` and `to` are trading days `YYYY-MM-DD`. A bad value is 422
   naming the parameter (`from`, `to`, `tf`; every bad one in one answer); `tf` that is not a number is 400.
-- Window of trading days `from..to` = `[from-1 17:00 ET, to 17:00 ET)`, half-open, read on the `America/New_York` wall
-  clock in `service.Window` (the only place): 25 hours on the fall-back day, 23 on the spring-forward day. `to`
+- Window of trading days `from..to` = `[from-1 17:00 ET, to 17:00 ET)` for Zone 1, half-open, read on the
+  `America/New_York` wall clock in `service.WindowIn` (the only place; `Window` is Zone 1): 25 hours on the fall-back day, 23 on the spring-forward day. `to`
   before `from`, or `to - from` over 30 days (more than 31 trading days), is 422 naming `to`.
+- `zone` (optional, at most 200 characters, exact text: no trim, no case folding). Missing, empty or `Zone 1` is Zone 1
+  and byte-identical to a request without `zone` (no `meta.zone`). The compile-time table `zoneClocks` in
+  `service/window.go` holds the clocks: Zone 1 = 17:00 -> 17:00 ET, Zone 2 = 23:00 -> 17:00 ET (window
+  `[from-1 23:00 ET, to 17:00 ET)`; the 17:00-22:59 ET dead window holds no candle, also between two days of a long
+  window; buckets start at 23:00 ET, so tf 240 opens 23, 03, 07, 11, 15). A zone that is not in the table is 422
+  naming `zone` (reported together with the other bad parameters), never the Zone 1 window. `meta.zone` is present only
+  for a non-default zone. Add a zone by adding one table row.
 - Answer order: 404 (chart) -> 422 (parameters) -> 503 -> data. 503 `price feed not loaded` when
   `to_regclass('candles_m1')` is null, asked per request so a later load needs no restart. An empty window is 200 with
   `data: []`.

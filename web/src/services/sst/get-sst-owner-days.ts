@@ -33,12 +33,13 @@ import { sstQueryKeys } from './query-keys';
  * truncated chart (row limit) or a failed later clock window keeps the affected records on their CLOCK day and says so in
  * `notice`; an error on a REQUESTED day is an error.
  *
- * Zone bypass (`ZoneSpec.ownerDayJoin`): the pipeline rows are the Zone 1 Single Story rows, so a zone without a pipeline
- * stream (Zone 2) is NOT joined to them. It reads only the requested clock windows and no pipeline chunk, lists every
- * record on the clock window the API served it in, and says so in `notice` (`NO_OWNER_JOIN_NOTICE`).
+ * The pipeline rows are read for the active zone (`zone` is sent and keyed only when it is not Zone 1). Zone bypass
+ * (`ZoneSpec.ownerDayJoin`): a zone without a pipeline stream (a zone the registry does not configure) is NOT joined to
+ * Zone 1 rows. It reads only the requested clock windows and no pipeline chunk, lists every record on the clock window the
+ * API served it in, and says so in `notice` (`NO_OWNER_JOIN_NOTICE`).
  */
 export const NO_OWNER_JOIN_NOTICE =
-	'Zone 2 has no pipeline rows: its records are listed by their clock window, not by the day their MC started.';
+	'This zone has no pipeline rows: its records are listed by their clock window, not by the day their MC started.';
 const NO_DAYS: ReadonlyMap<TradingDay, OwnerDayResult> = new Map();
 const NO_LIVE_DAYS: ReadonlySet<TradingDay> = new Set();
 
@@ -204,7 +205,7 @@ export function useSstOwnerDays(
 		})),
 		combine: (results) => results.map(partOf),
 	});
-	const chunks = useGetPipelineChunks(chunkSpans, zone !== undefined);
+	const chunks = useGetPipelineChunks(chunkSpans, zone !== undefined, zone);
 	const state = useMemo(
 		() =>
 			resolveOwnerDays({

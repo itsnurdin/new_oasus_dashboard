@@ -1,12 +1,15 @@
 import Link from 'next/link';
+import { withZone } from '@/lib/nuqs/zone-params';
 import { ownerPointerParts, ownerPointerSrNote, ownerPointerTitle } from '@/lib/owner-day-text';
 import type { TradingDay } from '@/lib/trading-day';
 import { routes } from '@/routes';
 import type { OwnerPointer } from '@/types/sst';
 
-/** Default target of a pointer line: the Set Story page of the owner day. */
-export function setStoryDayHref(day: TradingDay): string {
-	return `${routes.web.setStory.index}?start=${day}&end=${day}`;
+/** Default target of a pointer line: the Set Story page of the owner day, carrying a non-default zone. */
+export function setStoryDayHref(day: TradingDay, zone?: string): string {
+	return withZone(`${routes.web.setStory.index}?start=${day}&end=${day}`, {
+		get: () => zone ?? null,
+	});
 }
 
 /**
@@ -16,9 +19,12 @@ export function setStoryDayHref(day: TradingDay): string {
  */
 export function OwnerPointerLines({
 	pointers,
-	href = setStoryDayHref,
+	zone,
+	href = (day) => setStoryDayHref(day, zone),
 }: {
 	pointers: readonly OwnerPointer[];
+	/** The active zone; a non-default one is carried on the default link. */
+	zone?: string;
 	href?: (day: TradingDay) => string;
 }) {
 	if (pointers.length === 0) return null;

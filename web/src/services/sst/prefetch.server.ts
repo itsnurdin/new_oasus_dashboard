@@ -3,8 +3,8 @@ import type { QueryClient } from '@tanstack/react-query';
 import { SST_LOOKUP_STALE_TIME, SST_STALE_TIME } from '@/config/cache';
 import { axiosServer } from '@/lib/axios/server';
 import { isTradingDay } from '@/lib/trading-day';
-import type { SstDayParams, TradingDayOption, ZoneOption } from '@/types/sst';
-import { DEFAULT_ZONE, defaultZoneOf, latestDayOf } from './mappers';
+import type { SstDayParams, TradingDayOption } from '@/types/sst';
+import { DEFAULT_ZONE, latestDayOf } from './mappers';
 import { sstQueryKeys } from './query-keys';
 import { requestSstDates, requestSstGrouped, requestSstWinners, requestSstZones } from './requests';
 
@@ -19,8 +19,8 @@ export async function prefetchSetStory(
 ): Promise<SstDayParams | undefined> {
 	await Promise.all([
 		queryClient.prefetchQuery({
-			queryKey: sstQueryKeys.dates(),
-			queryFn: () => requestSstDates(axiosServer),
+			queryKey: sstQueryKeys.dates(url.zone),
+			queryFn: () => requestSstDates(axiosServer, url.zone),
 			staleTime: SST_LOOKUP_STALE_TIME,
 		}),
 		queryClient.prefetchQuery({
@@ -29,11 +29,11 @@ export async function prefetchSetStory(
 			staleTime: SST_LOOKUP_STALE_TIME,
 		}),
 	]);
-	const dates = queryClient.getQueryData<TradingDayOption[]>(sstQueryKeys.dates());
-	const zones = queryClient.getQueryData<ZoneOption[]>(sstQueryKeys.zones());
+	const dates = queryClient.getQueryData<TradingDayOption[]>(sstQueryKeys.dates(url.zone));
 	const day = url.day && isTradingDay(url.day) ? url.day : dates && latestDayOf(dates);
-	const zone = url.zone || (zones ? defaultZoneOf(zones) : undefined);
-	if (!day || !zone) return undefined;
+	// D-a: no `zone` in the URL is Zone 1 (never the first listed zone).
+	const zone = url.zone || DEFAULT_ZONE;
+	if (!day) return undefined;
 	const params = { day, zone };
 	await queryClient.prefetchQuery({
 		queryKey: sstQueryKeys.grouped(params),
@@ -52,11 +52,11 @@ export async function prefetchSstWinners(
 	url: { day: string | null; zone: string | null },
 ): Promise<SstDayParams | undefined> {
 	await queryClient.prefetchQuery({
-		queryKey: sstQueryKeys.dates(),
-		queryFn: () => requestSstDates(axiosServer),
+		queryKey: sstQueryKeys.dates(url.zone),
+		queryFn: () => requestSstDates(axiosServer, url.zone),
 		staleTime: SST_LOOKUP_STALE_TIME,
 	});
-	const dates = queryClient.getQueryData<TradingDayOption[]>(sstQueryKeys.dates());
+	const dates = queryClient.getQueryData<TradingDayOption[]>(sstQueryKeys.dates(url.zone));
 	const day = url.day && isTradingDay(url.day) ? url.day : dates && latestDayOf(dates);
 	if (!day) return undefined;
 	const params = { day, zone: url.zone || DEFAULT_ZONE };

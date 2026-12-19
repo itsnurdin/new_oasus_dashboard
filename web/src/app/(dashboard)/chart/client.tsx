@@ -8,21 +8,20 @@ import { EmptyState } from '@/components/empty-state';
 import { ProblemErrorState } from '@/components/error-state/problem-error-state';
 import { PageHead } from '@/components/layout/page-head';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ZoneOneNote } from '@/components/zone-note';
+import { ZoneContextNote } from '@/components/zone-note';
 import type { ChartId } from '@/config/charts';
 import { PIPELINE_MAX_LIMIT } from '@/config/paging';
 import { useActiveRange } from '@/hooks/use-active-range';
-import { useIsHydrated } from '@/hooks/use-is-hydrated';
+import { useActiveZone } from '@/hooks/use-active-zone';
 import type { ChartMarker } from '@/lib/chart-view/markers';
 import { rangeGapOf } from '@/lib/data-gaps';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
+import { nonDefaultZone, zoneSpecOf, zoneWindowText } from '@/lib/trading-day';
 import { calendarSpanOf, daysInRange, rangeLabel } from '@/lib/trading-range';
 import type { CandleTimeframe } from '@/schemas/pairs';
 import { useGetPairCandles } from '@/services/pairs/get-pair-candles';
 import { useGetPipelineAll } from '@/services/pipeline/get-pipeline-all';
 import { useSstRange } from '@/services/sst/get-sst-range';
-import { useSstZones } from '@/services/sst/get-sst-zones';
-import { DEFAULT_ZONE } from '@/services/sst/mappers';
 import { useViewSettings } from '@/stores/view-settings';
 import type { PairCandle } from '@/types/pairs';
 import { buildTspData } from '../tsp-log/_lib/tsp-view';
@@ -85,23 +84,27 @@ export function ChartClient() {
 	const chart: ChartId = url.chart ?? 'peth';
 	const tf: CandleTimeframe = url.tf ?? DEFAULT_TIMEFRAME;
 	const { range, isError: datesError, isPending: datesPending } = useActiveRange();
-	const zones = useSstZones();
-	// The lookup can sit in the client cache while the server HTML was built without it (see use-active-range).
-	const hydrated = useIsHydrated();
-	// Zone 1 only (the candles and the pipeline have no zone): the first listed zone is never the default.
-	const zone = hydrated && zones.data ? DEFAULT_ZONE : undefined;
+	// The ONE global zone (`?zone=`, verbatim; absent = Zone 1, never the first listed zone). `zone` is undefined until the
+	// zone list has settled; `zoneValue` (URL or default) is known on the first render and keys the requests.
+	const active = useActiveZone();
+	const zone = active.zone;
+	const zoneValue = active.value;
+	const requestZone = nonDefaultZone(zoneValue);
+	const zoneText = requestZone;
+	// A zone without a configured window has no candle window (the API answers 422): no candle request, the data decides.
+	const configured = zoneSpecOf(zoneValue).configured;
 	const density = useViewSettings((state) => state.density);
 	const greyTint = useViewSettings((state) => state.greyNotInPrezone);
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
 	const sst = useSstRange(days, zone);
 	const span = range ? calendarSpanOf(range) : { from: '', to: '' };
 	const pipeline = useGetPipelineAll(
-		{ from: span.from, to: span.to, limit: PIPELINE_MAX_LIMIT },
+		{ from: span.from, to: span.to, limit: PIPELINE_MAX_LIMIT, zone: requestZone },
 		range !== undefined,
 	);
 	const candles = useGetPairCandles(
-		{ chart, from: range?.start ?? '', to: range?.end ?? '', tf },
-		range !== undefined,
+		{ chart, from: range?.start ?? '', to: range?.end ?? '', tf, zone: requestZone },
+		range !== undefined && configured,
 	);
 	const [layers, setLayers] = useState<ChartLayers>(DEFAULT_LAYERS);
 	const [fitToken, setFitToken] = useState(0);
@@ -125,25 +128,29 @@ export function ChartClient() {
 			}),
 		);
 		// The Chart plots every row next to its candle by clock time, so it keeps the carry rows (D41 hides them in the lists).
+		// `zone` rides along for the Pre/Post grey rule of the row builder (Zone 1 default when absent).
+		const viewOptions = { carry: 'list', zone: zoneValue } as const;
 		const data = buildTspData(
 			pipeline.data.byChart,
 			index,
 			{ from: range.start, to: range.end },
-			{ carry: 'list' },
+			viewOptions,
 		);
 		const records = sst.charts
 			.filter((entry) => entry.chart?.id === chart)
 			.flatMap((entry) => entry.records);
-		const cycle = cycleMarkersOf(chart, pipeline.data.byChart[chart] ?? [], {
-			from: range.start,
-			to: range.end,
-		});
+		const cycle = cycleMarkersOf(
+			chart,
+			pipeline.data.byChart[chart] ?? [],
+			{ from: range.start, to: range.end },
+			zoneValue,
+		);
 		return sortMarkers([
-			...sstMarkersOf(chart, records),
+			...sstMarkersOf(chart, records, zoneValue),
 			...cycle,
-			...pipeMarkersOf(chart, data.rows),
+			...pipeMarkersOf(chart, data.rows, zoneValue),
 		]);
-	}, [range, pipeline.data, sst.charts, sst.isPending, sst.isError, chart]);
+	}, [range, pipeline.data, sst.charts, sst.isPending, sst.isError, chart, zoneValue]);
 
 	const outsideSix = useMemo(
 		() =>
@@ -158,7 +165,10 @@ export function ChartClient() {
 	const family = families.some((option) => option.value === url.cycle)
 		? (url.cycle ?? ALL_CYCLES)
 		: ALL_CYCLES;
-	const byBar = useMemo(() => markersByBar(markers ?? [], tf), [markers, tf]);
+	const byBar = useMemo(
+		() => markersByBar(markers ?? [], tf, zoneValue),
+		[markers, tf, zoneValue],
+	);
 	const laneByBar = useMemo(
 		() =>
 			markersByBar(
@@ -166,8 +176,9 @@ export function ChartClient() {
 					(marker) => layers[marker.kind] && passesFamily(marker, family),
 				),
 				tf,
+				zoneValue,
 			),
-		[markers, tf, layers, family],
+		[markers, tf, layers, family, zoneValue],
 	);
 	const detected = useMemo(() => detectedBars(byBar), [byBar]);
 	const candleByTime = useMemo(
@@ -179,13 +190,13 @@ export function ChartClient() {
 	const loaded = useMemo(() => {
 		const slots = [
 			...bars.map((candle) => candle.time as number),
-			...markerSlots(markers ?? [], tf),
+			...markerSlots(markers ?? [], tf, zoneValue),
 		];
 		return {
 			first: slots.reduce((low, time) => Math.min(low, time), Number.POSITIVE_INFINITY),
 			last: slots.reduce((high, time) => Math.max(high, time), Number.NEGATIVE_INFINITY),
 		};
-	}, [bars, markers, tf]);
+	}, [bars, markers, tf, zoneValue]);
 	const canJump = useCallback(
 		(bar: number) => bar >= loaded.first && bar <= loaded.last,
 		[loaded],
@@ -196,7 +207,7 @@ export function ChartClient() {
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the inputs are the reset triggers.
 	useEffect(() => {
 		dispatch({ type: 'reset' });
-	}, [chart, tf, range?.start, range?.end]);
+	}, [chart, tf, range?.start, range?.end, zoneValue]);
 
 	const pinned = state.pinned;
 	const prev = stepBar(detected, pinned, -1);
@@ -230,11 +241,14 @@ export function ChartClient() {
 		return () => document.removeEventListener('keydown', onKey);
 	}, [goPrev, goNext, unpin]);
 
-	const barOfMarker = useCallback((marker: ChartMarker) => barOf(marker.ms, tf), [tf]);
+	const barOfMarker = useCallback(
+		(marker: ChartMarker) => barOf(marker.ms, tf, zoneValue),
+		[tf, zoneValue],
+	);
 	const chartRef = useRef<HTMLElement>(null);
 	const pickMarker = useCallback(
 		(marker: ChartMarker) => {
-			const bar = barOf(marker.ms, tf);
+			const bar = barOf(marker.ms, tf, zoneValue);
 			if (bar === null) return;
 			pin(bar);
 			const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -243,29 +257,27 @@ export function ChartClient() {
 				block: 'nearest',
 			});
 		},
-		[tf, pin],
+		[tf, zoneValue, pin],
 	);
 
 	const loading = !zone || sst.isPending || pipeline.isPending;
-	const error = pipeline.isError
-		? pipeline.error
-		: sst.isError
-			? sst.error
-			: zones.isError
-				? zones.error
-				: null;
+	const error = pipeline.isError ? pipeline.error : sst.isError ? sst.error : null;
 	function retry() {
 		if (pipeline.isError) void pipeline.refetch();
 		if (sst.isError) sst.refetch();
-		if (zones.isError) void zones.refetch();
 	}
 	const hasPrice = bars.length > 0;
 	const counts = useMemo(() => (markers ? markerCounts(markers) : null), [markers]);
 	const tableCounts = useMemo(() => layerCounts(markers ?? []), [markers]);
 	const rangeText = range ? rangeLabel(range) : '';
+	// Zone 1 keeps "trading day starts 17:00 ET"; a named zone says its own window (or that none is configured).
+	const windowText = zoneWindowText(zoneValue);
+	const headInfo = windowText.startsWith('trading') ? `T${windowText.slice(1)}` : windowText;
+	/** ` · Zone 2` after a range text for a zone other than Zone 1; nothing for Zone 1 (labels stay as they were). */
+	const inZone = zoneText ? ` · ${zoneText}` : '';
 	const label =
 		range && counts
-			? `Chart ${chart}, ${rangeText}, times in ET, ${bars.length} candles of ${tf} min, ${counts.sst} SST, ${counts.pipe} PIPE and ${counts.cycle} Cycle markers`
+			? `Chart ${chart}, ${rangeText}, ${zoneText ? `${zoneText}, ` : ''}times in ET, ${bars.length} candles of ${tf} min, ${counts.sst} SST, ${counts.pipe} PIPE and ${counts.cycle} Cycle markers`
 			: `Chart ${chart}`;
 
 	const pinnedRecords = useMemo(
@@ -288,7 +300,7 @@ export function ChartClient() {
 			? null
 			: `${barHeading(chart, pinned, tf)}${pinnedEvents.length > 0 ? ` (${pinnedEvents.join(' ')})` : ''}`;
 	// The strip names the origin of the PINNED bar (the hovered bar's origin is drawn in the chart).
-	const pinnedOrigin = pinned === null ? null : originOfBar(pinnedRecords, pinned, tf);
+	const pinnedOrigin = pinned === null ? null : originOfBar(pinnedRecords, pinned, tf, zoneValue);
 	const originText = pinnedOrigin
 		? `TpPdL${pinnedOrigin.origin.num === '' ? '' : ` #${pinnedOrigin.origin.num}`} · ${stampOf(pinnedOrigin.origin.ms) ?? pinnedOrigin.origin.clock} ET`
 		: null;
@@ -327,13 +339,9 @@ export function ChartClient() {
 		<>
 			<PageHead
 				title="Chart"
-				info={
-					range
-						? `${rangeText} · trading day starts 17:00 ET · times are ET`
-						: 'Trading day starts 17:00 ET'
-				}
+				info={range ? `${rangeText} · ${windowText} · times are ET` : headInfo}
 			/>
-			<ZoneOneNote />
+			<ZoneContextNote zone={zoneValue} />
 			<ChartTabs value={chart} onChange={setChart} />
 			{error ? (
 				<ProblemErrorState error={error} onRetry={retry} />
@@ -342,7 +350,11 @@ export function ChartClient() {
 					kind="no-data"
 					framed
 					title="No trading days"
-					description="The sst table holds no rows yet."
+					description={
+						zoneText
+							? `The sst table holds no rows for ${zoneText} yet.`
+							: 'The sst table holds no rows yet.'
+					}
 				/>
 			) : loading || !markers || !range || !counts ? (
 				<Skeleton className="h-96 w-full rounded-2xl" />
@@ -382,7 +394,7 @@ export function ChartClient() {
 						<div className="flex flex-col items-stretch gap-3 @5xl:flex-row">
 							<section
 								ref={chartRef}
-								aria-label={`Price and detection lanes of ${chart}`}
+								aria-label={`Price and detection lanes of ${chart}${inZone}`}
 								className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card"
 							>
 								<ChartStrip
@@ -392,7 +404,7 @@ export function ChartClient() {
 									candles={bars.length}
 									onUnpin={unpin}
 								/>
-								{candles.isPending ? (
+								{configured && candles.isPending ? (
 									<Skeleton className={CHART_SKELETON} />
 								) : hasPrice ? (
 									<PriceChart
@@ -402,6 +414,7 @@ export function ChartClient() {
 										laneByBar={laneByBar}
 										markers={markers}
 										tf={tf}
+										zone={requestZone}
 										showVolume={layers.volume}
 										greyTint={greyTint}
 										cycleTitle={cycleTitle}
@@ -422,11 +435,17 @@ export function ChartClient() {
 											rangeText={rangeText}
 											gapNote={
 												range
-													? (rangeGapOf(chart, range.start, range.end)
-															?.note ?? null)
+													? (rangeGapOf(
+															chart,
+															range.start,
+															range.end,
+															zoneValue,
+														)?.note ?? null)
 													: null
 											}
 											series={candles.data}
+											zone={requestZone}
+											unconfigured={!configured}
 											error={candles.isError ? candles.error : null}
 											onRetry={() => void candles.refetch()}
 										/>
@@ -438,6 +457,7 @@ export function ChartClient() {
 								content={inspectorContent}
 								candle={pinnedCandle}
 								tf={tf}
+								zone={requestZone}
 								position={positionOf(detected, pinned)}
 								detected={detected.length}
 								canPrev={prev !== null}
@@ -478,7 +498,7 @@ export function ChartClient() {
 							kind="no-data"
 							size="compact"
 							framed
-							title={`No data for ${chart} · ${rangeText}`}
+							title={`No data for ${chart} · ${rangeText}${inZone}`}
 							description="No sst record, no cycle event and no pipeline transaction in this range."
 						/>
 					) : null}
@@ -493,7 +513,7 @@ export function ChartClient() {
 						barOfMarker={barOfMarker}
 						onPick={pickMarker}
 						rowHeight={ROW_HEIGHT[density]}
-						label={`Markers of ${chart}, ${rangeText}, times in ET`}
+						label={`Markers of ${chart}, ${rangeText}, ${zoneText ? `${zoneText}, ` : ''}times in ET`}
 					/>
 				</div>
 			)}

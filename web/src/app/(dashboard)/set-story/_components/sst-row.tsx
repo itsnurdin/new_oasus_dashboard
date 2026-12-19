@@ -16,6 +16,8 @@ interface SstRowProps {
 	chartLabel: string;
 	/** Trading day of the page block (fallback for an unparseable time). */
 	day: string;
+	/** The dataset zone on show: named in the row ref only when it is not Zone 1. */
+	zone?: string;
 	compact: boolean;
 	/** `recap` = the darker Single Story recap surface. */
 	tone?: 'detail' | 'recap';
@@ -33,11 +35,11 @@ export function refAttributes(ref: RecordRef, record: SstRecord) {
 	} as const;
 }
 
-export function SstRow({ row, chartLabel, day, compact, tone = 'detail' }: SstRowProps) {
+export function SstRow({ row, chartLabel, day, zone, compact, tone = 'detail' }: SstRowProps) {
 	return (
 		<tbody data-slot="sst-minute" data-minute={row.key} className="border-b border-border/60">
 			{row.records.map((record, index) => {
-				const ref = contextRefOf(chartLabel, day, record);
+				const ref = contextRefOf(chartLabel, day, record, zone);
 				return (
 					<TableRow
 						key={record.id}

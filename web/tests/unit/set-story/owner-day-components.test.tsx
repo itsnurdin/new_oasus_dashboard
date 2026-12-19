@@ -306,6 +306,44 @@ describe('pointer line on the clock day the record left', () => {
 		);
 	});
 
+	it('carries the active zone on a pointer link (Zone 2 only; Zone 1 href unchanged)', () => {
+		const href = (zone: string) => {
+			const { container } = render(
+				<SetStoryChartGroup
+					{...GROUP}
+					zone={zone}
+					day={D1}
+					dayLabel="16-17 Oct"
+					section={fxSection(D1, source)}
+					open
+				/>,
+			);
+			const value = container
+				.querySelector('[data-slot="owner-pointer"] a')
+				?.getAttribute('href');
+			cleanup();
+			return value;
+		};
+		expect(href('Zone 1')).toBe('/set-story?start=2026-10-16&end=2026-10-16');
+		expect(href('Zone 2')).toBe('/set-story?start=2026-10-16&end=2026-10-16&zone=Zone+2');
+	});
+
+	it('carries the active zone on the pointer of a hidden chart header', () => {
+		const view = buildDayView({
+			charts: source,
+			day: D1,
+			filters: { ...NONE, zone: null, withStatus: false },
+			hiddenCharts: ['fxeth'],
+			dir: 'asc',
+		});
+		const section = view.sections.find((entry) => entry.chartLabel === 'fxeth');
+		if (!section) throw new Error('fxeth section missing');
+		const { container } = render(<HiddenChartHeader section={section} zone="Zone 2" />);
+		expect(
+			container.querySelector('[data-slot="owner-pointer"] a')?.getAttribute('href'),
+		).toContain('zone=Zone+2');
+	});
+
 	it('keeps "No data" when the chart has neither records nor a pointer', () => {
 		const empty = owned([D1], [], []).get(D1)?.charts ?? [];
 		const section = fxSection(D1, empty);

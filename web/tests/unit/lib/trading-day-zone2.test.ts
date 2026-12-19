@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
 	DEFAULT_ZONE_NAME,
+	isDefaultZone,
 	isInTradingDay,
 	isKnownZone,
 	labelOf,
+	nonDefaultZone,
 	tradingDayOf,
 	windowOf,
+	ZONE_NOT_CONFIGURED_TEXT,
 	ZONE_RANGES,
 	zoneOf,
 	zoneRangesText,
@@ -35,13 +38,51 @@ describe('ZONE_RANGES: the only table of zone boundaries', () => {
 		expect(Object.isFrozen(ZONE_RANGES['Zone 2'])).toBe(true);
 	});
 
-	it('defaults to Zone 1 and falls back to it for an unknown or missing name', () => {
+	it('defaults to Zone 1 for a missing or empty name, and never for an unknown one', () => {
 		expect(DEFAULT_ZONE_NAME).toBe('Zone 1');
 		expect(zoneSpecOf(undefined)).toBe(ZONE_RANGES['Zone 1']);
 		expect(zoneSpecOf(null)).toBe(ZONE_RANGES['Zone 1']);
 		expect(zoneSpecOf('')).toBe(ZONE_RANGES['Zone 1']);
-		expect(zoneSpecOf('Zone 9')).toBe(ZONE_RANGES['Zone 1']);
 		expect(zoneSpecOf('Zone 2')).toBe(ZONE_RANGES['Zone 2']);
+		expect(zoneSpecOf('Zone 9')).not.toBe(ZONE_RANGES['Zone 1']);
+	});
+
+	it('marks the registry zones configured and every other name unconfigured with nothing switched on', () => {
+		expect(zoneSpecOf('Zone 1').configured).toBe(true);
+		expect(zoneSpecOf('Zone 2').configured).toBe(true);
+		for (const name of [
+			'Zone 3',
+			'Zone 8',
+			'Zone 9',
+			'zone 1',
+			' Zone 1',
+			'constructor',
+			'__proto__',
+		]) {
+			const spec = zoneSpecOf(name);
+			expect(spec).toMatchObject({
+				name,
+				configured: false,
+				ownerDayJoin: false,
+				liveServed: false,
+				ordersTraded: false,
+			});
+			expect(spec).not.toHaveProperty('dayStartHour');
+		}
+	});
+
+	it('knows the default zone and the value a request carries', () => {
+		expect(isDefaultZone(undefined)).toBe(true);
+		expect(isDefaultZone(null)).toBe(true);
+		expect(isDefaultZone('')).toBe(true);
+		expect(isDefaultZone('Zone 1')).toBe(true);
+		expect(isDefaultZone('Zone 2')).toBe(false);
+		expect(isDefaultZone('zone 1')).toBe(false);
+		expect(nonDefaultZone(undefined)).toBeUndefined();
+		expect(nonDefaultZone('Zone 1')).toBeUndefined();
+		expect(nonDefaultZone('Zone 2')).toBe('Zone 2');
+		expect(nonDefaultZone('Zone 9')).toBe('Zone 9');
+		expect(nonDefaultZone(' Zone 2')).toBe(' Zone 2');
 	});
 
 	it('knows exactly the stored names', () => {
@@ -53,9 +94,17 @@ describe('ZONE_RANGES: the only table of zone boundaries', () => {
 		expect(isKnownZone(undefined)).toBe(false);
 	});
 
-	it('names the open-question defaults as fields: Zone 2 has no owner-day join and no live stream', () => {
-		expect(ZONE_RANGES['Zone 1']).toMatchObject({ ownerDayJoin: true, liveServed: true });
-		expect(ZONE_RANGES['Zone 2']).toMatchObject({ ownerDayJoin: false, liveServed: false });
+	it('names the page switches: Zone 2 joins the owner day, its live stream is dark and no order is traded', () => {
+		expect(ZONE_RANGES['Zone 1']).toMatchObject({
+			ownerDayJoin: true,
+			liveServed: true,
+			ordersTraded: true,
+		});
+		expect(ZONE_RANGES['Zone 2']).toMatchObject({
+			ownerDayJoin: true,
+			liveServed: false,
+			ordersTraded: false,
+		});
 	});
 });
 
@@ -69,11 +118,20 @@ describe('zoneOf(value, zone): Zone 1 stays the default', () => {
 		['2026-09-08T01:00:00Z', 'PostZone'],
 		['2026-09-08T06:59:59Z', 'PostZone'],
 		['2026-09-08T07:00:00Z', 'PostZone'],
-	])('%s -> %s with no zone, "Zone 1" and an unknown zone', (instant, expected) => {
+	])('%s -> %s with no zone and "Zone 1"', (instant, expected) => {
 		expect(zoneOf(instant)).toBe(expected);
 		expect(zoneOf(instant, 'Zone 1')).toBe(expected);
-		expect(zoneOf(instant, 'Zone 9')).toBe(expected);
 		expect(zoneOf(instant, undefined)).toBe(expected);
+	});
+
+	it('an unconfigured zone has no PreZone / PostZone split at all (never the Zone 1 one)', () => {
+		for (const instant of [
+			'2026-09-07T17:00:00Z',
+			'2026-09-08T03:00:00Z',
+			'2026-09-08T12:00:00Z',
+		]) {
+			expect(zoneOf(instant, 'Zone 9')).toBeNull();
+		}
 	});
 });
 
@@ -100,24 +158,32 @@ describe('zoneOf(value, "Zone 2"): PreZone 23:00-06:59, PostZone 07:00-16:59', (
 });
 
 describe('windowOf(day, zone)', () => {
+	it('an unconfigured zone has no window; isInTradingDay is false for it (pages must not filter by it)', () => {
+		expect(windowOf('2026-09-08', 'Zone 9')).toBeNull();
+		expect(isInTradingDay('2026-09-08T03:00:00Z', '2026-09-08', 'Zone 9')).toBe(false);
+	});
+
 	it('Zone 1 (default and explicit) is [D-1 17:00, D 17:00)', () => {
 		for (const window of [windowOf('2026-09-08'), windowOf('2026-09-08', 'Zone 1')]) {
-			expect(window.start.toISOString()).toBe('2026-09-07T17:00:00.000Z');
-			expect(window.end.toISOString()).toBe('2026-09-08T17:00:00.000Z');
+			expect(window?.start.toISOString()).toBe('2026-09-07T17:00:00.000Z');
+			expect(window?.end.toISOString()).toBe('2026-09-08T17:00:00.000Z');
 		}
 	});
 
 	it('Zone 2 is [D-1 23:00, D 17:00)', () => {
-		const { start, end } = windowOf('2026-09-08', 'Zone 2');
+		const { start, end } = windowOf('2026-09-08', 'Zone 2') ?? {
+			start: new Date(0),
+			end: new Date(0),
+		};
 		expect(start.toISOString()).toBe('2026-09-07T23:00:00.000Z');
 		expect(end.toISOString()).toBe('2026-09-08T17:00:00.000Z');
 	});
 
 	it('Zone 2 crosses a month and a year boundary on the calendar', () => {
-		expect(windowOf('2026-09-01', 'Zone 2').start.toISOString()).toBe(
+		expect(windowOf('2026-09-01', 'Zone 2')?.start.toISOString()).toBe(
 			'2026-08-31T23:00:00.000Z',
 		);
-		expect(windowOf('2027-01-01', 'Zone 2').start.toISOString()).toBe(
+		expect(windowOf('2027-01-01', 'Zone 2')?.start.toISOString()).toBe(
 			'2026-12-31T23:00:00.000Z',
 		);
 	});
@@ -147,7 +213,10 @@ describe('the trading-day name is shared by both zones', () => {
 	});
 
 	it('the Zone 2 window edges map to D (start) and D+1 (end)', () => {
-		const { start, end } = windowOf('2026-09-08', 'Zone 2');
+		const { start, end } = windowOf('2026-09-08', 'Zone 2') ?? {
+			start: new Date(0),
+			end: new Date(0),
+		};
 		expect(tradingDayOf(start)).toBe('2026-09-08');
 		expect(tradingDayOf(new Date(end.getTime() - 1))).toBe('2026-09-08');
 		expect(tradingDayOf(end)).toBe('2026-09-09');
@@ -170,8 +239,14 @@ describe('zone texts', () => {
 		expect(zoneRangesText('Zone 2')).toBe('Prezone 23:00-06:59, Postzone 07:00-16:59');
 	});
 
+	it('an unconfigured zone says that its window is not configured', () => {
+		expect(zoneWindowText('Zone 9')).toBe(`Zone 9: ${ZONE_NOT_CONFIGURED_TEXT}`);
+		expect(zoneRangesText('Zone 9')).toBe(ZONE_NOT_CONFIGURED_TEXT);
+		expect(ZONE_NOT_CONFIGURED_TEXT).toBe('window for this zone is not configured');
+	});
+
 	it('never writes UTC', () => {
-		for (const zone of ['Zone 1', 'Zone 2']) {
+		for (const zone of ['Zone 1', 'Zone 2', 'Zone 9']) {
 			expect(zoneWindowText(zone)).not.toMatch(/utc/i);
 			expect(zoneRangesText(zone)).not.toMatch(/utc/i);
 		}

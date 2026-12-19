@@ -18,7 +18,8 @@ const (
 	OrderByPairNewestFirst
 )
 
-// RecordQuery selects sst rows. An empty Zone or Pair and a nil Window do not filter.
+// RecordQuery selects sst rows. An empty Zone or Pair and a nil Window do not filter (the service never sends an empty
+// Zone: a missing zone is DefaultZone).
 type RecordQuery struct {
 	Zone          string
 	Window        *Window
@@ -33,12 +34,12 @@ type RecordQuery struct {
 type Repository interface {
 	// Records reads the rows query selects, in query.Order.
 	Records(ctx context.Context, query RecordQuery) ([]model.Record, error)
-	// WinnerHeads reads one winner row per pair (DISTINCT ON pair, newest first), v1 /winners semantics.
+	// WinnerHeads reads one winner row per pair (DISTINCT ON pair, newest first), v1 /winners semantics, in zone.
 	WinnerHeads(ctx context.Context, zone string, window *Window) ([]model.Record, error)
 	// WinnerChildren reads every row of zone or of the empty zone in window, ORDER BY pair, timestamp ASC.
 	WinnerChildren(ctx context.Context, zone string, window *Window) ([]model.Record, error)
 	// Zones counts the rows of every non-empty zone, ORDER BY zone.
 	Zones(ctx context.Context) ([]model.ZoneCount, error)
-	// Dates lists the distinct calendar dates, newest first.
-	Dates(ctx context.Context) ([]time.Time, error)
+	// Dates lists the distinct calendar dates of the rows of zone or of the empty zone, newest first.
+	Dates(ctx context.Context, zone string) ([]time.Time, error)
 }

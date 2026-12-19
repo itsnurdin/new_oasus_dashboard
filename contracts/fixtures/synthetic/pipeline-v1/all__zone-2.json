@@ -1,0 +1,79 @@
+{
+  "data": {
+    "aeth": [],
+    "abtc": [],
+    "peth": [
+      {
+        "time": "2026-09-07 23:05:00",
+        "crossnum": "n2ndC",
+        "MR": "1",
+        "TpPdLnum": "C5",
+        "TpPdLtime": "2026-09-07 22:10:00",
+        "MC_id": "a1b2c3d4",
+        "action": "+2ndC",
+        "route": "",
+        "EntryType": "",
+        "ExitType": "",
+        "AQnum": "",
+        "AQGTAtype": ""
+      },
+      {
+        "time": "2026-09-08 07:10:00",
+        "crossnum": "",
+        "MR": "1",
+        "TpPdLnum": "C5",
+        "TpPdLtime": "",
+        "MC_id": "a1b2c3d4",
+        "action": "",
+        "route": "",
+        "EntryType": "",
+        "ExitType": "SA(c)-1",
+        "AQnum": "1.25",
+        "AQGTAtype": "postAQ"
+      }
+    ],
+    "pbtc": [],
+    "fxeth": [
+      {
+        "time": "2026-09-08 09:30:00",
+        "crossnum": "2xn1stC",
+        "MR": "3",
+        "TpPdLnum": "C5",
+        "TpPdLtime": "",
+        "MC_id": "e5f6a7b8",
+        "action": "TPRMS,Magbuy",
+        "route": "2ndC:+ route:right",
+        "EntryType": "BA(o)-3",
+        "ExitType": "",
+        "AQnum": "",
+        "AQGTAtype": ""
+      }
+    ],
+    "fxbtc": []
+  },
+  "pairs": [
+    "aeth",
+    "abtc",
+    "peth",
+    "pbtc",
+    "fxeth",
+    "fxbtc"
+  ],
+  "columns": [
+    "time",
+    "crossnum",
+    "MR",
+    "TpPdLnum",
+    "TpPdLtime",
+    "MC_id",
+    "action",
+    "route",
+    "EntryType",
+    "ExitType",
+    "AQnum",
+    "AQGTAtype"
+  ],
+  "date_from": "2026-09-08",
+  "date_to": "2026-09-08",
+  "total": 3
+}

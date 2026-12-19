@@ -1,6 +1,6 @@
 import type { ChartId } from '@/config/charts';
 import type { PrezoneIndex } from '@/lib/prezone-grey';
-import { labelOf, type TradingDay } from '@/lib/trading-day';
+import { labelOf, nonDefaultZone, type TradingDay } from '@/lib/trading-day';
 import type { PipelineRow } from '@/types/pipeline';
 import {
 	type BrokerOrders,
@@ -596,14 +596,26 @@ function closeOnlyOf(
 	return byWindow;
 }
 
+/** Options of `buildTspLogData`: the zone of the data (default Zone 1: nothing changes). */
+export interface TspLogOptions {
+	readonly zone?: string | null;
+}
+
+/** ` · Zone 2` at the end of a row ref, only for a zone that is not the default (Zone 1 refs stay as they are). */
+export function zoneRefSuffix(zone: string | null | undefined): string {
+	const active = nonDefaultZone(zone);
+	return active === undefined ? '' : ` · ${active}`;
+}
+
 export function buildTspLogData(
 	byChart: Readonly<Record<ChartId, readonly PipelineRow[]>>,
 	prezone: PrezoneIndex,
 	range: { readonly from: TradingDay; readonly to: TradingDay },
 	sst: readonly SstPoint[],
+	options: TspLogOptions = {},
 ): TspLogData {
 	// D41: the carry rows stay hidden (the stored ownership of the TSP Log is unchanged).
-	const base = buildTspData(byChart, prezone, range);
+	const base = buildTspData(byChart, prezone, range, { zone: options.zone });
 	const all = windowsOf(sst);
 	// The order machine walks every record (the ledger and the eGVA state run across the range), then the rows are cut.
 	const orders = ordersWithSides(sst, all.windows, base.rows);
@@ -618,7 +630,15 @@ export function buildTspLogData(
 		events: new Set(),
 	};
 	const listed = windows.map((window) => rowsOfWindow(window, index, claimed));
-	const rows = listed.flatMap((entry) => entry.rows);
+	// A pipeline row may already carry the zone (the Single Story ref of a zone view); every row ends up with it once.
+	const refSuffix = zoneRefSuffix(options.zone);
+	const rows = listed
+		.flatMap((entry) => entry.rows)
+		.map((row) =>
+			refSuffix === '' || row.ref.includes(refSuffix)
+				? row
+				: { ...row, ref: `${row.ref}${refSuffix}` },
+		);
 	const unparsedClockRows = base.rows.filter((row) => row.clock === null).length;
 	return {
 		rows: sortTspRows(rows, 'asc'),

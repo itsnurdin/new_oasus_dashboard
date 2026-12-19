@@ -1,16 +1,15 @@
 import type { UTCTimestamp } from 'lightweight-charts';
-import { labelOf, tradingDayOf } from '@/lib/trading-day';
+import { labelOf, tradingDayOf, zoneSpecOf } from '@/lib/trading-day';
 
 /**
  * Time maths of the Chart page. Every instant is the stored clock read as UTC ("clock-as-UTC",
  * "fake-UTC"): the clock values of sst, pipeline and candles are ET and are never converted (D19),
- * so a trading day starts at 17:00 of the clock and the arithmetic needs no zone or DST rule.
+ * so a trading day starts at the zone's hour of the clock (17:00 for Zone 1) and the arithmetic needs no zone or DST rule.
  * lightweight-charts formats a UTCTimestamp in UTC, so the axis shows the ET clock as stored.
  */
 export const MINUTE_MS = 60_000;
 const MINUTE_S = 60;
-/** A trading day starts at 17:00 of the clock. */
-const DAY_START_OFFSET_S = 17 * 60 * MINUTE_S;
+const HOUR_S = 60 * MINUTE_S;
 
 const CLOCK = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/;
 
@@ -38,10 +37,20 @@ export function toChartTime(text: string | null | undefined): UTCTimestamp | nul
 
 const mod = (value: number, size: number) => ((value % size) + size) % size;
 
-/** Open of the `tfMinutes` bar that holds `time`; bars align to the 17:00 trading-day start (as the API buckets). */
-export function bucketChartTime(time: number, tfMinutes: number): UTCTimestamp {
+/**
+ * Open of the `tfMinutes` bar that holds `time`; bars align to the trading-day start of the zone (as the API buckets):
+ * 17:00 for Zone 1 (the default), 23:00 for Zone 2. A zone without a configured window has no day start: bars align to
+ * the clock midnight.
+ */
+export function bucketChartTime(
+	time: number,
+	tfMinutes: number,
+	zone?: string | null,
+): UTCTimestamp {
 	const size = tfMinutes * MINUTE_S;
-	return (time - mod(time - DAY_START_OFFSET_S, size)) as UTCTimestamp;
+	const spec = zoneSpecOf(zone);
+	const origin = spec.configured ? spec.dayStartHour * HOUR_S : 0;
+	return (time - mod(time - origin, size)) as UTCTimestamp;
 }
 
 const pad2 = (value: number) => String(value).padStart(2, '0');

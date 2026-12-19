@@ -4,6 +4,7 @@ import { EllipsisIcon, PanelRightIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useRef } from 'react';
+import { ActiveZoneSelect } from '@/components/layout/active-zone-select';
 import { AccountMenu } from '@/components/layout/header/account-menu';
 import {
 	activeNavItem,
@@ -22,6 +23,7 @@ import {
 	DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { withRange } from '@/lib/nuqs/range-params';
+import { withZone } from '@/lib/nuqs/zone-params';
 import { cn } from '@/lib/utils';
 import { routes } from '@/routes';
 import { useDeskStore } from '@/stores/desk';
@@ -50,7 +52,8 @@ function usePublishHeaderHeight() {
 
 /**
  * The one sticky top bar: brand, a semantic nav of the five pages (links with aria-current, not
- * tabs), a More menu for the routes outside the primary nav, theme cycle, the TelemetryDesk toggle
+ * tabs), the global zone dropdown (zone pages only, right before the More menu), a More menu for the routes outside the
+ * primary nav, theme cycle, the TelemetryDesk toggle
  * and, when the password gate is on, the account menu. No sidebar, no dock, no live badge.
  */
 export function TopBar({
@@ -64,8 +67,10 @@ export function TopBar({
 }) {
 	const pathname = usePathname();
 	const search = useSearchParams();
-	const hrefOf = (item: { url: string; range?: boolean }) =>
-		item.range ? withRange(item.url, search) : item.url;
+	const hrefOf = (item: { url: string; range?: boolean; zone?: boolean }) => {
+		const ranged = item.range ? withRange(item.url, search) : item.url;
+		return item.zone ? withZone(ranged, search) : ranged;
+	};
 	const active = activeNavItem(pathname);
 	const more = visibleNav(moreNav, features);
 	const deskOpen = useDeskStore((state) => state.open);
@@ -111,6 +116,7 @@ export function TopBar({
 				</ul>
 			</nav>
 			<div className="flex items-center gap-1">
+				<ActiveZoneSelect />
 				<DropdownMenu>
 					<DropdownMenuTrigger
 						aria-label="More pages"
@@ -124,7 +130,7 @@ export function TopBar({
 						{more.map((item) => (
 							<DropdownMenuItem
 								key={item.url}
-								render={<Link href={item.url} />}
+								render={<Link href={hrefOf(item)} />}
 								aria-current={isNavItemActive(item, pathname) ? 'page' : undefined}
 							>
 								{item.title}

@@ -5,6 +5,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -42,11 +43,22 @@ type LiveRepository interface {
 	Rows(ctx context.Context, chart model.Chart, span model.Range) ([]model.LiveRecord, error)
 }
 
+// ZoneRepository is the SELECT-only access to the zone-keyed Single Story rows of a zone other than the default one
+// (views oasus.pipeline_v1_row_zone and oasus_v1.pipeline_live_row_zone). Both reads return the cells keyed by their
+// column name, oldest first; a view that is not installed answers model.ErrZoneLedgerMissing.
+type ZoneRepository interface {
+	// ReleasedRows reads the released rows of chart in zone, the counterpart of the CSV file of the default zone.
+	ReleasedRows(ctx context.Context, zone string, chart model.Chart, span model.Range) ([]model.LiveRecord, error)
+	// LiveRows reads the served live rows of chart in zone (above the zone release horizon, not withdrawn).
+	LiveRows(ctx context.Context, zone string, chart model.Chart, span model.Range) ([]model.LiveRecord, error)
+}
+
 // Service serves the Pipeline Data rows.
 type Service struct {
 	repository Repository
 	allColumns bool
 	live       LiveRepository
+	zones      ZoneRepository
 	logger     *slog.Logger
 }
 
@@ -61,6 +73,23 @@ func WithLive(live LiveRepository, logger *slog.Logger) Option {
 			s.logger = logger
 		}
 	}
+}
+
+// WithZones serves the rows of every zone other than the default one from zones; logger records a ledger that is not
+// installed (nil discards). Without it such a zone answers no rows, never the rows of the default zone.
+func WithZones(zones ZoneRepository, logger *slog.Logger) Option {
+	return func(s *Service) {
+		s.zones = zones
+		if logger != nil {
+			s.logger = logger
+		}
+	}
+}
+
+// IsDefaultZone is true for the zone of every request without zone: missing, empty or exactly "Zone 1" (no trim, no
+// case folding). That zone is the CSV + Zone 1 live path, byte-identical to before the zone parameter existed.
+func IsDefaultZone(zone string) bool {
+	return zone == "" || zone == model.DefaultZone
 }
 
 // New returns a Service; allColumns appends every other CSV column after the 13 display columns. Without WithLive it
@@ -168,6 +197,71 @@ func (s *Service) Rows(
 	})
 
 	return rows[:min(limit, len(rows))], nil
+}
+
+// ZoneRows returns the rows of chart in zone inside span, oldest first, at most limit: the released rows of the zone
+// ledger, then its live rows, merged by time. The default zone is the existing path (CSV + Zone 1 live) and never
+// reads the zone ledger. A zone without rows, an unknown zone, or no zone adapter answers an empty list, never the rows
+// of the default zone.
+func (s *Service) ZoneRows(
+	ctx context.Context, zone string, chart model.Chart, span model.Range, limit int, columns []string,
+) ([]model.Row, error) {
+	if IsDefaultZone(zone) {
+		live, err := s.Live(ctx)
+		if err != nil {
+			return []model.Row{}, err
+		}
+
+		return s.Rows(ctx, chart, span, limit, columns, live)
+	}
+
+	if s.zones == nil {
+		return []model.Row{}, nil
+	}
+
+	unique := uniqueColumns(columns)
+
+	released, err := s.zoneRecords(ctx, "released", chart, func() ([]model.LiveRecord, error) {
+		return s.zones.ReleasedRows(ctx, zone, chart, span)
+	})
+	if err != nil {
+		return []model.Row{}, err
+	}
+
+	served, err := s.zoneRecords(ctx, "live", chart, func() ([]model.LiveRecord, error) {
+		return s.zones.LiveRows(ctx, zone, chart, span)
+	})
+	if err != nil {
+		return []model.Row{}, err
+	}
+
+	rows := append(liveRows(released, span, unique), liveRows(served, span, unique)...)
+
+	slices.SortStableFunc(rows, func(left, right model.Row) int {
+		return strings.Compare(left.Value("time"), right.Value("time"))
+	})
+
+	return rows[:min(limit, len(rows))], nil
+}
+
+// zoneRecords runs one zone read. A ledger that is not installed is a source without rows (logged); any other error is
+// returned, so an outage never hides rows behind a partial answer.
+func (s *Service) zoneRecords(
+	ctx context.Context, source string, chart model.Chart, read func() ([]model.LiveRecord, error),
+) ([]model.LiveRecord, error) {
+	records, err := read()
+	if errors.Is(err, model.ErrZoneLedgerMissing) {
+		s.logger.WarnContext(ctx, "zone Single Story ledger not installed; the zone has no rows",
+			slog.String("source", source), slog.String("chart", string(chart)))
+
+		return nil, nil
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("zone Single Story %s rows of %s: %w", source, chart, err)
+	}
+
+	return records, nil
 }
 
 // csvRows reads the CSV rows of chart inside span; with live enabled a row whose trading day is above the horizon

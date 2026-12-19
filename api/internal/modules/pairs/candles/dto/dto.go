@@ -12,14 +12,15 @@ import (
 // every bad parameter is named in one 422; the binding only requires from and to.
 type Input struct {
 	Chart string
-	From  string `query:"from" binding:"required" required:"true" format:"date" description:"First trading day D (inclusive); the window opens at the previous day 17:00 ET."`
-	To    string `query:"to" binding:"required" required:"true" format:"date" description:"Last trading day D (inclusive); the window closes before D 17:00 ET. to minus from is at most 30 days."`
-	TF    *int   `query:"tf" default:"15" description:"Candle size in minutes, one of 1, 5, 15, 60, 240; buckets start at 17:00 ET of the trading day."`
+	From  string  `query:"from" binding:"required" required:"true" format:"date" description:"First trading day D (inclusive); the window opens at the previous calendar day at the zone day start (from-1 17:00 ET for Zone 1, from-1 23:00 ET for Zone 2)."`
+	To    string  `query:"to" binding:"required" required:"true" format:"date" description:"Last trading day D (inclusive); the window closes before D 17:00 ET. to minus from is at most 30 days."`
+	TF    *int    `query:"tf" default:"15" description:"Candle size in minutes, one of 1, 5, 15, 60, 240; buckets start at the trading-day start of the zone (17:00 ET for Zone 1, 23:00 ET for Zone 2)."`
+	Zone  *string `query:"zone" binding:"omitempty,max=200" maxLength:"200" default:"Zone 1" description:"Zone name, exact text. Missing or Zone 1: window [from-1 17:00 ET, to 17:00 ET) and 17:00 ET buckets. Zone 2: window [from-1 23:00 ET, to 17:00 ET) without the 17:00-22:59 ET dead window, buckets from 23:00 ET. A zone with no configured clock is 422 naming zone."`
 }
 
 // ToRequest maps the input onto the service request.
 func (i Input) ToRequest() service.Request {
-	return service.Request{Chart: i.Chart, From: i.From, To: i.To, TF: i.TF}
+	return service.Request{Chart: i.Chart, From: i.From, To: i.To, TF: i.TF, Zone: i.Zone}
 }
 
 // CandleResponse is one bar; time is the bucket open on the ET clock and volume is null when no minute carries one.
@@ -43,6 +44,8 @@ type MetaResponse struct {
 	Total int     `json:"total"`
 	First *string `json:"first"`
 	Last  *string `json:"last"`
+	// Zone is present only for a non-default zone; a Zone 1 body is byte-identical to the one without zone support.
+	Zone *string `json:"zone,omitempty"`
 }
 
 // SeriesResponse is the body of GET /api/v2/pairs/{chart}/candles.
@@ -61,11 +64,16 @@ func ToSeriesResponse(series model.Series) SeriesResponse {
 		})
 	}
 
+	var zone *string
+	if series.Zone != "" {
+		zone = &series.Zone
+	}
+
 	return SeriesResponse{
 		Data: data,
 		Meta: MetaResponse{
 			Chart: series.Chart, TF: series.TF, From: series.From.Format(time.DateOnly), To: series.To.Format(time.DateOnly),
-			Total: len(data), First: series.First, Last: series.Last,
+			Total: len(data), First: series.First, Last: series.Last, Zone: zone,
 		},
 	}
 }

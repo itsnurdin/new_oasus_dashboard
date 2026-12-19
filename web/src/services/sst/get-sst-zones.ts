@@ -17,6 +17,7 @@ const sstZonesQueryOptions = () =>
 		staleTime: SST_LOOKUP_STALE_TIME,
 	});
 
-export function useSstZones() {
-	return useQuery(sstZonesQueryOptions());
+/** `enabled=false` on a page without the zone control (the lookup is then never requested). */
+export function useSstZones({ enabled = true }: { enabled?: boolean } = {}) {
+	return useQuery({ ...sstZonesQueryOptions(), enabled });
 }

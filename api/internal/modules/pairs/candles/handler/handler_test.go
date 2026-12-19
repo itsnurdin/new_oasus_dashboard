@@ -174,3 +174,56 @@ func TestADeadlineIs504(t *testing.T) {
 
 	assert.Equal(t, http.StatusGatewayTimeout, result.Status)
 }
+
+func TestCandlesPassesTheZoneThroughAndNamesItInMetaOnlyWhenNotDefault(t *testing.T) {
+	t.Parallel()
+
+	stub := &stubService{series: model.Series{
+		Chart: "peth", TF: 15, Zone: "Zone 2", From: day("2026-09-08"), To: day("2026-09-08"),
+		Candles: []model.Candle{{Time: "2026-09-07 23:00:00", Open: 1, High: 2, Low: 1, Close: 2}},
+	}}
+
+	result := handlertest.Get(t, router(t, stub), "/api/v2/pairs/peth/candles?from=2026-09-08&to=2026-09-08&zone=Zone%202")
+
+	require.Equal(t, http.StatusOK, result.Status)
+	assert.Equal(t, service.Request{Chart: "peth", From: "2026-09-08", To: "2026-09-08", Zone: new("Zone 2")}, stub.request)
+	assert.Contains(t, string(result.Body), `"meta":{"chart":"peth","tf":15,"from":"2026-09-08","to":"2026-09-08","total":1,"first":null,"last":null,"zone":"Zone 2"}`)
+}
+
+func TestCandlesOfZone1CarriesNoZoneInMeta(t *testing.T) {
+	t.Parallel()
+
+	stub := &stubService{series: model.Series{Chart: "peth", TF: 15, From: day("2026-09-08"), To: day("2026-09-08")}}
+
+	result := handlertest.Get(t, router(t, stub), "/api/v2/pairs/peth/candles?from=2026-09-08&to=2026-09-08&zone=Zone%201")
+
+	require.Equal(t, http.StatusOK, result.Status)
+	assert.Equal(t, service.Request{Chart: "peth", From: "2026-09-08", To: "2026-09-08", Zone: new("Zone 1")}, stub.request)
+	assert.NotContains(t, string(result.Body), "zone")
+}
+
+func TestAnUnconfiguredZoneFromTheServiceIs422NamingZone(t *testing.T) {
+	t.Parallel()
+
+	stub := &stubService{err: apperror.Validation("zone has no configured clock", apperror.Param("zone", "zone must be a configured zone"))}
+
+	result := handlertest.Get(t, router(t, stub), "/api/v2/pairs/peth/candles?from=2026-09-08&to=2026-09-08&zone=Zone%203")
+
+	assert.Equal(t, http.StatusUnprocessableEntity, result.Status)
+	assert.True(t, handlertest.DecodeProblem(t, result).HasParameter("zone"))
+}
+
+func TestAZoneLongerThan200CharactersIsRejectedBeforeTheService(t *testing.T) {
+	t.Parallel()
+
+	stub := &stubService{}
+	long := make([]byte, 201)
+	for i := range long {
+		long[i] = 'z'
+	}
+
+	result := handlertest.Get(t, router(t, stub), "/api/v2/pairs/peth/candles?from=2026-09-08&to=2026-09-08&zone="+string(long))
+
+	assert.Equal(t, http.StatusUnprocessableEntity, result.Status)
+	assert.True(t, handlertest.DecodeProblem(t, result).HasParameter("zone"))
+}

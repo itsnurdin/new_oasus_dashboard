@@ -19,6 +19,7 @@ const (
 	detailFeedMissing  = "price feed not loaded"
 	messageDate        = "must be a calendar date in the form YYYY-MM-DD"
 	messageTF          = "must be one of [1 5 15 60 240]"
+	messageZone        = "zone must be a configured zone"
 )
 
 // Charts is the allow-list of chart ids in gsheet order (peth, pbtc, fxeth, fxbtc, aeth, abtc).
@@ -27,12 +28,13 @@ var Charts = []string{"peth", "pbtc", "fxeth", "fxbtc", "aeth", "abtc"}
 // Timeframes is the enum of bucket sizes in minutes.
 var Timeframes = []int{1, 5, 15, 60, 240}
 
-// Request is the parsed input of one candles call; TF nil means DefaultTF.
+// Request is the parsed input of one candles call; TF nil means DefaultTF, Zone nil or empty means DefaultZone.
 type Request struct {
 	Chart string
 	From  string
 	To    string
 	TF    *int
+	Zone  *string
 }
 
 // Service serves the candle reads.
@@ -45,19 +47,20 @@ func New(repository Repository) *Service {
 	return &Service{repository: repository}
 }
 
-// Candles answers request. An unknown chart is 404, a bad parameter or window 422 naming the parameter, a missing
+// Candles answers request. An unknown chart is 404, a bad parameter, a zone without a configured clock or a bad window
+// 422 naming the parameter (never the Zone 1 window for such a zone), a missing
 // table candles_m1 503 "price feed not loaded". An empty window is a series with no candles, never an error.
 func (s *Service) Candles(ctx context.Context, request Request) (model.Series, error) {
 	if !slices.Contains(Charts, request.Chart) {
 		return model.Series{}, apperror.NotFound(detailUnknownChart)
 	}
 
-	from, to, tf, err := parse(request)
+	from, to, tf, clock, err := parse(request)
 	if err != nil {
 		return model.Series{}, err
 	}
 
-	start, end, err := Window(from, to)
+	start, end, err := WindowIn(from, to, clock)
 	if err != nil {
 		return model.Series{}, err
 	}
@@ -71,7 +74,9 @@ func (s *Service) Candles(ctx context.Context, request Request) (model.Series, e
 		return model.Series{}, apperror.Unavailable(detailFeedMissing, nil)
 	}
 
-	candles, err := s.repository.Candles(ctx, Query{Chart: request.Chart, TF: tf, Start: start, End: end})
+	zone := nonDefaultZone(request.Zone)
+
+	candles, err := s.repository.Candles(ctx, Query{Chart: request.Chart, TF: tf, Zone: zone, Start: start, End: end})
 	if err != nil {
 		return model.Series{}, err
 	}
@@ -85,11 +90,20 @@ func (s *Service) Candles(ctx context.Context, request Request) (model.Series, e
 		candles = []model.Candle{}
 	}
 
-	return model.Series{Chart: request.Chart, TF: tf, From: from, To: to, Candles: candles, First: first, Last: last}, nil
+	return model.Series{Chart: request.Chart, TF: tf, From: from, To: to, Zone: zone, Candles: candles, First: first, Last: last}, nil
 }
 
-// parse reads from, to and tf and reports every bad one in a single 422.
-func parse(request Request) (from, to time.Time, tf int, err error) {
+// nonDefaultZone is the zone name to carry on the query and the series: "" for the default zone, the exact name else.
+func nonDefaultZone(zone *string) string {
+	if zone == nil || IsDefaultZone(*zone) {
+		return ""
+	}
+
+	return *zone
+}
+
+// parse reads from, to, tf and zone and reports every bad one in a single 422.
+func parse(request Request) (from, to time.Time, tf int, clock Clock, err error) {
 	var violations []apperror.Violation
 
 	from, fromErr := time.Parse(time.DateOnly, request.From)
@@ -111,9 +125,14 @@ func parse(request Request) (from, to time.Time, tf int, err error) {
 		violations = append(violations, apperror.Param(paramTF, messageTF))
 	}
 
-	if len(violations) > 0 {
-		return time.Time{}, time.Time{}, 0, apperror.Validation(detailInvalid, violations...)
+	clock, known := ClockOf(nonDefaultZone(request.Zone))
+	if !known {
+		violations = append(violations, apperror.Param(paramZone, messageZone))
 	}
 
-	return from, to, tf, nil
+	if len(violations) > 0 {
+		return time.Time{}, time.Time{}, 0, Clock{}, apperror.Validation(detailInvalid, violations...)
+	}
+
+	return from, to, tf, clock, nil
 }

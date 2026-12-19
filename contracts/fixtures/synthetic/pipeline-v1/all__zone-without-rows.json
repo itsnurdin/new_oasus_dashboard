@@ -1,0 +1,35 @@
+{
+  "data": {
+    "aeth": [],
+    "abtc": [],
+    "peth": [],
+    "pbtc": [],
+    "fxeth": [],
+    "fxbtc": []
+  },
+  "pairs": [
+    "aeth",
+    "abtc",
+    "peth",
+    "pbtc",
+    "fxeth",
+    "fxbtc"
+  ],
+  "columns": [
+    "time",
+    "crossnum",
+    "MR",
+    "TpPdLnum",
+    "TpPdLtime",
+    "MC_id",
+    "action",
+    "route",
+    "EntryType",
+    "ExitType",
+    "AQnum",
+    "AQGTAtype"
+  ],
+  "date_from": null,
+  "date_to": null,
+  "total": 0
+}

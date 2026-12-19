@@ -30,7 +30,7 @@ func (s *Service) Winners(ctx context.Context, filter Filter) ([]Winner, error) 
 		return nil, err
 	}
 
-	heads, err := s.repository.WinnerHeads(ctx, filter.Zone, window)
+	heads, err := s.repository.WinnerHeads(ctx, zoneOrDefault(filter.Zone), window)
 	if err != nil {
 		return nil, err
 	}

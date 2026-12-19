@@ -1,6 +1,6 @@
 import { CHARTS, chartBySstPair, chartOrderOfSstPair } from '@/config/charts';
 import type { TradingDay } from '@/lib/trading-day';
-import { DEFAULT_ZONE_NAME, isTradingDay, labelOf } from '@/lib/trading-day';
+import { DEFAULT_ZONE_NAME, isTradingDay, labelOf, nonDefaultZone } from '@/lib/trading-day';
 import type {
 	SstDates,
 	SstGrouped,
@@ -184,6 +184,18 @@ export function defaultZoneOf(options: readonly ZoneOption[]): string {
 		options[0]?.zone ??
 		DEFAULT_ZONE
 	);
+}
+
+/**
+ * `params` plus `zone` when the zone is not the default (verbatim); the same object for Zone 1 / none, so a Zone 1 request
+ * and its query key stay exactly what they were.
+ */
+export function withActiveZone<T extends object>(
+	params: T,
+	zone: string | null | undefined,
+): T | (T & { zone: string }) {
+	const active = nonDefaultZone(zone);
+	return active === undefined ? params : { ...params, zone: active };
 }
 
 /** Latest trading day of the list (the page default), or undefined when the table is empty. */

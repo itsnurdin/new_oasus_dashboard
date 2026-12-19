@@ -83,6 +83,8 @@ const isTransaction = (input: PipelineInput) =>
 export interface TspDataOptions {
 	/** `hide` (default, D41) or `list`: see `buildPipelineView`. */
 	readonly carry?: 'hide' | 'list';
+	/** Zone of the rows (default Zone 1): the Prezone clock of the grey rule. Passed on to `buildPipelineView`. */
+	readonly zone?: string | null;
 }
 
 export function buildTspData(
@@ -95,10 +97,15 @@ export function buildTspData(
 	let pipelineRowCount = 0;
 	for (const chart of CHART_IDS) {
 		// The TSP Log keeps the stored ownership: Single Story's same-minute adoption (D35) never reaches it.
-		const view = buildPipelineView(chart, byChart[chart] ?? [], inputOf, prezone, range, {
-			adopt: false,
-			carry: options.carry,
-		});
+		const viewOptions = { adopt: false, carry: options.carry, zone: options.zone };
+		const view = buildPipelineView(
+			chart,
+			byChart[chart] ?? [],
+			inputOf,
+			prezone,
+			range,
+			viewOptions,
+		);
 		pipelineRowCount += view.length;
 		for (const entry of view) {
 			if (!isTransaction(entry.input)) continue;

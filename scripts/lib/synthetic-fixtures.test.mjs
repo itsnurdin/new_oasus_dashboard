@@ -105,6 +105,38 @@ test('checker rejects a candle off the 17:00 ET bucket grid', () => {
 	assert.ok(verifySyntheticFixtures(spec, index, reader, dir).some((l) => /grid|align/i.test(l)));
 });
 
+test('candles checker reads meta.zone: Zone 2 anchors buckets at 23:00 ET and rejects the 17:00-22:59 dead window', () => {
+	const file = 'candles/peth__tf15__zone-2.json';
+	const lines = (change) => {
+		const { index, reader } = mutated(file, change);
+		return verifySyntheticFixtures(spec, index, reader, dir);
+	};
+	assert.deepEqual(lines(() => {}), [], 'the committed Zone 2 fixture is clean');
+	// tf 240 on the Zone 2 grid: 23:00, 03:00, 07:00, 11:00, 15:00.
+	const grid240 = (b) => {
+		b.meta.tf = 240;
+		b.data = ['2026-09-07 23:00:00', '2026-09-08 03:00:00', '2026-09-08 07:00:00', '2026-09-08 15:00:00'].map((time) => ({ time, open: 1, high: 2, low: 1, close: 1.5, volume: 1, spread: null }));
+		b.meta.total = b.data.length;
+	};
+	assert.deepEqual(lines(grid240), [], 'tf 240 buckets at 23:00, 03:00, 07:00, 15:00 are on the Zone 2 grid');
+	const onZone1Grid = lines((b) => { grid240(b); b.data[1].time = '2026-09-08 05:00:00'; });
+	assert.ok(onZone1Grid.some((l) => /grid/.test(l) && /23:00/.test(l)), 'a 17:00-anchored bucket is off the Zone 2 grid');
+	const dead = lines((b) => { b.data[3].time = '2026-09-08 17:00:00'; });
+	assert.ok(dead.some((l) => /dead window/.test(l)), 'a candle at 17:00 is in the dead window');
+	const dead2 = lines((b) => { b.data[3].time = '2026-09-08 22:45:00'; });
+	assert.ok(dead2.some((l) => /dead window/.test(l)), 'a candle at 22:45 is in the dead window');
+	const early = lines((b) => { b.data[0].time = '2026-09-07 22:45:00'; });
+	assert.ok(early.some((l) => /window/.test(l)), 'a candle before from-1 23:00 is outside the window');
+	const unknown = lines((b) => { b.meta.zone = 'Zone 5'; });
+	assert.ok(unknown.some((l) => /no configured clock/.test(l)), 'an unconfigured meta.zone is an error');
+});
+
+test('candles checker keeps the Zone 1 behaviour: 17:00 grid and a 17:00 window start', () => {
+	const file = 'candles/peth__tf15__gap.json';
+	const { index, reader } = mutated(file, (b) => { b.data[0].time = '2026-09-07 16:45:00'; b.data[0].open = b.data[0].close = b.data[0].high = b.data[0].low = 1; });
+	assert.ok(verifySyntheticFixtures(spec, index, reader, dir).some((l) => /outside the window/.test(l)), 'a Zone 1 candle before from-1 17:00 is outside the window');
+});
+
 test('checker rejects high below low, unsorted time, a wrong total and a candle outside the window', () => {
 	const file = 'candles/peth__tf15__gap.json';
 	const cases = [

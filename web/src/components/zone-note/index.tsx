@@ -1,15 +1,31 @@
-/** Text of the note that every Zone 1 page shows (no data of Zone 2 is read there). */
-export const ZONE_ONE_NOTE =
-	'Zone 1 only: this page does not show Zone 2 records. Set Story shows both zones.';
+import { zoneRangesText, zoneSpecOf, zoneWindowText } from '@/lib/trading-day';
+
+/** Text of the visible notice of an unconfigured zone: the page shows the data as served and nothing derived from a window. */
+export const ZONE_NOT_CONFIGURED_NOTE =
+	'window for this zone is not configured: its records are shown as served, with no owner-day join, no live strip and no orders.';
+
+/** The line of a zone page's context note: the zone, its window and its Prezone / Postzone ranges (ET, as stored). */
+export function zoneContextText(zone: string | null | undefined): string {
+	const spec = zoneSpecOf(zone);
+	if (!spec.configured) return `${spec.name} · ${ZONE_NOT_CONFIGURED_NOTE}`;
+	return `${spec.name} · ${zoneWindowText(zone)} · ${zoneRangesText(zone)}`;
+}
 
 /**
- * Visible note of a page that stays on Zone 1 (Single Story, TSP Log, Chart): the zone of Set Story is not global, and a
- * Zone 2 record is never shown or joined here (the armed trade connector only ever sees Zone 1).
+ * Visible note of a zone page (Set Story, Single Story, TSP Log, Chart): the zone, its window text and ranges. For a zone
+ * whose clock is not in the registry it is the visible "window for this zone is not configured" notice instead. Times are
+ * ET as stored, never UTC.
  */
-export function ZoneOneNote() {
+export function ZoneContextNote({ zone }: { zone: string | null | undefined }) {
+	const configured = zoneSpecOf(zone).configured;
 	return (
-		<p role="note" data-slot="zone-one-note" className="m-0 text-xs text-muted-foreground">
-			{ZONE_ONE_NOTE}
+		<p
+			role="note"
+			data-slot="zone-context-note"
+			data-zone-configured={configured}
+			className="m-0 text-xs text-muted-foreground"
+		>
+			{zoneContextText(zone)}
 		</p>
 	);
 }

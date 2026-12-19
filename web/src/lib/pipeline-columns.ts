@@ -204,14 +204,17 @@ export const NOT_IN_PREZONE_SHORT = 'noPZ';
 /** Options of `pipelineTag`: `compact` writes the grey state as `noPZ` (Single Story); Prezone / Postzone stay as they are. */
 export interface PipelineTagOptions {
 	readonly compact?: boolean;
+	/** Zone of the row (default Zone 1): the Prezone / Postzone split of its clock. */
+	readonly zone?: string | null;
 }
 
 const CLOCK = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?::(\d{2}))?/;
 
 /**
  * Tag text of a pipeline row. Grey rows say "not in Prezone yet"; every other row names its clock
- * zone ("Prezone" 17:00-00:59, "Postzone" 01:00-16:59, from `zoneOf` with the default Zone 1: the pipeline is Zone 1 only). A tail or carry kind keeps
- * its prefix. A clock that does not parse gets no zone.
+ * zone ("Prezone" / "Postzone" from `zoneOf` of the zone in `options`, default Zone 1: 17:00-00:59 / 01:00-16:59; Zone 2:
+ * 23:00-06:59 / 07:00-16:59). A tail or carry kind keeps its prefix. A clock that does not parse, the Zone 2 dead window
+ * and a zone the registry does not know get no zone name.
  */
 export function pipelineTag(
 	kind: RowKind,
@@ -224,11 +227,10 @@ export function pipelineTag(
 			.filter(Boolean)
 			.join(' · ');
 	const match = CLOCK.exec(time.trim());
-	const zone = match
-		? zoneOf(`${match[1]}T${match[2]}:${match[3] ?? '00'}Z`) === 'PreZone'
-			? 'Prezone'
-			: 'Postzone'
-		: '';
+	const half = match
+		? zoneOf(`${match[1]}T${match[2]}:${match[3] ?? '00'}Z`, options.zone ?? null)
+		: null;
+	const zone = half === 'PreZone' ? 'Prezone' : half === 'PostZone' ? 'Postzone' : '';
 	return [kind, zone].filter(Boolean).join(' · ');
 }
 

@@ -11,6 +11,8 @@ export interface PipelineRange {
 	readonly from: string;
 	readonly to: string;
 	readonly limit: number;
+	/** Dataset zone (verbatim). Sent and keyed ONLY when it is not the default Zone 1, so Zone 1 stays byte-identical. */
+	readonly zone?: string;
 }
 
 export interface UnmappedPipelineRows {

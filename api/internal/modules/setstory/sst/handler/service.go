@@ -18,6 +18,6 @@ type Service interface {
 	Winners(ctx context.Context, filter service.Filter) ([]service.Winner, error)
 	// Zones returns the non-empty zones with their counts.
 	Zones(ctx context.Context) ([]model.ZoneCount, error)
-	// Dates returns the distinct calendar dates, newest first.
-	Dates(ctx context.Context) ([]time.Time, error)
+	// Dates returns the distinct calendar dates of zone (empty = the default zone), newest first.
+	Dates(ctx context.Context, zone string) ([]time.Time, error)
 }

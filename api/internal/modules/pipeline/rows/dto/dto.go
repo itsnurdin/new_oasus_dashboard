@@ -10,6 +10,7 @@ import (
 type RangeQuery struct {
 	DateFrom *string `query:"date_from" binding:"omitempty,max=32" description:"Start date YYYY-MM-DD (inclusive, string compare on time[:10])."`
 	DateTo   *string `query:"date_to" binding:"omitempty,max=32" description:"End date YYYY-MM-DD (inclusive)."`
+	Zone     string  `query:"zone" binding:"max=200" description:"Zone name, exact text (no trim, no case folding), at most 200 characters. Missing, empty or 'Zone 1' is the default path, byte-identical to a request without zone. Any other value reads the zone-keyed Single Story rows with the same envelope; a zone without rows answers empty data, never Zone 1 rows."`
 	Limit    *int    `query:"limit" binding:"omitempty,min=1,max=5000" minimum:"1" maximum:"5000" default:"500" description:"Rows per chart after the time ASC sort."`
 }
 

@@ -29,6 +29,10 @@ type Service interface {
 	Columns(ctx context.Context) ([]string, error)
 	// Live reads the live Single Story switch once per request (D-48); serving off is the zero value.
 	Live(ctx context.Context) (model.Live, error)
+	// ZoneRows returns the rows of chart in a zone other than the default one, oldest first, at most limit.
+	ZoneRows(
+		ctx context.Context, zone string, chart model.Chart, span model.Range, limit int, columns []string,
+	) ([]model.Row, error)
 	// Rows returns the rows of chart in span, oldest first, at most limit, with the live rows while live is enabled.
 	Rows(
 		ctx context.Context, chart model.Chart, span model.Range, limit int, columns []string, live model.Live,
@@ -89,13 +93,36 @@ func (h *Handler) routes() []route.Route {
 	}
 }
 
+// rowsReader reads the rows of one chart.
+type rowsReader func(chart model.Chart, span model.Range, limit int, columns []string) ([]model.Row, error)
+
+// reader picks the row source of the request. The default zone (missing, empty or "Zone 1") reads the live switch once
+// and serves the CSV and Zone 1 live rows exactly as before; any other zone reads its zone-keyed rows and never reads
+// the Zone 1 switch.
+func (h *Handler) reader(ctx context.Context, zone string) (rowsReader, error) {
+	if !service.IsDefaultZone(zone) {
+		return func(chart model.Chart, span model.Range, limit int, columns []string) ([]model.Row, error) {
+			return h.service.ZoneRows(ctx, zone, chart, span, limit, columns)
+		}, nil
+	}
+
+	live, err := h.service.Live(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return func(chart model.Chart, span model.Range, limit int, columns []string) ([]model.Row, error) {
+		return h.service.Rows(ctx, chart, span, limit, columns, live)
+	}, nil
+}
+
 func (h *Handler) all(ctx context.Context, query dto.RangeQuery) (dto.AllResponse, error) {
 	columns, err := h.service.Columns(ctx)
 	if err != nil {
 		return dto.AllResponse{}, err
 	}
 
-	live, err := h.service.Live(ctx)
+	read, err := h.reader(ctx, query.Zone)
 	if err != nil {
 		return dto.AllResponse{}, err
 	}
@@ -106,7 +133,7 @@ func (h *Handler) all(ctx context.Context, query dto.RangeQuery) (dto.AllRespons
 	total := 0
 
 	for _, chart := range charts {
-		rows, err := h.service.Rows(ctx, chart, dto.ToRange(query), limitOf(query), columns, live)
+		rows, err := read(chart, dto.ToRange(query), limitOf(query), columns)
 		if err != nil {
 			return dto.AllResponse{}, err
 		}
@@ -132,12 +159,12 @@ func (h *Handler) chart(ctx context.Context, input dto.ChartInput) (dto.ChartRes
 		return dto.ChartResponse{}, err
 	}
 
-	live, err := h.service.Live(ctx)
+	read, err := h.reader(ctx, input.Zone)
 	if err != nil {
 		return dto.ChartResponse{}, err
 	}
 
-	rows, err := h.service.Rows(ctx, chart, dto.ToRange(input.RangeQuery), limitOf(input.RangeQuery), columns, live)
+	rows, err := read(chart, dto.ToRange(input.RangeQuery), limitOf(input.RangeQuery), columns)
 	if err != nil {
 		return dto.ChartResponse{}, err
 	}

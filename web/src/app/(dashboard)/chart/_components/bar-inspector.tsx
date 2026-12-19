@@ -30,6 +30,8 @@ export interface InspectorProps {
 	readonly content: BarTooltip | null;
 	readonly candle: PairCandle | null;
 	readonly tf: number;
+	/** Dataset zone of the bars (the bar grid follows its day start); absent = Zone 1. */
+	readonly zone?: string;
 	/** 1-based position of the pinned bar among the bars with records, and their count. */
 	readonly position: number | null;
 	readonly detected: number;
@@ -47,6 +49,7 @@ function FieldValue({
 	field,
 	record,
 	tf,
+	zone,
 	onCopy,
 	onJump,
 	canJump,
@@ -54,6 +57,7 @@ function FieldValue({
 	field: MarkerField;
 	record: ChartMarker;
 	tf: number;
+	zone?: string;
 	onCopy: (text: string) => void;
 	onJump: (bar: number) => void;
 	canJump: (bar: number) => boolean;
@@ -74,9 +78,9 @@ function FieldValue({
 			</span>
 		);
 	}
-	const originBar = barOf(record.origin?.ms ?? null, tf);
+	const originBar = barOf(record.origin?.ms ?? null, tf, zone);
 	if (field.name === 'TpPdLtime' && originBar !== null) {
-		const own = barOf(record.ms, tf) === originBar;
+		const own = barOf(record.ms, tf, zone) === originBar;
 		if (!own && canJump(originBar)) {
 			return (
 				<button
@@ -115,6 +119,7 @@ function RecordCard({
 	record,
 	showEmpty,
 	tf,
+	zone,
 	onCopy,
 	onJump,
 	canJump,
@@ -122,6 +127,7 @@ function RecordCard({
 	record: ChartMarker;
 	showEmpty: boolean;
 	tf: number;
+	zone?: string;
 	onCopy: (text: string) => void;
 	onJump: (bar: number) => void;
 	canJump: (bar: number) => boolean;
@@ -159,6 +165,7 @@ function RecordCard({
 								field={field}
 								record={record}
 								tf={tf}
+								zone={zone}
 								onCopy={onCopy}
 								onJump={onJump}
 								canJump={canJump}
@@ -181,6 +188,7 @@ export function BarInspector({
 	content,
 	candle,
 	tf,
+	zone,
 	position,
 	detected,
 	canPrev,
@@ -355,6 +363,7 @@ export function BarInspector({
 										record={record}
 										showEmpty={showEmpty}
 										tf={tf}
+										zone={zone}
 										onCopy={copy}
 										onJump={onJump}
 										canJump={canJump}

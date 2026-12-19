@@ -1,5 +1,6 @@
 import type { AxiosInstance } from 'axios';
 import { parseWire } from '@/lib/api/parse';
+import { nonDefaultZone } from '@/lib/trading-day';
 import { routes } from '@/routes';
 import {
 	type SstList,
@@ -31,8 +32,16 @@ function dayQuery(params: SstDayParams): Record<string, string> {
 	return { date_filter: params.day, zone: params.zone };
 }
 
-export async function requestSstDates(http: AxiosInstance): Promise<TradingDayOption[]> {
-	const response = await http.get<unknown>(routes.api.sst.dates);
+/** `GET /sst/dates`; a non-default `zone` lists only the days of that zone (D-h M3), Zone 1 / none sends no parameter. */
+export async function requestSstDates(
+	http: AxiosInstance,
+	zone?: string | null,
+): Promise<TradingDayOption[]> {
+	const active = nonDefaultZone(zone);
+	const response =
+		active === undefined
+			? await http.get<unknown>(routes.api.sst.dates)
+			: await http.get<unknown>(routes.api.sst.dates, { params: { zone: active } });
 	return toTradingDayOptions(parseWire(sstDatesSchema, response.data, 'sst dates'));
 }
 

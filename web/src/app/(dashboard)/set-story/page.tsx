@@ -13,7 +13,7 @@ import { loadSetStorySearchParams } from './search-params';
 export const metadata: Metadata = {
 	title: 'Crypto Set Story',
 	description:
-		'Set Story of the six charts per trading day and zone (Zone 1 and Zone 2 windows, ET), every record shown.',
+		'Set Story of the six charts per trading day and zone (the zone is chosen in the top bar, times in ET), every record shown.',
 };
 
 /** Server entry: reads the URL state, prefetches the day, hands the cache to the client. */

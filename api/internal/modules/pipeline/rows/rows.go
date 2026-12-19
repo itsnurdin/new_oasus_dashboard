@@ -20,7 +20,8 @@ type Dependencies struct {
 	RowsDir string
 	// AllColumns appends every other CSV column after the 13 display columns.
 	AllColumns bool
-	// Database is the read-only session of the live Single Story views (D-48); nil serves the CSV rows only.
+	// Database is the read-only session of the live Single Story views (D-48) and of the zone-keyed rows of the zones
+	// other than Zone 1; nil serves the CSV rows only and answers those zones empty.
 	Database *gorm.DB
 	// Logger records an unreadable live switch; nil discards.
 	Logger *slog.Logger
@@ -35,7 +36,10 @@ type Module struct {
 func New(dependencies Dependencies) *Module {
 	var options []service.Option
 	if dependencies.Database != nil {
-		options = append(options, service.WithLive(repository.NewLive(dependencies.Database), dependencies.Logger))
+		options = append(options,
+			service.WithLive(repository.NewLive(dependencies.Database), dependencies.Logger),
+			service.WithZones(repository.NewZones(dependencies.Database), dependencies.Logger),
+		)
 	}
 
 	return &Module{handler: handler.New(

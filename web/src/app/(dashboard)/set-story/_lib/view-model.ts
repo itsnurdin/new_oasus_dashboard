@@ -5,6 +5,7 @@ import {
 	formatEtDateTime,
 	formatEtTime,
 	labelOf,
+	nonDefaultZone,
 	type TradingDay,
 	tradingDayOf,
 } from '@/lib/trading-day';
@@ -39,11 +40,17 @@ export interface RecordRef {
 	readonly text: string;
 }
 
+/**
+ * The context ref of a record. `zone` (the dataset zone on show) is named at the end of the text only when it is not the
+ * default Zone 1, so a Zone 1 ref stays exactly what it was.
+ */
 export function contextRefOf(
 	chart: string,
 	pageDay: TradingDay,
 	record: SstOwnedRecord,
+	zone?: string | null,
 ): RecordRef {
+	const zoneSuffix = nonDefaultZone(zone) === undefined ? '' : ` · ${zone}`;
 	const ms = Date.parse(record.timestamp);
 	if (Number.isNaN(ms)) {
 		const dayLabel = labelOf(pageDay);
@@ -54,7 +61,7 @@ export function contextRefOf(
 			date: '',
 			time: record.timestamp,
 			dateTime: record.timestamp,
-			text: `${chart} · ${dayLabel} · ${record.timestamp} (unparsed time)`,
+			text: `${chart} · ${dayLabel} · ${record.timestamp} (unparsed time)${zoneSuffix}`,
 		};
 	}
 	// D44: a record listed on its owner day names that day; the clock day it was stored on follows in the text.
@@ -69,7 +76,7 @@ export function contextRefOf(
 		date: dateTime.slice(0, 10),
 		time: formatEtTime(ms),
 		dateTime,
-		text: `${chart} · ${dayLabel} · ${dateTime}${owner ? ` (clock day ${labelOf(owner.clockDay)})` : ''}`,
+		text: `${chart} · ${dayLabel} · ${dateTime}${zoneSuffix}${owner ? ` (clock day ${labelOf(owner.clockDay)})` : ''}`,
 	};
 }
 
@@ -134,10 +141,15 @@ function withGapMark(chart: string, record: ShownRecord, ref: RecordRef): ShownR
 	return mark === null ? record : { ...record, displayGap: mark };
 }
 
-function flatOf(entry: SetStoryChart, record: ShownRecord, day: TradingDay): FlatRecord {
+function flatOf(
+	entry: SetStoryChart,
+	record: ShownRecord,
+	day: TradingDay,
+	zone?: string,
+): FlatRecord {
 	const chartLabel = entry.chart?.id ?? entry.pair;
 	const ms = Date.parse(record.timestamp);
-	const ref = contextRefOf(chartLabel, day, record);
+	const ref = contextRefOf(chartLabel, day, record, zone);
 	return {
 		record: withGapMark(chartLabel, record, ref),
 		chartKey: entry.key,
@@ -179,7 +191,7 @@ export function buildDayView({ charts, day, filters, hiddenCharts, dir }: BuildI
 		const pointers = entry.pointers ?? NO_POINTERS;
 		const matched = rtScanOnZeroSp(entry.records)
 			.filter((record) => recordMatches(record, filters))
-			.map((record) => flatOf(entry, record, day));
+			.map((record) => flatOf(entry, record, day, filters.datasetZone));
 		return {
 			entry,
 			key: entry.key,

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import type { ChartId } from '@/config/charts';
+import { withZone } from '@/lib/nuqs/zone-params';
 import { labelOf, type TradingDay } from '@/lib/trading-day';
 import { routes } from '@/routes';
 import { useViewSettings } from '@/stores/view-settings';
@@ -68,7 +69,12 @@ export function StoryDay({
 					compact={compact}
 					tone="recap"
 					ownerHref={(owner) =>
-						`${routes.web.singleStory.chart(chart)}?start=${owner}&end=${owner}`
+						withZone(
+							`${routes.web.singleStory.chart(chart)}?start=${owner}&end=${owner}`,
+							{
+								get: () => zone,
+							},
+						)
 					}
 					onOpenChange={setOpen}
 				/>

@@ -2,6 +2,7 @@ import type { AxiosInstance } from 'axios';
 import { type ChartId, chartById } from '@/config/charts';
 import { PAIR_HISTORY_MAX_LIMIT } from '@/config/paging';
 import { parseWire } from '@/lib/api/parse';
+import { nonDefaultZone } from '@/lib/trading-day';
 import { routes } from '@/routes';
 import { candleSeriesWireSchema, pairHistoryWireSchema } from '@/schemas/pairs';
 import type { PairCandles, PairCandlesParams, PairHistory } from '@/types/pairs';
@@ -28,8 +29,10 @@ export async function requestPairCandles(
 	http: AxiosInstance,
 	params: PairCandlesParams,
 ): Promise<PairCandles> {
+	const zone = nonDefaultZone(params.zone);
+	const zoneParam = zone === undefined ? {} : { zone };
 	const response = await http.get<unknown>(routes.api.pairs.candles(params.chart), {
-		params: { from: params.from, to: params.to, tf: params.tf },
+		params: { from: params.from, to: params.to, tf: params.tf, ...zoneParam },
 	});
 	return toPairCandles(params.chart, parseWire(candleSeriesWireSchema, response.data, 'candles'));
 }

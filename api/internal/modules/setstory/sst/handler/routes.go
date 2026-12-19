@@ -57,9 +57,10 @@ func (h *Handler) routes() []route.Route {
 		}),
 		route.Read(route.Spec{
 			Path: "/dates", ID: "listSstDates", Summary: "Calendar dates that hold rows",
-			Description: "Distinct calendar dates (column date), newest first. These are not trading days.",
-		}, route.BindNothing, func(ctx context.Context, _ route.NoInput) (dto.DatesResponse, error) {
-			dates, err := h.service.Dates(ctx)
+			Description: "Distinct calendar dates (column date) of the rows of the zone, newest first. A missing zone means " +
+				"Zone 1 plus the legacy rows with zone '' (not all zones); an unknown zone answers dates [] apart from the legacy zone '' rows. These are not trading days.",
+		}, route.QueryBind[dto.DatesQuery](), func(ctx context.Context, query dto.DatesQuery) (dto.DatesResponse, error) {
+			dates, err := h.service.Dates(ctx, query.Zone)
 			if err != nil {
 				return dto.DatesResponse{}, err
 			}

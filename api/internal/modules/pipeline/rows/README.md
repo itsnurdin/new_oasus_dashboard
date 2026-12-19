@@ -20,6 +20,20 @@ through the session search_path (`oasus_v1,public` on the VM), read as role `oas
 - A live rows read error while serving is on is an error (503 / 504 / 500): an answer without the live rows would hide
   them.
 
+**Zone parameter (Zone 2 rollout, D-h M4).** Optional `zone` on both routes (any string up to 200 characters, exact
+text, no trim, no case folding; longer is 422). Missing, empty or exactly `Zone 1` is the default path above, byte
+identical, and never touches the zone repository. Any other value reads the zone-keyed Single Story rows
+(`repository/zone.go`, `service.ZoneRows`):
+- Released rows from `oasus.pipeline_v1_row_zone` (the `api_v1` / `api_v1_z2` channel rows, header and cells as parallel
+  arrays zipped into one cell map; ordered `ts_et, part, row_no`) and live rows from `oasus_v1.pipeline_live_row_zone`
+  (ordered `ts_et, seq, run_id`; already limited to the trading days above the zone horizon while the zone is served).
+  Both view names come from a compile-time allow-list keyed by an internal enum and are schema qualified; the zone, the
+  chart and the ISO dates are bound parameters, never part of the SQL text.
+- Same envelope, columns, `time[:10]` filter, stable `time` sort and cap as the default path. The Zone 1 live switch is
+  not read for another zone (the views carry their own gate).
+- A zone without rows, an unknown zone, a nil database or views that are not installed (P3_038 not applied, SQLSTATE
+  42P01, logged at warn level) answer empty data, never the Zone 1 rows.
+
 **Rules (FastAPI `pipeline.py`).**
 - File names come only from the chart allow-list in `repository/`; the path is the configured folder plus that name.
 - A missing folder or file answers an empty list (v1 logged a warning and returned `[]`).
@@ -36,7 +50,8 @@ through the session search_path (`oasus_v1,public` on the VM), read as role `oas
   every request: the month-wide `/all` took 5.7-9.3 s).
 
 **How to test.** `go test ./internal/modules/pipeline/rows/...` (real CSV files in a temp folder; the live merge with a
-fake live repository in `service/live_test.go`). Real SQL: `go test -tags=integration ./internal/modules/pipeline/rows/repository/`
+fake live repository in `service/live_test.go`; the zone path with a fake zone repository in `service/zone_test.go`, the
+SQL text in `repository/zone_test.go`). Real SQL: `go test -tags=integration ./internal/modules/pipeline/rows/repository/`
 against a throwaway Postgres whose database name contains `test` (`OASUS_POSTGRES__*`), on a fixture of the two views.
 Expected live numbers for `date_from=2026-09-01&date_to=2026-09-30&limit=5000`: `pipelineSeptTotal` and `pipelineSeptPerChart` in
 `contracts/fixtures/v1/INDEX.json` (a dated snapshot, not an invariant; 11,266 rows on 2026-11-26).

@@ -181,3 +181,71 @@ func TestCandlesPassesStoreFailuresThrough(t *testing.T) {
 		require.ErrorIs(t, err, boom, name)
 	}
 }
+
+func zoned(chart, from, to string, tf *int, zone *string) Request {
+	return Request{Chart: chart, From: from, To: to, TF: tf, Zone: zone}
+}
+
+// Zone 1, spelled or missing, is one and the same query: the Zone 1 window, no zone on the query or the series.
+func TestCandlesInZone1IsByteIdenticalToNoZone(t *testing.T) {
+	t.Parallel()
+
+	for name, zone := range map[string]*string{"missing": nil, "explicit": new("Zone 1"), "empty": new("")} {
+		stub := &stubRepository{available: true}
+
+		series, err := New(stub).Candles(t.Context(), zoned("peth", "2026-09-08", "2026-09-08", new(5), zone))
+		require.NoError(t, err, name)
+
+		assert.Equal(t, Query{
+			Chart: "peth", TF: 5, Start: time.Date(2026, 9, 7, 21, 0, 0, 0, time.UTC), End: time.Date(2026, 9, 8, 21, 0, 0, 0, time.UTC),
+		}, stub.query, name)
+		assert.Empty(t, series.Zone, name)
+	}
+}
+
+func TestCandlesInZone2UsesTheZone2WindowAndNamesTheZone(t *testing.T) {
+	t.Parallel()
+
+	stub := &stubRepository{available: true}
+
+	series, err := New(stub).Candles(t.Context(), zoned("peth", "2026-09-08", "2026-09-08", new(240), new("Zone 2")))
+	require.NoError(t, err)
+
+	assert.Equal(t, Query{
+		Chart: "peth", TF: 240, Zone: "Zone 2",
+		Start: time.Date(2026, 9, 8, 3, 0, 0, 0, time.UTC), End: time.Date(2026, 9, 8, 21, 0, 0, 0, time.UTC),
+	}, stub.query)
+	assert.Equal(t, "Zone 2", series.Zone)
+}
+
+// A zone with no configured clock never falls back to the Zone 1 window: 422 naming zone, nothing read.
+func TestCandlesRejectsAZoneWithoutAClock(t *testing.T) {
+	t.Parallel()
+
+	for _, zone := range []string{"Zone 3", "Zone 8", "zone 2", "Zone 2 ", " Zone 2", "Zone 9", "Z"} {
+		stub := &stubRepository{available: true}
+
+		_, err := New(stub).Candles(t.Context(), zoned("peth", "2026-09-08", "2026-09-08", nil, new(zone)))
+		require.Error(t, err, zone)
+		assert.Equal(t, apperror.KindValidation, apperror.KindOf(err), zone)
+		assert.Equal(t, "zone", violatedParameter(t, err), zone)
+		assert.False(t, stub.queried, zone)
+	}
+}
+
+func TestCandlesReportsABadZoneTogetherWithTheOtherBadParameters(t *testing.T) {
+	t.Parallel()
+
+	_, err := New(&stubRepository{available: true}).Candles(t.Context(), zoned("peth", "x", "2026-09-08", new(7), new("Zone 4")))
+
+	appErr, ok := errors.AsType[*apperror.Error](err)
+	require.True(t, ok)
+	assert.Len(t, appErr.Violations(), 3, "from, tf and zone in one 422")
+}
+
+func TestCandlesChecksTheChartBeforeTheZone(t *testing.T) {
+	t.Parallel()
+
+	_, err := New(&stubRepository{available: true}).Candles(t.Context(), zoned("nope", "2026-09-08", "2026-09-08", nil, new("Zone 4")))
+	assert.Equal(t, apperror.KindNotFound, apperror.KindOf(err))
+}

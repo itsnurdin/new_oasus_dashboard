@@ -61,14 +61,17 @@ func (r *Repository) hasSpread(ctx context.Context) (bool, error) {
 	return row.HasSpread, nil
 }
 
-// Candles aggregates the stored minutes of query into buckets aligned to 17:00 ET.
+// Candles aggregates the stored minutes of query into buckets aligned to the zone day start (17:00 ET for Zone 1).
 func (r *Repository) Candles(ctx context.Context, query service.Query) ([]model.Candle, error) {
 	withSpread, err := r.hasSpread(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	statement, args := buildCandles(query, withSpread)
+	statement, args, err := buildCandles(query, withSpread)
+	if err != nil {
+		return nil, err
+	}
 
 	var rows []candleRow
 	if err := r.database.WithContext(ctx).Raw(statement, args...).Scan(&rows).Error; err != nil {

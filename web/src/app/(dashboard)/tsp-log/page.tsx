@@ -8,10 +8,16 @@ import { PIPELINE_MAX_LIMIT } from '@/config/paging';
 import { requireSession } from '@/lib/auth/require-session';
 import { explicitRangeOf } from '@/lib/nuqs/range-params';
 import { getQueryClient } from '@/lib/query/get-client';
+import { nonDefaultZone } from '@/lib/trading-day';
 import { calendarSpanOf } from '@/lib/trading-range';
 import { prefetchPipeline } from '@/services/pipeline/prefetch.server';
 import { PipelineClient } from './client';
 import { loadPipelineSearchParams } from './search-params';
+
+const zoneParamOf = (zone: string | null) => {
+	const active = nonDefaultZone(zone);
+	return active === undefined ? {} : { zone: active };
+};
 
 export const metadata: Metadata = { title: 'TSP Log' };
 
@@ -30,6 +36,8 @@ export default async function TspLogPage({
 		await prefetchPipeline(queryClient, {
 			...calendarSpanOf(explicit),
 			limit: PIPELINE_MAX_LIMIT,
+			// Only a non-default zone enters the request and the key: a Zone 1 prefetch is exactly what it was.
+			...zoneParamOf(urlState.zone),
 		});
 	}
 

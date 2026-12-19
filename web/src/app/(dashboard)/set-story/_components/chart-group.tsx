@@ -66,7 +66,7 @@ function countText(shown: number, total: number, filtered: boolean): string {
 	return filtered ? `${shown} of ${total} ${noun}` : `${total} ${noun}`;
 }
 
-export function HiddenChartHeader({ section }: { section: ChartSection }) {
+export function HiddenChartHeader({ section, zone }: { section: ChartSection; zone?: string }) {
 	const { entry, chartLabel, total, pointers } = section;
 	return (
 		<section
@@ -82,7 +82,7 @@ export function HiddenChartHeader({ section }: { section: ChartSection }) {
 			{/* D44: the records that left this clock window stay reachable although the chart is hidden. */}
 			{pointers.length > 0 ? (
 				<div className="basis-full">
-					<OwnerPointerLines pointers={pointers} />
+					<OwnerPointerLines pointers={pointers} zone={zone} />
 				</div>
 			) : null}
 		</section>
@@ -153,6 +153,7 @@ function TableBody({
 							row={minute}
 							chartLabel={section.chartLabel}
 							day={day}
+							zone={zone}
 							compact={compact}
 							tone={tone}
 						/>,
@@ -182,7 +183,7 @@ export function SetStoryChartGroup(props: SetStoryChartGroupProps) {
 	const { entry, chartLabel } = section;
 	const bodyId = `set-story-${entry.key.replace(/[^\w-]/g, '-')}-${day}`;
 	// D50: an empty day that lies in a documented hole of this chart says why (display only).
-	const emptyGap = entry.chart ? rangeGapOf(entry.chart.id, day, day) : null;
+	const emptyGap = entry.chart ? rangeGapOf(entry.chart.id, day, day, zone) : null;
 	const cardRows = useMemo(
 		() => (dir === 'asc' ? section.rows : [...section.rows].reverse()),
 		[section.rows, dir],
@@ -240,7 +241,7 @@ export function SetStoryChartGroup(props: SetStoryChartGroupProps) {
 			</header>
 			{section.pointers.length > 0 ? (
 				<div className="border-t border-border/60 px-4 py-2">
-					<OwnerPointerLines pointers={section.pointers} href={ownerHref} />
+					<OwnerPointerLines pointers={section.pointers} zone={zone} href={ownerHref} />
 				</div>
 			) : null}
 			<div

@@ -157,6 +157,8 @@ export interface PriceChartProps {
 	/** Every marker (time slots for the lanes and the origins). */
 	readonly markers: readonly ChartMarker[];
 	readonly tf: CandleTimeframe;
+	/** Dataset zone: the bar grid, the origin slots and the origin bar follow its day start. Absent = Zone 1. */
+	readonly zone?: string;
 	readonly showVolume: boolean;
 	readonly greyTint: boolean;
 	readonly cycleTitle: string;
@@ -188,6 +190,7 @@ export function PriceChart({
 	laneByBar,
 	markers,
 	tf,
+	zone,
 	showVolume,
 	greyTint,
 	cycleTitle,
@@ -335,10 +338,10 @@ export function PriceChart({
 	// Candles plus a whitespace slot for every record and in-span origin without a candle.
 	const seriesData = useMemo(() => {
 		const data = toCandleData(candles);
-		const slots = markerSlots(markers, tf);
+		const slots = markerSlots(markers, tf, zone);
 		const span = [...data.map((point) => point.time as number), ...slots];
-		return withWhitespaceSlots(data, [...slots, ...originSlots(markers, tf, span)]);
-	}, [candles, markers, tf]);
+		return withWhitespaceSlots(data, [...slots, ...originSlots(markers, tf, span, zone)]);
+	}, [candles, markers, tf, zone]);
 
 	useEffect(() => {
 		if (!handles || !colors) return;
@@ -394,7 +397,7 @@ export function PriceChart({
 	}, [geometry, laneByBar, xOf, viewSeq]);
 
 	const active = hover?.time ?? pinned;
-	const origin = active === null ? null : originOfBar(byBar.get(active) ?? [], active, tf);
+	const origin = active === null ? null : originOfBar(byBar.get(active) ?? [], active, tf, zone);
 	const activeSet = useMemo(
 		() =>
 			new Set(
@@ -417,7 +420,7 @@ export function PriceChart({
 		originX ??
 		(origin?.bar != null && active !== null && origin.bar < active ? -1 : plotWidth + 1);
 	const hoverRecords = hover ? (byBar.get(hover.time) ?? []) : [];
-	const hoverOrigin = hover ? originOfBar(hoverRecords, hover.time, tf) : null;
+	const hoverOrigin = hover ? originOfBar(hoverRecords, hover.time, tf, zone) : null;
 
 	return (
 		<figure

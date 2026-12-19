@@ -1,18 +1,19 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { NuqsTestingAdapter, type OnUrlUpdateFunction } from 'nuqs/adapters/testing';
+import { cleanup, render, screen } from '@testing-library/react';
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SetStoryClient } from '@/app/(dashboard)/set-story/client';
 import type { SstLiveDay, SstLiveStatus } from '@/types/sst';
 
 /**
- * Set Story passes the ACTIVE dataset zone to the zone maths, the headings and the day blocks. Zone 2 shows its own
- * window text, has no live strip and no live polling (named default, ZoneSpec.liveServed), and the zone tab stays data
- * driven.
+ * Set Story follows the ONE global zone (`?zone=`, top-bar dropdown): it passes the ACTIVE zone to the zone maths, the
+ * headings and the day blocks. Zone 2 shows its own window note, has no live strip and no live polling (ZoneSpec.liveServed),
+ * an unconfigured zone says so and an unknown zone shows an honest empty state. No per-page zone tabs.
  */
 const DAY = '2026-12-15';
 const state = vi.hoisted(() => ({
 	zones: [] as { zone: string; count: number }[],
+	range: { start: '2026-12-15', end: '2026-12-15' } as { start: string; end: string } | undefined,
 	live: undefined as unknown,
 	dayProps: [] as Record<string, unknown>[],
 	stripDays: [] as unknown[],
@@ -25,7 +26,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/hooks/use-is-hydrated', () => ({ useIsHydrated: () => true }));
 vi.mock('@/hooks/use-active-range', () => ({
 	useActiveRange: () => ({
-		range: { start: DAY, end: DAY },
+		range: state.range,
 		bounds: undefined,
 		setRange: () => undefined,
 		isError: false,
@@ -33,7 +34,13 @@ vi.mock('@/hooks/use-active-range', () => ({
 	}),
 }));
 vi.mock('@/services/sst/get-sst-zones', () => ({
-	useSstZones: () => ({ data: state.zones, isError: false, refetch: () => undefined }),
+	useSstZones: () => ({
+		data: state.zones,
+		isError: false,
+		isSuccess: true,
+		isPending: false,
+		refetch: () => undefined,
+	}),
 }));
 vi.mock('@/services/sst/get-sst-live-status', () => ({
 	useSstLiveStatus: () => ({ data: state.live }),
@@ -74,9 +81,9 @@ const BOTH = [
 	{ zone: 'Zone 2', count: 42 },
 ];
 
-function renderPage(search: string, onUrlUpdate?: OnUrlUpdateFunction) {
+function renderPage(search: string) {
 	return render(
-		<NuqsTestingAdapter searchParams={search} onUrlUpdate={onUrlUpdate}>
+		<NuqsTestingAdapter searchParams={search}>
 			<SetStoryClient />
 		</NuqsTestingAdapter>,
 	);
@@ -84,6 +91,7 @@ function renderPage(search: string, onUrlUpdate?: OnUrlUpdateFunction) {
 
 beforeEach(() => {
 	state.zones = BOTH;
+	state.range = { start: DAY, end: DAY };
 	state.live = liveStatus;
 	state.dayProps = [];
 	state.stripDays = [];
@@ -103,13 +111,16 @@ describe('Set Story, Zone 1 (default)', () => {
 });
 
 describe('Set Story, Zone 2', () => {
-	it('names the Zone 2 window and the Zone 2 ranges in the heading', () => {
+	it('names the Zone 2 window and the Zone 2 ranges in the visible zone note', () => {
 		renderPage('?zone=Zone%202');
-		const text = screen.getByRole('heading', { level: 1 }).parentElement?.textContent ?? '';
+		const note = document.querySelector('[data-slot="zone-context-note"]');
+		const text = note?.textContent ?? '';
 		expect(text).toContain('Zone 2 window 23:00 -> 07:00 -> 17:00 ET');
 		expect(text).toContain('Prezone 23:00-06:59, Postzone 07:00-16:59');
-		expect(text).not.toContain('starts 17:00');
-		expect(text).not.toMatch(/utc/i);
+		const head = screen.getByRole('heading', { level: 1 }).parentElement?.textContent ?? '';
+		expect(head).not.toContain('starts 17:00');
+		expect(head).toContain('Zone 2');
+		expect(`${head}${text}`).not.toMatch(/utc/i);
 	});
 
 	it('hands the zone to the day block and gives it no live day, no polling set and no live strip', () => {
@@ -122,26 +133,10 @@ describe('Set Story, Zone 2', () => {
 		expect(document.querySelector('[data-slot="stub-strip"]')).toBeNull();
 	});
 
-	it('still shows the Zone 2 tab as data (no hard-coded button): without Zone 2 in the data there is one tab', () => {
-		state.zones = [{ zone: 'Zone 1', count: 1160 }];
+	it('renders no per-page zone tabs: the zone lives in the global dropdown', () => {
 		renderPage('');
-		expect(screen.getAllByRole('tab')).toHaveLength(1);
-		cleanup();
-		state.zones = BOTH;
-		renderPage('');
-		expect(screen.getAllByRole('tab')).toHaveLength(2);
-	});
-
-	it('a click on the Zone 2 tab sets ?zone=Zone 2 and keeps the range', async () => {
-		const updates: URLSearchParams[] = [];
-		renderPage('?start=2026-12-15&end=2026-12-15', ({ searchParams }) =>
-			updates.push(searchParams),
-		);
-		const tab = screen.getAllByRole('tab')[1];
-		fireEvent.mouseDown(tab);
-		fireEvent.click(tab);
-		await waitFor(() => expect(updates.at(-1)?.get('zone')).toBe('Zone 2'));
-		expect(updates.at(-1)?.get('start')).toBe('2026-12-15');
+		expect(screen.queryAllByRole('tab')).toHaveLength(0);
+		expect(document.querySelector('[data-slot="zone-context-note"]')).toBeNull();
 	});
 
 	it('a stale ?zone=Zone 2 with no Zone 2 rows still renders the day block (empty state, never an error)', () => {
@@ -150,5 +145,74 @@ describe('Set Story, Zone 2', () => {
 		expect(document.querySelector('[data-slot="stub-day"]')?.getAttribute('data-zone')).toBe(
 			'Zone 2',
 		);
+	});
+});
+
+describe('Set Story, a zone the registry does not configure (Zone 3..8)', () => {
+	it('shows the visible "window for this zone is not configured" notice and still renders the data', () => {
+		state.zones = [...BOTH, { zone: 'Zone 3', count: 9 }];
+		renderPage('?zone=Zone%203');
+		const note = document.querySelector('[data-slot="zone-context-note"]');
+		expect(note?.getAttribute('data-zone-configured')).toBe('false');
+		expect(note?.textContent).toContain('window for this zone is not configured');
+		const props = state.dayProps.at(-1);
+		expect(props).toMatchObject({ zone: 'Zone 3' });
+		expect(props?.live).toBeUndefined();
+		expect(props?.openLiveDays).toBeUndefined();
+		expect(state.stripDays.at(-1)).toEqual([]);
+	});
+
+	it('never borrows the Zone 1 window text in the heading', () => {
+		renderPage('?zone=Zone%203');
+		const head = screen.getByRole('heading', { level: 1 }).parentElement?.textContent ?? '';
+		expect(head).not.toContain('starts 17:00');
+		expect(head).toContain('Zone 3');
+	});
+});
+
+describe('Set Story, a hand-typed zone that holds no data', () => {
+	it('keeps the zone verbatim and names it in an honest empty state (never Zone 1)', () => {
+		state.range = undefined;
+		renderPage('?zone=Zone%209');
+		const empty = screen.getByText('No trading days for Zone 9');
+		expect(empty).toBeTruthy();
+		expect(document.body.textContent).toContain('The sst table holds no rows for Zone 9.');
+		expect(document.querySelector('[data-slot="stub-day"]')).toBeNull();
+	});
+
+	it('the head line without a range names the zone window, Zone 1 keeps 17:00 ET', () => {
+		state.range = undefined;
+		renderPage('?zone=Zone%202');
+		const zone2 = screen.getByRole('heading', { level: 1 }).parentElement?.textContent ?? '';
+		expect(zone2).toContain('Zone 2 window 23:00 -> 07:00 -> 17:00 ET');
+		expect(zone2).not.toContain('Trading day starts 17:00 ET');
+		cleanup();
+		renderPage('');
+		const zone1 = screen.getByRole('heading', { level: 1 }).parentElement?.textContent ?? '';
+		expect(zone1).toContain('Trading day starts 17:00 ET');
+	});
+
+	it('Zone 1 keeps its original empty state text', () => {
+		state.range = undefined;
+		renderPage('');
+		expect(screen.getByText('No trading days')).toBeTruthy();
+		expect(document.body.textContent).toContain('The sst table holds no rows yet.');
+	});
+
+	it('does not fall back to Zone 1 when the zone is not in the list', () => {
+		renderPage('?zone=Zone%209');
+		expect(state.dayProps.at(-1)).toMatchObject({ zone: 'Zone 9' });
+	});
+});
+
+describe('Set Story URL state', () => {
+	it('shares the global zone parser (verbatim string, absent = null = Zone 1)', async () => {
+		const { setStorySearchParams, loadSetStorySearchParams } = await import(
+			'@/app/(dashboard)/set-story/search-params'
+		);
+		const { zoneSearchParams } = await import('@/lib/nuqs/zone-params');
+		expect(setStorySearchParams.zone).toBe(zoneSearchParams.zone);
+		expect((await loadSetStorySearchParams({})).zone).toBeNull();
+		expect((await loadSetStorySearchParams({ zone: ' Zone 9 ' })).zone).toBe(' Zone 9 ');
 	});
 });

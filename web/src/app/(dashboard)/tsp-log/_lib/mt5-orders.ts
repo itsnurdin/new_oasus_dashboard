@@ -69,6 +69,7 @@ export type Mt5Kind =
 	| 'pending'
 	| 'unavailable'
 	| 'too-long'
+	| 'not-traded'
 	| 'dash';
 
 export interface Mt5Cell {
@@ -92,6 +93,11 @@ export type Mt5Source =
 	| { readonly state: 'pending' }
 	| { readonly state: 'unavailable' }
 	| { readonly state: 'too-long' }
+	/**
+	 * The zone of the view is not traded by the executor (only Zone 1 is): no ledger row is read or joined, whatever the
+	 * query cache holds (D-g). Every row says so.
+	 */
+	| { readonly state: 'not-traded'; readonly zone: string }
 	| {
 			readonly state: 'ready';
 			readonly orders: readonly TradeOrder[];
@@ -150,6 +156,9 @@ export const MT5_SEE_FIRST_CSV = 'See first row';
 export const MT5_TERMINAL_CLOSE = 'Closed in the terminal (not by the executor)';
 /** CSV text of a cell whose ledger answer is missing (loading, failed, not asked): never a status look-alike. */
 export const MT5_NOT_LOADED = 'Not loaded';
+/** Status text of every row of a zone that is not traded: `Not traded in Zone 2` (the zone verbatim). */
+export const MT5_NOT_TRADED_PREFIX = 'Not traded in ';
+export const mt5NotTradedText = (zone: string): string => `${MT5_NOT_TRADED_PREFIX}${zone}`;
 
 const cell = (kind: Mt5Kind, status: string): Mt5Cell => ({
 	kind,
@@ -178,6 +187,8 @@ export function mt5StatusTitle(value: Mt5Cell): string | undefined {
 			return 'The MT5 orders could not be loaded; the derived Broker order column is still valid.';
 		case 'too-long':
 			return 'Range over 365 days: not requested';
+		case 'not-traded':
+			return `${value.status}: the demo executor trades Zone 1 only, so this view holds no MT5 order and none is read.`;
 		case 'unknown':
 			return 'The ledger does not know whether the broker filled this order (no answer was recorded).';
 		case 'close_pending':
@@ -385,6 +396,17 @@ function carried(
 	};
 }
 
+/** The join of a zone that is not traded: every row, linked or not, carries the same cell; no ledger row is read. */
+function notTradedJoin(zone: string): Mt5Join {
+	const value = cell('not-traded', mt5NotTradedText(zone));
+	const join: Mt5Join = {
+		cellOf: () => value,
+		unmatched: [],
+		carry: () => join,
+	};
+	return join;
+}
+
 /** True when a ledger row nobody claimed is worth a notice: the user's range holds its trading day or its close day. */
 function inUserRange(order: TradeOrder, range: Mt5UserRange | undefined): boolean {
 	if (range === undefined) return true;
@@ -409,6 +431,7 @@ export function joinMt5Orders(
 	source: Mt5Source,
 	userRange?: Mt5UserRange,
 ): Mt5Join {
+	if (source.state === 'not-traded') return notTradedJoin(source.zone);
 	const base = new Map<string, Mt5Cell>();
 	const waiting = placeholder(source);
 	const orders = source.state === 'ready' ? source.orders : [];

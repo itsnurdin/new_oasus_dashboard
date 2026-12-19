@@ -10,7 +10,7 @@ adapter. The module owns no table, runs no migration and never writes. Routes un
 | `GET /sst/grouped` | `{success, pairs_count, data[{pair, zone, records[], status, count}]}` | `get_sst_grouped` |
 | `GET /sst/winners` | `{success, winners_count, data[...children[...history[]]]}` | `get_sst_winners` |
 | `GET /sst/zones` | `{success, zones[{zone, count}]}` | `get_zones` |
-| `GET /sst/dates` | `{success, dates[]}` | `get_dates` |
+| `GET /sst/dates` | `{success, dates[]}` | `get_dates` (optional `zone`, see below) |
 
 **Rules (ported line by line, `service/`).**
 - Trading day D = `[D-1 17:00Z, D 17:00Z)`, named "D-1 to D" (`date_filter=2026-09-08` is 7-8 Sep). One- or two-digit
@@ -21,7 +21,14 @@ adapter. The module owns no table, runs no migration and never writes. Routes un
   filter or `""`. A pair outside the six sorts after them in pair order.
 - Pair status = status of the newest row whose status is not NULL, `""` or `"None"`.
 - "Nothing hide": no row is merged or dropped. Every record of a minute is returned.
-- `zone=X` matches `zone = X OR zone = ''` (row id 55 shows under every zone; D10 keeps it in v1).
+- `zone=X` matches `zone = X OR zone = ''` (row id 55 shows under every zone; D10 keeps it in v1). Any string up to 200
+  characters is accepted, no enum, no trim, no case folding; an unknown zone answers 200 with an empty result.
+- A missing zone on `/`, `/grouped`, `/winners` and `/dates` is Zone 1 plus the legacy empty zone (`service.DefaultZone`),
+  never "all zones": Zone 2 rows are served (`serve_sst`), so an unscoped read would leak them into zone-less callers.
+  The service resolves it, so the repository always gets a concrete zone. An empty chart of `/grouped` still echoes the
+  zone the caller sent (`""` when absent), keeping that body unchanged.
+- `GET /sst/dates?zone=X` lists only the dates of the rows of zone X (plus the legacy empty zone), same predicate as the
+  rows; an unknown zone answers `dates: []` apart from the legacy zone '' rows.
 - Winners keeps the v1 rule (`status LIKE '%Winner%'`, `eGVA`, `isoeGVA`), which no System C status matches (D8).
   Children are sorted in gsheet order (repo `sst.py`; the VM copy did not sort them). `pips` NULL is the integer `0`.
 

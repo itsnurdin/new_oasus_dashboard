@@ -23,9 +23,13 @@ export function toCandleData(candles: readonly PairCandle[]): CandlestickData<UT
 }
 
 /** Bucket times (chart seconds) of every marker that has a time. */
-export function markerSlots(markers: readonly ChartMarker[], tfMinutes: number): UTCTimestamp[] {
+export function markerSlots(
+	markers: readonly ChartMarker[],
+	tfMinutes: number,
+	zone?: string | null,
+): UTCTimestamp[] {
 	return markers.flatMap((marker) =>
-		marker.ms === null ? [] : [bucketChartTime(marker.ms / MS_PER_SECOND, tfMinutes)],
+		marker.ms === null ? [] : [bucketChartTime(marker.ms / MS_PER_SECOND, tfMinutes, zone)],
 	);
 }
 
@@ -38,6 +42,7 @@ export function originSlots(
 	markers: readonly ChartMarker[],
 	tfMinutes: number,
 	span: readonly number[],
+	zone?: string | null,
 ): UTCTimestamp[] {
 	if (span.length === 0) return [];
 	// reduce, not Math.min(...span): a month of 1-minute bars is too many spread arguments.
@@ -46,7 +51,7 @@ export function originSlots(
 	return markers.flatMap((marker) => {
 		const ms = marker.origin?.ms;
 		if (ms === null || ms === undefined) return [];
-		const slot = bucketChartTime(ms / MS_PER_SECOND, tfMinutes);
+		const slot = bucketChartTime(ms / MS_PER_SECOND, tfMinutes, zone);
 		return slot >= first && slot <= last ? [slot] : [];
 	});
 }

@@ -99,13 +99,14 @@ func (r *Repository) Zones(ctx context.Context) ([]model.ZoneCount, error) {
 	return zones, nil
 }
 
-// Dates lists the distinct calendar dates, newest first.
-func (r *Repository) Dates(ctx context.Context) ([]time.Time, error) {
+// Dates lists the distinct calendar dates of zone (and of the legacy empty zone), newest first.
+func (r *Repository) Dates(ctx context.Context, zone string) ([]time.Time, error) {
 	var rows []struct {
 		Date time.Time `gorm:"column:date"`
 	}
 
-	if err := r.database.WithContext(ctx).Raw(sqlDates).Scan(&rows).Error; err != nil {
+	statement, args := buildDates(zone)
+	if err := r.database.WithContext(ctx).Raw(statement, args...).Scan(&rows).Error; err != nil {
 		return nil, postgres.ReadError(err)
 	}
 

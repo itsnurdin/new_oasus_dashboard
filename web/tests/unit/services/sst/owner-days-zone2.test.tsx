@@ -15,8 +15,9 @@ import { toSetStoryCharts } from '@/services/sst/mappers';
 import type { PipelineAll, PipelineRow } from '@/types/pipeline';
 
 /**
- * Zone 2 has no pipeline stream: its records are NOT joined to the Zone 1 MC rows for the owner day. They are listed by
- * their clock window, each on the day the API served it (nothing dropped, nothing moved).
+ * Zone 2 is configured with an owner-day join (its pipeline rows are served per zone). A zone the registry does not
+ * configure (here "Zone 9") has no pipeline stream: its records are NOT joined to Zone 1 MC rows for the owner day. They
+ * are listed by their clock window, each on the day the API served it (nothing dropped, nothing moved).
  */
 const get = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/axios/client', () => ({ axiosClient: { get } }));
@@ -76,22 +77,23 @@ const fx = (day: string, result: ReturnType<typeof resolveOwnerDays>) =>
 	result.byDay.get(day)?.charts.find((entry) => entry.key === 'fxeth');
 
 describe('what Zone 2 reads', () => {
-	it('Zone 1 (default, explicit and unknown name) reads the day and three clock windows after it', () => {
+	it('Zone 1 and Zone 2 read the day and three clock windows after it, and the pipeline chunks', () => {
 		const expected = [D1, '2026-10-18', '2026-10-19', '2026-10-20'];
 		expect(clockDaysOf([D1])).toEqual(expected);
 		expect(clockDaysOf([D1], 'Zone 1')).toEqual(expected);
-		expect(clockDaysOf([D1], 'Zone 9')).toEqual(expected);
+		expect(clockDaysOf([D1], 'Zone 2')).toEqual(expected);
 		expect(chunksOfDays([D1], 'Zone 1').length).toBeGreaterThan(0);
+		expect(chunksOfDays([D1], 'Zone 2')).toEqual(chunksOfDays([D1], 'Zone 1'));
 	});
 
-	it('Zone 2 reads only the requested days and no pipeline chunk', () => {
-		expect(clockDaysOf([D1], 'Zone 2')).toEqual([D1]);
-		expect(clockDaysOf([D1, D0], 'Zone 2')).toEqual([D0, D1]);
-		expect(chunksOfDays([D1], 'Zone 2')).toEqual([]);
+	it('an unconfigured zone reads only the requested days and no pipeline chunk', () => {
+		expect(clockDaysOf([D1], 'Zone 9')).toEqual([D1]);
+		expect(clockDaysOf([D1, D0], 'Zone 9')).toEqual([D0, D1]);
+		expect(chunksOfDays([D1], 'Zone 9')).toEqual([]);
 	});
 });
 
-describe('resolveOwnerDays with ownerJoin false (Zone 2)', () => {
+describe('resolveOwnerDays with ownerJoin false (an unconfigured zone)', () => {
 	const rows = [zone1Row(0, '2026-10-16 09:00:00'), zone1Row(1, '2026-10-17 06:55:00', 'MCEND')];
 	const close = rec(42125, '2026-10-17T06:55:00+00:00');
 
@@ -109,7 +111,7 @@ describe('resolveOwnerDays with ownerJoin false (Zone 2)', () => {
 		const bypass = resolveOwnerDays({
 			days: [D1],
 			clockDays: [D1],
-			sst: [ok(charts('Zone 2', [close]))],
+			sst: [ok(charts('Zone 9', [close]))],
 			chunks: [],
 			zoneKnown: true,
 			ownerJoin: false,
@@ -120,17 +122,17 @@ describe('resolveOwnerDays with ownerJoin false (Zone 2)', () => {
 		expect(fx(D1, bypass)?.records[0]).not.toHaveProperty('displayOwner');
 	});
 
-	it('says why in a notice that names Zone 2 and the clock window', () => {
+	it('says why in a notice that names the clock window', () => {
 		const out = resolveOwnerDays({
 			days: [D1],
 			clockDays: [D1],
-			sst: [ok(charts('Zone 2', [close]))],
+			sst: [ok(charts('Zone 9', [close]))],
 			chunks: [],
 			zoneKnown: true,
 			ownerJoin: false,
 		});
 		expect(out.notice).toBe(NO_OWNER_JOIN_NOTICE);
-		expect(NO_OWNER_JOIN_NOTICE).toContain('Zone 2');
+		expect(NO_OWNER_JOIN_NOTICE).toContain('This zone');
 		expect(NO_OWNER_JOIN_NOTICE).toContain('clock window');
 	});
 
@@ -155,7 +157,7 @@ describe('resolveOwnerDays with ownerJoin false (Zone 2)', () => {
 		expect(failed.status).toBe('error');
 	});
 
-	it('Zone 1 parts (no ownerJoin field) carry no Zone 2 notice', () => {
+	it('Zone 1 parts (no ownerJoin field) carry no notice', () => {
 		const out = resolveOwnerDays({
 			days: [D1],
 			clockDays: [D1],
@@ -203,16 +205,55 @@ beforeEach(() => {
 	get.mockReset();
 });
 
-describe('useSstOwnerDays for Zone 2', () => {
-	it('requests only the day with zone=Zone 2 and never the pipeline', async () => {
-		transport();
+describe('useSstOwnerDays', () => {
+	it('Zone 2 reads the day and the clock windows after it AND the Zone 2 pipeline chunks (zone param sent)', async () => {
+		get.mockImplementation(async (url: string, options: { params: Record<string, string> }) => {
+			if (url === '/sst/grouped') {
+				return {
+					data: { success: true, pairs_count: 0, data: [] },
+				};
+			}
+			if (url === '/pipeline/all') return { data: { data: { peth: [] }, total: 0 } };
+			throw new Error(`unexpected request ${String(url)} ${JSON.stringify(options)}`);
+		});
 		const days = [D1];
 		const { result } = renderHook(() => useSstOwnerDays(days, 'Zone 2'), {
 			wrapper: wrapper(),
 		});
 		await waitFor(() => expect(result.current.status).toBe('ready'));
+		const grouped = get.mock.calls.filter(([url]) => url === '/sst/grouped');
+		expect(grouped.map(([, o]) => o.params.zone)).toEqual(Array(4).fill('Zone 2'));
+		const pipeline = get.mock.calls.filter(([url]) => url === '/pipeline/all');
+		expect(pipeline.length).toBeGreaterThan(0);
+		for (const [, o] of pipeline) expect(o.params.zone).toBe('Zone 2');
+		expect(result.current.notice).toBeNull();
+	});
+
+	it('Zone 1 sends no zone to the pipeline (request unchanged)', async () => {
+		get.mockImplementation(async (url: string) => {
+			if (url === '/sst/grouped')
+				return { data: { success: true, pairs_count: 0, data: [] } };
+			if (url === '/pipeline/all') return { data: { data: { peth: [] }, total: 0 } };
+			throw new Error(`unexpected request ${String(url)}`);
+		});
+		const days = [D1];
+		const { result } = renderHook(() => useSstOwnerDays(days, 'Zone 1'), {
+			wrapper: wrapper(),
+		});
+		await waitFor(() => expect(result.current.status).toBe('ready'));
+		for (const [, o] of get.mock.calls.filter(([url]) => url === '/pipeline/all'))
+			expect(o.params).not.toHaveProperty('zone');
+	});
+
+	it('an unconfigured zone requests only the day with its zone and never the pipeline', async () => {
+		transport();
+		const days = [D1];
+		const { result } = renderHook(() => useSstOwnerDays(days, 'Zone 9'), {
+			wrapper: wrapper(),
+		});
+		await waitFor(() => expect(result.current.status).toBe('ready'));
 		expect(get.mock.calls.map(([url]) => url)).toEqual(['/sst/grouped']);
-		expect(get.mock.calls[0][1].params).toMatchObject({ date_filter: D1, zone: 'Zone 2' });
+		expect(get.mock.calls[0][1].params).toMatchObject({ date_filter: D1, zone: 'Zone 9' });
 		const fxeth = result.current.byDay.get(D1)?.charts.find((entry) => entry.key === 'fxeth');
 		expect(fxeth?.records.map((record) => record.id)).toEqual([42125]);
 		expect(result.current.notice).toBe(NO_OWNER_JOIN_NOTICE);

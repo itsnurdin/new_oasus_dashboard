@@ -159,5 +159,6 @@ export function toPairCandles(chart: ChartId, body: CandleSeriesWire): PairCandl
 			volume: candle.volume,
 			spread: candle.spread,
 		})),
+		...(body.meta.zone === undefined ? {} : { zone: body.meta.zone }),
 	};
 }

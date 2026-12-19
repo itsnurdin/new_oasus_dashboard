@@ -11,16 +11,19 @@ import { PageHeader, PageShell } from '@/components/page-header';
 import { StatusBadge } from '@/components/status-badge';
 import { StoryAction } from '@/components/token-pill';
 import { TradingDayPicker } from '@/components/trading-day-picker';
+import { ZoneContextNote } from '@/components/zone-note';
 import { chartBySstPair } from '@/config/charts';
+import { useActiveZone } from '@/hooks/use-active-zone';
 import { labelOf } from '@/lib/trading-day';
 import type { SstWinner } from '@/schemas/sst';
 import { useSstDates } from '@/services/sst/get-sst-dates';
 import { useSstWinners } from '@/services/sst/get-sst-winners';
-import { DEFAULT_ZONE, latestDayOf } from '@/services/sst/mappers';
+import { latestDayOf } from '@/services/sst/mappers';
 import { ChartCardsSkeleton } from '../_components/states';
 import { setStorySearchParams, setStoryUrlOptions } from '../search-params';
 
-const WINNER_PARAMS = { day: setStorySearchParams.day, zone: setStorySearchParams.zone };
+/** Only the day is page state; the zone is the global one (`useActiveZone`, `?zone=`). */
+const WINNER_PARAMS = { day: setStorySearchParams.day };
 
 function WinnerCard({ winner, dayLabel }: { winner: SstWinner; dayLabel: string }) {
 	const chart = chartBySstPair(winner.pair);
@@ -68,9 +71,9 @@ function WinnerCard({ winner, dayLabel }: { winner: SstWinner; dayLabel: string 
 /** Every winners row of the day, verbatim (legacy statuses such as `iWinner-2` render as outline badges). */
 export function WinnersClient() {
 	const [url, setUrl] = useQueryStates(WINNER_PARAMS, setStoryUrlOptions);
-	const dates = useSstDates();
+	const { value: zone, isDefault } = useActiveZone();
+	const dates = useSstDates({ zone });
 	const day = url.day ?? (dates.data ? latestDayOf(dates.data) : undefined);
-	const zone = url.zone || DEFAULT_ZONE;
 	const winners = useSstWinners(day ? { day, zone } : undefined);
 	const dayLabel = day ? labelOf(day) : '';
 
@@ -88,8 +91,18 @@ export function WinnersClient() {
 					/>
 				}
 			/>
+			{isDefault ? null : <ZoneContextNote zone={zone} />}
 			{winners.isError ? (
 				<ProblemErrorState error={winners.error} onRetry={() => void winners.refetch()} />
+			) : !day && dates.isError ? (
+				<ProblemErrorState error={dates.error} onRetry={() => void dates.refetch()} />
+			) : !day && dates.isSuccess ? (
+				<EmptyState
+					kind="no-data"
+					framed
+					title={`No trading days for ${zone}`}
+					description={`The sst table holds no rows for ${zone}.`}
+				/>
 			) : !winners.isSuccess ? (
 				<ChartCardsSkeleton />
 			) : winners.data.data.length === 0 ? (

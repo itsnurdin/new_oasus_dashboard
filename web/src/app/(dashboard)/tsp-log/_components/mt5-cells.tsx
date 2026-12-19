@@ -37,6 +37,7 @@ const STATUS_TONE: Record<Mt5Cell['kind'], string> = {
 	pending: 'text-muted-foreground',
 	unavailable: 'text-warning',
 	'too-long': 'text-warning',
+	'not-traded': 'text-muted-foreground',
 	dash: 'text-muted-foreground',
 };
 

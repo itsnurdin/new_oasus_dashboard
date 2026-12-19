@@ -2,7 +2,9 @@ package handler
 
 import (
 	"net/http"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -62,4 +64,32 @@ func TestZonesListsZone2WithItsCount(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, result.Status)
 	assert.Equal(t, `{"success":true,"zones":[{"zone":"Zone 1","count":1160},{"zone":"Zone 2","count":42}]}`, string(result.Body))
+}
+
+// M3: /dates takes an optional zone, handed to the service verbatim; absent stays the empty string (the service owns
+// the default).
+func TestDatesPassesTheZoneToTheService(t *testing.T) {
+	t.Parallel()
+
+	for target, want := range map[string]string{
+		"/api/v1/sst/dates":                     "",
+		"/api/v1/sst/dates?zone=Zone%202":       "Zone 2",
+		"/api/v1/sst/dates?zone=%20Zone%202%20": " Zone 2 ",
+		"/api/v1/sst/dates?zone=Zone%209":       "Zone 9",
+	} {
+		stub := &stubService{dates: []time.Time{*moment("2026-09-08T00:00:00Z")}}
+		result := handlertest.Get(t, router(t, stub), target)
+
+		require.Equal(t, http.StatusOK, result.Status, target)
+		assert.Equal(t, `{"success":true,"dates":["2026-09-08"]}`, string(result.Body), target)
+		assert.Equal(t, want, stub.datesZone, target)
+	}
+}
+
+func TestDatesRejectsAZoneLongerThan200Characters(t *testing.T) {
+	t.Parallel()
+
+	result := handlertest.Get(t, router(t, &stubService{}), "/api/v1/sst/dates?zone="+strings.Repeat("z", 201))
+
+	assert.Equal(t, http.StatusUnprocessableEntity, result.Status)
 }

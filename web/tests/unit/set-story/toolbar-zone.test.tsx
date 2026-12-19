@@ -31,9 +31,10 @@ function toolbar(datasetZone?: string) {
 }
 
 describe('toolbar detection-zone pills follow the dataset zone', () => {
-	it('names the pills "Detection zone" (told apart from the Dataset zone tabs)', () => {
+	it('names the pills "Detection zone" / "All zones" (told apart from the global Zone dropdown)', () => {
 		toolbar();
 		expect(screen.getByText('Detection zone')).toBeTruthy();
+		expect(screen.getByRole('button', { name: 'All zones' })).toBeTruthy();
 	});
 
 	it('Zone 1 (default): pill titles carry the Zone 1 ranges', () => {
@@ -49,6 +50,15 @@ describe('toolbar detection-zone pills follow the dataset zone', () => {
 			expect(screen.getByRole('button', { name }).getAttribute('title')).toBe(
 				'Prezone 23:00-06:59, Postzone 07:00-16:59',
 			);
+		}
+	});
+
+	it('an unconfigured zone: pill titles say the window is not configured (never the Zone 1 ranges)', () => {
+		toolbar('Zone 5');
+		for (const name of ['All zones', 'Prezone', 'Postzone']) {
+			const title = screen.getByRole('button', { name }).getAttribute('title') ?? '';
+			expect(title).toContain('window for this zone is not configured');
+			expect(title).not.toContain('17:00-00:59');
 		}
 	});
 });

@@ -51,6 +51,59 @@ describe('contextRefOf', () => {
 	});
 });
 
+describe('contextRefOf zone (D-g, only a non-default zone is named)', () => {
+	const ts = '2026-09-08T02:55:00+00:00';
+
+	it('Zone 1 and no zone give the same bytes as before', () => {
+		const plain = contextRefOf('fxeth', '2026-09-08', rec(1, ts)).text;
+		expect(contextRefOf('fxeth', '2026-09-08', rec(1, ts), 'Zone 1').text).toBe(plain);
+		expect(contextRefOf('fxeth', '2026-09-08', rec(1, ts), '').text).toBe(plain);
+		expect(plain).toBe('fxeth · 7-8 Sep · 2026-09-08 02:55 ET');
+	});
+
+	it('names Zone 2, and any other zone verbatim', () => {
+		expect(contextRefOf('fxeth', '2026-09-08', rec(1, ts), 'Zone 2').text).toBe(
+			'fxeth · 7-8 Sep · 2026-09-08 02:55 ET · Zone 2',
+		);
+		expect(contextRefOf('fxeth', '2026-09-08', rec(1, ts), 'Zone 7').text).toContain(
+			' · Zone 7',
+		);
+	});
+
+	it('names the zone of an unparsed time too', () => {
+		expect(contextRefOf('peth', '2026-09-08', rec(1, 'garbage'), 'Zone 2').text).toBe(
+			'peth · 7-8 Sep · garbage (unparsed time) · Zone 2',
+		);
+	});
+
+	it('buildDayView carries the dataset zone into every row ref', () => {
+		const charts = toSetStoryCharts({
+			success: true,
+			pairs_count: 1,
+			data: [
+				{
+					pair: 'poly-ethusd',
+					zone: 'Zone 2',
+					status: null,
+					count: 1,
+					records: [rec(1, '2026-09-08T03:00:00Z')],
+				},
+			],
+		});
+		const view = (datasetZone?: string) =>
+			buildDayView({
+				charts,
+				day: '2026-09-08',
+				filters: { ...NONE, datasetZone },
+				hiddenCharts: [],
+				dir: 'asc',
+			});
+		expect(view('Zone 2').merged[0]?.ref.text).toContain(' · Zone 2');
+		expect(view('Zone 1').merged[0]?.ref.text).not.toContain('Zone');
+		expect(view().merged[0]?.ref.text).not.toContain('Zone');
+	});
+});
+
 describe('date separators', () => {
 	const flat = (ts: string, id: number): FlatRecord => ({
 		record: rec(id, ts),

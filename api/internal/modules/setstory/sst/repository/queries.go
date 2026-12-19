@@ -26,7 +26,7 @@ const (
 	winnerStatus = `(status LIKE '%Winner%' OR status LIKE '%winner%' OR status IN ('eGVA', 'isoeGVA'))`
 
 	sqlZones = `SELECT zone, COUNT(*) AS count FROM sst WHERE zone IS NOT NULL AND zone != '' GROUP BY zone ORDER BY zone`
-	sqlDates = `SELECT DISTINCT date FROM sst ORDER BY date DESC`
+	sqlDates = `SELECT DISTINCT date FROM sst WHERE (zone = ? OR zone = '') ORDER BY date DESC`
 )
 
 // buildRecords is the list and grouped SELECT.
@@ -68,6 +68,11 @@ func buildRecords(query service.RecordQuery) (string, []any) {
 	}
 
 	return builder.String(), args
+}
+
+// buildDates is the distinct-dates SELECT of one zone: the same predicate as the rows, the zone bound.
+func buildDates(zone string) (string, []any) {
+	return sqlDates, []any{zone}
 }
 
 // buildWinnerHeads is the v1 DISTINCT ON (pair) winner SELECT.

@@ -54,11 +54,15 @@ export function cycleEventsOf(cells: Readonly<Record<string, string>>): CycleEve
 	return events;
 }
 
-/** Cycle markers of `chart` whose trading day is in `range` (an unparsed clock is kept, table only). */
+/**
+ * Cycle markers of `chart` whose trading day is in `range` (an unparsed clock is kept, table only). Every event, also one
+ * inside the dead window of a zone, is compared with the range like any other event.
+ */
 export function cycleMarkersOf(
 	chart: ChartId,
 	rows: readonly PipelineRow[],
 	range: { readonly from: TradingDay; readonly to: TradingDay },
+	zone?: string | null,
 ): ChartMarker[] {
 	const byId = new Map<string, ChartMarker>();
 	for (const row of rows) {
@@ -70,7 +74,7 @@ export function cycleMarkersOf(
 			const ms = clockMs(event.clock);
 			// A TpPdL anchor belongs to the MC, not to the MR of the row it was read from.
 			const mr = event.label === TPPDL ? '' : (row.cells.MR ?? '');
-			const context = dayAndRef(chart, ms, event.clock);
+			const context = dayAndRef(chart, ms, event.clock, zone);
 			if (ms !== null && (context.tradingDay < range.from || context.tradingDay > range.to)) {
 				continue;
 			}

@@ -3,6 +3,7 @@ import type React from 'react';
 import { Button } from '@/components/ui/button';
 import { toProblemError } from '@/lib/api/problem';
 import type { TradeOrder, TradeOrders, TradeSwitch } from '@/types/trade';
+import { mt5NotTradedText } from '../_lib/mt5-orders';
 
 /**
  * Notices of the MT5 column group (D61). Nothing is hidden: zero orders says so and names the order switch, an error says
@@ -93,6 +94,22 @@ function ErrorNotice({ error, onRetry }: { error: unknown; onRetry: () => void }
 					</Button>
 				</span>
 			)}
+		</Notice>
+	);
+}
+
+/**
+ * A zone the executor does not trade (only Zone 1 is): the MT5 columns say so on every row and no ledger row is asked for or
+ * joined. The derived Broker order column stays, computed from the sst records of the zone.
+ */
+export function Mt5NotTradedNotice({ zone }: { zone: string }) {
+	return (
+		<Notice slot="mt5-notice-not-traded">
+			<span>
+				{mt5NotTradedText(zone)}: the demo executor trades Zone 1 only, so MT5 orders are
+				not requested for this zone and no Zone 1 order is shown or joined here. The derived
+				Broker order column is computed from the sst records of {zone}.
+			</span>
 		</Notice>
 	);
 }

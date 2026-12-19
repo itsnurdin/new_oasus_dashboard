@@ -29,12 +29,16 @@ export interface PairCandles {
 	readonly first: string | null;
 	readonly last: string | null;
 	readonly candles: readonly PairCandle[];
+	/** Zone of the window; present only for a non-default zone (the response meta carries it only then). */
+	readonly zone?: string;
 }
 
-/** Request of the candles route: trading days `from..to` (window `[from-1 17:00 ET, to 17:00 ET)`). */
+/** Request of the candles route: trading days `from..to` (window `[from-1 17:00 ET, to 17:00 ET)` for Zone 1, `[from-1 23:00 ET, to 17:00 ET)` for Zone 2). */
 export interface PairCandlesParams {
 	readonly chart: ChartId;
 	readonly from: TradingDay;
 	readonly to: TradingDay;
 	readonly tf: CandleTimeframe;
+	/** Dataset zone (verbatim). Sent and keyed ONLY when it is not the default Zone 1. */
+	readonly zone?: string;
 }

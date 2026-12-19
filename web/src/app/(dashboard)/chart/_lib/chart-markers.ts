@@ -2,7 +2,7 @@ import type { ChartId } from '@/config/charts';
 import type { ChartMarker, MarkerField, MarkerKind, MarkerOrigin } from '@/lib/chart-view/markers';
 import { clockMs } from '@/lib/chart-view/time-axis';
 import { maxCapOf } from '@/lib/max-cap';
-import { labelOf, tradingDayOf } from '@/lib/trading-day';
+import { labelOf, nonDefaultZone, tradingDayOf } from '@/lib/trading-day';
 import type { TspRow } from '../../tsp-log/_lib/tsp-view';
 
 /**
@@ -55,17 +55,27 @@ function sstFields(record: SstMarkerSource): MarkerField[] {
 	return [...fields, fieldOf('Max CAP', `${cap.value ?? EMPTY_VALUE}${sum}`)];
 }
 
-export function dayAndRef(chart: ChartId, ms: number | null, raw: string) {
+/** `ref` with ` · <zone>` appended for a zone other than Zone 1 (once); Zone 1 refs stay as they were. */
+export function refInZone(ref: string, zone?: string | null): string {
+	const named = nonDefaultZone(zone);
+	return named === undefined || ref.endsWith(` · ${named}`) ? ref : `${ref} · ${named}`;
+}
+
+export function dayAndRef(chart: ChartId, ms: number | null, raw: string, zone?: string | null) {
 	if (ms === null) {
-		return { tradingDay: '', ref: `${chart} · ${raw} (unparsed time)` };
+		return { tradingDay: '', ref: refInZone(`${chart} · ${raw} (unparsed time)`, zone) };
 	}
 	const tradingDay = tradingDayOf(new Date(ms));
 	const date = new Date(ms).toISOString();
 	const stamp = `${date.slice(0, 10)} ${date.slice(11, 16)}`;
-	return { tradingDay, ref: `${chart} · ${labelOf(tradingDay)} · ${stamp} ET` };
+	return { tradingDay, ref: refInZone(`${chart} · ${labelOf(tradingDay)} · ${stamp} ET`, zone) };
 }
 
-export function sstMarkersOf(chart: ChartId, records: readonly SstMarkerSource[]): ChartMarker[] {
+export function sstMarkersOf(
+	chart: ChartId,
+	records: readonly SstMarkerSource[],
+	zone?: string | null,
+): ChartMarker[] {
 	return records.map((record) => {
 		const ms = clockMs(record.timestamp);
 		return {
@@ -73,7 +83,7 @@ export function sstMarkersOf(chart: ChartId, records: readonly SstMarkerSource[]
 			kind: 'sst',
 			ms,
 			chart,
-			...dayAndRef(chart, ms, record.timestamp),
+			...dayAndRef(chart, ms, record.timestamp, zone),
 			text: record.story_action ?? '',
 			detail: record.status ?? '',
 			grey: false,
@@ -106,7 +116,11 @@ export function originOf(cells: Readonly<Record<string, string>>): MarkerOrigin 
 }
 
 /** PIPE markers of `chart` from the TSP Log rows (transaction rows with MC ownership and grey applied). */
-export function pipeMarkersOf(chart: ChartId, rows: readonly TspRow[]): ChartMarker[] {
+export function pipeMarkersOf(
+	chart: ChartId,
+	rows: readonly TspRow[],
+	zone?: string | null,
+): ChartMarker[] {
 	return rows
 		.filter((row) => row.chart === chart)
 		.map((row) => {
@@ -121,7 +135,7 @@ export function pipeMarkersOf(chart: ChartId, rows: readonly TspRow[]): ChartMar
 				ms,
 				chart,
 				tradingDay: ms === null ? '' : tradingDayOf(new Date(ms)),
-				ref: row.ref,
+				ref: refInZone(row.ref, zone),
 				text,
 				detail: cells.AQnum ?? '',
 				grey: row.grey,

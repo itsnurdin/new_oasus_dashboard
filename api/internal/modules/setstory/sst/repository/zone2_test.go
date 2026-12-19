@@ -30,3 +30,14 @@ func TestBuildWinnerStatementsBindZone2(t *testing.T) {
 	assert.NotContains(t, children, "Zone 2")
 	assert.Equal(t, []any{"Zone 2"}, childArgs)
 }
+
+// M3: dates are scoped by zone with the same predicate as the rows; the zone is a bound value.
+func TestDatesStatementFiltersByZoneAndBindsIt(t *testing.T) {
+	t.Parallel()
+
+	statement, args := buildDates("Zone 2")
+
+	assert.Equal(t, "SELECT DISTINCT date FROM sst WHERE (zone = ? OR zone = '') ORDER BY date DESC", statement)
+	assert.NotContains(t, statement, "Zone 2")
+	assert.Equal(t, []any{"Zone 2"}, args)
+}

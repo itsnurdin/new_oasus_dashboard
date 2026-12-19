@@ -3,6 +3,7 @@ import { EmptyState } from '@/components/empty-state';
 import { ProblemErrorState } from '@/components/error-state/problem-error-state';
 import type { ChartId } from '@/config/charts';
 import { toProblemError } from '@/lib/api/problem';
+import { nonDefaultZone, ZONE_NOT_CONFIGURED_TEXT } from '@/lib/trading-day';
 import type { PairCandles } from '@/types/pairs';
 
 const PRICE_FEED_MISSING_STATUS = 503;
@@ -20,6 +21,8 @@ export function PriceState({
 	series,
 	error,
 	gapNote = null,
+	zone,
+	unconfigured = false,
 	onRetry,
 }: {
 	chart: ChartId;
@@ -28,8 +31,27 @@ export function PriceState({
 	error: unknown;
 	/** D50: `data gap` note when the range overlaps a documented hole of this chart (`rangeGapOf`); shown with the empty state. */
 	gapNote?: string | null;
+	/** Dataset zone of the view; a zone other than Zone 1 is named in every state (Zone 1 text is unchanged). */
+	zone?: string;
+	/** The zone has no configured window (no candle window, no candle request): says so instead of staying silent. */
+	unconfigured?: boolean;
 	onRetry: () => void;
 }) {
+	const named = nonDefaultZone(zone);
+	const where = named === undefined ? rangeText : `${rangeText} · ${named}`;
+	if (unconfigured) {
+		return (
+			<div role="status" data-slot="price-state" data-state="zone-not-configured">
+				<EmptyState
+					kind="no-data"
+					size="compact"
+					framed
+					title={`No candles for ${chart} · ${where}`}
+					description={`${ZONE_NOT_CONFIGURED_TEXT}, so no candle window is known. The SST and PIPE markers in the table below are shown as served.`}
+				/>
+			</div>
+		);
+	}
 	if (error) {
 		const problem = toProblemError(error);
 		if (problem.status === PRICE_FEED_MISSING_STATUS) {
@@ -39,7 +61,7 @@ export function PriceState({
 						kind="empty"
 						size="compact"
 						framed
-						title={`Price feed not loaded · ${chart} · ${rangeText}`}
+						title={`Price feed not loaded · ${chart} · ${where}`}
 						description="The server holds no candle table yet (candles_m1). The SST and PIPE markers in the table below are real."
 					/>
 				</div>
@@ -48,7 +70,7 @@ export function PriceState({
 		return (
 			<div data-slot="price-state" data-state="error" className="flex flex-col gap-1">
 				<p className="m-0 text-xs text-muted-foreground">
-					Price chart of {chart} · {rangeText} could not load.
+					Price chart of {chart} · {where} could not load.
 				</p>
 				<ProblemErrorState error={error} onRetry={onRetry} size="compact" />
 			</div>
@@ -65,7 +87,7 @@ export function PriceState({
 				kind="no-data"
 				size="compact"
 				framed
-				title={`No candles for ${chart} · ${rangeText}`}
+				title={`No candles for ${chart} · ${where}`}
 				description={`${span} Gaps are shown as gaps, never filled.`}
 			/>
 			{gapNote ? (

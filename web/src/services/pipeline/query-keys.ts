@@ -1,3 +1,4 @@
+import { nonDefaultZone } from '@/lib/trading-day';
 import type { PipelineRange } from '@/types/pipeline';
 
 /**
@@ -7,6 +8,13 @@ import type { PipelineRange } from '@/types/pipeline';
 export const pipelineQueryKeys = {
 	all: ['pipeline'] as const,
 	liveStatus: () => [...pipelineQueryKeys.all, 'live-status'] as const,
-	range: ({ from, to, limit }: PipelineRange) =>
-		[...pipelineQueryKeys.all, 'all', { from, to, limit }] as const,
+	/** The zone is part of the key only when it is not the default Zone 1 (the Zone 1 key is unchanged). */
+	range: ({ from, to, limit, zone }: PipelineRange) => {
+		const active = nonDefaultZone(zone);
+		return [
+			...pipelineQueryKeys.all,
+			'all',
+			active === undefined ? { from, to, limit } : { from, to, limit, zone: active },
+		] as const;
+	},
 };

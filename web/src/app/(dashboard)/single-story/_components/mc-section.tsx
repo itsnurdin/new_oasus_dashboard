@@ -15,6 +15,7 @@ import { DataGapPill } from '@/components/display-pill/data-gap-pill';
 import { TokenPill } from '@/components/token-pill';
 import { WindowedList } from '@/components/windowed-list';
 import { isChartId } from '@/config/charts';
+import { withZone } from '@/lib/nuqs/zone-params';
 import {
 	clockHhmm,
 	NOT_IN_PREZONE,
@@ -123,9 +124,17 @@ function AdoptedMarker({ chart, entry }: { chart: string; entry: PipelineViewRow
 }
 
 /** Tag cell: the compact tag text only (D43: the adopted marker moved to the MC_id column). */
-function TagCell({ entry }: { entry: PipelineViewRow<PipelineRow> }) {
+function TagCell({
+	entry,
+	zone,
+}: {
+	entry: PipelineViewRow<PipelineRow>;
+	zone: string | null | undefined;
+}) {
 	return (
-		<TagText text={pipelineTag(entry.kind, entry.grey, entry.input.time, { compact: true })} />
+		<TagText
+			text={pipelineTag(entry.kind, entry.grey, entry.input.time, { compact: true, zone })}
+		/>
 	);
 }
 
@@ -179,12 +188,14 @@ function McTable({
 	group,
 	columns,
 	chart,
+	zone,
 	scrollRef,
 	onScroll,
 }: {
 	group: McGroup<PipelineRow>;
 	columns: readonly StripColumn[];
 	chart: string;
+	zone: string | null | undefined;
 	scrollRef: React.Ref<HTMLElement>;
 	onScroll: React.UIEventHandler<HTMLElement>;
 }) {
@@ -239,7 +250,7 @@ function McTable({
 								)}
 							>
 								<td className={CELL_CLASS}>
-									<TagCell entry={entry} />
+									<TagCell entry={entry} zone={zone} />
 								</td>
 								{columns.slice(1).map((column) => (
 									<td
@@ -267,12 +278,14 @@ function McCard({
 	group,
 	columns,
 	chart,
+	zone,
 	scrollRef,
 	onScroll,
 }: {
 	group: McGroup<PipelineRow>;
 	columns: readonly StripColumn[];
 	chart: string;
+	zone: string | null | undefined;
 	scrollRef: React.Ref<HTMLElement>;
 	onScroll: React.UIEventHandler<HTMLElement>;
 }) {
@@ -337,6 +350,7 @@ function McCard({
 					group={group}
 					columns={columns}
 					chart={chart}
+					zone={zone}
 					scrollRef={scrollRef}
 					onScroll={onScroll}
 				/>
@@ -355,10 +369,12 @@ function CarryPointers({
 	chart,
 	context,
 	pointers,
+	zone,
 }: {
 	chart: string;
 	context: string;
 	pointers: readonly CarryPointer[];
+	zone: string | null | undefined;
 }) {
 	if (pointers.length === 0) return null;
 	return (
@@ -376,7 +392,10 @@ function CarryPointers({
 						{lead}
 						{isChartId(chart) ? (
 							<Link
-								href={`${routes.web.singleStory.chart(chart)}?start=${day}&end=${day}`}
+								href={withZone(
+									`${routes.web.singleStory.chart(chart)}?start=${day}&end=${day}`,
+									{ get: () => zone ?? null },
+								)}
 								className="text-foreground underline underline-offset-2"
 							>
 								{label}
@@ -399,6 +418,7 @@ export function McSection({
 	pointers = NO_POINTERS,
 	pointerContext = '',
 	emptyGapNote = null,
+	zone,
 }: {
 	chart: string;
 	groups: readonly McGroup<PipelineRow>[];
@@ -410,6 +430,8 @@ export function McSection({
 	pointerContext?: string;
 	/** D50: the `data gap` note when the whole range lies in a documented hole (`rangeGapOf`); shown with "No data". */
 	emptyGapNote?: string | null;
+	/** The zone of the page (default Zone 1): the tag column reads its clock and the pointer link carries it. */
+	zone?: string | null;
 }) {
 	const stripColumns = useMemo(() => stripColumnsOf(columns), [columns]);
 	const { stripRef, bodyRef, onBodyScroll } = useSyncedScrollX();
@@ -424,7 +446,7 @@ export function McSection({
 					{rowCountText(rowCount)} · {pluralise(groups.length, 'MC group')}
 				</span>
 			</h2>
-			<CarryPointers chart={chart} context={pointerContext} pointers={pointers} />
+			<CarryPointers chart={chart} context={pointerContext} pointers={pointers} zone={zone} />
 			{groups.length === 0 ? (
 				<div className="hatch rounded-2xl border border-border/80 px-4 py-5">
 					<p className="text-sm font-semibold text-foreground">
@@ -446,6 +468,7 @@ export function McSection({
 								group={group}
 								columns={stripColumns}
 								chart={chart}
+								zone={zone}
 								scrollRef={bodyRef}
 								onScroll={onBodyScroll}
 							/>

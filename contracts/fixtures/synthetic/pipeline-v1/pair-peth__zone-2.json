@@ -1,0 +1,50 @@
+{
+  "pair": "peth",
+  "data": [
+    {
+      "time": "2026-09-07 23:05:00",
+      "crossnum": "n2ndC",
+      "MR": "1",
+      "TpPdLnum": "C5",
+      "TpPdLtime": "2026-09-07 22:10:00",
+      "MC_id": "a1b2c3d4",
+      "action": "+2ndC",
+      "route": "",
+      "EntryType": "",
+      "ExitType": "",
+      "AQnum": "",
+      "AQGTAtype": ""
+    },
+    {
+      "time": "2026-09-08 07:10:00",
+      "crossnum": "",
+      "MR": "1",
+      "TpPdLnum": "C5",
+      "TpPdLtime": "",
+      "MC_id": "a1b2c3d4",
+      "action": "",
+      "route": "",
+      "EntryType": "",
+      "ExitType": "SA(c)-1",
+      "AQnum": "1.25",
+      "AQGTAtype": "postAQ"
+    }
+  ],
+  "columns": [
+    "time",
+    "crossnum",
+    "MR",
+    "TpPdLnum",
+    "TpPdLtime",
+    "MC_id",
+    "action",
+    "route",
+    "EntryType",
+    "ExitType",
+    "AQnum",
+    "AQGTAtype"
+  ],
+  "date_from": "2026-09-08",
+  "date_to": "2026-09-08",
+  "count": 2
+}

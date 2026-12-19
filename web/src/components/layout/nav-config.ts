@@ -17,25 +17,28 @@ export interface NavItem {
 	matchPrefix?: string;
 	/** The page shares the trading-day range (`?start&end`): the link carries the current range. */
 	range?: boolean;
+	/** The page shares the zone (`?zone`): the link carries the current zone. */
+	zone?: boolean;
 }
 
 export type NavFeatures = Readonly<Record<NavFeature, boolean>>;
 
 export const primaryNav: readonly NavItem[] = [
-	{ title: 'Set Story', url: routes.web.setStory.index, range: true },
+	{ title: 'Set Story', url: routes.web.setStory.index, range: true, zone: true },
 	{
 		title: 'Single Story',
 		url: routes.web.singleStory.chart('peth'),
 		matchPrefix: routes.web.singleStory.index,
 		range: true,
+		zone: true,
 	},
-	{ title: 'TSP Log', url: routes.web.tspLog, range: true },
-	{ title: 'Chart', url: routes.web.chart, range: true },
+	{ title: 'TSP Log', url: routes.web.tspLog, range: true, zone: true },
+	{ title: 'Chart', url: routes.web.chart, range: true, zone: true },
 	{ title: 'Setting', url: routes.web.setting },
 ];
 
 export const moreNav: readonly NavItem[] = [
-	{ title: 'Winners', url: routes.web.setStory.winners, feature: 'winners' },
+	{ title: 'Winners', url: routes.web.setStory.winners, feature: 'winners', zone: true },
 	{ title: 'Crypto Test', url: routes.web.cryptoTest },
 	{ title: 'Status', url: routes.web.status },
 ];
@@ -61,4 +64,23 @@ export function activeNavItem(
 	return items
 		.filter((item) => isNavItemActive(item, pathname))
 		.sort((a, b) => b.url.length - a.url.length)[0];
+}
+
+/** The global zone control: a dropdown on the zone pages, not rendered elsewhere (Setting, Crypto Test, Status, ...). */
+export type ZoneScope = 'select' | 'hidden';
+
+const ZONE_PATHS: readonly string[] = [
+	routes.web.setStory.index,
+	routes.web.singleStory.index,
+	routes.web.tspLog,
+	routes.web.chart,
+	// the legacy path redirects to the TSP Log and carries the zone
+	routes.web.pipeline,
+];
+
+/** `select` on /set-story (+ /winners), /single-story/*, /tsp-log, /chart and /pipeline; `hidden` on every other path. */
+export function zoneScopeOf(pathname: string): ZoneScope {
+	return ZONE_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`))
+		? 'select'
+		: 'hidden';
 }

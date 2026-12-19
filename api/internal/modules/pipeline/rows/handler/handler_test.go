@@ -24,6 +24,8 @@ type stubService struct {
 	liveCalls int
 	err       error
 	rowsErr   error
+	// zoneRowsZones records the zone of every ZoneRows call.
+	zoneRowsZones []string
 }
 
 func (s *stubService) Live(context.Context) (model.Live, error) {
@@ -52,6 +54,24 @@ func (s *stubService) Rows(
 	}
 
 	return []model.Row{{Columns: columns, Values: []string{"2026-09-01 17:05:00", "1"}}}, nil
+}
+
+func (s *stubService) ZoneRows(
+	_ context.Context, zone string, chart model.Chart, span model.Range, limit int, columns []string,
+) ([]model.Row, error) {
+	s.zoneRowsZones = append(s.zoneRowsZones, zone)
+	s.limits = append(s.limits, limit)
+	s.spans = append(s.spans, span)
+
+	if s.rowsErr != nil {
+		return nil, s.rowsErr
+	}
+
+	if chart != model.PETH {
+		return []model.Row{}, nil
+	}
+
+	return []model.Row{{Columns: columns, Values: []string{"2026-09-07 23:05:00", "2"}}}, nil
 }
 
 func router(t *testing.T, stub *stubService) *gin.Engine {

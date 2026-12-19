@@ -1,5 +1,8 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
+import type { ReactElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TelemetryDesk } from '@/components/layout/desk/telemetry-desk';
@@ -18,10 +21,32 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('next-themes', () => ({ useTheme: () => ({ theme: 'system', setTheme: () => {} }) }));
 vi.mock('@/components/layout/header/account-menu', () => ({ AccountMenu: () => null }));
+const zonesGet = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/axios/client', () => ({ axiosClient: { get: zonesGet } }));
+
+/** The TopBar mounts the zone dropdown, which reads the URL (nuqs) and the zone list (TanStack Query). */
+function renderBar(ui: ReactElement) {
+	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+	return render(
+		<QueryClientProvider client={client}>
+			<NuqsTestingAdapter searchParams={search}>{ui}</NuqsTestingAdapter>
+		</QueryClientProvider>,
+	);
+}
 
 beforeEach(() => {
 	pathname = '/set-story';
 	search = '';
+	zonesGet.mockReset();
+	zonesGet.mockResolvedValue({
+		data: {
+			success: true,
+			zones: [
+				{ zone: 'Zone 1', count: 1160 },
+				{ zone: 'Zone 2', count: 42 },
+			],
+		},
+	});
 	usePairFilter.getState().showAll();
 	useDeskStore.setState({ open: true });
 });
@@ -32,7 +57,7 @@ const FEATURES = { winners: true } as const;
 describe('TopBar', () => {
 	it('carries the trading-day range of the URL to the pages that share it', () => {
 		search = 'start=2026-09-24&end=2026-09-25&zone=Zone+1';
-		render(<TopBar features={FEATURES} appName="OASUS" showAccount={false} />);
+		renderBar(<TopBar features={FEATURES} appName="OASUS" showAccount={false} />);
 		const nav = within(screen.getByRole('navigation', { name: 'Primary' }));
 		const range = '?start=2026-09-24&end=2026-09-25';
 		expect(nav.getByRole('link', { name: 'Set Story' }).getAttribute('href')).toBe(
@@ -49,7 +74,7 @@ describe('TopBar', () => {
 
 	it('leaves the links plain when the URL holds no valid range', () => {
 		search = 'start=nope&end=2026-13-99';
-		render(<TopBar features={FEATURES} appName="OASUS" showAccount={false} />);
+		renderBar(<TopBar features={FEATURES} appName="OASUS" showAccount={false} />);
 		const nav = within(screen.getByRole('navigation', { name: 'Primary' }));
 		expect(nav.getByRole('link', { name: 'Set Story' }).getAttribute('href')).toBe(
 			'/set-story',
@@ -57,7 +82,7 @@ describe('TopBar', () => {
 	});
 
 	it('is one banner with a semantic nav of five links, no tablist', () => {
-		const { container } = render(
+		const { container } = renderBar(
 			<TopBar features={FEATURES} appName="OASUS" showAccount={false} />,
 		);
 		expect(container.querySelectorAll('header')).toHaveLength(1);
@@ -83,7 +108,7 @@ describe('TopBar', () => {
 			get: () => 88,
 		});
 		try {
-			render(<TopBar features={FEATURES} appName="OASUS" showAccount={false} />);
+			renderBar(<TopBar features={FEATURES} appName="OASUS" showAccount={false} />);
 			expect(document.documentElement.style.getPropertyValue('--app-header-h')).toBe('88px');
 		} finally {
 			if (original) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', original);
@@ -91,19 +116,95 @@ describe('TopBar', () => {
 	});
 
 	it('has no live badge, no UTC clock and no sidebar toggle', () => {
-		render(<TopBar features={FEATURES} appName="OASUS" showAccount={false} />);
+		renderBar(<TopBar features={FEATURES} appName="OASUS" showAccount={false} />);
 		expect(screen.queryByText('UTC')).toBeNull();
 		expect(screen.queryByText(/live/i)).toBeNull();
 		expect(screen.queryByRole('button', { name: /sidebar/i })).toBeNull();
 	});
 
 	it('toggles the TelemetryDesk from the top bar', () => {
-		render(<TopBar features={FEATURES} appName="OASUS" showAccount={false} />);
+		renderBar(<TopBar features={FEATURES} appName="OASUS" showAccount={false} />);
 		const toggle = screen.getByRole('button', { name: /TelemetryDesk/ });
 		expect(toggle.getAttribute('aria-pressed')).toBe('true');
 		fireEvent.click(toggle);
 		expect(useDeskStore.getState().open).toBe(false);
 		expect(toggle.getAttribute('aria-pressed')).toBe('false');
+	});
+	it('carries a non-default zone to the zone pages (with the range) and leaves Setting and Zone 1 links plain', () => {
+		search = 'start=2026-09-24&end=2026-09-25&zone=Zone+2';
+		renderBar(<TopBar features={FEATURES} appName="OASUS" showAccount={false} />);
+		const nav = within(screen.getByRole('navigation', { name: 'Primary' }));
+		const tail = '?start=2026-09-24&end=2026-09-25&zone=Zone+2';
+		expect(nav.getByRole('link', { name: 'Set Story' }).getAttribute('href')).toBe(
+			`/set-story${tail}`,
+		);
+		expect(nav.getByRole('link', { name: 'Single Story' }).getAttribute('href')).toBe(
+			`/single-story/peth${tail}`,
+		);
+		expect(nav.getByRole('link', { name: 'TSP Log' }).getAttribute('href')).toBe(
+			`/tsp-log${tail}`,
+		);
+		expect(nav.getByRole('link', { name: 'Chart' }).getAttribute('href')).toBe(`/chart${tail}`);
+		expect(nav.getByRole('link', { name: 'Setting' }).getAttribute('href')).toBe('/setting');
+	});
+
+	it('carries a zone without a range, verbatim, also a hand-typed one', () => {
+		search = 'zone=Zone+9';
+		renderBar(<TopBar features={FEATURES} appName="OASUS" showAccount={false} />);
+		const nav = within(screen.getByRole('navigation', { name: 'Primary' }));
+		expect(nav.getByRole('link', { name: 'Chart' }).getAttribute('href')).toBe(
+			'/chart?zone=Zone+9',
+		);
+	});
+
+	it('mounts the zone dropdown on a zone page, in the right-hand group immediately before the More pages button', () => {
+		renderBar(<TopBar features={FEATURES} appName="OASUS" showAccount={false} />);
+		const zone = screen.getByRole('combobox', { name: 'Dataset zone' });
+		const more = screen.getByRole('button', { name: 'More pages' });
+		expect(zone.textContent).toContain('Zone 1');
+		expect(zone.parentElement).toBe(more.parentElement);
+		expect(zone.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		// only the select's own hidden form input may sit between the dropdown and the More button
+		const group = Array.from(more.parentElement?.children ?? []);
+		const between = group.slice(group.indexOf(zone) + 1, group.indexOf(more));
+		expect(between.every((node) => node.tagName === 'INPUT')).toBe(true);
+	});
+
+	it('shows the URL zone in the trigger at once and lists the data zones with counts after load', async () => {
+		search = 'zone=Zone+2';
+		renderBar(<TopBar features={FEATURES} appName="OASUS" showAccount={false} />);
+		const zone = screen.getByRole('combobox', { name: 'Dataset zone' });
+		expect(zone.textContent).toContain('Zone 2');
+		await waitFor(() => expect(zonesGet).toHaveBeenCalledWith('/sst/zones'));
+	});
+
+	it.each(['/setting', '/crypto-test', '/status'])(
+		'does not render the zone dropdown on %s',
+		(path) => {
+			pathname = path;
+			renderBar(<TopBar features={FEATURES} appName="OASUS" showAccount={false} />);
+			expect(screen.queryByRole('combobox', { name: 'Dataset zone' })).toBeNull();
+			expect(zonesGet).not.toHaveBeenCalled();
+		},
+	);
+
+	it.each(['/set-story', '/set-story/winners', '/single-story/peth', '/tsp-log', '/chart'])(
+		'renders the zone dropdown on %s',
+		(path) => {
+			pathname = path;
+			renderBar(<TopBar features={FEATURES} appName="OASUS" showAccount={false} />);
+			expect(screen.getByRole('combobox', { name: 'Dataset zone' })).toBeTruthy();
+		},
+	);
+
+	it('lets the bar wrap on narrow screens (flex-wrap, min height, no fixed height)', () => {
+		const { container } = renderBar(
+			<TopBar features={FEATURES} appName="OASUS" showAccount={false} />,
+		);
+		const header = container.querySelector('header');
+		expect(header?.className).toContain('flex-wrap');
+		expect(header?.className).toContain('min-h-14');
+		expect(header?.className).not.toMatch(/(^|\s)h-\d/);
 	});
 });
 

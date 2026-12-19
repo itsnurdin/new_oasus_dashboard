@@ -1,6 +1,15 @@
 // Package model names the six pipeline charts, their CSV files and the display columns (FastAPI pipeline.py).
 package model
 
+import "errors"
+
+// DefaultZone is the zone of every request without zone: the CSV files and the Zone 1 live ledger (the default path).
+const DefaultZone = "Zone 1"
+
+// ErrZoneLedgerMissing is returned by a zone read when the zone-keyed ledger views are not installed (migration
+// P3_038 not applied). The service reads it as a zone without rows.
+var ErrZoneLedgerMissing = errors.New("zone Single Story ledger views are not installed")
+
 // Chart is a pipeline chart key. The order is the FastAPI PAIRS dict order, which the /all body keeps.
 type Chart string
 

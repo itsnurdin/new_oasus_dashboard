@@ -18,7 +18,14 @@ import {
 	rowsInRange,
 } from '@/lib/mc-ownership';
 import { isGreyRow, type PrezoneIndex } from '@/lib/prezone-grey';
-import { formatEtDateTime, labelOf, type TradingDay, windowOf } from '@/lib/trading-day';
+import {
+	formatEtDateTime,
+	labelOf,
+	nonDefaultZone,
+	type TradingDay,
+	windowOf,
+	ZONE_NOT_CONFIGURED_TEXT,
+} from '@/lib/trading-day';
 import { rangeLabel } from '@/lib/trading-range';
 import { dateSeparatorLabel } from '../../set-story/_lib/view-model';
 
@@ -114,14 +121,17 @@ interface RefParts {
 	/** MC the row is listed with. */
 	readonly mcId: string;
 	readonly adopted: boolean;
+	/** The zone of a non-default zone view (Zone 1 refs carry none). */
+	readonly zone?: string;
 }
 
-function refOf({ chart, time, day, kind, mcId, adopted }: RefParts): string {
+function refOf({ chart, time, day, kind, mcId, adopted, zone }: RefParts): string {
+	const where = zone === undefined ? '' : ` · ${zone}`;
 	const match = MINUTE.exec(time.trim());
-	if (!match || day === null) return `${chart} · ${time} (unparsed time)`;
+	if (!match || day === null) return `${chart} · ${time} (unparsed time)${where}`;
 	const tag = kind === '' ? '' : ` · ${kind} of MC ${mcId}`;
 	const note = adopted ? ` · MC_id empty, listed with MC ${mcId}` : '';
-	return `${chart} · ${labelOf(day)} · ${match[1]} ${match[2]} ET${tag}${note}`;
+	return `${chart} · ${labelOf(day)} · ${match[1]} ${match[2]} ET${tag}${note}${where}`;
 }
 
 /** Options of `buildPipelineView`. */
@@ -132,6 +142,11 @@ export interface PipelineViewOptions {
 	readonly closure?: boolean;
 	/** `hide` (default, D41) lists a row only on its owner day; `list` also lists rows of an earlier day's MC as carry. */
 	readonly carry?: 'hide' | 'list';
+	/**
+	 * The zone of the view (default Zone 1): its Prezone clock decides the grey rule, and a non-default zone is named in the
+	 * row ref. The owner-day maths (+7 h roll, 17:00 day end) is the same for every zone.
+	 */
+	readonly zone?: string | null;
 }
 
 /** MC id -> holes + pill note, for the MCs whose [first row, MCEND or last row] overlaps a hole of `chart` (D39). */
@@ -168,6 +183,7 @@ export function buildPipelineView<T>(
 	options: PipelineViewOptions = {},
 ): PipelineViewRow<T>[] {
 	const adopt = options.adopt !== false;
+	const refZone = nonDefaultZone(options.zone);
 	const owned = assignMcOwnership(rows, (row) => {
 		const input = read(row);
 		return {
@@ -201,12 +217,17 @@ export function buildPipelineView<T>(
 				row: entry.row,
 				input,
 				kind,
-				grey: isGreyRow(prezone, chart, {
-					time: input.time,
-					day: kind === '' ? entry.ownerDay : entry.windowDay,
-					phase: entry.phase,
-					tpPdLtime: tpOf.get(entry.index),
-				}),
+				grey: isGreyRow(
+					prezone,
+					chart,
+					{
+						time: input.time,
+						day: kind === '' ? entry.ownerDay : entry.windowDay,
+						phase: entry.phase,
+						tpPdLtime: tpOf.get(entry.index),
+					},
+					options.zone,
+				),
 				mcId: input.mcId,
 				groupId: entry.mcId,
 				adopted: entry.adopted,
@@ -227,6 +248,7 @@ export function buildPipelineView<T>(
 					kind,
 					mcId: entry.mcId,
 					adopted: entry.adopted,
+					zone: refZone,
 				}),
 				index: entry.index,
 			};
@@ -424,11 +446,18 @@ export function carryPointerParts(pointer: CarryPointer) {
 	};
 }
 
-/** Chart + trading day + clock window of a range: `17-18 Oct · clock window 2026-10-16 17:00 ET -> 2026-10-17 17:00 ET`. */
-export function pointerContextOf(range: { readonly start: TradingDay; readonly end: TradingDay }) {
-	const from = formatEtDateTime(windowOf(range.start).start);
-	const to = formatEtDateTime(windowOf(range.end).end);
-	return `${rangeLabel(range)} · clock window ${from} -> ${to}`;
+/**
+ * Chart + trading day + clock window of a range: `17-18 Oct · clock window 2026-10-16 17:00 ET -> 2026-10-17 17:00 ET`
+ * (default Zone 1; Zone 2 starts 23:00). A zone without a configured window names none.
+ */
+export function pointerContextOf(
+	range: { readonly start: TradingDay; readonly end: TradingDay },
+	zone?: string | null,
+) {
+	const first = windowOf(range.start, zone);
+	const last = windowOf(range.end, zone);
+	if (!first || !last) return `${rangeLabel(range)} · ${zone}: ${ZONE_NOT_CONFIGURED_TEXT}`;
+	return `${rangeLabel(range)} · clock window ${formatEtDateTime(first.start)} -> ${formatEtDateTime(last.end)}`;
 }
 
 /** Title of a pointer line: chart, trading day + clock window (`pointerContextOf`), the MC start and the rows. */

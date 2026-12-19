@@ -8,21 +8,20 @@ import { PageHead } from '@/components/layout/page-head';
 import { PageShell } from '@/components/page-header';
 import { LegendChips } from '@/components/pair-filter/legend-chips';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ZoneOneNote } from '@/components/zone-note';
+import { ZoneContextNote } from '@/components/zone-note';
 import { PIPELINE_MAX_LIMIT } from '@/config/paging';
 import { useActiveRange } from '@/hooks/use-active-range';
-import { useIsHydrated } from '@/hooks/use-is-hydrated';
+import { useActiveZone } from '@/hooks/use-active-zone';
 import { BROKER_RULE_NOTE, pipelineColumnsOf } from '@/lib/pipeline-columns';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
+import { nonDefaultZone, zoneSpecOf, zoneWindowText } from '@/lib/trading-day';
 import { calendarSpanOf, daysInRange, rangeLabel } from '@/lib/trading-range';
 import { useGetPipelineAll } from '@/services/pipeline/get-pipeline-all';
 import { useSstRange } from '@/services/sst/get-sst-range';
-import { useSstZones } from '@/services/sst/get-sst-zones';
-import { DEFAULT_ZONE } from '@/services/sst/mappers';
 import { tradeOrdersWindow, useTradeOrders } from '@/services/trade/get-trade-orders';
 import { usePairFilter } from '@/stores/pair-filter';
 import { useViewSettings } from '@/stores/view-settings';
-import { Mt5Notices } from './_components/mt5-notice';
+import { Mt5Notices, Mt5NotTradedNotice } from './_components/mt5-notice';
 import { PipelineNotices } from './_components/pipeline-notices';
 import { TspKpiStrip } from './_components/tsp-kpis';
 import { TspTable } from './_components/tsp-table';
@@ -56,25 +55,35 @@ const fmt = (value: number) => value.toLocaleString('en-US');
 export function PipelineClient() {
 	const [url, setUrl] = useQueryStates(pipelineSearchParams, pipelineUrlOptions);
 	const { range, isError: datesError, isPending: datesPending } = useActiveRange();
-	const zones = useSstZones();
-	// The lookup can sit in the client cache while the server HTML was built without it (see use-active-range).
-	const hydrated = useIsHydrated();
-	// Zone 1 only: the TSP Log never reads Zone 2 sst windows next to the Zone 1 MT5 orders, whatever the zone list holds.
-	const zone = hydrated && zones.data ? DEFAULT_ZONE : undefined;
+	// The global zone (top bar, `?zone=`): `zone` is undefined until it has settled (no request starts before), `value` is the
+	// URL zone known on the first render. Zone 1 is the default and adds no key to any request.
+	const active = useActiveZone();
+	const { zone, value: zoneValue } = active;
+	const requestZone = nonDefaultZone(zoneValue);
+	// Only a traded zone (Zone 1) asks for or joins MT5 orders; the decision follows the URL zone, never a cached answer.
+	const traded = zoneSpecOf(zoneValue).ordersTraded;
 	const settings = useViewSettings();
 	const hidden = usePairFilter((state) => state.hidden);
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
 	const sst = useSstRange(days, zone);
 	const span = range ? calendarSpanOf(range) : { from: '', to: '' };
 	const pipeline = useGetPipelineAll(
-		{ from: span.from, to: span.to, limit: PIPELINE_MAX_LIMIT },
+		{
+			from: span.from,
+			to: span.to,
+			limit: PIPELINE_MAX_LIMIT,
+			...(requestZone === undefined ? {} : { zone: requestZone }),
+		},
 		range !== undefined,
 	);
 	// D61: the real MT5 orders of the demo executor, an additional column group. A failure never breaks the page. The window
 	// starts one day before the range (`tradeOrdersWindow`); a range over 365 days is not asked for.
 	const ordersWindow = range ? tradeOrdersWindow(range) : null;
-	const tooLong = range !== undefined && ordersWindow === null;
-	const orders = useTradeOrders(ordersWindow ?? { from: '', to: '' }, ordersWindow !== null);
+	const tooLong = traded && range !== undefined && ordersWindow === null;
+	const orders = useTradeOrders(
+		ordersWindow ?? { from: '', to: '' },
+		traded && ordersWindow !== null,
+	);
 	const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
 	const rangeKey = range ? `${range.start}:${range.end}` : '';
 
@@ -118,19 +127,23 @@ export function PipelineClient() {
 			index,
 			{ from: range.start, to: range.end },
 			points,
+			{ zone: requestZone },
 		);
-	}, [range, pipeline.data, sst.charts, sst.isPending, sst.isError]);
+	}, [range, pipeline.data, sst.charts, sst.isPending, sst.isError, requestZone]);
 
+	// D-g: a zone that is not traded never reads `orders.data` (the Zone 1 answer can sit in the cache): every row says so.
 	const mt5Source = useMemo<Mt5Source>(
 		() =>
-			orders.data
-				? readySource(orders.data.orders, orders.data.truncated)
-				: tooLong
-					? { state: 'too-long' }
-					: orders.isError
-						? { state: 'unavailable' }
-						: { state: 'pending' },
-		[orders.data, orders.isError, tooLong],
+			!traded
+				? { state: 'not-traded', zone: zoneValue }
+				: orders.data
+					? readySource(orders.data.orders, orders.data.truncated)
+					: tooLong
+						? { state: 'too-long' }
+						: orders.isError
+							? { state: 'unavailable' }
+							: { state: 'pending' },
+		[traded, zoneValue, orders.data, orders.isError, tooLong],
 	);
 	// Joined over every listed row (not the filtered ones), so a filter never changes the unmatched count. The carrier of an
 	// order that several rows share is chosen later, over the rows shown (`mt5Shown`).
@@ -177,30 +190,27 @@ export function PipelineClient() {
 		if (!pipeline.data || !range) return;
 		// The file follows the table: its columns and its end-of-day Total pips rows, in the flat order shown.
 		downloadCsv(
-			csvFileName('all', range.start, range.end),
+			csvFileName('all', range.start, range.end, requestZone),
 			toTspLogCsv(
 				pipelineColumnsOf(pipeline.data.columns, { variant: 'tsp-log', mt5: true }),
 				flatLogItems(shown, url.order),
 				mt5,
+				requestZone,
 			),
 		);
 	}
 
 	const loading = !zone || sst.isPending || pipeline.isPending;
-	const error = pipeline.isError
-		? pipeline.error
-		: sst.isError
-			? sst.error
-			: zones.isError
-				? zones.error
-				: null;
+	const error = pipeline.isError ? pipeline.error : sst.isError ? sst.error : null;
 	function retry() {
 		if (pipeline.isError) void pipeline.refetch();
 		if (sst.isError) sst.refetch();
-		if (zones.isError) void zones.refetch();
 	}
 	const allOpen = collapsed.size === 0;
 	const windowsText = kpis?.hasIspWindows ? 'tSP/iSP windows' : 'tSP windows';
+	// Zone 1 keeps its text; another zone names its own window (or says it is not configured).
+	const dayText =
+		requestZone === undefined ? 'trading day 17:00-17:00 ET' : zoneWindowText(zoneValue);
 
 	return (
 		<PageShell>
@@ -208,14 +218,16 @@ export function PipelineClient() {
 				title="TSP Log"
 				info={
 					range
-						? `${rangeLabel(range)} · non-eGVA tSP windows (#tSP-N until #dePrio) and iSP windows (#iSP until #dePrio) · trading day 17:00-17:00 ET · times are ET`
-						: 'Trading day starts 17:00 ET'
+						? `${rangeLabel(range)} · non-eGVA tSP windows (#tSP-N until #dePrio) and iSP windows (#iSP until #dePrio) · ${dayText} · times are ET`
+						: requestZone === undefined
+							? 'Trading day starts 17:00 ET'
+							: zoneWindowText(zoneValue)
 				}
 			/>
 			{/* One row with the legend: the note adds no vertical gap, so the windowed rows keep their place. */}
 			<div className="flex flex-wrap items-center gap-x-4 gap-y-1">
 				<LegendChips />
-				<ZoneOneNote />
+				<ZoneContextNote zone={zoneValue} />
 			</div>
 			<TspToolbar
 				q={url.q}
@@ -243,21 +255,33 @@ export function PipelineClient() {
 				<EmptyState
 					kind="no-data"
 					framed
-					title="No trading days"
-					description="The sst table holds no rows yet."
+					title={
+						requestZone === undefined
+							? 'No trading days'
+							: `No trading days for ${zoneValue}`
+					}
+					description={
+						requestZone === undefined
+							? 'The sst table holds no rows yet.'
+							: `The sst table holds no rows for ${zoneValue}.`
+					}
 				/>
 			) : loading || !data || !kpis || !range ? (
 				<Skeleton className="h-96 w-full rounded-2xl" />
 			) : (
 				<div className="flex flex-col gap-3">
 					{pipeline.data ? <PipelineNotices data={pipeline.data} /> : null}
-					<Mt5Notices
-						query={orders}
-						tooLong={tooLong}
-						unmatched={mt5?.unmatched ?? []}
-						range={range}
-						onRetry={() => void orders.refetch()}
-					/>
+					{traded ? (
+						<Mt5Notices
+							query={orders}
+							tooLong={tooLong}
+							unmatched={mt5?.unmatched ?? []}
+							range={range}
+							onRetry={() => void orders.refetch()}
+						/>
+					) : (
+						<Mt5NotTradedNotice zone={zoneValue} />
+					)}
 					<TspKpiStrip kpis={kpis} />
 					<p
 						data-slot="tsp-count"
@@ -322,6 +346,7 @@ export function PipelineClient() {
 						label={`tSP window rows of all charts, ${rangeLabel(range)}, times in ET`}
 						onToggleGroup={toggleGroup}
 						mt5={mt5Shown}
+						zone={requestZone}
 						empty={
 							<EmptyState
 								kind={data.rows.length > 0 ? 'search' : 'no-data'}
@@ -329,7 +354,9 @@ export function PipelineClient() {
 								title={
 									data.rows.length > 0
 										? `${fmt(data.rows.length)} tSP-window rows in this range, 0 match the current filter`
-										: 'No non-eGVA tSP window in this range'
+										: active.isUnknown
+											? `No data for ${zoneValue}`
+											: 'No non-eGVA tSP window in this range'
 								}
 								description={`${rangeLabel(range)} · ${fmt(data.transactionCount)} transactions of the range are outside tSP windows`}
 							/>

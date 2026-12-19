@@ -11,7 +11,7 @@ import { explicitRangeOf } from '@/lib/nuqs/range-params';
 import { getQueryClient } from '@/lib/query/get-client';
 import { calendarSpanOf } from '@/lib/trading-range';
 import { prefetchPipeline } from '@/services/pipeline/prefetch.server';
-import { DEFAULT_ZONE } from '@/services/sst/mappers';
+import { DEFAULT_ZONE, withActiveZone } from '@/services/sst/mappers';
 import { prefetchSetStory } from '@/services/sst/prefetch.server';
 import { loadSingleStorySearchParams } from '../search-params';
 import { SingleStoryClient } from './client';
@@ -30,8 +30,8 @@ export async function generateMetadata({
 
 /**
  * Server entry: validates the chart, parses the URL state and prefetches the range given in the
- * URL (the sst lookups plus the day of a one-day range, and the pipeline rows). Without an explicit
- * range the default day resolves on the client.
+ * URL (the sst lookups plus the day of a one-day range, and the pipeline rows) for the zone of the URL
+ * (absent = Zone 1: the Zone 1 keys and requests are unchanged). Without an explicit range the default day resolves on the client.
  */
 export default async function SingleStoryPage({ params, searchParams }: SingleStoryPageProps) {
 	await requireSession();
@@ -43,13 +43,17 @@ export default async function SingleStoryPage({ params, searchParams }: SingleSt
 	await Promise.all([
 		prefetchSetStory(queryClient, {
 			day: explicit && explicit.start === explicit.end ? explicit.start : null,
-			zone: DEFAULT_ZONE,
+			// D-a: no `zone` in the URL is Zone 1; a typed zone is prefetched verbatim.
+			zone: urlState.zone || DEFAULT_ZONE,
 		}),
 		explicit
-			? prefetchPipeline(queryClient, {
-					...calendarSpanOf(explicit),
-					limit: PIPELINE_MAX_LIMIT,
-				})
+			? prefetchPipeline(
+					queryClient,
+					withActiveZone(
+						{ ...calendarSpanOf(explicit), limit: PIPELINE_MAX_LIMIT },
+						urlState.zone,
+					),
+				)
 			: Promise.resolve(),
 	]);
 

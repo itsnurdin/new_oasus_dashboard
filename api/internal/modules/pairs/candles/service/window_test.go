@@ -170,3 +170,85 @@ func violatedParameter(t *testing.T, err error) string {
 
 	return name
 }
+
+func clockOf(t *testing.T, zone string) Clock {
+	t.Helper()
+
+	clock, ok := ClockOf(zone)
+	require.True(t, ok, zone)
+
+	return clock
+}
+
+// Zone 1 through the zone-aware entry point is byte-identical to Window.
+func TestWindowInZone1IsTheLegacyWindow(t *testing.T) {
+	t.Parallel()
+
+	wantStart, wantEnd, err := Window(date(t, "2026-11-01"), date(t, "2026-11-03"))
+	require.NoError(t, err)
+
+	start, end, err := WindowIn(date(t, "2026-11-01"), date(t, "2026-11-03"), clockOf(t, "Zone 1"))
+	require.NoError(t, err)
+
+	assert.Equal(t, wantStart, start)
+	assert.Equal(t, wantEnd, end)
+}
+
+// Zone 2 trading day D = [D-1 23:00 ET, D 17:00 ET): 8 Sep opens 7 Sep 23:00 EDT (03:00Z) and closes 8 Sep 17:00 EDT.
+func TestWindowInZone2OpensAt2300OfThePreviousDay(t *testing.T) {
+	t.Parallel()
+
+	start, end, err := WindowIn(date(t, "2026-09-08"), date(t, "2026-09-08"), clockOf(t, "Zone 2"))
+	require.NoError(t, err)
+
+	assert.Equal(t, instant(t, "2026-09-08T03:00:00Z"), start, "7 Sep 23:00 EDT")
+	assert.Equal(t, instant(t, "2026-09-08T21:00:00Z"), end, "8 Sep 17:00 EDT")
+	assert.Equal(t, 18*time.Hour, end.Sub(start))
+}
+
+// The wall clock decides, not a fixed offset: 11-02 runs on EST, so 23:00 on 1 Nov is 04:00Z.
+func TestWindowInZone2ReadsTheETWallClockInNovember(t *testing.T) {
+	t.Parallel()
+
+	start, end, err := WindowIn(date(t, "2026-11-02"), date(t, "2026-11-02"), clockOf(t, "Zone 2"))
+	require.NoError(t, err)
+
+	assert.Equal(t, instant(t, "2026-11-02T04:00:00Z"), start, "1 Nov 23:00 EST")
+	assert.Equal(t, instant(t, "2026-11-02T22:00:00Z"), end, "2 Nov 17:00 EST")
+}
+
+func TestWindowInKeepsTheSpanAndOrderRules(t *testing.T) {
+	t.Parallel()
+
+	_, _, err := WindowIn(date(t, "2026-09-08"), date(t, "2026-09-07"), clockOf(t, "Zone 2"))
+	require.Error(t, err)
+	assert.Equal(t, "to", violatedParameter(t, err))
+
+	_, _, err = WindowIn(date(t, "2026-09-01"), date(t, "2026-10-02"), clockOf(t, "Zone 2"))
+	require.Error(t, err)
+	assert.Equal(t, "to", violatedParameter(t, err))
+}
+
+func TestClockOfIsACompileTimeTableOfDayStartHours(t *testing.T) {
+	t.Parallel()
+
+	zone1, ok := ClockOf("Zone 1")
+	require.True(t, ok)
+	assert.Equal(t, Clock{DayStartHour: 17, DayEndHour: 17}, zone1)
+	assert.False(t, zone1.HasDeadWindow())
+
+	zone2, ok := ClockOf("Zone 2")
+	require.True(t, ok)
+	assert.Equal(t, Clock{DayStartHour: 23, DayEndHour: 17}, zone2)
+	assert.True(t, zone2.HasDeadWindow(), "17:00-22:59 holds no candle")
+
+	for _, unknown := range []string{"Zone 3", "zone 1", " Zone 1", "Zone 1 ", "Zone 9", "x"} {
+		_, ok := ClockOf(unknown)
+		assert.False(t, ok, "verbatim: %q", unknown)
+	}
+
+	assert.True(t, IsDefaultZone(""))
+	assert.True(t, IsDefaultZone("Zone 1"))
+	assert.False(t, IsDefaultZone("Zone 2"))
+	assert.False(t, IsDefaultZone("zone 1"))
+}

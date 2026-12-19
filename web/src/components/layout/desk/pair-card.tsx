@@ -6,6 +6,7 @@ import { PAIR_DOT_CLASS } from '@/components/pair-filter/pair-style';
 import { StatusBadge } from '@/components/status-badge';
 import type { PairSummary } from '@/lib/desk-summary';
 import { withRange } from '@/lib/nuqs/range-params';
+import { withZone } from '@/lib/nuqs/zone-params';
 import { cn } from '@/lib/utils';
 import { routes } from '@/routes';
 
@@ -85,7 +86,7 @@ export function PairCard({
 				</button>
 			) : (
 				<Link
-					href={withRange(routes.web.singleStory.chart(id), search)}
+					href={withZone(withRange(routes.web.singleStory.chart(id), search), search)}
 					aria-label={`Chart ${id}`}
 					title={`Open ${id} in Single Story`}
 					className="flex items-center self-center rounded-full px-2.5 py-1 text-xs text-foreground underline underline-offset-2 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring"

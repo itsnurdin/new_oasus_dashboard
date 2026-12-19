@@ -8,20 +8,21 @@ import { PageHead } from '@/components/layout/page-head';
 import { PageShell } from '@/components/page-header';
 import { LegendChips } from '@/components/pair-filter/legend-chips';
 import { WindowedList } from '@/components/windowed-list';
+import { ZoneContextNote } from '@/components/zone-note';
 import { useActiveRange } from '@/hooks/use-active-range';
+import { useActiveZone } from '@/hooks/use-active-zone';
 import { useIsHydrated } from '@/hooks/use-is-hydrated';
-import { zoneRangesText, zoneSpecOf, zoneWindowText } from '@/lib/trading-day';
+import { zoneWindowText } from '@/lib/trading-day';
 import { daysInRange, rangeLabel } from '@/lib/trading-range';
 import { useSstLiveStatus } from '@/services/sst/get-sst-live-status';
 import { useSstZones } from '@/services/sst/get-sst-zones';
-import { defaultZoneOf, liveDayOf, liveDaysOf, openLiveDaysOf } from '@/services/sst/mappers';
+import { liveDayOf, liveDaysOf, openLiveDaysOf } from '@/services/sst/mappers';
 import { usePairFilter } from '@/stores/pair-filter';
 import { useViewSettings } from '@/stores/view-settings';
 import { LivePageStrip } from './_components/live-page-strip';
 import { type BulkOpen, SetStoryDay } from './_components/set-story-day';
 import { ChartCardsSkeleton } from './_components/states';
 import { SstToolbar } from './_components/toolbar';
-import { ZoneTabs } from './_components/zone-tabs';
 import { setStorySearchParams, setStoryUrlOptions } from './search-params';
 
 /** First guess of one day block in px; the real height is measured when the block mounts. */
@@ -45,17 +46,14 @@ export function SetStoryClient() {
 		() => (hydrated ? openLiveDaysOf(liveStatus.data) : undefined),
 		[hydrated, liveStatus.data],
 	);
-	const zone = hydrated
-		? url.zone || (zones.data ? defaultZoneOf(zones.data) : undefined)
-		: undefined;
+	// The ONE global zone (top-bar dropdown, `?zone=`): `value` is known on the first render, `zone` once the list settled.
+	const { value: zoneValue, zone, spec, isDefault } = useActiveZone();
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
-	const spec = zoneSpecOf(zone);
-	// A zone the live engine does not serve (Zone 2) shows no live strip, no live day block and no per-day
-	// clock-window polling; the zone-independent live-status query above still polls every 30 s.
-	const liveServed = spec.liveServed;
+	// A zone the live engine does not serve (Zone 2, an unconfigured zone) shows no live strip, no live day block and no
+	// per-day clock-window polling; the zone-independent live-status query above still polls every 30 s.
+	const liveServed = spec?.liveServed ?? false;
 	// D54 / LIVE-03: the cycle alerts and the open live days outside the range, once per page.
 	const liveDays = hydrated && liveServed ? liveDaysOf(liveStatus.data) : [];
-	const rangesPart = spec.name === 'Zone 1' ? '' : ` · ${zoneRangesText(zone)}`;
 	const lookupError = hydrated && !range && (datesError || zones.isError);
 	const settings = useViewSettings();
 	const mode = url.mode ?? settings.defaultMode;
@@ -85,15 +83,15 @@ export function SetStoryClient() {
 				title="Crypto Set Story"
 				info={
 					range
-						? `${rangeLabel(range)} · ${zoneWindowText(zone)}${rangesPart} · times are ET · ${zone ?? ''}`
-						: 'Trading day starts 17:00 ET'
+						? isDefault
+							? `${rangeLabel(range)} · ${zoneWindowText(zoneValue)} · times are ET · ${zone ?? ''}`
+							: `${rangeLabel(range)} · times are ET · ${zoneValue}`
+						: isDefault
+							? 'Trading day starts 17:00 ET'
+							: zoneWindowText(zoneValue)
 				}
 			/>
-			<ZoneTabs
-				zones={hydrated ? (zones.data ?? []) : []}
-				value={zone}
-				onChange={(next) => setUrl({ zone: next })}
-			/>
+			{isDefault ? null : <ZoneContextNote zone={zoneValue} />}
 			<LegendChips />
 			<LivePageStrip days={liveDays} shown={days} />
 			<SstToolbar
@@ -128,8 +126,12 @@ export function SetStoryClient() {
 				<EmptyState
 					kind="no-data"
 					framed
-					title="No trading days"
-					description="The sst table holds no rows yet."
+					title={isDefault ? 'No trading days' : `No trading days for ${zoneValue}`}
+					description={
+						isDefault
+							? 'The sst table holds no rows yet.'
+							: `The sst table holds no rows for ${zoneValue}.`
+					}
 				/>
 			) : !range || !zone ? (
 				<ChartCardsSkeleton />

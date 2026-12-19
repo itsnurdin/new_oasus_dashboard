@@ -10,6 +10,10 @@ import (
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/setstory/sst/model"
 )
 
+// DefaultZone is the zone a request without zone reads (together with the legacy rows of the empty zone): a missing
+// zone never means "all zones", otherwise the rows of Zone 2 would leak into every zone-less caller.
+const DefaultZone = "Zone 1"
+
 // Filter is the parsed request filter of the list and grouped views. Empty strings do not filter.
 type Filter struct {
 	Zone       string
@@ -43,7 +47,7 @@ func (s *Service) List(ctx context.Context, filter Filter) ([]model.Record, erro
 	}
 
 	return s.repository.Records(ctx, RecordQuery{
-		Zone: filter.Zone, Window: window, Pair: filter.Pair, Order: OrderNewestFirst, WithCreatedAt: true,
+		Zone: zoneOrDefault(filter.Zone), Window: window, Pair: filter.Pair, Order: OrderNewestFirst, WithCreatedAt: true,
 	})
 }
 
@@ -55,7 +59,7 @@ func (s *Service) Grouped(ctx context.Context, filter Filter) ([]PairGroup, erro
 		return nil, err
 	}
 
-	records, err := s.repository.Records(ctx, RecordQuery{Zone: filter.Zone, Window: window, Order: OrderByPairNewestFirst})
+	records, err := s.repository.Records(ctx, RecordQuery{Zone: zoneOrDefault(filter.Zone), Window: window, Order: OrderByPairNewestFirst})
 	if err != nil {
 		return nil, err
 	}
@@ -68,9 +72,18 @@ func (s *Service) Zones(ctx context.Context) ([]model.ZoneCount, error) {
 	return s.repository.Zones(ctx)
 }
 
-// Dates returns the distinct calendar dates of the rows, newest first.
-func (s *Service) Dates(ctx context.Context) ([]time.Time, error) {
-	return s.repository.Dates(ctx)
+// Dates returns the distinct calendar dates of the rows of zone, newest first; an empty zone is DefaultZone.
+func (s *Service) Dates(ctx context.Context, zone string) ([]time.Time, error) {
+	return s.repository.Dates(ctx, zoneOrDefault(zone))
+}
+
+// zoneOrDefault resolves a missing zone to DefaultZone; any explicit value is kept as sent (no trim, no case folding).
+func zoneOrDefault(zone string) string {
+	if zone == "" {
+		return DefaultZone
+	}
+
+	return zone
 }
 
 // groupByPair groups rows already ordered by pair, newest first, fills the missing charts and sorts by PairOrder.

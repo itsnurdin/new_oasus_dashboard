@@ -10,20 +10,21 @@ import { PageShell } from '@/components/page-header';
 import { Segmented } from '@/components/segmented/segmented';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WindowedList } from '@/components/windowed-list';
-import { ZoneOneNote } from '@/components/zone-note';
+import { ZoneContextNote } from '@/components/zone-note';
 import { type ChartId, chartById } from '@/config/charts';
 import { PIPELINE_MAX_LIMIT } from '@/config/paging';
 import { useActiveRange } from '@/hooks/use-active-range';
+import { useActiveZone } from '@/hooks/use-active-zone';
 import { useIsHydrated } from '@/hooks/use-is-hydrated';
 import { rangeGapOf } from '@/lib/data-gaps';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
+import { zoneSpecOf, zoneWindowText } from '@/lib/trading-day';
 import { calendarSpanOf, daysInRange, rangeLabel } from '@/lib/trading-range';
 import { useGetPipelineAll } from '@/services/pipeline/get-pipeline-all';
 import { usePipelineLiveStatus } from '@/services/pipeline/get-pipeline-live-status';
 import { useSstOwnerDays } from '@/services/sst/get-sst-owner-days';
 import { useSstRange } from '@/services/sst/get-sst-range';
-import { useSstZones } from '@/services/sst/get-sst-zones';
-import { DEFAULT_ZONE } from '@/services/sst/mappers';
+import { withActiveZone } from '@/services/sst/mappers';
 import { useViewSettings } from '@/stores/view-settings';
 import type { PipelineRow } from '@/types/pipeline';
 import { computeKpis } from '../../set-story/_lib/stats';
@@ -79,25 +80,33 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 	const [url, setUrl] = useQueryStates(singleStorySearchParams, singleStoryUrlOptions);
 	const search = useSearchParams().toString();
 	const { range, isError: datesError, isPending: datesPending } = useActiveRange();
-	const zones = useSstZones();
+	// The ONE global zone (`?zone=`, absent = Zone 1). `value` is known on the first render (URL only); `zone` waits for
+	// hydration and the zone list, so no request starts for a zone that has not settled.
+	const active = useActiveZone();
+	const { zone, value: zoneValue } = active;
+	const zoneSpec = zoneSpecOf(zoneValue);
+	const windowText = zoneWindowText(zoneValue);
+	// Head line without a range: the window text as a sentence ("Trading day starts 17:00 ET").
+	const windowSentence = windowText.startsWith('trading')
+		? `T${windowText.slice(1)}`
+		: windowText;
 	// Cache-dependent branches wait for hydration: the cache can hold data the server HTML lacks.
 	const hydrated = useIsHydrated();
-	// Zone 1 only: the pipeline rows are the Zone 1 stream, so a Zone 2 sst record is never joined to them here.
-	const zone = hydrated && zones.data ? DEFAULT_ZONE : undefined;
 	const settings = useViewSettings();
 	const layout: ViewLayout = url.layout ?? settings.defaultLayout;
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
 	// D-48: live Single Story status, 30 s poll; days only while its serving switch is on. Only the queries of an
 	// open live day of the range poll; with serving off the page sends the queries of today.
-	const liveStatus = usePipelineLiveStatus();
-	const live = hydrated ? liveStatus.data : undefined;
+	// The live engine serves Zone 1 only: another zone neither polls nor shows the live status.
+	const liveStatus = usePipelineLiveStatus(zoneSpec.liveServed);
+	const live = hydrated && zoneSpec.liveServed ? liveStatus.data : undefined;
 	const openLive = useMemo(() => openLiveDaysInRange(live, days), [live, days]);
 	const sst = useSstRange(days, zone, openLive);
 	// D44: the recap and the KPIs read the records by OWNER day (the day their MC started); `sst` (clock) feeds the grey index.
 	const owner = useSstOwnerDays(days, zone, openLive);
 	const span = range ? calendarSpanOf(range) : { from: '', to: '' };
 	const pipeline = useGetPipelineAll(
-		{ from: span.from, to: span.to, limit: PIPELINE_MAX_LIMIT },
+		withActiveZone({ from: span.from, to: span.to, limit: PIPELINE_MAX_LIMIT }, zoneValue),
 		range !== undefined,
 		openLive.size > 0,
 	);
@@ -129,11 +138,11 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 				inputOf,
 				index,
 				{ from: range.start, to: range.end },
-				{ carry: 'list' },
+				{ carry: 'list', zone: zoneValue },
 			),
 		);
 		return { view, groups: groupByMc(view), pointers: carryPointersOf(hidden) };
-	}, [range, pipeline.data, mine, chartId, sst.isPending, sst.isError]);
+	}, [range, pipeline.data, mine, chartId, sst.isPending, sst.isError, zoneValue]);
 
 	const ownedMine = useMemo(
 		() =>
@@ -159,8 +168,10 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 	const pipelineRows = pipeline.data?.byChart[chartId];
 	const statuses = useMemo(
 		() =>
-			pipelineRows ? dayStatusesOf({ chart: chartId, days, rows: pipelineRows, live }) : null,
-		[chartId, days, pipelineRows, live],
+			pipelineRows
+				? dayStatusesOf({ chart: chartId, days, rows: pipelineRows, live, zone: zoneValue })
+				: null,
+		[chartId, days, pipelineRows, live, zoneValue],
 	);
 
 	return (
@@ -169,11 +180,20 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 				title={`Single Story · ${chart.label}`}
 				info={
 					range
-						? `${chart.venue} ${chart.asset} · ${rangeLabel(range)} · trading day starts 17:00 ET · times are ET`
-						: 'Trading day starts 17:00 ET'
+						? `${chart.venue} ${chart.asset} · ${rangeLabel(range)} · ${windowText} · times are ET`
+						: windowSentence
 				}
 			/>
-			<ZoneOneNote />
+			<ZoneContextNote zone={zoneValue} />
+			{active.isUnknown ? (
+				<p
+					role="status"
+					data-slot="zone-unknown-note"
+					className="m-0 font-mono text-xs text-muted-foreground"
+				>
+					{zoneValue} is not in the zone list: no records are served for it.
+				</p>
+			) : null}
 			<ChartSwitcher active={chartId} search={search === '' ? '' : `?${search}`} />
 			<SingleStoryLiveStrip chart={chartId} live={live} shown={days} />
 			{!range && !datesPending && !datesError ? (
@@ -181,7 +201,11 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 					kind="no-data"
 					framed
 					title="No trading days"
-					description="The sst table holds no rows yet."
+					description={
+						active.isDefault
+							? 'The sst table holds no rows yet.'
+							: `The sst table holds no rows of ${zoneValue}.`
+					}
 				/>
 			) : !range || !zone ? (
 				<Skeleton className="h-96 w-full rounded-2xl" />
@@ -192,6 +216,7 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 						<StatusHeader chart={chart.label} statuses={statuses}>
 							{verdict ? (
 								<LogicCard
+									zone={zoneValue}
 									chart={chart.label}
 									verdict={verdict}
 									crossing={crossing}
@@ -267,10 +292,12 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 								columns={pipeline.data?.columns ?? []}
 								rowCount={groups.view.length}
 								pointers={groups.pointers}
-								pointerContext={pointerContextOf(range)}
+								pointerContext={pointerContextOf(range, zoneValue)}
 								emptyGapNote={
-									rangeGapOf(chartId, range.start, range.end)?.note ?? null
+									rangeGapOf(chartId, range.start, range.end, zoneValue)?.note ??
+									null
 								}
+								zone={zoneValue}
 							/>
 						</>
 					)}

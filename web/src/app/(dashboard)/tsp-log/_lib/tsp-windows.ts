@@ -68,7 +68,11 @@ const DEPRIO_TOKENS = new Set(['#dePrio', 'dePrio']);
 /** Legacy spelling of the iSP closer: `dePrio #n iSP-cC`. */
 const ISP_LEGACY_TOKEN = 'iSP-cC';
 const SHADOW_VOID_TOKEN = '#shadowVoid';
-/** Last minute of a trading day D: the window is [D-1 17:00, D 17:00). */
+/**
+ * Last minute of a trading day D: the window is [D-1 17:00, D 17:00) in Zone 1 and [D-1 23:00, D 17:00) in Zone 2. Both end at
+ * 17:00 and share the trading-day name (`tradingDayOf`, +7 h), so this file needs no zone argument (the records of one zone are
+ * given to it; tests cover a Zone 2 day).
+ */
 const DAY_END_MINUTE = '16:59';
 
 const tokensOf = (status: string | null | undefined): string[] =>

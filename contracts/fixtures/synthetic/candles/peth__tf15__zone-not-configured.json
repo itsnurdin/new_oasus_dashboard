@@ -1,0 +1,12 @@
+{
+  "type": "about:blank",
+  "title": "Unprocessable Entity",
+  "status": 422,
+  "detail": "Some values are invalid. Fix them and try again.",
+  "errors": [
+    {
+      "detail": "zone must be a configured zone",
+      "parameter": "zone"
+    }
+  ]
+}

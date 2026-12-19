@@ -8,7 +8,7 @@ import { ProblemErrorState } from '@/components/error-state/problem-error-state'
 import { Button } from '@/components/ui/button';
 import { CHARTS } from '@/config/charts';
 import { liveChartPillsOf } from '@/lib/live-day-status';
-import { labelOf, type TradingDay } from '@/lib/trading-day';
+import { labelOf, nonDefaultZone, type TradingDay } from '@/lib/trading-day';
 import { useSstOwnerDays } from '@/services/sst/get-sst-owner-days';
 import { usePairFilter } from '@/stores/pair-filter';
 import type { SetStoryChart, SstLiveDay } from '@/types/sst';
@@ -135,6 +135,8 @@ export function SetStoryDay({
 		[charts, view.shown, day, zone],
 	);
 	const dayLabel = labelOf(day);
+	// An empty day names its zone in the title when the zone is not the default Zone 1.
+	const zoneTitleSuffix = nonDefaultZone(zone) === undefined ? '' : ` in ${zone}`;
 	// D44: a day with no record but with pointers says it once, in the pointer block (no second empty state).
 	const movedAwayOnly = view.empty === 'no-records' && view.pointers.length > 0;
 	const filtered =
@@ -200,7 +202,7 @@ export function SetStoryDay({
 							holds only records of an earlier trading day.
 						</p>
 					) : null}
-					<OwnerPointerLines pointers={view.pointers} />
+					<OwnerPointerLines pointers={view.pointers} zone={zone} />
 				</div>
 			) : null}
 			{owner.status === 'error' ? (
@@ -216,12 +218,12 @@ export function SetStoryDay({
 						title={
 							view.empty === 'no-match'
 								? `${view.total} records on this day, 0 match the current filter`
-								: `No records on this trading day (${dayLabel})`
+								: `No records on this trading day (${dayLabel})${zoneTitleSuffix}`
 						}
 						description={
 							view.empty === 'no-match'
 								? 'Use Clear filters to see them.'
-								: `${zone} · ${day}`
+								: `${zone} · all charts · ${day}`
 						}
 					/>
 				) : layout === 'cards' ? (
@@ -240,7 +242,7 @@ export function SetStoryDay({
 					) : null}
 					{view.sections.map((section) =>
 						section.state === 'hidden' ? (
-							<HiddenChartHeader key={section.key} section={section} />
+							<HiddenChartHeader key={section.key} section={section} zone={zone} />
 						) : (
 							<SetStoryChartGroup
 								key={section.key}

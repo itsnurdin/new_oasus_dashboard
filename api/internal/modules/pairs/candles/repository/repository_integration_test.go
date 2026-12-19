@@ -337,3 +337,72 @@ func TestSpreadIsTheLastMinuteSpreadOnceTheColumnExists(t *testing.T) {
 	assert.Equal(t, 260, *after[0].Spread, "the last minute's spread, not the first or the max")
 	assert.Nil(t, after[1].Spread, "a last minute without spread stays NULL")
 }
+
+// Zone 2 trading day 8 Sep 2026 = [7 Sep 23:00 EDT, 8 Sep 17:00 EDT) = [03:00Z, 21:00Z). The window spans the dead window
+// of the previous day only through its start: minutes at 17:00-22:59 ET are never returned, buckets start at 23:00 ET.
+func TestZone2DropsTheDeadWindowAndAnchorsBucketsAt2300(t *testing.T) {
+	t.Parallel()
+
+	admin, reader := seed(t)
+	createTable(t, admin)
+	insert(t, admin, []minute{
+		{"peth", "2026-09-07T22:59:00Z", 1, 1, 1, 1, nil},                   // 18:59 ET of 7 Sep: dead window, before the window
+		{"peth", "2026-09-08T02:59:00Z", 2, 2, 2, 2, nil},                   // 22:59 ET of 7 Sep: dead window, before the window
+		{"peth", "2026-09-08T03:00:00Z", 10, 11, 9, 10.5, new(float64(1))},  // 23:00 ET opens the zone day
+		{"peth", "2026-09-08T03:14:00Z", 10.5, 12, 10, 11, new(float64(2))}, // 23:14 ET
+		{"peth", "2026-09-08T11:00:00Z", 20, 21, 19, 20.5, new(float64(3))}, // 07:00 ET: first Post minute
+		{"peth", "2026-09-08T20:59:00Z", 30, 31, 29, 30.5, new(float64(4))}, // 16:59 ET: last minute of the day
+		{"peth", "2026-09-08T21:00:00Z", 40, 41, 39, 40.5, new(float64(5))}, // 17:00 ET: dead window
+		{"peth", "2026-09-09T02:59:00Z", 50, 51, 49, 50.5, new(float64(6))}, // 22:59 ET of 8 Sep: dead window
+		{"peth", "2026-09-09T03:00:00Z", 60, 61, 59, 60.5, new(float64(7))}, // 23:00 ET of 8 Sep: next zone day
+		{"fxbtc", "2026-09-08T03:00:00Z", 5, 6, 4, 5.5, nil},                // another chart never leaks in
+	})
+
+	times := func(candles []model.Candle) []string {
+		out := make([]string, 0, len(candles))
+		for _, candle := range candles {
+			out = append(out, candle.Time)
+		}
+
+		return out
+	}
+
+	query := func(tf int, from, to string) service.Query {
+		clock, ok := service.ClockOf("Zone 2")
+		require.True(t, ok)
+
+		start, end, err := service.WindowIn(day(t, from), day(t, to), clock)
+		require.NoError(t, err)
+
+		return service.Query{Chart: "peth", TF: tf, Zone: "Zone 2", Start: start, End: end}
+	}
+
+	got, err := reader.Candles(t.Context(), query(15, "2026-09-08", "2026-09-08"))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"2026-09-07 23:00:00", "2026-09-08 07:00:00", "2026-09-08 16:45:00"}, times(got))
+
+	got, err = reader.Candles(t.Context(), query(1, "2026-09-08", "2026-09-08"))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"2026-09-07 23:00:00", "2026-09-07 23:14:00", "2026-09-08 07:00:00", "2026-09-08 16:59:00"}, times(got),
+		"no 17:00-22:59 minute")
+
+	// Two zone days: the dead window between them (8 Sep 17:00-22:59 ET) is inside the instant window and must be dropped.
+	got, err = reader.Candles(t.Context(), query(60, "2026-09-08", "2026-09-09"))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"2026-09-07 23:00:00", "2026-09-08 07:00:00", "2026-09-08 16:00:00", "2026-09-08 23:00:00"}, times(got))
+
+	got, err = reader.Candles(t.Context(), query(240, "2026-09-08", "2026-09-09"))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"2026-09-07 23:00:00", "2026-09-08 07:00:00", "2026-09-08 15:00:00", "2026-09-08 23:00:00"}, times(got),
+		"tf 240 buckets open 23, 03, 07, 11, 15 of the zone day")
+
+	// Zone 1 on the same table keeps its 17:00 origin and no dead-window filter.
+	zone1 := service.Query{
+		Chart: "peth", TF: 60, Start: time.Date(2026, 9, 7, 21, 0, 0, 0, time.UTC), End: time.Date(2026, 9, 8, 21, 0, 0, 0, time.UTC),
+	}
+
+	got, err = reader.Candles(t.Context(), zone1)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"2026-09-07 18:00:00", "2026-09-07 22:00:00", "2026-09-07 23:00:00", "2026-09-08 07:00:00", "2026-09-08 16:00:00"},
+		times(got), "Zone 1 keeps every minute of [17:00, 17:00), the 18:xx and 22:xx hours included")
+}

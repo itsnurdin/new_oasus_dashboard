@@ -9,6 +9,7 @@ import {
 	TSP_LOG_SIDE_KEY,
 	TSP_LOG_STATUS_KEY,
 } from '@/lib/pipeline-columns';
+import { nonDefaultZone } from '@/lib/trading-day';
 import type { PipelineRow } from '@/types/pipeline';
 import { type Mt5Join, mt5Text } from './mt5-orders';
 import { formatCentis } from './pips';
@@ -67,11 +68,13 @@ function logCellText(row: TspLogRow, key: string, mt5?: Mt5Join): string {
  * The total line carries the charts it covers in the Chart column, the trading day in the Time column, its counts in
  * the Action column and the sum in Pips. D61: with `mt5` the MT5 columns carry the real order values (empty for a row
  * that is no order, the state text in `MT5 status` for an order without a ledger row); a total line leaves them empty.
+ * `zone` (default Zone 1) is the zone of the Prezone / Postzone tag.
  */
 export function toTspLogCsv(
 	columns: readonly PipelineColumn[],
 	items: readonly TspLogItem[],
 	mt5?: Mt5Join,
+	zone?: string | null,
 ): string {
 	const header = ['Tag', 'Chart', ...columns.map((column) => column.csvLabel ?? column.label)]
 		.map(csvCell)
@@ -84,7 +87,7 @@ export function toTspLogCsv(
 			const { row } = item;
 			body.push(
 				[
-					pipelineTag(row.kind, row.grey, row.time),
+					pipelineTag(row.kind, row.grey, row.time, { zone }),
 					row.chart,
 					...columns.map((column) => logCellText(row, column.key, shown)),
 				]
@@ -115,8 +118,11 @@ export function toTspLogCsv(
 	return `${[header, ...body].join('\r\n')}\r\n`;
 }
 
-export function csvFileName(chart: string, from: string, to: string): string {
-	return `pipeline_${chart}_${from}_${to}.csv`;
+/** `pipeline_all_2026-09-08_2026-09-08.csv`; a non-default zone is named after the chart: `pipeline_all_Zone-2_...`. */
+export function csvFileName(chart: string, from: string, to: string, zone?: string | null): string {
+	const active = nonDefaultZone(zone);
+	const part = active === undefined ? '' : `_${active.replace(/[^A-Za-z0-9._-]+/g, '-')}`;
+	return `pipeline_${chart}${part}_${from}_${to}.csv`;
 }
 
 /** Browser download of a CSV string (client only). */

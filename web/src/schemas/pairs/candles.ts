@@ -29,6 +29,8 @@ export const candleSeriesWireSchema = z.object({
 		total: z.number().int().nonnegative(),
 		first: etClock.nullable(),
 		last: etClock.nullable(),
+		/** Present only for a non-default zone (D-h M5). */
+		zone: z.string().optional(),
 	}),
 });
 

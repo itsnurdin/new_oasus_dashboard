@@ -45,11 +45,12 @@ const GROUPS: readonly { readonly kind: MarkerKind; readonly title: string }[] =
 export function markersByBar(
 	markers: readonly ChartMarker[],
 	tfMinutes: number,
+	zone?: string | null,
 ): ReadonlyMap<number, readonly ChartMarker[]> {
 	const byBar = new Map<number, ChartMarker[]>();
 	for (const marker of markers) {
 		if (marker.ms === null) continue;
-		const time = bucketChartTime(marker.ms / MS_PER_SECOND, tfMinutes);
+		const time = bucketChartTime(marker.ms / MS_PER_SECOND, tfMinutes, zone);
 		byBar.set(time, [...(byBar.get(time) ?? []), marker]);
 	}
 	return byBar;
