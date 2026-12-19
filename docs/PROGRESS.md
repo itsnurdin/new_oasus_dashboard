@@ -5,6 +5,14 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-19 - v0.1.38 DEPLOYED (global Zone dropdown, Zone 2 on every page)
+- Operator pushed tag `v0.1.38` = `a3cdcb6` (CI api / web / contract green; the first push 76b450d had one testifylint failure, fixed in a3cdcb6). `deploy.sh v0.1.38` on the VM: EXIT=0, `oasus-api` / `oasus-web` / `oasus-edge` `v0.1.38` healthy, `.release-current` v0.1.38, `.release-previous` v0.1.37. No DB change, no migration.
+- Read-only proof (GET against the API container): `/sst/zones` = Zone 1 3199 + Zone 2 1824. `grouped` zone-less = Zone 1 (16 Sep 26 = 26, 14 Oct 22 = 22, 18 Nov 49 = 49); Zone 2 = 10 / 14 / 33 (the 36 = 26 + 10 leak of a zone-less call is closed). `/sst/dates`: zone-less 114 = Zone 1 114, Zone 2 90, unknown Zone 9 = 1 (the legacy zone '' row, as the contract says). Pipeline `peth` / `fxbtc` with `zone=Zone 2` differs from Zone 1 in content (action, route, AQnum, MC_id), zone-less = Zone 1 (same hash). Candles tf=240 14 Oct: Zone 2 = 5 buckets 23/03/07/11/15 with `meta.zone`, Zone 1 = 6 buckets from 17:00 without `meta.zone`, Zone 9 = 422.
+- Connector: `oasus.sst_v2` has Zone 1 (3199) + the legacy row only, 0 Zone 2 rows; `oasus-trade-watch` active, armed, 0 warnings, cycling with `events=0`. The view fingerprint moved only by Zone 1 live growth (sst_v2 3195 -> 3200, pipeline_live_row 7308 -> 7329 since the earlier baseline).
+- Not checked: the pages in a browser (the edge needs a sign-in; the operator should open `?zone=Zone 2` on Set Story, Winners, Single Story, TSP Log and Chart).
+- Known pre-existing issue, not from this release: the server prefetch of the Chart page calls `/api/v1/v2/pairs/{chart}/candles` (the `axiosServer` base URL is the v1 root and `routes.api.pairs.candles` starts with `/v2`), so it answers 404; it is swallowed and the client fetches `/api/v2/...` fine (one 404 seen in the API log at the first Chart load). Fix = map the `/v2` path with `upstreamUrl` in the server prefetch.
+- Rollback: `scripts/rollback.sh` to v0.1.37.
+
 ### 2026-12-19 - Global Zone dropdown for all pages + Zone 2 API params (D63, committed, NOT deployed)
 - Operator request: one zone dropdown in the top bar (left of the More menu) instead of per-page buttons, ready for Zone 8, applying to Set Story, Winners, Single Story, TSP Log and Chart.
 - Found before building: since `serve_sst` is on, a zone-less `/api/v1/sst/grouped` returned every zone (16 Sep: 36 records = Zone 1 26 + Zone 2 10). The v0.1.37 pages always send a zone, so no page showed it; the Go change M1 (zone-less = Zone 1 plus legacy '') closes it for every caller.
