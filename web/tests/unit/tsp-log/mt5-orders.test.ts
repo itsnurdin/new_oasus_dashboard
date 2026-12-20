@@ -546,7 +546,7 @@ describe('joinMt5Orders', () => {
 		expect(join.unmatched).toEqual([failed]);
 	});
 
-	it('a watch-fixture order (key FrA9 + 4 digits) is listed as a test order, not as unmatched', () => {
+	it('a watch-fixture order (key FrA9 + 4 digits) is split off as a test order, not as unmatched', () => {
 		const fixture = order({
 			chart: 'fxeth',
 			position_key: 'FrA90539',

@@ -5,6 +5,11 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-20 - v0.1.40 DEPLOYED (D66 Side/Broker order wording + D67 no test orders, no sideways scroll)
+- Operator "deploy NOW". Tag `v0.1.40` = `147d15f` (code of `2fae158`, CI web check / image / e2e green; the commits above it are docs). Read-only audit before the start (3 lenses + a skeptic per finding, 10 agents): ledger, web diff and preflight all clean; load 0.77, 10 GB free, `crypto_live` healthy, Sunday 09:40 ET outside the forex session. `deploy.sh v0.1.40` on the VM (nohup nice ionice, started 14:41 UTC): `oasus-api` / `oasus-web` / `oasus-edge` `v0.1.40` healthy, `.release-current` v0.1.40, `.release-previous` v0.1.39. The build tail peaked at load 3.9 after the images were built; no abort. No DB change, no migration, API unchanged.
+- Proof (live, signed in with headless Chromium, read-only): `/tsp-log` 19-20 Dec and 16-17 Dec: 0 `mt5-notice-fixtures`, no unmatched warning, 0 console errors or warnings, 0 failed requests, 0 cells clipped without ellipsis, 35 column headers, 32 rows on 16-17 Dec; after the table is scrolled to its right end the document overflow is 0, `scrollX` 0 and the top bar stays at x = 0. Single Story pbtc 29-30 Nov in Zone 2 and Zone 1: 0 engine values (`GTA MR..-SVA..`, `emptySVA`, `cMCEhit`). `smoke.sh` PASS (authenticated checks skipped by the script, RESULT PARTIAL). Chrome extension tools were not available in the session, so Playwright Chromium was used instead.
+- Rollback: `scripts/rollback.sh` to v0.1.39 (images cached on the VM).
+
 ### 2026-12-20 - TSP Log: no test-order notice, no sideways page scroll (D67)
 - Operator (Image #99 / #100): the 15 `watch-fixture` orders are test results and must not show; the page must not shift when the table is scrolled to its right end.
 - D67: the notice `mt5-notice-fixtures` and its table are removed (`fixtures` stays split off in the join, so the unmatched warning stays quiet for them). Unit test replaced by one that proves nothing of a fixture order renders.

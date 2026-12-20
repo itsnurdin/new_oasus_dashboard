@@ -129,7 +129,7 @@ export interface Mt5Join {
 	readonly unmatched: readonly TradeOrder[];
 	/**
 	 * Ledger rows of the `watch-fixture` hardcoded-ingest check (position key `FrA9` + 4 digits): real demo orders at the broker
-	 * that never had a Set Story row, so no TSP Log row can claim them. Listed in their own notice, never in `unmatched`.
+	 * that never had a Set Story row, so no TSP Log row can claim them. Kept out of `unmatched` and not shown in the page (D67).
 	 */
 	readonly fixtures: readonly TradeOrder[];
 	/**

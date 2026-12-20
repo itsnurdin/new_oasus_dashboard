@@ -7,7 +7,8 @@ import { mt5NotTradedText } from '../_lib/mt5-orders';
 
 /**
  * Notices of the MT5 column group (D61). Nothing is hidden: zero orders says so and names the order switch, an error says
- * the derived Broker order column is still valid, truncated and unmatched ledger rows are counted and listed.
+ * the derived Broker order column is still valid, truncated and unmatched ledger rows are counted and listed. The test
+ * orders of the `watch-fixture` check are intentionally not shown (D67); every other unclaimed order is listed.
  */
 function Notice({
 	slot,
