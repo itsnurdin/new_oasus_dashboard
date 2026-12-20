@@ -5,6 +5,12 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-20 - TSP Log: no test-order notice, no sideways page scroll (D67)
+- Operator (Image #99 / #100): the 15 `watch-fixture` orders are test results and must not show; the page must not shift when the table is scrolled to its right end.
+- D67: the notice `mt5-notice-fixtures` and its table are removed (`fixtures` stays split off in the join, so the unmatched warning stays quiet for them). Unit test replaced by one that proves nothing of a fixture order renders.
+- Sideways scroll: measured with Playwright (document 1422 px wider than the viewport). Cause: the `sr-only` (position absolute) spans inside the table cells escaped the `overflow-x-auto` section because it was not a containing block, so they widened the document. Fix: `relative` on the page-mode section of `components/virtual-table`. New e2e `scrolling the table to its right end leaves the page frozen` (RED before, GREEN after).
+- Checks: biome, tsc, vitest 2441 passed / 77 skipped, fixtures verify PASS, e2e tsp-log + chart 35 passed. Commit `2fae158`.
+
 ### 2026-12-20 - TSP Log wording: Side names the action, Broker order names order and position (D66)
 - Operator item 5 (peth 17 Dec, Zone 1 iSP): the rows `06:01 Buy -> Open SELL (short)`, `06:02 Short -> Open BUY`, `06:02 Buy -> Close BUY`, `06:06 Short -> Close SELL` looked as if the short opened at 06:01 closed only at 06:06. Investigation: times, pairing and the executor are correct (FrA1 06:01-06:02, FrA2 06:02-06:06); only the wording was ambiguous. No value, sst, B, C or executor change.
 - Side (read) now reads `Open Buy` / `Close Buy` / `Open Short` / `Close Short` (new row field `sideAction`; `sideRead` unchanged). Broker order reads `Open SHORT (SELL)`, `Open LONG (BUY)`, `Close SHORT (BUY)`, `Close LONG (SELL)` in tSP and iSP; `No order (...)` and `?` unchanged. Tooltip, CSV, CONTEXT, tests follow. Pair hint (open time on the Close row) skipped on purpose.
