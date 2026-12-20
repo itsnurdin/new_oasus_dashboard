@@ -64,8 +64,20 @@ export function invOf(
 export const storyLabelOf = (part: string): string => part.replace(TAG, '').trim();
 
 /**
- * The broker order text. `inverted` is true for an InV record inside an iSP window. A close of a Buy action position
- * is a SELL, a close of a Short action position a BUY; inversion flips the broker side of both the open and the close.
+ * The Side (read) text of a row (D66): the ACTION as read, `Open Buy` / `Close Buy` / `Open Short` / `Close Short`. A
+ * Shadow side, an unknown side (`?`) and a side whose phase is unknown keep their bare text; no side is null.
+ */
+export function sideActionOf(side: SideRead | null, phase: Phase | null): string | null {
+	if (side === null) return null;
+	if (side === 'Shadow' || side === '?' || phase === null) return side;
+	return `${phase === 'open' ? 'Open' : 'Close'} ${side}`;
+}
+
+/**
+ * The broker order text (D66): the ORDER and the POSITION it opens or closes, `Open SHORT (SELL)`, `Open LONG (BUY)`,
+ * `Close SHORT (BUY)`, `Close LONG (SELL)`. `side` is the side read of the position (the AO that opened it), `inverted`
+ * is true for an InV record inside an iSP window. A Buy position is opened by a BUY and closed by a SELL, a Short one
+ * opened by a SELL and closed by a BUY; inversion flips the broker side of both the open and the close.
  */
 export function brokerOrderOf(
 	side: SideRead | null,
@@ -77,6 +89,6 @@ export function brokerOrderOf(
 	if (side === '?' || phase === null) return '?';
 	const buyOpen = side === 'Buy';
 	const brokerBuy = phase === 'open' ? buyOpen !== inverted : buyOpen === inverted;
-	if (phase === 'open') return brokerBuy ? 'Open BUY' : 'Open SELL (short)';
-	return brokerBuy ? 'Close BUY' : 'Close SELL';
+	if (phase === 'open') return brokerBuy ? 'Open LONG (BUY)' : 'Open SHORT (SELL)';
+	return brokerBuy ? 'Close SHORT (BUY)' : 'Close LONG (SELL)';
 }

@@ -94,6 +94,8 @@ export interface TspLogRow extends TspRow {
 	readonly inverted: boolean;
 	/** Side as read (EntryType / ExitType of the pipeline row); `?` = cannot be joined; null = no entry / exit. */
 	readonly sideRead: SideRead | null;
+	/** D66: the Side (read) text, the action as read (`Open Buy`, `Close Short`); `?` / bare side when no phase. */
+	readonly sideAction: string | null;
 	/** Broker order text; `?` = unknown; `No order (...)` = refused; null = the row is no order (a dash). */
 	readonly brokerOrder: string | null;
 	/**
@@ -261,6 +263,7 @@ function sstOrder(
 ): {
 	readonly inverted: boolean;
 	readonly sideRead: SideRead | null;
+	readonly sideAction: string | null;
 	readonly brokerOrder: string | null;
 } {
 	const decision: OrderDecision | undefined = orders.decisions.get(point.id);
@@ -268,11 +271,12 @@ function sstOrder(
 		return {
 			inverted: decision.effective && decision.inverted,
 			sideRead: '?',
+			sideAction: '?',
 			brokerOrder:
 				decision.effective || decision.reason === null ? '?' : noOrderText(decision.reason),
 		};
 	// F7 / E2 wins: a record that is no order shows a dash, even with #shadowVoid (its pips are still no Broker pips).
-	return { inverted: false, sideRead: null, brokerOrder: null };
+	return { inverted: false, sideRead: null, sideAction: null, brokerOrder: null };
 }
 
 function sstLogRow(
@@ -554,7 +558,9 @@ function rowsOfWindow(
 /**
  * The order decisions with the side read of every order record (F1): pass 1 has no sides, the sides are read from the
  * B rows of each record's chart-minute, and when one of them is an FSA the machine runs again with them, so an AO read
- * as FSA opens no ticket (its AC finds none) while an AC read as FSA still closes the ticket of a real AO.
+ * as FSA opens no ticket (its AC finds none) while an AC read as FSA still closes the ticket of a real AO. D66: the
+ * machine runs again whenever a side is known, so every effective AC carries the side of the AO whose ticket it closes
+ * (`ticketSide`): the close direction of the Broker order is taken from it, never from the AC row's own read side.
  */
 function ordersWithSides(
 	sst: readonly SstPoint[],
@@ -573,7 +579,7 @@ function ordersWithSides(
 		);
 		if (side !== null) sides.set(decision.id, side);
 	}
-	return [...sides.values()].includes('Shadow') ? brokerOrdersOf(sst, windows, sides) : first;
+	return sides.size > 0 ? brokerOrdersOf(sst, windows, sides) : first;
 }
 
 /** F2: per window key, the effective ACs after the window end whose ticket was opened by an AO of that window. */

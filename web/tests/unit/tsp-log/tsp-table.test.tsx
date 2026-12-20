@@ -389,11 +389,12 @@ describe('TspTable: iSP window rows', () => {
 		expect(open.dataset.windowKind).toBe('iSP');
 		expect(open.dataset.inverted).toBe('true');
 		expect(within(open).getByText('iSP')).toBeTruthy();
-		expect(within(open).getByText('Short')).toBeTruthy();
-		expect(within(open).getByText('Open BUY')).toBeTruthy();
+		expect(within(open).getByText('Open Short')).toBeTruthy();
+		expect(within(open).getByText('Open LONG (BUY)')).toBeTruthy();
 		expect(open.getAttribute('data-ref')).toContain('iSP window 01:50-02:10 ET');
 		expect(open.getAttribute('data-ref')).toContain('inverted');
-		expect(within(close).getByText('Close SELL')).toBeTruthy();
+		expect(within(close).getByText('Close LONG (SELL)')).toBeTruthy();
+		expect(within(close).getByText('Close Short')).toBeTruthy();
 		expect(within(close).getByText('4.10')).toBeTruthy();
 		expect(within(close).getByText('-4.10')).toBeTruthy();
 		const header = screen.getByRole('columnheader', { name: /Broker order/ });

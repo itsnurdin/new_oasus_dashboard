@@ -66,26 +66,26 @@ describe('storyLabelOf: one AQGTAtype part without its {tag}', () => {
 describe('brokerOrderOf', () => {
 	it.each([
 		// as read (tSP, or an iSP row that is no InV record)
-		['Buy', 'open', false, 'Open BUY'],
-		['Short', 'open', false, 'Open SELL (short)'],
-		['Buy', 'close', false, 'Close SELL'],
-		['Short', 'close', false, 'Close BUY'],
+		['Buy', 'open', false, 'Open LONG (BUY)'],
+		['Short', 'open', false, 'Open SHORT (SELL)'],
+		['Buy', 'close', false, 'Close LONG (SELL)'],
+		['Short', 'close', false, 'Close SHORT (BUY)'],
 		// inverted (an InV record inside an iSP window): the opposite of what is read
-		['Buy', 'open', true, 'Open SELL (short)'],
-		['Short', 'open', true, 'Open BUY'],
-		['Buy', 'close', true, 'Close BUY'],
-		['Short', 'close', true, 'Close SELL'],
+		['Buy', 'open', true, 'Open SHORT (SELL)'],
+		['Short', 'open', true, 'Open LONG (BUY)'],
+		['Buy', 'close', true, 'Close SHORT (BUY)'],
+		['Short', 'close', true, 'Close LONG (SELL)'],
 	] as const)('%s %s inverted=%s -> %s', (side, phase, inverted, expected) => {
 		expect(brokerOrderOf(side, phase, inverted)).toBe(expected);
 	});
 
 	it('the close of an inverted position is the opposite of its broker open side', () => {
 		// read Buy open -> broker SELL; its read close BA(c) -> broker BUY (closes the short).
-		expect(brokerOrderOf('Buy', 'open', true)).toBe('Open SELL (short)');
-		expect(brokerOrderOf('Buy', 'close', true)).toBe('Close BUY');
+		expect(brokerOrderOf('Buy', 'open', true)).toBe('Open SHORT (SELL)');
+		expect(brokerOrderOf('Buy', 'close', true)).toBe('Close SHORT (BUY)');
 		// read Short open -> broker BUY; its read close SA(c) -> broker SELL (closes the long).
-		expect(brokerOrderOf('Short', 'open', true)).toBe('Open BUY');
-		expect(brokerOrderOf('Short', 'close', true)).toBe('Close SELL');
+		expect(brokerOrderOf('Short', 'open', true)).toBe('Open LONG (BUY)');
+		expect(brokerOrderOf('Short', 'close', true)).toBe('Close LONG (SELL)');
 	});
 
 	it('a shadow action is never an order, whatever the inversion', () => {

@@ -1,6 +1,13 @@
 import { storyCharParts } from '@/lib/pipeline-columns';
 import { noOrderText, type OrderDecision } from './broker-orders';
-import { brokerOrderOf, type Phase, type SideRead, sideOfType, storyLabelOf } from './inversion';
+import {
+	brokerOrderOf,
+	type Phase,
+	type SideRead,
+	sideActionOf,
+	sideOfType,
+	storyLabelOf,
+} from './inversion';
 import type { TspRow } from './tsp-view';
 
 /**
@@ -12,6 +19,8 @@ import type { TspRow } from './tsp-view';
 export interface RowOrder {
 	readonly inverted: boolean;
 	readonly sideRead: SideRead | null;
+	/** D66: the action as read, `Open Buy` / `Close Short` ... (see `sideActionOf`). */
+	readonly sideAction: string | null;
 	readonly brokerOrder: string | null;
 }
 
@@ -25,14 +34,28 @@ export interface Target {
 /** A row no order record is joined to: its side as read (entry or exit), and no Broker order (a dash). */
 export function orderAsRead(row: TspRow): RowOrder {
 	if (row.entry === '' && row.exit === '')
-		return { inverted: false, sideRead: null, brokerOrder: null };
+		return { inverted: false, sideRead: null, sideAction: null, brokerOrder: null };
 	if (row.entry !== '' && row.exit !== '')
-		return { inverted: false, sideRead: '?', brokerOrder: null };
+		return { inverted: false, sideRead: '?', sideAction: '?', brokerOrder: null };
+	const phase: Phase = row.entry !== '' ? 'open' : 'close';
+	const sideRead = sideOfType(row.entry !== '' ? row.entry : row.exit);
 	return {
 		inverted: false,
-		sideRead: sideOfType(row.entry !== '' ? row.entry : row.exit),
+		sideRead,
+		sideAction: sideActionOf(sideRead, phase),
 		brokerOrder: null,
 	};
+}
+
+/**
+ * The side of the POSITION an effective AC closes: the side read of the AO that opened the ticket (`ticketSide`, D66),
+ * like the executor (it closes the ledger ticket, never the AC row's own read side). When the ticket side is unknown the
+ * AC row's own side is used; an AC read as FSA with no known ticket side is `?`.
+ */
+function closedSideOf(side: SideRead, decision: OrderDecision): SideRead {
+	const ticket = decision.ticketSide;
+	if (ticket === 'Buy' || ticket === 'Short') return ticket;
+	return side === 'Shadow' ? '?' : side;
 }
 
 /**
@@ -54,18 +77,25 @@ export function orderJoined(row: TspRow, target: Target): RowOrder {
 		return {
 			inverted: decision.effective && decision.inverted,
 			sideRead: '?',
+			sideAction: '?',
 			brokerOrder: '?',
 		};
 	const field = phase === 'open' ? row.entry : phase === 'close' ? row.exit : '';
 	const side: SideRead = phase === null ? '?' : (sideOfType(field) ?? '?');
 	if (!decision.effective && decision.reason !== null)
-		return { inverted: false, sideRead: side, brokerOrder: noOrderText(decision.reason) };
+		return {
+			inverted: false,
+			sideRead: side,
+			sideAction: sideActionOf(side, phase),
+			brokerOrder: noOrderText(decision.reason),
+		};
 	const closesTicket = side === 'Shadow' && phase === 'close';
 	return {
 		inverted: decision.inverted && (side !== 'Shadow' || closesTicket),
 		sideRead: side,
+		sideAction: sideActionOf(side, phase),
 		brokerOrder: brokerOrderOf(
-			closesTicket ? (decision.ticketSide ?? '?') : side,
+			phase === 'close' ? closedSideOf(side, decision) : side,
 			phase,
 			decision.inverted,
 		),

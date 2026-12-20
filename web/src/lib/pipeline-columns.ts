@@ -48,7 +48,7 @@ export const TSP_LOG_SIDE_KEY = 'tsp_side';
 export const TSP_LOG_BROKER_KEY = 'tsp_broker';
 /** Header tooltip of the Broker order column and of Broker pips: the decided rule (operator D-51, D60). */
 export const BROKER_RULE_NOTE =
-	'Only a Set Story FrA<n>-<cMR|nMR> AO / AC record is an order; any other row shows a dash. No inversion in a tSP; in an iSP an InV action is sent to the broker as the opposite of the side read (BA(o) -> SELL short, SA(o) -> BUY) and its close closes the ticket that was opened. No order: #shadowVoid, an FSA (shadow) read, a chart in the eGVA state, an InV open outside an iSP window, an anomaly, a stale ticket. ? = the side could not be joined to a pipeline row.';
+	'Only a Set Story FrA<n>-<cMR|nMR> AO / AC record is an order; any other row shows a dash. No inversion in a tSP; in an iSP an InV action is sent to the broker as the opposite of the side read (BA(o) -> Open SHORT (SELL), SA(o) -> Open LONG (BUY)). Side (read) is the action as read (Open / Close Buy / Short); Broker order names the order and the position: Open SHORT (SELL), Open LONG (BUY), Close SHORT (BUY), Close LONG (SELL). A close closes the ticket that was opened, so its direction comes from that ticket. No order: #shadowVoid, an FSA (shadow) read, a chart in the eGVA state, an InV open outside an iSP window, an anomaly, a stale ticket. ? = the side could not be joined to a pipeline row.';
 const TSP_LOG_COLUMNS: readonly PipelineColumn[] = [
 	{ key: TSP_LOG_KIND_KEY, label: 'Kind', width: 64 },
 	{ key: TSP_LOG_STATUS_KEY, label: 'Status', width: 240 },

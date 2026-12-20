@@ -139,7 +139,7 @@ function cellOf(row: TspLogRow, column: PipelineColumn, mt5?: Mt5Join): React.Re
 		case TSP_LOG_SIDE_KEY:
 			return (
 				<span data-slot="tsp-side" className="font-mono">
-					{row.sideRead ?? (
+					{row.sideAction ?? (
 						<span className="text-muted-foreground">
 							—<span className="sr-only"> (no side)</span>
 						</span>

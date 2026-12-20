@@ -45,7 +45,7 @@ export function toCsv(columns: readonly string[], rows: readonly PipelineRow[]):
 
 /**
  * Text of one TSP Log column of a row: stored cell text verbatim, the window kind, the sst status, the pips of the
- * minute, the broker pips (iSP), the side as read and the broker order (`?` = side not joined; empty = the row is no order).
+ * minute, the broker pips (iSP), the side action as read (`Open Buy`) and the broker order (`?` = side not joined; empty = the row is no order).
  */
 function logCellText(row: TspLogRow, key: string, mt5?: Mt5Join): string {
 	if (isMt5Key(key)) return mt5 ? mt5Text(mt5.cellOf(row.id), key, 'csv') : '';
@@ -55,7 +55,7 @@ function logCellText(row: TspLogRow, key: string, mt5?: Mt5Join): string {
 		return row.pipsCentis === null ? '' : formatCentis(row.pipsCentis);
 	if (key === TSP_LOG_BROKER_PIPS_KEY)
 		return row.brokerPipsCentis === null ? '' : formatCentis(row.brokerPipsCentis);
-	if (key === TSP_LOG_SIDE_KEY) return row.sideRead ?? '';
+	if (key === TSP_LOG_SIDE_KEY) return row.sideAction ?? '';
 	if (key === TSP_LOG_BROKER_KEY) return row.brokerOrder ?? '';
 	return row.source.cells[key] ?? '';
 }

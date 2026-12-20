@@ -120,22 +120,22 @@ describe('real 24 Nov 2026 fxeth iSP day (fixtures: sst 44587-44593 + B rows 05:
 			// opener minute: the GTA action row has no side; the AQH exit is no order (E2, E8): side as read, a dash.
 			['05:06', 'iSP', false, null, null],
 			['05:06', 'iSP', false, 'Short', null],
-			['05:21', 'iSP', true, 'Short', 'Open BUY'],
-			['05:22', 'iSP', true, 'Buy', 'Open SELL (short)'],
-			['05:22', 'iSP', true, 'Short', 'Close SELL'],
+			['05:21', 'iSP', true, 'Short', 'Open LONG (BUY)'],
+			['05:22', 'iSP', true, 'Buy', 'Open SHORT (SELL)'],
+			['05:22', 'iSP', true, 'Short', 'Close LONG (SELL)'],
 			// dePrio minute: a normal GTA entry is no order record (E2): a dash; the InV close is inverted.
 			['05:23', 'iSP', false, 'Short', null],
-			['05:23', 'iSP', true, 'Buy', 'Close BUY'],
+			['05:23', 'iSP', true, 'Buy', 'Close SHORT (BUY)'],
 		]);
 	});
 
 	it('the broker closes what it opened: SELL open (BA read) is closed by BUY, BUY open by SELL', () => {
 		const byClock = (hhmm: string, field: 'entry' | 'exit') =>
 			isp.find((row) => row.hhmm === hhmm && row[field] !== '' && row.inverted);
-		expect(byClock('05:21', 'entry')?.brokerOrder).toBe('Open BUY'); // SA(o)-2 read Short
-		expect(byClock('05:22', 'exit')?.brokerOrder).toBe('Close SELL'); // SA(c)-2 closes that ticket
-		expect(byClock('05:22', 'entry')?.brokerOrder).toBe('Open SELL (short)'); // BA(o)-2 read Buy
-		expect(byClock('05:23', 'exit')?.brokerOrder).toBe('Close BUY'); // BA(c)-2 closes that ticket
+		expect(byClock('05:21', 'entry')?.brokerOrder).toBe('Open LONG (BUY)'); // SA(o)-2 read Short
+		expect(byClock('05:22', 'exit')?.brokerOrder).toBe('Close LONG (SELL)'); // SA(c)-2 closes that ticket
+		expect(byClock('05:22', 'entry')?.brokerOrder).toBe('Open SHORT (SELL)'); // BA(o)-2 read Buy
+		expect(byClock('05:23', 'exit')?.brokerOrder).toBe('Close SHORT (BUY)'); // BA(c)-2 closes that ticket
 	});
 
 	it('pips as read and Broker pips (-pips of the InV rows) are separate columns of one window', () => {
@@ -240,11 +240,11 @@ describe.skipIf(!hasFixtures)(
 		it('AO label on the AQH exit row: the side comes from the unique non-FSA entry of the minute', () => {
 			expect(rows.map(summary)).toEqual([
 				// 06:16 BA(o)-1 (no StoryChar): the InV FrA1-cMR AO label sits on the AQH row, which has no entry.
-				['06:16', 'iSP', true, 'Buy', 'Open SELL (short)'],
+				['06:16', 'iSP', true, 'Buy', 'Open SHORT (SELL)'],
 				['06:16', 'iSP', false, 'Short', null],
 				// 06:20: the InV FrA2 AO sorts AFTER the dePrio record of its minute: no order (E7, anomaly).
 				['06:20', 'iSP', false, 'Short', 'No order (anomaly)'],
-				['06:20', 'iSP', true, 'Buy', 'Close BUY'],
+				['06:20', 'iSP', true, 'Buy', 'Close SHORT (BUY)'],
 			]);
 			expect(data.orderAnomalies.map((entry) => [entry.kind, entry.chart])).toEqual([
 				['inv-after-dePrio', 'aeth'],
@@ -254,8 +254,8 @@ describe.skipIf(!hasFixtures)(
 		it('the InV FrA1 AC (read BA(c)) closes the broker short opened at 06:16', () => {
 			const open = rows.find((row) => row.hhmm === '06:16' && row.inverted);
 			const close = rows.find((row) => row.hhmm === '06:20' && row.exit !== '');
-			expect(open?.brokerOrder).toBe('Open SELL (short)');
-			expect(close?.brokerOrder).toBe('Close BUY');
+			expect(open?.brokerOrder).toBe('Open SHORT (SELL)');
+			expect(close?.brokerOrder).toBe('Close SHORT (BUY)');
 		});
 
 		it('broker pips of the window: 1.20 as read + 5.10 (the -5.10 InV AC flipped)', () => {
@@ -301,8 +301,8 @@ describe('buildTspLogData: orders, side and inversion join (synthetic)', () => {
 			],
 		);
 		expect(pipe(data).map(summary)).toEqual([
-			['01:30', 'tSP', false, 'Buy', 'Open BUY'],
-			['02:00', 'tSP', false, 'Buy', 'Close SELL'],
+			['01:30', 'tSP', false, 'Buy', 'Open LONG (BUY)'],
+			['02:00', 'tSP', false, 'Buy', 'Close LONG (SELL)'],
 		]);
 		expect(data.unjoinedOrders).toBe(0);
 	});
@@ -367,7 +367,7 @@ describe('buildTspLogData: orders, side and inversion join (synthetic)', () => {
 		);
 		expect(pipe(data).map(summary)).toEqual([
 			['01:30', 'iSP', false, 'Shadow', null],
-			['01:30', 'iSP', true, 'Short', 'Open BUY'],
+			['01:30', 'iSP', true, 'Short', 'Open LONG (BUY)'],
 		]);
 	});
 
@@ -439,7 +439,7 @@ describe('buildTspLogData: orders, side and inversion join (synthetic)', () => {
 				dePrio(),
 			],
 		);
-		expect(pipe(data)[0]).toMatchObject({ brokerOrder: 'Open BUY' });
+		expect(pipe(data)[0]).toMatchObject({ brokerOrder: 'Open LONG (BUY)' });
 	});
 
 	it('E5: the pips of the eGVA state are not Broker pips, and an AC that closes an open InV ticket still closes', () => {
@@ -453,7 +453,7 @@ describe('buildTspLogData: orders, side and inversion join (synthetic)', () => {
 				close(),
 			],
 		);
-		expect(pipe(data)[0]).toMatchObject({ inverted: true, brokerOrder: 'Open BUY' });
+		expect(pipe(data)[0]).toMatchObject({ inverted: true, brokerOrder: 'Open LONG (BUY)' });
 		const acRow = data.rows.find((row) => row.hhmm === '02:00');
 		expect(acRow).toMatchObject({ origin: 'sst', inverted: true, brokerOrder: '?' });
 		expect(dayTotalsOf(data.rows)[0]).toMatchObject({ pipsCentis: 100, brokerPipsCentis: 200 });
@@ -490,7 +490,10 @@ describe('buildTspLogData: orders, side and inversion join (synthetic)', () => {
 				dePrio(),
 			],
 		);
-		expect(pipe(data).map((row) => row.brokerOrder)).toEqual(['Open BUY', 'Close SELL']);
+		expect(pipe(data).map((row) => row.brokerOrder)).toEqual([
+			'Open LONG (BUY)',
+			'Close LONG (SELL)',
+		]);
 	});
 
 	it('F7 / E2 wins: a non-order record with #shadowVoid shows the dash, but its pips are no Broker pips', () => {
@@ -550,7 +553,10 @@ describe('buildTspLogData: orders, side and inversion join (synthetic)', () => {
 				dePrio(),
 			],
 		);
-		expect(pipe(data).map((row) => row.brokerOrder)).toEqual(['Open BUY', 'Close SELL']);
+		expect(pipe(data).map((row) => row.brokerOrder)).toEqual([
+			'Open LONG (BUY)',
+			'Close LONG (SELL)',
+		]);
 	});
 
 	it('F2: an effective AC after the window end is listed as a close-only row of its window (pipeline row)', () => {
@@ -571,7 +577,7 @@ describe('buildTspLogData: orders, side and inversion join (synthetic)', () => {
 			origin: 'pipeline',
 			windowKind: 'tSP',
 			windowKey: data.windows[0]?.key,
-			brokerOrder: 'Close SELL',
+			brokerOrder: 'Close LONG (SELL)',
 			pipsCentis: 200,
 		});
 		expect(late?.ref).toContain('after the window end');
@@ -641,10 +647,10 @@ describe('buildTspLogData: orders, side and inversion join (synthetic)', () => {
 			],
 		);
 		expect(pipe(data).map((row) => [row.hhmm, row.brokerOrder])).toEqual([
-			['01:10', 'Open BUY'],
-			['01:10', 'Open SELL (short)'],
-			['02:00', 'Close BUY'],
-			['02:00', 'Close SELL'],
+			['01:10', 'Open LONG (BUY)'],
+			['01:10', 'Open SHORT (SELL)'],
+			['02:00', 'Close SHORT (BUY)'],
+			['02:00', 'Close LONG (SELL)'],
 		]);
 		expect(data.orderAnomalies).toEqual([]);
 	});
@@ -668,7 +674,9 @@ describe('buildTspLogData: orders, side and inversion join (synthetic)', () => {
 				sst('peth', `${T} 02:30`, 'None', null, 'InV FrA1-nMR AO'),
 			],
 		);
-		expect(pipe(data).map(summary)).toEqual([['02:30', 'iSP', true, 'Short', 'Open BUY']]);
+		expect(pipe(data).map(summary)).toEqual([
+			['02:30', 'iSP', true, 'Short', 'Open LONG (BUY)'],
+		]);
 		expect(data.windows[0]).toMatchObject({ kind: 'iSP', closedBy: 'day-end' });
 	});
 
