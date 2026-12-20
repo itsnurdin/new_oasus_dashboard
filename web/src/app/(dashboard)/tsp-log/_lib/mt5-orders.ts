@@ -128,6 +128,11 @@ export interface Mt5Join {
 	/** Ledger rows no TSP Log row claimed (orphan close, key extras, outside the visible rows). Empty unless `ready`. */
 	readonly unmatched: readonly TradeOrder[];
 	/**
+	 * Ledger rows of the `watch-fixture` hardcoded-ingest check (position key `FrA9` + 4 digits): real demo orders at the broker
+	 * that never had a Set Story row, so no TSP Log row can claim them. Listed in their own notice, never in `unmatched`.
+	 */
+	readonly fixtures: readonly TradeOrder[];
+	/**
 	 * The same join with the carrier of each order chosen over the given rows in the given order (the rows shown, after the
 	 * filters and the sort): the first row of a group keeps the ledger values, the others get `See the first row`.
 	 */
@@ -143,6 +148,24 @@ export interface Mt5UserRange {
 /** Charts that can have orders: all six (D64), each executed at amarkets by asset (ETHUSD / BTCUSD). */
 const DEMO_CHARTS: ReadonlySet<string> = new Set<ChartId>(CHART_IDS);
 const DEMO_MODE = 'demo';
+
+/**
+ * Position key of a `watch-fixture` order: `FrA9` + 4 digits, no `-cMR` / `-nMR` suffix (hub `oasus_trade/fixture_key.py`,
+ * `FIXTURE_KEY_RE`; a key of the engine always carries the suffix, so the two never collide).
+ */
+const FIXTURE_KEY_RE = /^FrA9\d{4}$/;
+
+/**
+ * True for a DEMO order of the hardcoded-ingest fixture check (a test order, not a signal of the engine). A row of another
+ * mode with such a key is not hidden here: it stays in `unmatched` with its mode.
+ */
+export function isFixtureOrder(order: TradeOrder): boolean {
+	return (
+		order.mode === DEMO_MODE &&
+		order.positionKey !== null &&
+		FIXTURE_KEY_RE.test(order.positionKey)
+	);
+}
 
 export const MT5_NO_ORDER = 'No MT5 order';
 export const MT5_OUT_OF_SCOPE = 'Not in demo scope';
@@ -373,6 +396,7 @@ const SEE_FIRST_CELL: Mt5Cell = cell('see_first', MT5_SEE_FIRST);
 function carried(
 	base: ReadonlyMap<string, Mt5Cell>,
 	unmatched: readonly TradeOrder[],
+	fixtures: readonly TradeOrder[],
 	rows: readonly { readonly id: string }[],
 ): Mt5Join {
 	const cells = new Map<string, Mt5Cell>();
@@ -392,7 +416,8 @@ function carried(
 	return {
 		cellOf: (rowId) => cells.get(rowId) ?? base.get(rowId) ?? DASH_CELL,
 		unmatched,
-		carry: (next) => carried(base, unmatched, next),
+		fixtures,
+		carry: (next) => carried(base, unmatched, fixtures, next),
 	};
 }
 
@@ -402,6 +427,7 @@ function notTradedJoin(zone: string): Mt5Join {
 	const join: Mt5Join = {
 		cellOf: () => value,
 		unmatched: [],
+		fixtures: [],
 		carry: () => join,
 	};
 	return join;
@@ -494,10 +520,12 @@ export function joinMt5Orders(
 					: cell('none', MT5_NO_ORDER),
 		);
 	}
-	const unmatched = orders.filter(
+	const unclaimed = orders.filter(
 		(order) => !claimed.has(order) && inUserRange(order, userRange),
 	);
-	return carried(base, unmatched, rows);
+	const fixtures = unclaimed.filter(isFixtureOrder);
+	const unmatched = unclaimed.filter((order) => !isFixtureOrder(order));
+	return carried(base, unmatched, fixtures, rows);
 }
 
 type Raw = string | number | null;

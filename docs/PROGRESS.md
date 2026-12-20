@@ -5,6 +5,11 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-20 - TSP Log lists the test orders of the hardcoded-ingest check apart (D65, not deployed)
+- Operator saw `15 MT5 orders of this range match no TSP Log row` (fxeth, fxbtc, peth, pbtc, abtc, 3 each, keys `FrA90539`..`FrA90580`, 19 Dec) and asked to show the test results in the web. Cause: the hub `watch-fixture` check sends real demo orders without a Set Story row.
+- `joinMt5Orders` returns `fixtures` next to `unmatched` (exact key `^FrA9\d{4}$`, the hub rule); the page shows an info notice with a detail table of those orders and keeps the warning for every other unclaimed order. The TSP Log table rows and the claim logic are unchanged.
+- Checks: biome, tsc, vitest 2430 passed / 77 skipped (new join, key, mode and notice tests; a review round fixed the mode rule, the inner scroll and the trading day column), fixtures verify PASS. Deploy needs the operator tag (with D64).
+
 ### 2026-12-19 - TSP Log shows the orders of all six charts (D64, not deployed)
 - Operator: every Zone 1 detection of all six charts executes as a demo order at amarkets (hub D-52). `DEMO_CHARTS` of the TSP Log MT5 join is now the six charts; the tooltip and the contract text say so. An unknown chart id still shows `Not in demo scope`.
 - Contract text only (`chart` query description of `GET /api/v2/trade/orders`); types regenerate identical to the committed file; no route or schema change.

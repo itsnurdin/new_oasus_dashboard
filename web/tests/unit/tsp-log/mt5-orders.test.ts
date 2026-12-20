@@ -3,6 +3,7 @@ import { toTspLogCsv } from '@/app/(dashboard)/tsp-log/_lib/csv';
 import { etFillText, mt5Number, mt5Ticket } from '@/app/(dashboard)/tsp-log/_lib/mt5-format';
 import {
 	DASH_CELL,
+	isFixtureOrder,
 	joinMt5Orders,
 	MT5_NO_ORDER,
 	MT5_OUT_OF_SCOPE,
@@ -543,6 +544,75 @@ describe('joinMt5Orders', () => {
 		expect(open.extra).toBe(1);
 		expect(mt5Text(open, TSP_LOG_MT5_STATUS_KEY)).toBe('Filled +1');
 		expect(join.unmatched).toEqual([failed]);
+	});
+
+	it('a watch-fixture order (key FrA9 + 4 digits) is listed as a test order, not as unmatched', () => {
+		const fixture = order({
+			chart: 'fxeth',
+			position_key: 'FrA90539',
+			minute_et: '2026-12-17 08:59',
+			close_minute_et: '2026-12-17 09:00',
+		});
+		const stray = order({
+			minute_et: '2026-12-17 14:00',
+			close_minute_et: null,
+			position_key: 'FrA4-cMR',
+		});
+		const join = joinMt5Orders(data.rows, ready(fixture, stray));
+		expect(join.fixtures).toEqual([fixture]);
+		expect(join.unmatched).toEqual([stray]);
+		// the carried join (after a filter or sort) keeps both lists
+		const carried = join.carry(data.rows);
+		expect(carried.fixtures).toEqual([fixture]);
+		expect(carried.unmatched).toEqual([stray]);
+	});
+
+	it('a fixture-key order of another mode is not a test order: it stays in the warning with its mode', () => {
+		const dry = order({ position_key: 'FrA90539', mode: 'dry' });
+		expect(isFixtureOrder(dry)).toBe(false);
+		const join = joinMt5Orders(data.rows, ready(dry));
+		expect(join.fixtures).toEqual([]);
+		expect(join.unmatched).toEqual([dry]);
+	});
+
+	it('an order that a TSP Log row claims stays in its cell and in neither list', () => {
+		const claimed = order();
+		const join = joinMt5Orders(data.rows, ready(claimed));
+		expect(join.cellOf(ao.id).order).toBe(claimed);
+		expect(join.fixtures).toEqual([]);
+		expect(join.unmatched).toEqual([]);
+	});
+
+	it('only the exact fixture key is a test order: an engine key with a suffix or another digit count is not', () => {
+		const keyed = (key: string | null) => order({ position_key: key });
+		expect(isFixtureOrder(keyed('FrA90539'))).toBe(true);
+		expect(isFixtureOrder(keyed('FrA90000'))).toBe(true);
+		for (const key of [
+			'FrA9-cMR',
+			'FrA90539-nMR',
+			'FrA9053',
+			'FrA905390',
+			'FrA80539',
+			'fra90539',
+			'XFrA90539',
+			null,
+		])
+			expect(isFixtureOrder(keyed(key))).toBe(false);
+	});
+
+	it('a fixture order outside the range of the user stays out of both lists', () => {
+		const fixture = order({
+			position_key: 'FrA90539',
+			trading_day: '2026-12-10',
+			minute_et: '2026-12-10 08:59',
+			close_minute_et: '2026-12-10 09:00',
+		});
+		const join = joinMt5Orders(data.rows, ready(fixture), {
+			start: '2026-12-20',
+			end: '2026-12-20',
+		});
+		expect(join.fixtures).toEqual([]);
+		expect(join.unmatched).toEqual([]);
 	});
 
 	it('a record of a chart id the executor does not trade says Not in demo scope', () => {
