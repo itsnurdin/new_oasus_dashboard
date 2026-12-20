@@ -12,7 +12,14 @@ import {
 import { invOf, type SideRead } from './inversion';
 import { sliceByMinute } from './minute-slice';
 import type { OrderLink } from './mt5-orders';
-import { centisText, countedPips, sumCentis, toCentis } from './pips';
+import {
+	centisText,
+	countedPips,
+	type RecordType,
+	recordTypeOf,
+	sumCentis,
+	toCentis,
+} from './pips';
 import { joinOrders, orderAsRead, orderJoined, sideOfDecision, type Target } from './row-orders';
 import { groupBy } from './tsp-log-totals';
 import { buildTspData, sortTspRows, type TspRow } from './tsp-view';
@@ -107,6 +114,14 @@ export interface TspLogRow extends TspRow {
 	readonly brokerPipsCentis: number | null;
 	/** Broker pips of the whole chart-minute (iSP rows only), whichever row of the minute carries them. */
 	readonly minuteBrokerPipsCentis: number | null;
+	/** D69: the record types of the row's chart-minute (sst story actions), FrA first: the bullets of the Status column. */
+	readonly recordTypes?: readonly RecordType[];
+}
+
+/** The distinct record types (FrA before xPip) of the sst records of a chart-minute. */
+function recordTypesOf(points: readonly SstPoint[]): readonly RecordType[] {
+	const found = new Set(points.map((point) => recordTypeOf(point.storyAction)));
+	return (['FrA', 'xPip'] as const).filter((type) => found.has(type));
 }
 
 export interface TspLogData {
@@ -243,6 +258,7 @@ function pipelineLogRow(
 		windowKey: window.key,
 		windowOpenAtDayEnd: window.closedBy === 'day-end',
 		statuses,
+		recordTypes: recordTypesOf(points),
 		pipsCentis: pips,
 		minuteKey: `${row.chart}|${minuteOfRow(row) ?? ''}`,
 		minutePipsCentis: minute,
@@ -339,6 +355,7 @@ function sstLogRow(
 		windowKey: window.key,
 		windowOpenAtDayEnd: window.closedBy === 'day-end',
 		statuses,
+		recordTypes: recordTypesOf([point]),
 		pipsCentis: pips,
 		// Records of one event (same chart-minute, aq_num and pips) share a key: the first shown row carries the pips.
 		minuteKey: event === null ? null : `sst|${point.chart}|${minute}|${eventKey(point, event)}`,

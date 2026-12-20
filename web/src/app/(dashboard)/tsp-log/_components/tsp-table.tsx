@@ -35,7 +35,7 @@ import { cn } from '@/lib/utils';
 import { useViewSettings } from '@/stores/view-settings';
 import { PairChip } from '../../set-story/_components/pair-chip';
 import type { Mt5Join } from '../_lib/mt5-orders';
-import { centisText, type RecordType, recordTypeOf } from '../_lib/pips';
+import { centisText, type RecordType } from '../_lib/pips';
 import {
 	type DayTotal,
 	groupIspPips,
@@ -146,17 +146,19 @@ function TypeBullet({ type }: { type: RecordType }) {
 }
 
 function StatusCell({ row }: { row: TspLogRow }) {
-	const type = recordTypeOf(row.action);
-	if (row.statuses.length === 0 && type === null)
+	const types = row.recordTypes ?? [];
+	if (row.statuses.length === 0 && types.length === 0)
 		return <span className="font-mono text-muted-foreground">—</span>;
 	return (
 		// One line, never wrapped: a fixed row height would clip a second line. The title is the verbatim text.
 		<span
 			data-slot="tsp-status"
-			title={[type, ...row.statuses].filter(Boolean).join(' ')}
+			title={row.statuses.join(' ')}
 			className="inline-flex flex-nowrap gap-1 whitespace-nowrap"
 		>
-			{type === null ? null : <TypeBullet type={type} />}
+			{types.map((type) => (
+				<TypeBullet key={type} type={type} />
+			))}
 			{row.statuses.map((status) => (
 				<StatusBadge key={status} status={status} className="flex-nowrap" />
 			))}
