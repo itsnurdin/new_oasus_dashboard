@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { orderLabelOf } from '@/app/(dashboard)/tsp-log/_lib/broker-orders';
+import { sumCentis } from '@/app/(dashboard)/tsp-log/_lib/pips';
 import {
 	buildTspLogData,
 	dayTotalsOf,
@@ -58,6 +59,45 @@ const pointsOf = (day: RealDay): SstPoint[] =>
 		aqNum: entry.aq_num,
 		storyAction: entry.story_action,
 	}));
+
+/**
+ * D62 (operator 2026-12-21): only a FrA record (`FrAn-cMR|nMR AO|AC`, optional `InV ` prefix and `| ...` tail) counts
+ * pips in the TSP Log. The `pipsCentis` / `brokerPipsCentis` / `pipsCentisLiteral` of `expectedWindows` in the fixtures
+ * were recorded with the previous rule (every record counts) and are left as recorded; the expectation of the tests
+ * below is recomputed from the fixture rows with this FrA filter, the same SQL-style "distinct (chart, minute, aq_num,
+ * pips)" and, for the iSP broker pips, the sign flipped for an `InV` record.
+ */
+const FRA_RECORD = /^(?:InV\s+)?FrA\d+-(?:cMR|nMR)\s+(?:AO|AC)\b/;
+
+type ExpectedWindow = RealDay['expectedWindows'][number];
+
+function fraSqlPips(
+	day: RealDay,
+	window: ExpectedWindow,
+): { readonly pips: number | null; readonly broker: number | null } {
+	const chart = chartOfSstPair(window.pair);
+	const distinct = new Map<string, { centis: number; inverted: boolean }>();
+	for (const record of day.rows) {
+		const minute = record.timestamp.slice(0, 16).replace('T', ' ');
+		if (chartOfSstPair(record.pair) !== chart || minute < window.open || minute > window.close)
+			continue;
+		if (record.pips === null || record.story_action === null) continue;
+		if (!FRA_RECORD.test(record.story_action.trim())) continue;
+		const centis = Math.round(record.pips * 100);
+		distinct.set(`${minute}|${record.aq_num}|${centis}`, {
+			centis,
+			inverted: record.story_action.trim().startsWith('InV'),
+		});
+	}
+	const events = [...distinct.values()];
+	return {
+		pips: sumCentis(events.map((event) => event.centis)),
+		broker: sumCentis(
+			events.map((event) => (event.inverted ? 0 - event.centis : event.centis)),
+		),
+	};
+}
+
 const NO_ROWS = { peth: [], pbtc: [], fxeth: [], fxbtc: [], aeth: [], abtc: [] } as Record<
 	ChartId,
 	PipelineRow[]
@@ -91,7 +131,7 @@ describe.each([
 	});
 
 	it.each(['tSP', 'iSP'] as const)(
-		'the %s Total pips of the day equals the SQL sum of the distinct (minute, aq_num, pips) over its windows (decimal safe)',
+		'the %s Total pips of the day equals the SQL sum of the distinct (minute, aq_num, pips) of the FrA records over its windows (decimal safe)',
 		(kind) => {
 			const data = buildTspLogData(NO_ROWS, createPrezoneIndex([]), range, points);
 			const expected = day.expectedWindows.filter((entry) => (entry.kind ?? 'tSP') === kind);
@@ -99,14 +139,12 @@ describe.each([
 			// One total per trading day AND kind: the tSP total never holds iSP pips.
 			expect(totals).toHaveLength(expected.length > 0 ? 1 : 0);
 			if (expected.length === 0) return;
-			expect(totals[0]?.pipsCentis).toBe(
-				expected.reduce((sum, entry) => sum + entry.pipsCentis, 0),
-			);
+			const sums = expected.map((entry) => fraSqlPips(day, entry));
+			// null (a dash) when no window of the kind has a FrA record with pips, never 0.
+			expect(totals[0]?.pipsCentis).toBe(sumCentis(sums.map((sum) => sum.pips)));
 			expect(totals[0]?.windows).toBe(expected.length);
 			if (kind === 'iSP')
-				expect(totals[0]?.brokerPipsCentis).toBe(
-					expected.reduce((sum, entry) => sum + (entry.brokerPipsCentis ?? 0), 0),
-				);
+				expect(totals[0]?.brokerPipsCentis).toBe(sumCentis(sums.map((sum) => sum.broker)));
 		},
 	);
 
@@ -149,8 +187,8 @@ describe('real 24 Nov 2026: the window of poly-ethusd, row by row', () => {
 	// The poly-ethusd tSP window only; the same day's fx-ethusd iSP window is covered in tsp-log-isp.test.ts.
 	const rows = (data.rows as readonly TspLogRow[]).filter((entry) => entry.windowKind === 'tSP');
 
-	it('opens with #tSP-2 8.40 at 01:41 and closes with #dePrio at 02:08', () => {
-		expect(rows[0]).toMatchObject({ hhmm: '01:41', statuses: ['#tSP-2'], pipsCentis: 840 });
+	it('opens with #tSP-2 at 01:41 (a dash: Blue vGVA xPip 8.40 is no FrA) and closes with #dePrio at 02:08', () => {
+		expect(rows[0]).toMatchObject({ hhmm: '01:41', statuses: ['#tSP-2'], pipsCentis: null });
 		const closing = rows.filter((entry) => entry.statuses.includes('#dePrio'));
 		expect(closing).toHaveLength(1);
 		expect(closing[0]).toMatchObject({ hhmm: '02:08', action: 'cMCE', origin: 'sst' });
@@ -167,8 +205,9 @@ describe('real 24 Nov 2026: the window of poly-ethusd, row by row', () => {
 
 	it('counts the Set Story split rows of 02:08 once per event (0.60 three times = 0.60)', () => {
 		// FrA2-nMR AC, cMCE-Landing and regSVA each store 0.60 with the same aq_num at 02:08 (operator 2026-12-15,
-		// "Satu kali per event"): 8.40 - 5.30 + 0.60 = 3.70 (the plain sum is 4.90).
-		expect(dayTotalsOf(rows)[0]?.pipsCentis).toBe(370);
+		// "Satu kali per event"). D62: the 8.40 Blue vGVA xPip no longer counts, only the FrA records do:
+		// FrA1-nMR AC -5.30 (02:00) + FrA2-nMR AC 0.60 (02:08, once) = -4.70 (was 3.70 with the 8.40).
+		expect(dayTotalsOf(rows)[0]?.pipsCentis).toBe(-470);
 		expect(
 			rows.filter((entry) => entry.hhmm === '02:08').map((entry) => entry.pipsCentis),
 		).toEqual([null, 60, null, null]);

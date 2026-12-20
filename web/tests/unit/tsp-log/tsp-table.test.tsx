@@ -30,13 +30,18 @@ afterAll(() => {
 });
 afterEach(cleanup);
 
+/**
+ * D62 (operator 2026-12-21): the TSP Log counts and shows the pips of the FrA records only. A record that carries pips
+ * and no explicit story action is therefore a FrA close here, so the pips / total / subtotal assertions keep their
+ * meaning; a record without pips keeps the generic 'story' action.
+ */
 let nextId = 1;
 function sst(
 	clock: string,
 	status: string | null,
 	pips: number | null = null,
 	chart: SstPoint['chart'] = 'peth',
-	storyAction: string | null = 'story',
+	storyAction?: string | null,
 ): SstPoint {
 	return {
 		id: nextId++,
@@ -45,7 +50,8 @@ function sst(
 		status,
 		pips,
 		aqNum: null,
-		storyAction,
+		storyAction:
+			storyAction === undefined ? (pips === null ? 'story' : 'FrA1-cMR AC') : storyAction,
 	};
 }
 const NONE = { peth: [], pbtc: [], fxeth: [], fxbtc: [], aeth: [], abtc: [] };

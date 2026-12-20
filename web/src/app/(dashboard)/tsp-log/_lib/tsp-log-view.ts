@@ -12,7 +12,7 @@ import {
 import { invOf, type SideRead } from './inversion';
 import { sliceByMinute } from './minute-slice';
 import type { OrderLink } from './mt5-orders';
-import { centisText, sumCentis, toCentis } from './pips';
+import { centisText, countedPips, sumCentis, toCentis } from './pips';
 import { joinOrders, orderAsRead, orderJoined, sideOfDecision, type Target } from './row-orders';
 import { groupBy } from './tsp-log-totals';
 import { buildTspData, sortTspRows, type TspRow } from './tsp-view';
@@ -177,8 +177,9 @@ function invertsPips(point: SstPoint, orders: BrokerOrders): boolean {
 function minuteEvents(points: readonly SstPoint[], orders: BrokerOrders): MinuteEvent[] {
 	const events = new Map<string, MinuteEvent>();
 	for (const point of points) {
-		if (point.pips === null) continue;
-		const centis = toCentis(point.pips);
+		const counted = countedPips(point);
+		if (counted === null) continue;
+		const centis = toCentis(counted);
 		const key = eventKey(point, centis);
 		const seen = events.get(key);
 		events.set(key, {
@@ -294,7 +295,8 @@ function sstLogRow(
 	const time = match ? `${date} ${hhmm}:${match[4] ?? '00'}` : point.timestamp;
 	const action = point.storyAction ?? '';
 	const statuses = statusesOf([point]);
-	const event = point.pips === null ? null : toCentis(point.pips);
+	const counted = countedPips(point);
+	const event = counted === null ? null : toCentis(counted);
 	const pips = carriesPips ? event : null;
 	const isp = window.kind === 'iSP';
 	const order = sstOrder(point, orders);
@@ -422,10 +424,9 @@ function sstRowOf(
 	closeOnly: boolean,
 ): TspLogRow {
 	claimed.points.add(point.id);
+	const counted = countedPips(point);
 	const key =
-		point.pips === null
-			? null
-			: `${point.chart}|${minute}|${eventKey(point, toCentis(point.pips))}`;
+		counted === null ? null : `${point.chart}|${minute}|${eventKey(point, toCentis(counted))}`;
 	const carries = key === null || !claimed.events.has(key);
 	if (key !== null) claimed.events.add(key);
 	return sstLogRow(

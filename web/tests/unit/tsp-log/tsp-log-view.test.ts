@@ -32,13 +32,20 @@ function row(chart: ChartId, index: number, cells: Partial<Record<string, string
 	return { id: `${chart}#${index}`, cells: { time: '', MC_id: '', MR: '', ...cells } };
 }
 
+/**
+ * D62 (operator 2026-12-21): the TSP Log counts and shows the pips of the FrA records only. A record that carries pips
+ * and no explicit story action is therefore a FrA close here, so the pips / total / event tests keep their meaning;
+ * a record without pips keeps the generic 'story' action. A test about a non-FrA record passes its action explicitly.
+ */
+const FRA_ACTION = 'FrA1-cMR AC';
+
 let nextId = 100;
 function sst(
 	chart: ChartId,
 	clock: string,
 	status: string | null,
 	pips: number | null = null,
-	storyAction: string | null = 'story',
+	storyAction?: string | null,
 	aqNum: number | null = null,
 ): SstPoint {
 	return {
@@ -48,7 +55,8 @@ function sst(
 		status,
 		pips,
 		aqNum,
-		storyAction,
+		storyAction:
+			storyAction === undefined ? (pips === null ? 'story' : FRA_ACTION) : storyAction,
 	};
 }
 
@@ -173,7 +181,8 @@ describe('buildTspLogData: boundary records without a pipeline row', () => {
 			hhmm: '02:00',
 			date: '2026-09-08',
 			statuses: ['#tSP-3'],
-			pipsCentis: 1810,
+			// D62: a Blue vGVA xPip record keeps its row and status but contributes no pips (a dash).
+			pipsCentis: null,
 			tradingDay: '2026-09-08',
 			kind: '',
 			grey: false,
@@ -195,7 +204,8 @@ describe('buildTspLogData: boundary records without a pipeline row', () => {
 		]);
 		expect(data.rows.map((entry) => entry.hhmm)).toEqual(['02:00', '03:00', '04:00']);
 		expect(data.rows[1]?.statuses).toEqual([]);
-		expect(data.rows[1]?.pipsCentis).toBe(250);
+		// D62: the preAQ record (raw pips 2.5, no pipeline row) is still listed as a row, but shows a dash.
+		expect(data.rows[1]?.pipsCentis).toBeNull();
 	});
 
 	it('the status "None" is no token: it is not listed as a status', () => {
@@ -246,67 +256,102 @@ describe('buildTspLogData: one count per event (operator 2026-12-15, "Satu kali 
 		sst('peth', AT, 'None', 0.6, 'cMCE-Landing', 0.6),
 		sst('peth', AT, 'None', 0.6, 'regSVA', 0.6),
 	];
+	// The same event stored as two FrA records (same chart-minute, aq_num and pips): the dedupe among counted records.
+	const fraCopies = () => [
+		sst('peth', AT, '#tSP-1', 0.6, 'FrA2-nMR AC', 0.6),
+		sst('peth', AT, 'None', 0.6, 'FrA2-cMR AC', 0.6),
+	];
 
 	it('pipeline row: the minute sum counts rows with the same aq_num and pips once', () => {
 		const data = build(
 			{ ...EMPTY, peth: [row('peth', 0, { time: '2026-09-08 02:08:00', action: 'a' })] },
 			triplet(),
 		);
-		expect(data.rows[0]?.pipsCentis).toBe(900);
-		expect(data.rows[0]?.minutePipsCentis).toBe(900);
-		expect(dayTotalsOf(data.rows)[0]?.pipsCentis).toBe(900);
+		// D62: only the FrA2-nMR AC record counts (0.60); the cMCE 8.40 and the Landing / regSVA copies are xPip-type rows.
+		expect(data.rows[0]?.pipsCentis).toBe(60);
+		expect(data.rows[0]?.minutePipsCentis).toBe(60);
+		expect(dayTotalsOf(data.rows)[0]?.pipsCentis).toBe(60);
 	});
 
-	it('sst-built rows: the first row of the triplet shows 0.60, the copies a dash, total = shown rows', () => {
+	it('pipeline row: two FrA records with the same aq_num and pips count once', () => {
+		const data = build(
+			{ ...EMPTY, peth: [row('peth', 0, { time: '2026-09-08 02:08:00', action: 'a' })] },
+			fraCopies(),
+		);
+		expect(data.rows[0]?.pipsCentis).toBe(60);
+		expect(dayTotalsOf(data.rows)[0]?.pipsCentis).toBe(60);
+	});
+
+	it('sst-built rows: only the FrA row of the triplet shows 0.60, the xPip-type rows a dash, total = shown rows', () => {
 		const data = build(EMPTY, triplet());
-		expect(data.rows.map((entry) => entry.pipsCentis)).toEqual([840, 60, null, null]);
-		expect(dayTotalsOf(data.rows)[0]?.pipsCentis).toBe(900);
+		// D62: the cMCE 8.40 (was the first row) and the Landing / regSVA copies carry no pips any more.
+		expect(data.rows.map((entry) => entry.pipsCentis)).toEqual([null, 60, null, null]);
+		expect(dayTotalsOf(data.rows)[0]?.pipsCentis).toBe(60);
 		const kpi = tspLogKpis(data, data.rows, false);
-		expect(kpi.totalPipsCentis).toBe(900);
+		expect(kpi.totalPipsCentis).toBe(60);
 		expect(
 			groupTspRows(data.rows).reduce(
 				(sum, g) => sum + (sumCentis(g.rows.map((r) => r.pipsCentis)) ?? 0),
 				0,
 			),
-		).toBe(900);
+		).toBe(60);
+	});
+
+	it('sst-built rows: of two FrA records of one event the first shows 0.60, the copy a dash, total = shown rows', () => {
+		const data = build(EMPTY, fraCopies());
+		expect(data.rows.map((entry) => entry.pipsCentis)).toEqual([60, null]);
+		expect(dayTotalsOf(data.rows)[0]?.pipsCentis).toBe(60);
+		expect(tspLogKpis(data, data.rows, false).totalPipsCentis).toBe(60);
 	});
 
 	it('equal pips with a different aq_num both count', () => {
 		const data = build(EMPTY, [
-			sst('peth', AT, '#tSP-1', 0.6, 'a', 0.6),
-			sst('peth', AT, 'None', 0.6, 'b', 1.2),
+			sst('peth', AT, '#tSP-1', 0.6, FRA_ACTION, 0.6),
+			sst('peth', AT, 'None', 0.6, FRA_ACTION, 1.2),
 		]);
 		expect(dayTotalsOf(data.rows)[0]?.pipsCentis).toBe(120);
 		const piped = build(
 			{ ...EMPTY, peth: [row('peth', 0, { time: '2026-09-08 02:08:00', action: 'a' })] },
-			[sst('peth', AT, '#tSP-1', 0.6, 'a', 0.6), sst('peth', AT, 'None', 0.6, 'b', 1.2)],
+			[
+				sst('peth', AT, '#tSP-1', 0.6, FRA_ACTION, 0.6),
+				sst('peth', AT, 'None', 0.6, FRA_ACTION, 1.2),
+			],
 		);
 		expect(piped.rows[0]?.pipsCentis).toBe(120);
 	});
 
 	it('a null aq_num is its own value: two null-aq rows with equal pips dedupe, null and 0.6 do not', () => {
 		const data = build(EMPTY, [
-			sst('peth', AT, '#tSP-1', 0.6, 'a', null),
-			sst('peth', AT, 'None', 0.6, 'b', null),
-			sst('peth', AT, 'None', 0.6, 'c', 0.6),
+			sst('peth', AT, '#tSP-1', 0.6, FRA_ACTION, null),
+			sst('peth', AT, 'None', 0.6, FRA_ACTION, null),
+			sst('peth', AT, 'None', 0.6, FRA_ACTION, 0.6),
 		]);
 		expect(dayTotalsOf(data.rows)[0]?.pipsCentis).toBe(120);
 	});
 
 	it('rows with null pips never count and a different minute or chart does not dedupe', () => {
 		const data = build(EMPTY, [
-			sst('peth', '2026-09-08 02:00', '#tSP-1', 0.6, 'a', 0.6),
-			sst('peth', '2026-09-08 02:01', 'None', 0.6, 'b', 0.6),
-			sst('peth', '2026-09-08 02:01', 'None', null, 'c', 0.6),
+			sst('peth', '2026-09-08 02:00', '#tSP-1', 0.6, FRA_ACTION, 0.6),
+			sst('peth', '2026-09-08 02:01', 'None', 0.6, FRA_ACTION, 0.6),
+			sst('peth', '2026-09-08 02:01', 'None', null, FRA_ACTION, 0.6),
 		]);
 		expect(dayTotalsOf(data.rows)[0]?.pipsCentis).toBe(120);
 	});
 
 	it('the kind filter / search keep the pips of the event on the first SHOWN row', () => {
+		const data = build(EMPTY, fraCopies());
+		const shown = applyTspFilters(data.rows, { ...NO_FILTER, q: 'fra2-cmr' });
+		expect(shown).toHaveLength(1);
+		expect(shown[0]?.pipsCentis).toBe(60);
+		expect(dayTotalsOf(shown)[0]?.pipsCentis).toBe(60);
+	});
+
+	it('D62: a search that keeps only the regSVA row of the triplet shows no pips (the FrA row is hidden)', () => {
 		const data = build(EMPTY, triplet());
 		const shown = applyTspFilters(data.rows, { ...NO_FILTER, q: 'regsva' });
 		expect(shown).toHaveLength(1);
-		expect(dayTotalsOf(shown)[0]?.pipsCentis).toBe(60);
+		expect(shown[0]?.pipsCentis).toBeNull();
+		expect(dayTotalsOf(shown)[0]?.pipsCentis).toBeNull();
 	});
 });
 

@@ -35,7 +35,7 @@ import { cn } from '@/lib/utils';
 import { useViewSettings } from '@/stores/view-settings';
 import { PairChip } from '../../set-story/_components/pair-chip';
 import type { Mt5Join } from '../_lib/mt5-orders';
-import { centisText } from '../_lib/pips';
+import { centisText, type RecordType, recordTypeOf } from '../_lib/pips';
 import {
 	type DayTotal,
 	groupIspPips,
@@ -130,6 +130,40 @@ function KindPill({ kind }: { kind: TspLogRow['windowKind'] }) {
 	);
 }
 
+/** D69: the type bullet of a row (`FrA` counts pips, `xPip` never does), before the verbatim status tokens. */
+function TypeBullet({ type }: { type: RecordType }) {
+	return (
+		<Badge
+			data-slot="tsp-type"
+			data-record-type={type}
+			variant={type === 'FrA' ? 'violet' : 'secondary'}
+			className="font-mono"
+		>
+			<span aria-hidden="true">•</span>
+			{type}
+		</Badge>
+	);
+}
+
+function StatusCell({ row }: { row: TspLogRow }) {
+	const type = recordTypeOf(row.action);
+	if (row.statuses.length === 0 && type === null)
+		return <span className="font-mono text-muted-foreground">—</span>;
+	return (
+		// One line, never wrapped: a fixed row height would clip a second line. The title is the verbatim text.
+		<span
+			data-slot="tsp-status"
+			title={[type, ...row.statuses].filter(Boolean).join(' ')}
+			className="inline-flex flex-nowrap gap-1 whitespace-nowrap"
+		>
+			{type === null ? null : <TypeBullet type={type} />}
+			{row.statuses.map((status) => (
+				<StatusBadge key={status} status={status} className="flex-nowrap" />
+			))}
+		</span>
+	);
+}
+
 function cellOf(row: TspLogRow, column: PipelineColumn, mt5?: Mt5Join): React.ReactNode {
 	if (isMt5Key(column.key) && mt5)
 		return <Mt5CellView cell={mt5.cellOf(row.id)} column={column.key} />;
@@ -165,20 +199,7 @@ function cellOf(row: TspLogRow, column: PipelineColumn, mt5?: Mt5Join): React.Re
 		case TSP_LOG_BROKER_PIPS_KEY:
 			return <PipsCell centis={row.brokerPipsCentis} slot="tsp-broker-pips" />;
 		case TSP_LOG_STATUS_KEY:
-			return row.statuses.length === 0 ? (
-				<span className="font-mono text-muted-foreground">—</span>
-			) : (
-				// One line, never wrapped: a fixed row height would clip a second line. The title is the verbatim text.
-				<span
-					data-slot="tsp-status"
-					title={row.statuses.join(' ')}
-					className="inline-flex flex-nowrap gap-1 whitespace-nowrap"
-				>
-					{row.statuses.map((status) => (
-						<StatusBadge key={status} status={status} className="flex-nowrap" />
-					))}
-				</span>
-			);
+			return <StatusCell row={row} />;
 		case TSP_LOG_PIPS_KEY:
 			return <PipsCell centis={row.pipsCentis} />;
 		case 'time':
