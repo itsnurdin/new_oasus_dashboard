@@ -10,11 +10,14 @@ import { TspTable } from '@/app/(dashboard)/tsp-log/_components/tsp-table';
 import {
 	joinMt5Orders,
 	type Mt5Source,
+	mt5StatusTitle,
+	mt5Text,
 	readySource,
 } from '@/app/(dashboard)/tsp-log/_lib/mt5-orders';
 import { buildTspLogData, flatLogItems } from '@/app/(dashboard)/tsp-log/_lib/tsp-log-view';
 import type { SstPoint } from '@/app/(dashboard)/tsp-log/_lib/tsp-windows';
 import { ProblemError } from '@/lib/api/problem';
+import { TSP_LOG_MT5_STATUS_KEY } from '@/lib/pipeline-columns';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
 import { tradeOrderWireSchema } from '@/schemas/trade';
 import { toTradeOrder } from '@/services/trade/mappers';
@@ -149,28 +152,29 @@ function renderTable(orders: readonly TradeOrder[] | null, source?: Mt5Source) {
 }
 
 describe('TspTable MT5 column group', () => {
-	it('shows the 15 MT5 headers after Broker order, the server time labelled and not UTC', async () => {
+	it('shows the 14 MT5 headers after Broker order (no Ticket, MT5 status, S/L, Swap, D70), the server time labelled and not UTC', async () => {
 		renderTable([smoke]);
 		await screen.findByText('10:08');
 		const names = screen.getAllByRole('columnheader').map((header) => header.textContent);
 		const at = names.indexOf('Broker order');
-		expect(names.slice(at + 1, at + 16)).toEqual([
-			'MT5 status',
+		expect(names.slice(at + 1, at + 15)).toEqual([
 			'Symbol',
-			'Ticket',
 			'Fill time (ET)',
 			'MT5 time (server)',
 			'Type',
 			'Volume',
+			'Lot size unit',
 			'Price (open)',
-			'S/L',
 			'T/P',
 			'Price (close/current)',
-			'Swap',
 			'Commission',
 			'Profit',
+			'Margin',
+			'Total equity',
 			'Comment',
 		]);
+		for (const removed of ['Ticket', 'MT5 status', 'S/L', 'Swap', 'Broker pips'])
+			expect(names).not.toContain(removed);
 		// The visible header strip carries the hint as a tooltip (the accessible header row is a screen-reader copy).
 		const strip = document.querySelector('[data-slot="column-strip"]');
 		const server = [...(strip?.querySelectorAll('th') ?? [])].find(
@@ -196,15 +200,13 @@ describe('TspTable MT5 column group', () => {
 		for (const name of [
 			'Volume',
 			'Price (open)',
-			'S/L',
 			'T/P',
 			'Price (close/current)',
-			'Swap',
 			'Commission',
 			'Profit',
 		])
 			expect(header(name)?.className).toContain('text-right');
-		for (const name of ['Symbol', 'Ticket', 'Type', 'Comment'])
+		for (const name of ['Symbol', 'Type', 'Comment'])
 			expect(header(name)?.className).not.toContain('text-right');
 	});
 
@@ -212,8 +214,9 @@ describe('TspTable MT5 column group', () => {
 		renderTable([smoke]);
 		const open = (await screen.findByText('10:08')).closest('tr') as HTMLElement;
 		const close = screen.getByText('10:12').closest('tr') as HTMLElement;
-		expect(within(open).getByText('Filled')).toBeTruthy();
-		expect(within(open).getByText('1001')).toBeTruthy();
+		expect(within(open).getByText('ETHUSD')).toBeTruthy();
+		// D70: the ticket is no column any more.
+		expect(within(open).queryByText('1001')).toBeNull();
 		expect(within(open).getByText('2026-12-17 10:08:08 ET')).toBeTruthy();
 		const server = within(open).getByText('2026.12.17 17:08:08');
 		expect(server.textContent).toContain('broker server time, Europe/Athens, not UTC');
@@ -221,28 +224,42 @@ describe('TspTable MT5 column group', () => {
 		expect(within(open).queryByText('-0.31')).toBeNull();
 		expect(within(close).getByText('-0.31').className).toContain('text-destructive');
 		expect(within(close).getByText('1473.98')).toBeTruthy();
+		// D70: the ledger holds no lot size unit, margin or total equity: a dash with a note, never a value.
+		for (const slot of ['mt5-lot-unit', 'mt5-margin', 'mt5-equity']) {
+			const cell = open.querySelector(`[data-slot="${slot}"]`);
+			expect(cell?.textContent).toContain('—');
+			expect(cell?.querySelector('.sr-only')?.textContent).toContain('no value');
+		}
 		// The derived column still shows its own text.
 		expect(open.querySelector('[data-slot="tsp-broker"]')?.textContent).toContain('BUY');
 	});
 
-	it('says No MT5 order for an effective record the ledger does not hold (empty ledger)', async () => {
+	// D70: the MT5 status column is gone, so the state text is no longer rendered in the table; the cell model still
+	// holds it (mt5Text), and the table shows dashes for every MT5 value of such a row.
+	it('an effective record the ledger does not hold (empty ledger) is state No MT5 order in the model and a dash in every MT5 cell', async () => {
 		renderTable([]);
 		const open = (await screen.findByText('10:08')).closest('tr') as HTMLElement;
-		expect(within(open).getByText('No MT5 order')).toBeTruthy();
-		expect(open.querySelector('[data-slot="mt5-ticket"]')?.textContent).toContain('—');
+		const cell = joinMt5Orders(data.rows, { state: 'ready', orders: [] }).cellOf('aeth#0');
+		expect(cell.kind).toBe('none');
+		expect(mt5Text(cell, TSP_LOG_MT5_STATUS_KEY)).toBe('No MT5 order');
+		expect(within(open).queryByText('No MT5 order')).toBeNull();
+		expect(open.querySelector('[data-slot="mt5-symbol"]')?.textContent).toContain('—');
+		expect(open.querySelector('[data-slot="mt5-lot-unit"]')?.textContent).toContain('—');
 	});
 
-	it('says Not loaded (truncated) for a row the cut list may lack, with its tooltip, never No MT5 order', async () => {
+	it('a row the cut list may lack is state Not loaded (truncated) with its tooltip in the model, never No MT5 order; the table shows dashes', async () => {
 		// The list holds only an order at 09:00: both order rows (10:08, 10:12) lie after the cut.
 		const early = { ...smoke, minuteEt: '2026-12-17 09:00', closeMinuteEt: '2026-12-17 09:05' };
 		renderTable(null, readySource([early], true));
 		const open = (await screen.findByText('10:08')).closest('tr') as HTMLElement;
-		const status = open.querySelector('[data-slot="mt5-status"]') as HTMLElement;
-		expect(status.textContent).toBe('Not loaded (truncated)');
-		expect(status.getAttribute('title')).toBe(
+		const cell = joinMt5Orders(data.rows, readySource([early], true)).cellOf('aeth#0');
+		expect(cell.kind).toBe('truncated');
+		expect(mt5Text(cell, TSP_LOG_MT5_STATUS_KEY)).toBe('Not loaded (truncated)');
+		expect(mt5StatusTitle(cell)).toBe(
 			'The list was cut at the row limit; narrow the date range',
 		);
-		expect(within(open).queryByText('No MT5 order')).toBeNull();
+		expect(within(open).queryByText('Not loaded (truncated)')).toBeNull();
+		expect(open.querySelector('[data-slot="mt5-symbol"]')?.textContent).toContain('—');
 	});
 
 	it('shows a dash with a screen-reader text on the other rows of one order, the values on the first only', async () => {
@@ -263,30 +280,38 @@ describe('TspTable MT5 column group', () => {
 			/>,
 		);
 		await screen.findAllByText('10:08');
-		const statuses = [...document.querySelectorAll('[data-slot="mt5-status"][data-kind]')];
-		expect(statuses.filter((node) => node.getAttribute('data-kind') === 'filled')).toHaveLength(
-			2,
-		);
-		const second = statuses.find((node) => node.getAttribute('data-kind') === 'see_first');
-		expect(second?.textContent).toContain('See the first row of this order');
-		expect(second?.querySelector('.sr-only')).not.toBeNull();
+		// D70: no MT5 status column; the carrier shows the values, the other row of the order shows a dash with a note.
+		const first = (await screen.findAllByText('10:08'))[0]?.closest('tr') as HTMLElement;
+		const second = (await screen.findAllByText('10:08'))[1]?.closest('tr') as HTMLElement;
+		expect(mt5.cellOf('aeth#0').kind).toBe('filled');
+		expect(mt5.cellOf('twin#0').kind).toBe('see_first');
+		expect(within(first).getByText('ETHUSD')).toBeTruthy();
+		expect(within(second).queryByText('ETHUSD')).toBeNull();
+		const dash = second.querySelector('[data-slot="mt5-symbol"]');
+		expect(dash?.textContent).toContain('—');
+		expect(dash?.querySelector('.sr-only')).not.toBeNull();
 		expect(screen.getAllByText('1477.08')).toHaveLength(1);
 	});
 
-	it('says Not requested (not Unavailable) for a range that was never asked for', async () => {
+	it('a range that was never asked for is state Not requested (not Unavailable) in the model; the table shows dashes, no state text (D70)', async () => {
 		renderTable(null, { state: 'too-long' });
 		const open = (await screen.findByText('10:08')).closest('tr') as HTMLElement;
-		expect(within(open).getByText('Not requested')).toBeTruthy();
+		const cell = joinMt5Orders(data.rows, { state: 'too-long' }).cellOf('aeth#0');
+		expect(cell.kind).toBe('too-long');
+		expect(mt5Text(cell, TSP_LOG_MT5_STATUS_KEY)).toBe('Not requested');
+		expect(mt5StatusTitle(cell)).toContain('not requested');
+		expect(within(open).queryByText('Not requested')).toBeNull();
 		expect(within(open).queryByText('Unavailable')).toBeNull();
-		expect(open.querySelector('[data-slot="mt5-status"]')?.getAttribute('title')).toContain(
-			'not requested',
-		);
+		expect(open.querySelector('[data-slot="mt5-symbol"]')?.textContent).toContain('—');
 	});
 
-	it('says Unavailable when the query failed, the other cells stay', async () => {
+	it('a failed query is state Unavailable in the model, the other cells stay', async () => {
 		renderTable(null);
 		const open = (await screen.findByText('10:08')).closest('tr') as HTMLElement;
-		expect(within(open).getByText('Unavailable')).toBeTruthy();
+		const cell = joinMt5Orders(data.rows, { state: 'unavailable' }).cellOf('aeth#0');
+		expect(cell.kind).toBe('unavailable');
+		expect(mt5Text(cell, TSP_LOG_MT5_STATUS_KEY)).toBe('Unavailable');
+		expect(within(open).queryByText('Unavailable')).toBeNull();
 		expect(open.querySelector('[data-slot="tsp-broker"]')).not.toBeNull();
 	});
 });

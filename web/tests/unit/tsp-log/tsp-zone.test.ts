@@ -11,7 +11,11 @@ import {
 import { buildTspLogData, flatLogItems } from '@/app/(dashboard)/tsp-log/_lib/tsp-log-view';
 import { type SstPoint, windowsOf } from '@/app/(dashboard)/tsp-log/_lib/tsp-windows';
 import type { ChartId } from '@/config/charts';
-import { TSP_LOG_MT5_STATUS_KEY, TSP_LOG_MT5_SYMBOL_KEY } from '@/lib/pipeline-columns';
+import {
+	pipelineColumnsOf,
+	TSP_LOG_MT5_STATUS_KEY,
+	TSP_LOG_MT5_SYMBOL_KEY,
+} from '@/lib/pipeline-columns';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
 import type { TradeOrder } from '@/types/trade';
 
@@ -237,22 +241,35 @@ describe('TSP Log data and CSV of a non-default zone', () => {
 		expect(tag('Zone 2')).toBe('Prezone');
 	});
 
-	it('the CSV of a not-traded zone writes the state text on every row', () => {
+	// D70: the MT5 status column is gone, so the state text is not in the CSV any more; the model keeps it on every row
+	// and every MT5 CSV cell of a not-traded zone is empty.
+	it('a not-traded zone is state "Not traded in Zone 2" on every row in the model and writes empty MT5 CSV cells', () => {
 		const data = build('Zone 2');
 		const mt5 = joinMt5Orders(data.rows, { state: 'not-traded', zone: 'Zone 2' });
+		expect(data.rows.length).toBeGreaterThan(0);
+		for (const row of data.rows) {
+			const cell = mt5.cellOf(row.id);
+			expect(cell.kind).toBe('not-traded');
+			expect(mt5Text(cell, TSP_LOG_MT5_STATUS_KEY, 'csv')).toBe('Not traded in Zone 2');
+		}
 		const csv = toTspLogCsv(
-			[
-				{ key: 'time', label: 'Time', width: 80 },
-				{ key: TSP_LOG_MT5_STATUS_KEY, label: 'MT5 status', width: 80 },
-			] as never,
+			pipelineColumnsOf(['time'], { variant: 'tsp-log', mt5: true }),
 			flatLogItems(data.rows, 'asc'),
 			mt5,
 			'Zone 2',
 		);
-		const lines = csv.trim().split('\r\n').slice(1);
-		expect(lines.length).toBeGreaterThan(0);
-		for (const line of lines.filter((entry) => !entry.includes('Total pips')))
-			expect(line.endsWith('Not traded in Zone 2')).toBe(true);
+		const [header = '', ...body] = csv.trim().split('\r\n');
+		const names = header.split(',');
+		const symbol = names.indexOf('Symbol');
+		const comment = names.indexOf('Comment');
+		expect(symbol).toBeGreaterThan(-1);
+		const orderRows = body.filter((entry) => !entry.includes('Total pips'));
+		expect(orderRows.length).toBeGreaterThan(0);
+		for (const line of orderRows) {
+			expect(line.split(',')[symbol]).toBe('');
+			expect(line.split(',')[comment]).toBe('');
+		}
+		expect(csv).not.toContain('Not traded');
 	});
 
 	it('the file name carries the zone only when it is not the default', () => {

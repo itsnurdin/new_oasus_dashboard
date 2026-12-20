@@ -67,7 +67,7 @@ describe('pipelineColumnsOf', () => {
 		]);
 	});
 
-	it('TSP Log: no CrossNum, Kind, Status, Pips, Broker pips, Side (read) and Broker order right after Time, the rest in the fixed order, extras last', () => {
+	it('TSP Log: no CrossNum, Kind, Status, Pips, Side (read) and Broker order right after Time (D70: no Broker pips), the rest in the fixed order, extras last', () => {
 		const columns = pipelineColumnsOf(['crossnum', 'time', 'DomainName'], {
 			variant: 'tsp-log',
 		});
@@ -76,7 +76,6 @@ describe('pipelineColumnsOf', () => {
 			'Kind',
 			'Status',
 			'Pips',
-			'Broker pips',
 			'Side (read)',
 			'Broker order',
 			'MR',

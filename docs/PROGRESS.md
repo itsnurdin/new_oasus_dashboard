@@ -5,6 +5,9 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-21 - v0.1.44 (D70 TSP Log MT5 columns reshaped, Broker pips out)
+- Operator: MT5 group without Ticket / MT5 status / S/L / Swap, plus Lot size unit / Margin / Total equity as dashes (no ledger field yet), Broker pips column removed. Web only. Ladder: biome, tsc, vitest 2476 passed / 0 failed; e2e edited, NOT run (dev server needs env). Known loss: MT5 state texts no longer visible (see D70). Rollback: `scripts/rollback.sh` to v0.1.43.
+
 ### 2026-12-21 - v0.1.42 / v0.1.43 DEPLOYED (D69 TSP Log pips FrA only + type bullet)
 - Operator (before a presentation): xPip records (AQH, vGVA, pink / Blue VA2, ...) show a dash for pips and are not in Total pips; only FrA counts; the Status column gets a bullet `FrA` / `xPip`. Web only, no data change (the view model is computed from the stored records). Tags `v0.1.42` (pips) and `v0.1.43` (bullets read from the chart-minute records, status title verbatim), deployed on the VM, previous v0.1.41.
 - Ladder: biome, tsc, vitest 2476 passed / 0 failed (77 skipped), new tests `tsp-fra-only-pips`, `tsp-record-type`; e2e tsp-log spec NOT run (dev server needs the env, exit at env validation). Live check in Chrome: aeth 20-21 Dec shows 7 FrA and 2 xPip bullets, FrA -3.80 counted, xPip rows dash.

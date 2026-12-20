@@ -813,75 +813,105 @@ describe('CSV of the MT5 columns', () => {
 		return [...out, current];
 	};
 
-	it('adds the 15 MT5 columns after Broker order with the same header labels', () => {
+	it('adds the 14 MT5 columns after Broker order with the same header labels (D70: no Ticket, MT5 status, S/L, Swap; Lot size unit, Margin, Total equity added)', () => {
 		const [header] = parse(
 			toTspLogCsv(columns, items, joinMt5Orders(data.rows, ready(order()))),
 		);
 		const names = cells(header ?? '');
 		const at = names.indexOf('Broker order');
-		expect(names.slice(at + 1, at + 16)).toEqual([
-			'MT5 status',
+		expect(names.slice(at + 1, at + 15)).toEqual([
 			'Symbol',
-			'Ticket',
 			'Fill time (ET)',
 			'MT5 time (server, Europe/Athens)',
 			'Type',
 			'Volume',
+			'Lot size unit',
 			'Price (open)',
-			'S/L',
 			'T/P',
 			'Price (close/current)',
-			'Swap',
 			'Commission',
 			'Profit',
+			'Margin',
+			'Total equity',
 			'Comment',
 		]);
+		for (const removed of ['Ticket', 'MT5 status', 'S/L', 'Swap', 'Broker pips'])
+			expect(names).not.toContain(removed);
 	});
 
-	it('carries the ledger values on the order rows, the state text, and empty cells for a non-order row and the totals', () => {
+	it('carries the ledger values on the order rows, and empty cells for a non-order row and the totals', () => {
 		const csv = parse(toTspLogCsv(columns, items, joinMt5Orders(data.rows, ready(order()))));
 		const names = cells(csv[0] ?? '');
-		const status = names.indexOf('MT5 status');
+		const symbol = names.indexOf('Symbol');
 		const time = names.indexOf('MT5 time (server, Europe/Athens)');
 		const fill = names.indexOf('Fill time (ET)');
 		const profit = names.indexOf('Profit');
 		const rows = csv.slice(1).map((line) => cells(line));
 		const open = rows.find((cells) => cells[2] === '2026-12-17 10:08:00') ?? [];
-		expect(open[status]).toBe('Filled');
+		expect(open[symbol]).toBe('ETHUSD');
 		expect(open[time]).toBe('2026.12.17 17:08:08');
 		expect(open[fill]).toBe('2026-12-17T10:08:08-05:00');
 		const close = rows.find((cells) => cells[2] === '2026-12-17 10:12:00') ?? [];
 		expect(close[profit]).toBe('-0.31');
 		const plain = rows.find((cells) => cells[2] === '2026-12-17 10:20:00') ?? [];
-		expect(plain[status]).toBe('');
+		expect(plain[symbol]).toBe('');
 		const total = rows.find((cells) => cells[0]?.startsWith('Total')) ?? [];
-		expect(total[status]).toBe('');
+		expect(total[symbol]).toBe('');
+		// D70: the ledger holds no lot size unit, margin or equity, so those CSV cells are empty even on an order row.
+		for (const name of ['Lot size unit', 'Margin', 'Total equity'])
+			expect(open[names.indexOf(name)]).toBe('');
 	});
 
-	it('writes Not loaded (never a status look-alike) while loading, on failure and for a too long range; empty for a repeated order row', () => {
+	// D70: the MT5 status column is gone, so no state text reaches the CSV. The state stays in the cell model (the join
+	// still computes it); the CSV of such a row has every MT5 cell empty. Unit-level model assertions below.
+	it('a missing ledger answer (loading, failure, too long range) is state "Not loaded" in the model and leaves every MT5 CSV cell empty', () => {
+		const ao = byTime(data.rows, '10:08');
+		const mt5Columns = [
+			'Symbol',
+			'Fill time (ET)',
+			'MT5 time (server, Europe/Athens)',
+			'Type',
+			'Volume',
+			'Lot size unit',
+			'Price (open)',
+			'T/P',
+			'Price (close/current)',
+			'Commission',
+			'Profit',
+			'Margin',
+			'Total equity',
+			'Comment',
+		];
 		for (const source of [
 			{ state: 'pending' },
 			{ state: 'unavailable' },
 			{ state: 'too-long' },
 		] as const) {
-			const csv = parse(toTspLogCsv(columns, items, joinMt5Orders(data.rows, source))).join(
-				'\n',
-			);
-			expect(csv).toContain('Not loaded');
-			expect(csv).not.toContain('Unavailable');
-			expect(csv).not.toContain('...');
+			const join = joinMt5Orders(data.rows, source);
+			expect(mt5Text(join.cellOf(ao.id), TSP_LOG_MT5_STATUS_KEY, 'csv')).toBe('Not loaded');
+			const csv = parse(toTspLogCsv(columns, items, join));
+			const names = cells(csv[0] ?? '');
+			const open =
+				csv.map((line) => cells(line)).find((row) => row[2] === '2026-12-17 10:08:00') ??
+				[];
+			expect(open.length).toBe(names.length);
+			for (const name of mt5Columns) expect(open[names.indexOf(name)]).toBe('');
+			expect(csv.join('\n')).not.toContain('Not loaded');
 		}
 		const early = order({ minute_et: '2026-12-17 09:00', close_minute_et: '2026-12-17 09:05' });
-		const cut = parse(
-			toTspLogCsv(columns, items, joinMt5Orders(data.rows, readySource([early], true))),
+		const cut = joinMt5Orders(data.rows, readySource([early], true));
+		expect(cut.cellOf(ao.id).kind).toBe('truncated');
+		expect(mt5Text(cut.cellOf(ao.id), TSP_LOG_MT5_STATUS_KEY, 'csv')).toBe(
+			'Not loaded (truncated)',
 		);
-		expect(cut.join('\n')).toContain('Not loaded (truncated)');
-		expect(cut.join('\n')).not.toContain('No MT5 order');
 	});
 
-	it('writes No MT5 order for an effective record without a ledger row and guards a formula comment', () => {
-		const none = parse(toTspLogCsv(columns, items, joinMt5Orders(data.rows, ready())));
-		expect(none.join('\n')).toContain('No MT5 order');
+	it('an effective record without a ledger row is state "No MT5 order" in the model (not in the CSV, D70); a formula comment is guarded', () => {
+		const ao = byTime(data.rows, '10:08');
+		const none = joinMt5Orders(data.rows, ready());
+		expect(none.cellOf(ao.id).kind).toBe('none');
+		expect(mt5Text(none.cellOf(ao.id), TSP_LOG_MT5_STATUS_KEY, 'csv')).toBe('No MT5 order');
+		expect(parse(toTspLogCsv(columns, items, none)).join('\n')).not.toContain('No MT5 order');
 		const formula = parse(
 			toTspLogCsv(
 				columns,
@@ -948,15 +978,16 @@ describe('the carrier of an order several rows share is chosen over the rows sho
 			.trim()
 			.split('\r\n');
 		const header = lines[0]?.split(',') ?? [];
-		const status = header.indexOf('MT5 status');
-		const ticket = header.indexOf('Ticket');
+		const symbol = header.indexOf('Symbol');
 		const body = lines.slice(1).map((line) => line.split(','));
 		// The twin rows share the source cells of the entry row; the rows of the file follow the shown order.
+		// D70: no Ticket / MT5 status column, so the carrier is the row that holds the Symbol.
 		const [first = [], second = []] = body;
-		expect(first[status]).toBe('Filled');
-		expect(first[ticket]).toBe('1001');
-		expect(second[status]).toBe('See first row');
-		expect(second[ticket]).toBe('');
+		expect(first[symbol]).toBe('ETHUSD');
+		expect(second[symbol]).toBe('');
+		expect(mt5Text(shown.cellOf('twin-c'), TSP_LOG_MT5_STATUS_KEY, 'csv')).toBe(
+			'See first row',
+		);
 	});
 
 	it('a Type filter that hides the first row does the same (the entry row is out, two exit rows stay)', () => {
@@ -976,7 +1007,16 @@ describe('the carrier of an order several rows share is chosen over the rows sho
 		expect(shown.cellOf('twin-c').kind).toBe('filled');
 		expect(shown.cellOf('twin-b').kind).toBe('see_first');
 		const csv = toTspLogCsv(columns, flatLogItems(desc, 'desc'), join);
-		expect(csv.indexOf('Filled')).toBeLessThan(csv.indexOf('See first row'));
+		const [header = '', ...body] = csv.trim().split('\r\n');
+		const names = header.split(',');
+		const symbol = names.indexOf('Symbol');
+		// The twin rows share the Time cell of the entry row, so the order of the lines tells them apart: twin-c is
+		// first in the descending order and carries the Symbol; twin-b points to it and has no Symbol cell.
+		const [first = [], second = []] = body
+			.filter((line) => !line.startsWith('Total pips'))
+			.map((line) => line.split(','));
+		expect(first[symbol]).toBe('ETHUSD');
+		expect(second[symbol]).toBe('');
 	});
 
 	it('Grouped by MC: the carrier is the first row of the grouped list, and a collapsed group hands the values on', () => {
@@ -1000,7 +1040,8 @@ describe('the carrier of an order several rows share is chosen over the rows sho
 		expect(folded.cellOf('twin-b').kind).toBe('filled');
 		// The CSV of the grouped list uses the same assignment over its own rows.
 		const csv = toTspLogCsv(columns, collapsed, join);
-		expect(csv.match(/Filled/g)?.length).toBe(1);
+		// D70: one carrier row = one Symbol cell in the file.
+		expect(csv.match(/ETHUSD/g)?.length).toBe(1);
 		expect(mt5Text(folded.cellOf('twin-b'), TSP_LOG_MT5_STATUS_KEY)).toBe('Filled');
 	});
 

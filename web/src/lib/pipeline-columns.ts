@@ -53,7 +53,6 @@ const TSP_LOG_COLUMNS: readonly PipelineColumn[] = [
 	{ key: TSP_LOG_KIND_KEY, label: 'Kind', width: 64 },
 	{ key: TSP_LOG_STATUS_KEY, label: 'Status', width: 240 },
 	{ key: TSP_LOG_PIPS_KEY, label: 'Pips', width: 88 },
-	{ key: TSP_LOG_BROKER_PIPS_KEY, label: 'Broker pips', width: 104, hint: BROKER_RULE_NOTE },
 	{ key: TSP_LOG_SIDE_KEY, label: 'Side (read)', width: 96 },
 	{
 		key: TSP_LOG_BROKER_KEY,
@@ -83,6 +82,10 @@ export const TSP_LOG_MT5_SWAP_KEY = 'mt5_swap';
 export const TSP_LOG_MT5_COMMISSION_KEY = 'mt5_commission';
 export const TSP_LOG_MT5_PROFIT_KEY = 'mt5_profit';
 export const TSP_LOG_MT5_COMMENT_KEY = 'mt5_comment';
+/** D70: columns the ledger does not hold yet; the cell model returns no value, so they show a dash (CSV: empty). */
+export const TSP_LOG_MT5_LOT_UNIT_KEY = 'mt5_lot_unit';
+export const TSP_LOG_MT5_MARGIN_KEY = 'mt5_margin';
+export const TSP_LOG_MT5_EQUITY_KEY = 'mt5_equity';
 /** Header tooltip of the first MT5 column. */
 export const MT5_GROUP_NOTE =
 	'Real orders of the demo executor, read from the MT5 ledger. Independent of the derived Broker order column: nothing here feeds Broker pips.';
@@ -93,10 +96,9 @@ export const MT5_TIME_NOTE =
 export const MT5_TIME_SR_NOTE = 'broker server time, Europe/Athens, not UTC';
 export const MT5_ET_MISSING_NOTE = 'The broker label could not be converted to UTC; not guessed.';
 export const MT5_MONEY_NOTE = 'Position total in the account currency, as MT5 prints it.';
+/** D70 (operator 2026-12-21): the MT5 group drops Ticket, MT5 status, S/L and Swap; the keys stay exported for the join. */
 const TSP_LOG_MT5_COLUMNS: readonly PipelineColumn[] = [
-	{ key: TSP_LOG_MT5_STATUS_KEY, label: 'MT5 status', width: 200, hint: MT5_GROUP_NOTE },
-	{ key: TSP_LOG_MT5_SYMBOL_KEY, label: 'Symbol', width: 88 },
-	{ key: TSP_LOG_MT5_TICKET_KEY, label: 'Ticket', width: 96 },
+	{ key: TSP_LOG_MT5_SYMBOL_KEY, label: 'Symbol', width: 88, hint: MT5_GROUP_NOTE },
 	{ key: TSP_LOG_MT5_FILL_ET_KEY, label: 'Fill time (ET)', width: 168 },
 	{
 		key: TSP_LOG_MT5_SERVER_TIME_KEY,
@@ -108,13 +110,14 @@ const TSP_LOG_MT5_COLUMNS: readonly PipelineColumn[] = [
 	},
 	{ key: TSP_LOG_MT5_TYPE_KEY, label: 'Type', width: 64 },
 	{ key: TSP_LOG_MT5_VOLUME_KEY, label: 'Volume', width: 72 },
+	{ key: TSP_LOG_MT5_LOT_UNIT_KEY, label: 'Lot size unit', width: 104 },
 	{ key: TSP_LOG_MT5_PRICE_OPEN_KEY, label: 'Price (open)', width: 112 },
-	{ key: TSP_LOG_MT5_SL_KEY, label: 'S/L', width: 88 },
 	{ key: TSP_LOG_MT5_TP_KEY, label: 'T/P', width: 88 },
 	{ key: TSP_LOG_MT5_PRICE_CLOSE_KEY, label: 'Price (close/current)', width: 128 },
-	{ key: TSP_LOG_MT5_SWAP_KEY, label: 'Swap', width: 80, hint: MT5_MONEY_NOTE },
 	{ key: TSP_LOG_MT5_COMMISSION_KEY, label: 'Commission', width: 96, hint: MT5_MONEY_NOTE },
 	{ key: TSP_LOG_MT5_PROFIT_KEY, label: 'Profit', width: 88, hint: MT5_MONEY_NOTE },
+	{ key: TSP_LOG_MT5_MARGIN_KEY, label: 'Margin', width: 88 },
+	{ key: TSP_LOG_MT5_EQUITY_KEY, label: 'Total equity', width: 112 },
 	{ key: TSP_LOG_MT5_COMMENT_KEY, label: 'Comment', width: 152 },
 ];
 const MT5_KEYS: ReadonlySet<string> = new Set(TSP_LOG_MT5_COLUMNS.map((column) => column.key));

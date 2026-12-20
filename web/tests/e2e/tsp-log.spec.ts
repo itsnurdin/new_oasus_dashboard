@@ -347,23 +347,21 @@ test('the TSP Log table shows Tag, Chart, Time, Kind, Status, Pips, the broker c
 		'Kind',
 		'Status',
 		'Pips',
-		'Broker pips',
 		'Side (read)',
 		'Broker order',
-		'MT5 status',
 		'Symbol',
-		'Ticket',
 		'Fill time (ET)',
 		'MT5 time (server)',
 		'Type',
 		'Volume',
+		'Lot size unit',
 		'Price (open)',
-		'S/L',
 		'T/P',
 		'Price (close/current)',
-		'Swap',
 		'Commission',
 		'Profit',
+		'Margin',
+		'Total equity',
 		'Comment',
 		'MR',
 		'MC_id',
@@ -495,16 +493,20 @@ function ledgerBody(rows: Record<string, unknown>[], truncated = false) {
 	};
 }
 
-test('an empty ledger shows no notice and No MT5 order on the order rows', async ({ page }) => {
+test('an empty ledger shows no notice; the MT5 cells are dashes and the derived Broker order stays (D70: no MT5 status column)', async ({
+	page,
+}) => {
 	await stubApi(page);
 	await page.goto(MT5_DAY);
 	await expect(page.getByText('5 rows', { exact: true })).toBeVisible();
 	await expect(page.locator('[data-slot^="mt5-notice"]')).toHaveCount(0);
-	const orderRows = page.locator('tr[data-slot="tsp-row"]').filter({ hasText: 'No MT5 order' });
-	await expect(orderRows).toHaveCount(2);
-	// The derived column is untouched and a row that is no order shows a dash in the MT5 status.
+	// D70: the MT5 status column is gone, so the state text is no longer on the page; the cells are dashes.
+	await expect(
+		page.locator('tr[data-slot="tsp-row"]').filter({ hasText: 'No MT5 order' }),
+	).toHaveCount(0);
+	// The derived column is untouched and the MT5 value cells show a dash.
 	await expect(page.locator('[data-slot="tsp-broker"]').first()).toBeVisible();
-	await expect(page.locator('[data-slot="mt5-status"][data-kind="dash"]').first()).toBeVisible();
+	await expect(page.locator('[data-slot="mt5-symbol"]').first()).toContainText('—');
 	const results = await new AxeBuilder({ page }).analyze();
 	expect(results.violations.map((violation) => violation.id)).toEqual([]);
 });
@@ -531,8 +533,10 @@ test('a ledger row shows the entry on the AO row, the exit and Profit on the AC 
 	await expect(page.getByText('5 rows', { exact: true })).toBeVisible();
 	const open = page.locator('tr[data-slot="tsp-row"]').filter({ hasText: 'ot:aaaaaaaaaaaa:o' });
 	await expect(open).toHaveCount(1);
-	await expect(open.locator('[data-slot="mt5-status"]')).toHaveText('Filled');
-	await expect(open.locator('[data-slot="mt5-ticket"]')).toHaveText('1001');
+	await expect(open.locator('[data-slot="mt5-symbol"]')).toHaveText('ETHUSD');
+	// D70: the ledger holds no lot size unit, margin or total equity: a dash, never a value.
+	for (const slot of ['mt5-lot-unit', 'mt5-margin', 'mt5-equity'])
+		await expect(open.locator(`[data-slot="${slot}"]`)).toContainText('—');
 	await expect(open.locator('[data-slot="mt5-fill-et"]')).toHaveText('2026-12-17 10:08:08 ET');
 	await expect(open.locator('[data-slot="mt5-server-time"]')).toContainText(
 		'2026.12.17 17:08:08',
@@ -579,9 +583,11 @@ test('a missing ledger (503) is a notice; the page and the derived Broker order 
 	await expect(page.locator('[data-slot="mt5-notice-not-installed"]')).toContainText(
 		'the trade ledger is not installed on this server',
 	);
+	// D70: no MT5 status column, so no 'Unavailable' text on the rows; the MT5 cells are dashes.
 	await expect(
 		page.locator('tr[data-slot="tsp-row"]').filter({ hasText: 'Unavailable' }),
-	).toHaveCount(2);
+	).toHaveCount(0);
+	await expect(page.locator('[data-slot="mt5-symbol"]').first()).toContainText('—');
 	await expect(page.locator('[data-slot="tsp-broker"]').first()).toBeVisible();
 });
 
@@ -597,12 +603,14 @@ test('the CSV export carries the MT5 columns of the real order', async ({ page }
 	const lines = Buffer.concat(chunks).toString('utf8').trim().split('\r\n');
 	const header = lines[0] ?? '';
 	for (const label of [
-		'MT5 status',
+		'Symbol',
 		'Fill time (ET)',
 		'MT5 time (server, Europe/Athens)',
 		'Price (close/current)',
 	])
 		expect(header).toContain(label);
+	for (const removed of ['MT5 status', 'Ticket', 'S/L', 'Swap', 'Broker pips'])
+		expect(header).not.toContain(removed);
 	expect(lines.some((line) => line.includes('2026.12.17 17:08:08'))).toBe(true);
 	expect(lines.some((line) => line.includes('2026-12-17T10:08:08-05:00'))).toBe(true);
 	expect(lines.some((line) => line.includes('-0.31'))).toBe(true);

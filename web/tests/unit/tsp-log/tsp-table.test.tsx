@@ -102,11 +102,11 @@ describe('TspTable', () => {
 		expect(row.textContent).toContain('not in Prezone yet');
 		expect(screen.getByRole('columnheader', { name: 'extraCol' })).toBeTruthy();
 		expect(screen.getByText('Tue 8 Sep 2026 ET')).toBeTruthy();
-		// AQnum is empty on both rows and renders a dash; so do Broker pips, Side (read) and Broker order of an action row.
-		expect(within(row).getAllByText('—')).toHaveLength(4);
+		// AQnum is empty on both rows and renders a dash; so do Side (read) and Broker order of an action row (D70: the Broker pips column is gone).
+		expect(within(row).getAllByText('—')).toHaveLength(3);
 	});
 
-	it('shows Tag, Chart, Time, Kind, Status, Pips, Broker pips, Side (read), Broker order and the pipeline columns in order, then extras, no CrossNum', async () => {
+	it('shows Tag, Chart, Time, Kind, Status, Pips, Side (read), Broker order and the pipeline columns in order, then extras, no CrossNum, no Broker pips', async () => {
 		renderTable(flatItems(data.rows));
 		await screen.findByText('18:05');
 		const names = screen.getAllByRole('columnheader').map((header) => header.textContent);
@@ -116,14 +116,14 @@ describe('TspTable', () => {
 			...pipelineColumnsOf(COLUMNS, { variant: 'tsp-log' }).map((column) => column.label),
 		]);
 		expect(names).not.toContain('CrossNum');
-		expect(names.slice(0, 9)).toEqual([
+		expect(names).not.toContain('Broker pips');
+		expect(names.slice(0, 8)).toEqual([
 			'Tag',
 			'Chart',
 			'Time',
 			'Kind',
 			'Status',
 			'Pips',
-			'Broker pips',
 			'Side (read)',
 			'Broker order',
 		]);
@@ -388,7 +388,7 @@ describe('TspTable: iSP window rows', () => {
 		],
 	);
 
-	it('shows the Kind pill, the side as read, the inverted broker order and Broker pips', async () => {
+	it('shows the Kind pill, the side as read and the inverted broker order (Broker pips stay in the row model, no column, D70)', async () => {
 		const { container } = renderTable(flatItems(ispData.rows));
 		const open = (await screen.findByText('02:00')).closest('tr') as HTMLElement;
 		const close = screen.getByText('02:10').closest('tr') as HTMLElement;
@@ -402,7 +402,9 @@ describe('TspTable: iSP window rows', () => {
 		expect(within(close).getByText('Close LONG (SELL)')).toBeTruthy();
 		expect(within(close).getByText('Close Short')).toBeTruthy();
 		expect(within(close).getByText('4.10')).toBeTruthy();
-		expect(within(close).getByText('-4.10')).toBeTruthy();
+		// D70: no Broker pips column; the row model still holds the inverted pips.
+		expect(ispData.rows.find((row) => row.hhmm === '02:10')?.brokerPipsCentis).toBe(-410);
+		expect(within(close).queryByText('-4.10')).toBeNull();
 		const header = screen.getByRole('columnheader', { name: /Broker order/ });
 		expect(header.textContent).toBe('Broker order');
 		expect(header.getAttribute('title') ?? '').not.toContain('UNVERIFIED');
@@ -418,9 +420,9 @@ describe('TspTable: iSP window rows', () => {
 		const total = container.querySelector('tr[data-slot="tsp-total"]') as HTMLElement;
 		expect(total.textContent).toContain('Total pips (iSP)');
 		expect(total.querySelector('[data-slot="tsp-total-pips"]')?.textContent).toBe('4.10');
-		expect(total.querySelector('[data-slot="tsp-total-broker-pips"]')?.textContent).toBe(
-			'-4.10',
-		);
+		// D70: no Broker pips column, so the broker sum is only in the title of the Total row.
+		expect(total.querySelector('[data-slot="tsp-total-broker-pips"]')).toBeNull();
+		expect(total.getAttribute('title')).toContain('Broker pips -4.10');
 		expect(total.getAttribute('title')).toContain('iSP window');
 		expect(total.getAttribute('title')).not.toContain('UNVERIFIED');
 		expect(total.getAttribute('title')).toContain('Broker pips');

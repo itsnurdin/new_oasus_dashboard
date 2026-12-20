@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TspTable } from '@/app/(dashboard)/tsp-log/_components/tsp-table';
@@ -200,12 +200,14 @@ describe('TSP Log page, Zone 2', () => {
 		// Every call of the orders hook has `enabled` false: no request to /v2/trade/orders in this view.
 		expect(mocks.tradeOrders.mock.calls.length).toBeGreaterThan(0);
 		for (const call of mocks.tradeOrders.mock.calls) expect(call[1]).toBe(false);
-		// The cached Zone 1 order (ticket 424242) is not read: no ticket, no Filled, the not-traded text on the row.
+		// The cached Zone 1 order (ticket 424242) is not read: no ticket, no Filled, no MT5 value on the row.
+		// D70: the MT5 status column is gone, so the row shows no state text, only dashes in the MT5 cells.
 		expect(screen.queryByText('424242')).toBeNull();
 		expect(screen.queryByText('Filled')).toBeNull();
+		expect(screen.queryByText('Not traded in Zone 2')).toBeNull();
 		const row = (await screen.findAllByText('07:10'))[0].closest('tr') as HTMLElement;
-		expect(within(row).getByText('Not traded in Zone 2')).toBeTruthy();
-		// No notice in a zone the executor does not trade: the row text above says it (D68).
+		expect(row.querySelector('[data-slot="mt5-symbol"]')?.textContent).toContain('—');
+		// No notice in a zone the executor does not trade (D68).
 		expect(document.querySelector('[data-slot="mt5-notice-not-traded"]')).toBeNull();
 		expect(document.querySelector('[data-slot="mt5-notice-empty"]')).toBeNull();
 		expect(document.querySelector('[data-slot="mt5-notice-unmatched"]')).toBeNull();
@@ -236,7 +238,9 @@ describe('TSP Log page, a zone the registry does not know', () => {
 		const note = document.querySelector('[data-slot="zone-context-note"]');
 		expect(note?.getAttribute('data-zone-configured')).toBe('false');
 		expect(note?.textContent).toContain('window for this zone is not configured');
-		expect(screen.getAllByText('Not traded in Zone 9').length).toBeGreaterThan(0);
+		// D70: no MT5 status column, so no state text in the table; the MT5 cells are dashes.
+		expect(screen.queryByText('Not traded in Zone 9')).toBeNull();
+		expect(document.querySelector('[data-slot="mt5-symbol"]')?.textContent).toContain('—');
 	});
 });
 

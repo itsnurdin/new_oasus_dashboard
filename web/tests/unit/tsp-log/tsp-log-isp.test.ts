@@ -837,14 +837,13 @@ describe('filters, kpis and csv with an iSP window', () => {
 		});
 	});
 
-	it('csv: Kind, Side (read), Broker order columns, one Total line per kind, broker pips column', () => {
+	it('csv: Kind, Side (read), Broker order columns (no Broker pips column, D70), one Total line per kind', () => {
 		const columns = pipelineColumnsOf([], { variant: 'tsp-log' });
 		const csv = toTspLogCsv(columns, flatLogItems(sortTspRows(data.rows, 'asc'), 'asc'));
 		const lines = csv.trim().split('\r\n');
 		const header = lines[0]?.split(',') ?? [];
-		expect(header).toEqual(
-			expect.arrayContaining(['Kind', 'Side (read)', 'Pips', 'Broker pips']),
-		);
+		expect(header).toEqual(expect.arrayContaining(['Kind', 'Side (read)', 'Pips']));
+		expect(header).not.toContain('Broker pips');
 		expect(header.some((cell) => cell.startsWith('Broker order'))).toBe(true);
 		expect(lines.filter((line) => line.startsWith('Total pips,'))).toHaveLength(1);
 		expect(lines.filter((line) => line.startsWith('Total pips (iSP),'))).toHaveLength(1);
