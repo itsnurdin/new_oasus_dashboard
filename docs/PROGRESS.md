@@ -5,12 +5,19 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
-### 2026-12-20 - TSP Log lists the test orders of the hardcoded-ingest check apart (D65, not deployed)
+### 2026-12-20 - v0.1.39 DEPLOYED (D64 six-chart order join + D65 test-order notice)
+- Operator "go tag dan deploy now". Tag `v0.1.39` = `5d78c3f` (CI web green; contract and api ran green on `41987ba`, no Go change since). `deploy.sh v0.1.39` on the VM, started 21:16 ET (load 0.4, 10 GB free, `crypto_live` / `oasus-live` healthy; the build peaked at load 5.3 and ended at 1.1): `oasus-api` / `oasus-web` / `oasus-edge` `v0.1.39` healthy, `.release-current` v0.1.39, `.release-previous` v0.1.38. No DB change, no migration. The Turbopack warning about `process.exit` in the env module is old and not from this release.
+- Proof (read-only): `smoke.sh` without a tty = PASS for web health 200, `/api/sst/zones` 401 without a session, `/` redirects to `/login`, upstream 200, api `/ready`; authenticated checks SKIPPED (no password, RESULT PARTIAL, exit 2). The API container GET `/api/v2/trade/orders?from=2026-12-19&to=2026-12-19` returns 15 orders (fxeth, fxbtc, peth, pbtc, abtc, 3 each, all `demo`, `closed`, keys `FrA90539`..`FrA90580`), switch kill false / armed true. The running web bundle holds `mt5-notice-fixtures` and the unchanged `match no TSP Log row` warning text. The six `oasus-trade-watch` units were not touched: active, armed, restarts 0, killed 0, alerts 0.
+- Not checked: the TSP Log page in a browser (the edge needs a sign-in). Operator: open TSP Log for 19 Dec; expect the info notice with 15 test orders instead of the orphan warning, and the MT5 columns filled for orders of the six charts from now on.
+- Still open: the Chart server prefetch 404 (see v0.1.38); the credentials rotation.
+- Rollback: `scripts/rollback.sh` to v0.1.38.
+
+### 2026-12-20 - TSP Log lists the test orders of the hardcoded-ingest check apart (D65)
 - Operator saw `15 MT5 orders of this range match no TSP Log row` (fxeth, fxbtc, peth, pbtc, abtc, 3 each, keys `FrA90539`..`FrA90580`, 19 Dec) and asked to show the test results in the web. Cause: the hub `watch-fixture` check sends real demo orders without a Set Story row.
 - `joinMt5Orders` returns `fixtures` next to `unmatched` (exact key `^FrA9\d{4}$`, the hub rule); the page shows an info notice with a detail table of those orders and keeps the warning for every other unclaimed order. The TSP Log table rows and the claim logic are unchanged.
-- Checks: biome, tsc, vitest 2430 passed / 77 skipped (new join, key, mode and notice tests; a review round fixed the mode rule, the inner scroll and the trading day column), fixtures verify PASS. Deploy needs the operator tag (with D64).
+- Checks: biome, tsc, vitest 2430 passed / 77 skipped (new join, key, mode and notice tests; a review round fixed the mode rule, the inner scroll and the trading day column), fixtures verify PASS. Deployed in v0.1.39 (see above).
 
-### 2026-12-19 - TSP Log shows the orders of all six charts (D64, not deployed)
+### 2026-12-19 - TSP Log shows the orders of all six charts (D64)
 - Operator: every Zone 1 detection of all six charts executes as a demo order at amarkets (hub D-52). `DEMO_CHARTS` of the TSP Log MT5 join is now the six charts; the tooltip and the contract text say so. An unknown chart id still shows `Not in demo scope`.
 - Contract text only (`chart` query description of `GET /api/v2/trade/orders`); types regenerate identical to the committed file; no route or schema change.
 - Checks: biome, tsc, vitest 2423 passed / 77 skipped, new per-chart join tests (6), fixtures verify PASS, Go tests `./...` in the golang container green.
