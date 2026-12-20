@@ -700,3 +700,9 @@ APPLIED ON THE VM 2026-12-10 (operator go: 'go terapkan opsi A ke VM'): nP-0SP A
 - sst: 116 (3 rows out, 1 in) 4487 -> 4485; 117 -> 4481; 118 -> 4477 (Zone 1 2653, Zone 2 1824, max_cap 119). Backups `sst_before_117_20261220.csv`, `sst_before_118_20261220.csv`, `sst_before_119_20261220.csv` (after 118) tracked in `data_source/sst_server_backups/`.
 - Verify: `gen_sst_from_c.py compare --max-cap` with the new C outputs: Sept 865 / Oct 729 / Nov 789 rows, 0 differences; `audit_sst_standard.py` deviation list identical to the one on the pre-116 backup (no new deviation). Hub tests: `D54_RETRACTED_ON_THE_VM` and `CONVENTIONS_DIFFER` emptied (no raw / served difference left on the refreshed backup).
 - Open: Zone 1 ledger run + v1 publish, 119 / 120, Zone 2 ledger, image v0.1.6 + Dec backfill.
+
+## 2026-12-20 (later): Zone 1 ledger run 96 published on v1 (OA-INC-28, step 3)
+- Operator go for this step (R16). COPY of the Zone 1 rows after 118 = 2653 lines; `sst-load --kind legacy_import` -> run 96 (`complete`, 2653 rows, run_key `35fcb78d..`); dry-run `ROLLBACK` clean, apply `COMMIT`; `publish_sst_release.sql -v run_id=96` dry-run clean, applied: release 11 on `v1` = run 96 (previous run 14, release 10 was the dry-run row rolled back); `v1_z2` unchanged (run 90).
+- Verify: `parity_sst_v1_history.sql` = history 2653 | 2653 | 0 | 0, md5 equal (`fa934173..`); 609 live Dec rows served as before; six `oasus-trade-watch` units active, armed, kill=false, no alert. Rollback: `publish_sst_release.sql -v run_id=14 -v reason=rollback`.
+- Open: sst 119 / 120 (Zone 2), Zone 2 ledger (v1_z2 + api_v1_z2), image v0.1.6 + Dec backfill.
+
