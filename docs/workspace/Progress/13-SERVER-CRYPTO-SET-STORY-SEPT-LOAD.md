@@ -689,3 +689,8 @@ APPLIED ON THE VM 2026-12-10 (operator go: 'go terapkan opsi A ke VM'): nP-0SP A
 - Backup `sst_before_110_20261214.csv` (= after-109 COPY, 2726 rows, md5 8c72a820...); scratch PG 18 simulation clean (DEPLOYMENT-PLAN top entry).
 - Rollback (operator go only): `110_*.rollback.sql` (md5 5be30e1c, exact) then re-publish v1 run 10; rows `cp -a` from `rows_backup_pre_aqgta_personal_offpost_needs_premce_20261214`.
 
+## 2026-12-20: migrations 116-120 + rows package + ledger reload PREPARED (OA-INC-28), NOT APPLIED
+- Cause: B D-53 / D-54 and C AMB-176 / AMB-177 change the output (see the DEPLOYMENT-PLAN entry). Files (dashboard repo `backend/migrations/`): 116 `.sql` md5 `b1484fef204cc38f1023f27e81bbcc21`, 117 `f1f36e5a2470dd8658896d67d8cd294f`, 118 `5bbe7843861692deccef1ed7adc8f606`, 119 `6bed842c04f705e80a04db3d5005c116`, 120 `1a3c43f4ff6f000becca37a40b82c08a`; exact rollbacks beside them.
+- Row deltas: 116 3 out / 1 in, 117 10 / 6, 118 10 / 6, 119 9 / 7, 120 23 / 11; sst 4487 -> 4463 (Z1 2663 -> 2653, Z2 1824 -> 1810), max_cap rows 123 -> 116; the changed rows equal the OA-INC-28 regen lists (test report).
+- VM surfaces read-only 2026-12-20: public.sst 4487 (ids md5 `0f8905b80436c20ec82bd00d465499db`), release v1 = run 14, v1_z2 = run 90, api_v1 = run 4, api_v1_z2 = run 92, zone_control Zone 2 serve_sst / serve_pipeline = t. Pipeline rows package `aqgta_d53_d54_20261220`.
+- Order for the operator (each its own go): push B + C + A; backup; rows package; 116, 117, 118; Zone 1 ledger run + v1; 119, 120; Zone 2 sst run + v1_z2; Zone 2 pipeline run + api_v1_z2; worker image in a flat window; Dec backfill `--supersede-final` TD 12-07, 12-08, 12-15, 12-16, 12-17; read-only watch. Details and rollbacks: the runbook named in the DEPLOYMENT-PLAN entry.

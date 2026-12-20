@@ -2,6 +2,10 @@
 
 > Append-only session log. Newest session at top. Updated every session via `/checkpoint` or `/end-session`.
 
+**VM-PACKAGE-20261220 (2026-12-20) - OA-INC-28 VM reload package PREPARED (sst 116-120, rows package, ledger, runbook); no VM write, nothing pushed**
+- Mode 1 DEPLOY preparation. Migrations 116-120 (Zone 1 Sept / Oct / Nov, Zone 2 Sept / Nov) generated against a fresh read-only backup, rehearsed on a scratch PostgreSQL (dry-run, apply, compare 0, audit Z1 179 = 179 / Z2 0 = 0, rollback byte-identical, ledger legacy_import / batch / pipeline Zone 2 + publish + parity 0 | 0); sst 4487 -> 4463. Dec rows: replay of TD 12-07 .. 12-19 old vs new engine = 1 sst row + 7 pipeline AO / AC pairs (UNVERIFIED against a real run).
+- Tests: D `backend/migrations` pytest 608 passed / 96 skipped / 0 failed, ruff clean under `oasus/`. Runbook (dashboard repo) `docs/operations/runbooks/2026-12-20-d53-d54-amb176-amb177-vm-reload.md`; report `docs/test-reports/2026-12-20-vm-reload-rehearsal-d53-d54-amb176-amb177.md`.
+
 **ZONE2-A-SLICE-20261219 (2026-12-19) - Zone 2 plumbing in repo A (local code + scratch only, nothing committed, no VM)**
 - `ZoneSpec` registry in `domain/clock/et.py` (explicit, `ZONE_1` default; no flag / global / env), one `pre_post_range` shared by the inline AQ pass, `AQTimeConfig`, `_window`; runners `--zone {1,2}` (Zone 2: explicit `*_zone2` out, no hardcodes, all raw rows fed, only 23:00-16:59 rows written). ADR-001 (A-ADR-001 in Progress 07).
 - Experiment: the Zone 2 A pass changes only `AQGTAtype` -> per-zone A run. Zone 1 identity: canonical Sept / Oct / Nov B 18/18 `cmp`. Smoke TD 2026-09-08 Zone 2 B + C `--zone 2`, 0 rows outside 23:00-16:59.
