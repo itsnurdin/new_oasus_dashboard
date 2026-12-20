@@ -2,13 +2,13 @@ import { RefreshCwIcon, TriangleAlertIcon } from 'lucide-react';
 import type React from 'react';
 import { Button } from '@/components/ui/button';
 import { toProblemError } from '@/lib/api/problem';
-import type { TradeOrder, TradeOrders, TradeSwitch } from '@/types/trade';
-import { mt5NotTradedText } from '../_lib/mt5-orders';
+import type { TradeOrder, TradeOrders } from '@/types/trade';
 
 /**
- * Notices of the MT5 column group (D61). Nothing is hidden: zero orders says so and names the order switch, an error says
- * the derived Broker order column is still valid, truncated and unmatched ledger rows are counted and listed. The test
- * orders of the `watch-fixture` check are intentionally not shown (D67); every other unclaimed order is listed.
+ * Notices of the MT5 column group (D61). An error says the derived Broker order column is still valid, truncated and
+ * unmatched ledger rows are counted and listed. A range with no order, and a zone the executor does not trade, show no
+ * notice: every order row already says `No MT5 order` or `Not in demo scope` (D68). The test orders (`watch-fixture` check, connector smoke run) are intentionally not shown (D67,
+ * D68); every other unclaimed order is listed.
  */
 function Notice({
 	slot,
@@ -38,22 +38,6 @@ function Notice({
 	);
 }
 
-/** `kill true` -> `kill engaged`, `armed false` -> `auto execution off` (armed needs the kill switch off). */
-export function switchText(state: TradeSwitch): string {
-	const kill = state.kill ? 'kill engaged' : 'kill off';
-	const auto = state.armed && !state.kill ? 'auto execution on' : 'auto execution off';
-	return `Order switch: ${kill}, ${auto} (changed ${state.changedAtEt.slice(0, 19).replace('T', ' ')} ET)`;
-}
-
-export function emptyText(orders: TradeOrders, range?: { start: string; end: string }): string {
-	const from = range?.start ?? orders.range.from;
-	const to = range?.end ?? orders.range.to;
-	const head = `MT5 orders: none in this range. The demo ledger holds no order from ${from} to ${to}.`;
-	return orders.switch
-		? `${head} ${switchText(orders.switch)}.`
-		: `${head} The order switch state is not recorded.`;
-}
-
 export const NOT_INSTALLED_TEXT =
 	'MT5 orders: the trade ledger is not installed on this server (migration P3_036 is not applied).';
 export const LOAD_ERROR_TEXT =
@@ -74,8 +58,6 @@ export interface Mt5NoticesProps {
 	/** The range is too long to ask for (more than 365 days). */
 	readonly tooLong: boolean;
 	readonly unmatched: readonly TradeOrder[];
-	/** The trading-day range the user asked for (the request starts one day earlier). */
-	readonly range?: { readonly start: string; readonly end: string };
 	readonly onRetry: () => void;
 }
 
@@ -99,23 +81,7 @@ function ErrorNotice({ error, onRetry }: { error: unknown; onRetry: () => void }
 	);
 }
 
-/**
- * A zone the executor does not trade (only Zone 1 is): the MT5 columns say so on every row and no ledger row is asked for or
- * joined. The derived Broker order column stays, computed from the sst records of the zone.
- */
-export function Mt5NotTradedNotice({ zone }: { zone: string }) {
-	return (
-		<Notice slot="mt5-notice-not-traded">
-			<span>
-				{mt5NotTradedText(zone)}: the demo executor trades Zone 1 only, so MT5 orders are
-				not requested for this zone and no Zone 1 order is shown or joined here. The derived
-				Broker order column is computed from the sst records of {zone}.
-			</span>
-		</Notice>
-	);
-}
-
-export function Mt5Notices({ query, tooLong, unmatched, range, onRetry }: Mt5NoticesProps) {
+export function Mt5Notices({ query, tooLong, unmatched, onRetry }: Mt5NoticesProps) {
 	if (tooLong) return <Notice slot="mt5-notice-too-long">{TOO_LONG_TEXT}</Notice>;
 	const orders = query.data;
 	// A refetch that fails while earlier data exists keeps that data in use: the error notice AND the notices of the data.
@@ -124,9 +90,6 @@ export function Mt5Notices({ query, tooLong, unmatched, range, onRetry }: Mt5Not
 	return (
 		<>
 			{error}
-			{orders.orders.length === 0 ? (
-				<Notice slot="mt5-notice-empty">{emptyText(orders, range)}</Notice>
-			) : null}
 			{orders.truncated ? (
 				<Notice slot="mt5-notice-truncated" tone="warning">
 					Showing the first {orders.orders.length.toLocaleString('en-US')} MT5 orders of

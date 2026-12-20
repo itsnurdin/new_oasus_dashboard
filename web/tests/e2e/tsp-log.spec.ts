@@ -495,18 +495,11 @@ function ledgerBody(rows: Record<string, unknown>[], truncated = false) {
 	};
 }
 
-test('an empty ledger says so, names the order switch and shows No MT5 order on the order rows', async ({
-	page,
-}) => {
+test('an empty ledger shows no notice and No MT5 order on the order rows', async ({ page }) => {
 	await stubApi(page);
 	await page.goto(MT5_DAY);
 	await expect(page.getByText('5 rows', { exact: true })).toBeVisible();
-	await expect(page.locator('[data-slot="mt5-notice-empty"]')).toContainText(
-		'MT5 orders: none in this range',
-	);
-	await expect(page.locator('[data-slot="mt5-notice-empty"]')).toContainText(
-		'Order switch: kill engaged, auto execution off',
-	);
+	await expect(page.locator('[data-slot^="mt5-notice"]')).toHaveCount(0);
 	const orderRows = page.locator('tr[data-slot="tsp-row"]').filter({ hasText: 'No MT5 order' });
 	await expect(orderRows).toHaveCount(2);
 	// The derived column is untouched and a row that is no order shows a dash in the MT5 status.

@@ -600,6 +600,24 @@ describe('joinMt5Orders', () => {
 			expect(isFixtureOrder(keyed(key))).toBe(false);
 	});
 
+	it('a connector smoke order is a test order too: out of both lists, a lookalike key is not', () => {
+		const keyed = (key: string | null) => order({ position_key: key });
+		expect(isFixtureOrder(keyed('smoke-20261218T073428-buy-close'))).toBe(true);
+		expect(isFixtureOrder(keyed('smoke-20261218T073428-inverted-open'))).toBe(true);
+		expect(isFixtureOrder(keyed('smoke-20261218T073428-sell-close'))).toBe(true);
+		for (const key of [
+			'smoke-',
+			'smoke-2026-buy-close',
+			'XSMOKE-20261218T073428-buy',
+			'FrA1-cMR',
+		])
+			expect(isFixtureOrder(keyed(key))).toBe(false);
+		const smokeOrder = order({ position_key: 'smoke-20261218T073428-buy-close' });
+		const join = joinMt5Orders(data.rows, ready(smokeOrder));
+		expect(join.fixtures).toEqual([smokeOrder]);
+		expect(join.unmatched).toEqual([]);
+	});
+
 	it('a fixture order outside the range of the user stays out of both lists', () => {
 		const fixture = order({
 			position_key: 'FrA90539',

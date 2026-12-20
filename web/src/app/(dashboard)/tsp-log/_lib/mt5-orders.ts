@@ -128,8 +128,8 @@ export interface Mt5Join {
 	/** Ledger rows no TSP Log row claimed (orphan close, key extras, outside the visible rows). Empty unless `ready`. */
 	readonly unmatched: readonly TradeOrder[];
 	/**
-	 * Ledger rows of the `watch-fixture` hardcoded-ingest check (position key `FrA9` + 4 digits): real demo orders at the broker
-	 * that never had a Set Story row, so no TSP Log row can claim them. Kept out of `unmatched` and not shown in the page (D67).
+	 * Ledger rows of the test runs (the `watch-fixture` check, position key `FrA9` + 4 digits, and the connector smoke run,
+	 * `smoke-<stamp>-<leg>`): real demo orders at the broker that never had a Set Story row, so no TSP Log row can claim them. Kept out of `unmatched` and not shown in the page (D67).
 	 */
 	readonly fixtures: readonly TradeOrder[];
 	/**
@@ -156,14 +156,21 @@ const DEMO_MODE = 'demo';
 const FIXTURE_KEY_RE = /^FrA9\d{4}$/;
 
 /**
- * True for a DEMO order of the hardcoded-ingest fixture check (a test order, not a signal of the engine). A row of another
- * mode with such a key is not hidden here: it stays in `unmatched` with its mode.
+ * Position key of an order of the connector smoke run (`smoke-20261218T073428-buy-close`): a stamp, then the leg. A key of
+ * the engine is `<FrA|FSP...>-<cMR|nMR>`, so the two never collide.
+ */
+const SMOKE_KEY_RE = /^smoke-\d{8}T\d{6}-[a-z-]+$/;
+
+/**
+ * True for a DEMO order of a test run (the hardcoded-ingest fixture check or the connector smoke run): a test order, not a
+ * signal of the engine, so the page shows it nowhere (D67, D68). A row of another mode with such a key is not hidden here:
+ * it stays in `unmatched` with its mode.
  */
 export function isFixtureOrder(order: TradeOrder): boolean {
 	return (
 		order.mode === DEMO_MODE &&
 		order.positionKey !== null &&
-		FIXTURE_KEY_RE.test(order.positionKey)
+		(FIXTURE_KEY_RE.test(order.positionKey) || SMOKE_KEY_RE.test(order.positionKey))
 	);
 }
 

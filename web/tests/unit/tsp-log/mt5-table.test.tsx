@@ -2,7 +2,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
-	emptyText,
 	LOAD_ERROR_TEXT,
 	Mt5Notices,
 	NOT_INSTALLED_TEXT,
@@ -306,8 +305,8 @@ const emptyOrders: TradeOrders = {
 const ok = (value: TradeOrders) => ({ data: value, error: null, isError: false, isPending: false });
 
 describe('Mt5Notices', () => {
-	it('names an empty range and the order switch (kill engaged, auto execution off)', () => {
-		render(
+	it('shows no notice for an empty range: every order row already says No MT5 order (D68)', () => {
+		const { container } = render(
 			<Mt5Notices
 				query={ok(emptyOrders)}
 				tooLong={false}
@@ -315,24 +314,8 @@ describe('Mt5Notices', () => {
 				onRetry={() => undefined}
 			/>,
 		);
-		const text = screen.getByText(/MT5 orders: none in this range/).textContent ?? '';
-		expect(text).toBe(emptyText(emptyOrders));
-		expect(text).toContain('from 2026-12-17 to 2026-12-17');
-		expect(text).toContain(
-			'Order switch: kill engaged, auto execution off (changed 2026-12-16 21:00:00 ET)',
-		);
-	});
-
-	it('says the order switch state is not recorded when the view holds none', () => {
-		render(
-			<Mt5Notices
-				query={ok({ ...emptyOrders, switch: null })}
-				tooLong={false}
-				unmatched={[]}
-				onRetry={() => undefined}
-			/>,
-		);
-		expect(screen.getByText(/The order switch state is not recorded/)).toBeTruthy();
+		expect(container.querySelector('[data-slot^="mt5-notice"]')).toBeNull();
+		expect(container.textContent).toBe('');
 	});
 
 	it('says the ledger is not installed on a 503 and offers a retry on another error', () => {
@@ -397,25 +380,6 @@ describe('Mt5Notices', () => {
 		expect(container.querySelector('[data-slot="mt5-notice-fixtures"]')).toBeNull();
 		expect(container.querySelector('[data-slot="mt5-fixture-table"]')).toBeNull();
 		expect(container.querySelector('[data-slot="mt5-notice-unmatched"]')).toBeNull();
-	});
-
-	it('names the range the user asked for, not the extended request window', () => {
-		const requested: TradeOrders = {
-			...emptyOrders,
-			range: { from: '2026-12-16', to: '2026-12-17' },
-		};
-		render(
-			<Mt5Notices
-				query={ok(requested)}
-				tooLong={false}
-				unmatched={[]}
-				range={{ start: '2026-12-17', end: '2026-12-17' }}
-				onRetry={() => undefined}
-			/>,
-		);
-		expect(screen.getByText(/MT5 orders: none in this range/).textContent).toContain(
-			'from 2026-12-17 to 2026-12-17',
-		);
 	});
 
 	it('counts and lists truncated and unmatched ledger rows', () => {

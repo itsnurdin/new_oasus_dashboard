@@ -21,7 +21,7 @@ import { useSstRange } from '@/services/sst/get-sst-range';
 import { tradeOrdersWindow, useTradeOrders } from '@/services/trade/get-trade-orders';
 import { usePairFilter } from '@/stores/pair-filter';
 import { useViewSettings } from '@/stores/view-settings';
-import { Mt5Notices, Mt5NotTradedNotice } from './_components/mt5-notice';
+import { Mt5Notices } from './_components/mt5-notice';
 import { PipelineNotices } from './_components/pipeline-notices';
 import { TspKpiStrip } from './_components/tsp-kpis';
 import { TspTable } from './_components/tsp-table';
@@ -276,12 +276,9 @@ export function PipelineClient() {
 							query={orders}
 							tooLong={tooLong}
 							unmatched={mt5?.unmatched ?? []}
-							range={range}
 							onRetry={() => void orders.refetch()}
 						/>
-					) : (
-						<Mt5NotTradedNotice zone={zoneValue} />
-					)}
+					) : null}
 					<TspKpiStrip kpis={kpis} />
 					<p
 						data-slot="tsp-count"

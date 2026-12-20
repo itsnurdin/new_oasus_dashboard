@@ -3,7 +3,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Mt5NotTradedNotice } from '@/app/(dashboard)/tsp-log/_components/mt5-notice';
 import { TspTable } from '@/app/(dashboard)/tsp-log/_components/tsp-table';
 import { joinMt5Orders } from '@/app/(dashboard)/tsp-log/_lib/mt5-orders';
 import { buildTspLogData, flatLogItems } from '@/app/(dashboard)/tsp-log/_lib/tsp-log-view';
@@ -206,9 +205,8 @@ describe('TSP Log page, Zone 2', () => {
 		expect(screen.queryByText('Filled')).toBeNull();
 		const row = (await screen.findAllByText('07:10'))[0].closest('tr') as HTMLElement;
 		expect(within(row).getByText('Not traded in Zone 2')).toBeTruthy();
-		expect(
-			document.querySelector('[data-slot="mt5-notice-not-traded"]')?.textContent,
-		).toContain('Zone 2');
+		// No notice in a zone the executor does not trade: the row text above says it (D68).
+		expect(document.querySelector('[data-slot="mt5-notice-not-traded"]')).toBeNull();
 		expect(document.querySelector('[data-slot="mt5-notice-empty"]')).toBeNull();
 		expect(document.querySelector('[data-slot="mt5-notice-unmatched"]')).toBeNull();
 		const info = document.querySelector('h1 + p')?.textContent ?? '';
@@ -261,15 +259,7 @@ describe('TSP Log page, a zone with no trading days', () => {
 	});
 });
 
-describe('Mt5NotTradedNotice and the table zone prop', () => {
-	it('names the zone and says no order of this zone exists', () => {
-		render(<Mt5NotTradedNotice zone="Zone 2" />);
-		const notice = document.querySelector('[data-slot="mt5-notice-not-traded"]');
-		expect(notice?.textContent).toContain('Zone 2');
-		expect(notice?.textContent).toContain('MT5');
-		expect(notice?.getAttribute('role')).toBe('status');
-	});
-
+describe('the table zone prop', () => {
 	it('writes the Prezone / Postzone tag of the zone: 03:00 is Postzone in Zone 1 and Prezone in Zone 2', async () => {
 		const tagOf = async (zone?: string) => {
 			const data = buildTspLogData(
