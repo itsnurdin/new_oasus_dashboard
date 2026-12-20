@@ -706,3 +706,8 @@ APPLIED ON THE VM 2026-12-10 (operator go: 'go terapkan opsi A ke VM'): nP-0SP A
 - Verify: `parity_sst_v1_history.sql` = history 2653 | 2653 | 0 | 0, md5 equal (`fa934173..`); 609 live Dec rows served as before; six `oasus-trade-watch` units active, armed, kill=false, no alert. Rollback: `publish_sst_release.sql -v run_id=14 -v reason=rollback`.
 - Open: sst 119 / 120 (Zone 2), Zone 2 ledger (v1_z2 + api_v1_z2), image v0.1.6 + Dec backfill.
 
+## 2026-12-20 (later): sst 119 + 120 (Zone 2) APPLIED (OA-INC-28, step 4)
+- Operator go; each migration dry-run `ROLLBACK` clean first, then applied. 119: 4477 -> 4475 (Zone 2 1822, max_cap 118); 120: 4475 -> 4463 (Zone 1 2652, Zone 2 1810, max_cap 116), all equal to the runbook table. Backups `sst_before_120_20261220.csv` (= after 119) and `sst_after_120_20261220.csv`.
+- Verify: `gen_sst_from_c.py compare --zone 2 --max-cap` with the new Zone 2 C outputs: Sept 682 / Oct 521 / Nov 607 rows, 0 differences; `audit_sst_standard.py --zone 2` deviation list identical before 119 and after 120. Hub oasus_trade tests 1104 passed.
+- Open: Zone 2 ledger (sst batch 1810 + pipeline 23866 rows, v1_z2 / api_v1_z2 publish = point of no return, fix-forward), image v0.1.6 + Dec backfill. Zone 2 pages that read the ledger still show the old Zone 2 data until that step.
+
