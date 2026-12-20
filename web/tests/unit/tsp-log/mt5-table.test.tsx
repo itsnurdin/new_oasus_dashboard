@@ -3,8 +3,6 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
 	emptyText,
-	fixtureCells,
-	fixtureNoticeText,
 	LOAD_ERROR_TEXT,
 	Mt5Notices,
 	NOT_INSTALLED_TEXT,
@@ -385,46 +383,20 @@ describe('Mt5Notices', () => {
 		expect(screen.getByText(/1 MT5 order of this range match no TSP Log row/)).toBeTruthy();
 	});
 
-	it('lists watch-fixture test orders in their own notice, apart from the unmatched warning', () => {
+	it('shows nothing for watch-fixture test orders: no notice, no table, no unmatched warning', () => {
 		const fixture: TradeOrder = { ...smoke, chart: 'fxeth', positionKey: 'FrA90539' };
-		const { container } = render(
-			<Mt5Notices
-				query={ok({ ...emptyOrders, orders: [smoke, fixture] })}
-				tooLong={false}
-				unmatched={[smoke]}
-				fixtures={[fixture]}
-				onRetry={() => undefined}
-			/>,
-		);
-		const info = container.querySelector('[data-slot="mt5-notice-fixtures"]');
-		const warn = container.querySelector('[data-slot="mt5-notice-unmatched"]');
-		expect(info?.textContent).toContain(fixtureNoticeText(1));
-		expect(info?.textContent).toContain('FrA90539');
-		expect(info?.textContent).not.toContain(smoke.positionKey ?? 'no-such-key');
-		const cells = [...(info?.querySelectorAll('tbody td') ?? [])].map((td) => td.textContent);
-		expect(cells).toEqual([...fixtureCells(fixture)]);
-		expect(info?.querySelectorAll('thead th').length).toBe(10);
-		expect(cells).toContain(fixture.tradingDay);
-		expect(warn?.textContent).toContain('1 MT5 order of this range match no TSP Log row');
-		expect(warn?.textContent).not.toContain('FrA90539');
-	});
-
-	it('shows the fixture notice and no unmatched warning when only fixture orders exist', () => {
-		const fixture: TradeOrder = { ...smoke, positionKey: 'FrA90539' };
 		const { container } = render(
 			<Mt5Notices
 				query={ok({ ...emptyOrders, orders: [fixture] })}
 				tooLong={false}
 				unmatched={[]}
-				fixtures={[fixture]}
 				onRetry={() => undefined}
 			/>,
 		);
+		expect(container.textContent).not.toContain('FrA90539');
+		expect(container.querySelector('[data-slot="mt5-notice-fixtures"]')).toBeNull();
+		expect(container.querySelector('[data-slot="mt5-fixture-table"]')).toBeNull();
 		expect(container.querySelector('[data-slot="mt5-notice-unmatched"]')).toBeNull();
-		expect(container.querySelector('[data-slot="mt5-notice-fixtures"]')).not.toBeNull();
-		expect(container.querySelector('[data-slot="mt5-notice-fixtures"]')?.textContent).toContain(
-			fixtureNoticeText(1),
-		);
 	});
 
 	it('names the range the user asked for, not the extended request window', () => {

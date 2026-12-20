@@ -276,7 +276,6 @@ export function PipelineClient() {
 							query={orders}
 							tooLong={tooLong}
 							unmatched={mt5?.unmatched ?? []}
-							fixtures={mt5?.fixtures ?? []}
 							range={range}
 							onRetry={() => void orders.refetch()}
 						/>

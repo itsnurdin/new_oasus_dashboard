@@ -614,3 +614,24 @@ test('the CSV export carries the MT5 columns of the real order', async ({ page }
 	expect(lines.some((line) => line.includes('2026-12-17T10:08:08-05:00'))).toBe(true);
 	expect(lines.some((line) => line.includes('-0.31'))).toBe(true);
 });
+
+test('scrolling the table to its right end leaves the page frozen: no page-level horizontal scroll', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await stubApi(page);
+	await page.goto(day('2026-09-08'));
+	await expect(page.getByText('34 rows', { exact: true })).toBeVisible();
+	const body = page.locator('[data-slot="virtual-table"]');
+	await body.evaluate((node) => {
+		node.scrollLeft = node.scrollWidth;
+	});
+	const state = await page.evaluate(() => ({
+		pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+		scrollX: window.scrollX,
+	}));
+	expect(state.pageOverflow).toBeLessThanOrEqual(0);
+	expect(state.scrollX).toBe(0);
+	const bar = await page.locator('header').first().boundingBox();
+	expect(bar?.x ?? 0).toBe(0);
+});

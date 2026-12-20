@@ -391,7 +391,8 @@ function PageTable<TRow>(props: VirtualTableProps<TRow>) {
 				// biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard reachable
 				tabIndex={0}
 				onScroll={onBodyScroll}
-				className="w-full overflow-x-auto"
+				// relative: the sr-only (absolute) spans in the cells stay clipped by this box instead of widening the page
+				className="relative w-full overflow-x-auto"
 			>
 				<TableView
 					{...props}

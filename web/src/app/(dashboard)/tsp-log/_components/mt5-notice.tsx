@@ -3,7 +3,6 @@ import type React from 'react';
 import { Button } from '@/components/ui/button';
 import { toProblemError } from '@/lib/api/problem';
 import type { TradeOrder, TradeOrders, TradeSwitch } from '@/types/trade';
-import { etFillText, mt5Number, mt5Ticket } from '../_lib/mt5-format';
 import { mt5NotTradedText } from '../_lib/mt5-orders';
 
 /**
@@ -64,83 +63,6 @@ export const TOO_LONG_TEXT =
 const unmatchedLine = (order: TradeOrder): string =>
 	`${order.chart} · ${order.tradingDay} · ${order.minuteEt ?? order.closeMinuteEt ?? 'no minute'} ET · ${order.positionKey ?? 'no key'} · ${order.state}${order.mode === 'demo' ? '' : ` · mode ${order.mode}`}`;
 
-/** The test orders of the `watch-fixture` hardcoded-ingest check are real demo orders but no engine signal. */
-export const fixtureNoticeText = (count: number): string =>
-	`${count.toLocaleString('en-US')} MT5 demo test order${count === 1 ? '' : 's'} of this range come from the hardcoded-ingest check (watch-fixture, key FrA9 + 4 digits). They are real orders at the broker but no Set Story row exists for them, so no TSP Log row matches by design.`;
-
-const FIXTURE_COLUMNS = [
-	'Chart',
-	'Trading day',
-	'Key',
-	'Symbol',
-	'Ticket',
-	'Side',
-	'Open (ET)',
-	'Close (ET)',
-	'Status',
-	'Profit',
-] as const;
-
-const dash = (value: string | null): string => value ?? '—';
-
-/** The cells of one test order, every value as the ledger holds it (a dash for null, never 0). */
-export function fixtureCells(order: TradeOrder): readonly string[] {
-	return [
-		order.chart,
-		order.tradingDay,
-		dash(order.positionKey),
-		dash(order.symbol),
-		mt5Ticket(order.ticket),
-		dash(order.type),
-		dash(etFillText(order.timeEt)),
-		dash(etFillText(order.closeTimeEt)),
-		`${order.state} · ${dash(order.status)} / ${dash(order.closeStatus)}`,
-		mt5Number(order.profit),
-	];
-}
-
-/** Result of the hardcoded-ingest test orders: one row per order, nothing dropped (the check proves the six charts execute). */
-function FixtureTable({ orders }: { orders: readonly TradeOrder[] }) {
-	return (
-		<div className="overflow-x-auto">
-			<table
-				data-slot="mt5-fixture-table"
-				className="w-full border-collapse text-left font-mono"
-			>
-				<caption className="sr-only">
-					MT5 demo test orders of the hardcoded-ingest check, one row per order
-				</caption>
-				<thead>
-					<tr className="text-muted-foreground">
-						{FIXTURE_COLUMNS.map((name) => (
-							<th key={name} scope="col" className="px-2 py-1 font-medium">
-								{name}
-							</th>
-						))}
-					</tr>
-				</thead>
-				<tbody>
-					{orders.map((order) => (
-						<tr
-							key={`${order.openIdemKey ?? ''}|${order.closeIdemKey ?? ''}`}
-							className="border-t border-border"
-						>
-							{fixtureCells(order).map((text, index) => (
-								<td
-									key={FIXTURE_COLUMNS[index]}
-									className="px-2 py-1 whitespace-nowrap tabular-nums"
-								>
-									{text}
-								</td>
-							))}
-						</tr>
-					))}
-				</tbody>
-			</table>
-		</div>
-	);
-}
-
 export interface Mt5NoticesProps {
 	readonly query: {
 		readonly data?: TradeOrders;
@@ -151,8 +73,6 @@ export interface Mt5NoticesProps {
 	/** The range is too long to ask for (more than 365 days). */
 	readonly tooLong: boolean;
 	readonly unmatched: readonly TradeOrder[];
-	/** Orders of the `watch-fixture` check: listed apart, they are tests and have no TSP Log row by design. */
-	readonly fixtures?: readonly TradeOrder[];
 	/** The trading-day range the user asked for (the request starts one day earlier). */
 	readonly range?: { readonly start: string; readonly end: string };
 	readonly onRetry: () => void;
@@ -194,14 +114,7 @@ export function Mt5NotTradedNotice({ zone }: { zone: string }) {
 	);
 }
 
-export function Mt5Notices({
-	query,
-	tooLong,
-	unmatched,
-	fixtures = [],
-	range,
-	onRetry,
-}: Mt5NoticesProps) {
+export function Mt5Notices({ query, tooLong, unmatched, range, onRetry }: Mt5NoticesProps) {
 	if (tooLong) return <Notice slot="mt5-notice-too-long">{TOO_LONG_TEXT}</Notice>;
 	const orders = query.data;
 	// A refetch that fails while earlier data exists keeps that data in use: the error notice AND the notices of the data.
@@ -217,12 +130,6 @@ export function Mt5Notices({
 				<Notice slot="mt5-notice-truncated" tone="warning">
 					Showing the first {orders.orders.length.toLocaleString('en-US')} MT5 orders of
 					this range. Narrow the range to see the rest.
-				</Notice>
-			) : null}
-			{fixtures.length > 0 ? (
-				<Notice slot="mt5-notice-fixtures">
-					<span>{fixtureNoticeText(fixtures.length)}</span>
-					<FixtureTable orders={fixtures} />
 				</Notice>
 			) : null}
 			{unmatched.length > 0 ? (
