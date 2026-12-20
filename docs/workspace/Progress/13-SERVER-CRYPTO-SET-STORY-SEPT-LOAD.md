@@ -743,3 +743,10 @@ APPLIED ON THE VM 2026-12-10 (operator go: 'go terapkan opsi A ke VM'): nP-0SP A
 - The grants for TD 12-15 / 12-16 / 12-17 (made today, 24 h, unused) expire by themselves; running the script again grants anew.
 - Open operator decision: apply none of the three, only TD 12-16 (the one real D-54 effect), or all three (history becomes replay-based, about 25 sst rows per TD move for reasons unrelated to this update).
 
+
+## 2026-12-20 (later): Zone 2 Pipeline Data reloaded with the Zone 1 projection (APPLIED, operator go "reload dan perbaiki agar script zone 2 sama")
+- Finding: Single Story of Zone 2 (pbtc 29-30 Nov, Image #98) showed engine values `GTA MRn-SVAk`, `emptySVA`, `regSVA`, `eGVA`, `cMCEhit`. Cause: run 100 (`api_v1_z2`) was loaded from the full canonical B csv (101 `cells` keys, `AQGTAtype` = engine `GTAtype`), while Zone 1 (run 4) is loaded from the 17-column VM projection (`vm_pipeline_reload.project()`, `AQGTAtype` := `SingleAction` label). The logic of both zones is the same; only the load skipped the projection.
+- Inputs: the 18 files recorded in run 100 (located by sha256 across the scratchpad), projected with `project()` to the Zone 1 header (17 columns), LF line ends, 23866 rows (= run 100). Check on Zone 1: projection of canonical B equals the VM package rows 1964/1964 (Nov), 1923/1923 (Sept), Oct 1561 of 1562 (one 30 Sep 21:05 row outside the file window).
+- `pipeline-load --zone 2` (Python 3.10, chart-alphabetical x month order) -> run 130 (`complete`, 23866 rows, 17 `cells` keys, 0 engine values), dry-run ROLLBACK ok, applied. Cell-by-cell vs run 100: 0 rows only in 100, 0 rows where any of the 16 shared cells differs, `AQGTAtype` equals run 100 `SingleAction` on 23866/23866. Published on `api_v1_z2` (release 8, run 130); `api_v1` unchanged (run 4). Rollback = publish run 100 (or 92) again. Read-only API check pbtc 30 Nov: 0 engine-valued rows.
+- Tooling: RB-07 step 9 now names the projection as the required first step (same tool for both zones).
+- Open (read-only, not yet checked): `api_v1` = run 4 (loaded 2026-12-13) may lack the 2026-12-20 D-53/D-54 row patches that the legacy VM files got; needs its own go.
