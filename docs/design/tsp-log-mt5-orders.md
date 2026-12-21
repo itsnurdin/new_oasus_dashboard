@@ -294,6 +294,22 @@ the label), empty for a dash, and `MT5 status` carries the state text so a CSV r
 `csvCell` quoting and the formula guard are reused (a `Comment` starting with `=` gets the leading quote). Only the rows the user sees are exported (as today);
 the unmatched ledger rows are not in the CSV (they are in the notice), listed as an open question.
 
+### 4.5 Broker snapshot columns: Lot size unit, Margin, Total equity (D71, 2026-12-21)
+
+The three columns of D70 that were dashes are filled from six nullable columns the view `oasus_v1.trade_orders` gets from migration P3_041
+(`lot_unit`, `margin`, `equity`, `margin_pct_equity`, `equity_close`, `account_margin_open`; the executor reads them from the MT5 terminal per fill).
+The API selects them as `float8` and passes them through under the same names (contract `TradeOrder`, all six required, nullable; null = not recorded, never 0).
+
+| Column | AO (open) row | AC (close) row |
+|---|---|---|
+| `Lot size unit` | `lot_unit` (units per 1.0 lot), trailing zeros trimmed | same |
+| `Margin` | `<margin> (<margin_pct_equity>%)`, 2 decimals each, e.g. `25.31 (0.51%)`; the margin alone when the percent is null; a dash when the margin is null | dash (a closed position holds no margin) |
+| `Total equity` | `equity`, 2 decimals: the account total equity at the START of the trade. Cell title: starting equity at the beginning of the trade | `equity_close`, 2 decimals: the equity at the END of the trade; a dash until the exit is proven. Cell title: equity at the end of the trade |
+
+The three columns are right-aligned like the other numeric MT5 columns. CSV: `Lot size unit` and `Total equity` are plain numbers, `Margin` carries the same text as the table.
+`account_margin_open` reaches the web model (`TradeOrder.accountMarginOpen`) but has no column. A never-filled order and a row with no joined order keep the dash cells.
+The web schema requires the six keys, so the web must be released with an API that serves them.
+
 ## 5. Test plan (TDD)
 
 1. DB: the scratch checks of section 1.5 are the integration test `tests/test_oasus_p3_036_integration.py` (skipped without Postgres) plus the

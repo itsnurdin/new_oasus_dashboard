@@ -80,6 +80,7 @@ func TestOrdersSelectsEveryContractKeyOnce(t *testing.T) {
 		"time_utc", "time_et", "type", "volume", "price_open", "sl", "tp", "price_close_or_current", "swap", "commission",
 		"profit", "fee", "comment", "close_type", "close_comment", "close_time_label", "close_time_utc", "close_time_et",
 		"deal_ticket_open", "deal_ticket_close", "updated_at_et",
+		"lot_unit", "margin", "equity", "margin_pct_equity", "equity_close", "account_margin_open",
 	}
 
 	head, _, found := strings.Cut(sqlOrdersHead, "FROM trade_orders")

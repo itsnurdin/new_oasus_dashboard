@@ -70,6 +70,13 @@ type OrderResponse struct {
 	DealTicketOpen  *int64  `json:"deal_ticket_open"`
 	DealTicketClose *int64  `json:"deal_ticket_close"`
 	UpdatedAtET     *string `json:"updated_at_et"`
+
+	LotUnit           *float64 `json:"lot_unit"`
+	Margin            *float64 `json:"margin"`
+	Equity            *float64 `json:"equity"`
+	MarginPctEquity   *float64 `json:"margin_pct_equity"`
+	EquityClose       *float64 `json:"equity_close"`
+	AccountMarginOpen *float64 `json:"account_margin_open"`
 }
 
 // SwitchResponse is the order switch: kill true = no order of any kind, armed true = a real order_send is allowed.

@@ -63,6 +63,42 @@ describe.skipIf(!has && !inCi)('trade orders schema and mapper', () => {
 		expect(body.truncated).toBe(false);
 	});
 
+	it('maps the six broker snapshot fields (D71) one to one and keeps null as null', () => {
+		const body = toTradeOrders(
+			tradeOrdersWireSchema.parse(fixture('three-positions.json')),
+			RANGE,
+		);
+		const [closed, , open] = body.orders;
+		expect(closed).toMatchObject({
+			lotUnit: 1,
+			margin: 1.48,
+			equity: 5000,
+			marginPctEquity: 0.0296,
+			equityClose: 4999.63,
+			accountMarginOpen: 1.48,
+		});
+		// An open position has no end equity yet.
+		expect(open).toMatchObject({ equity: 4999.75, equityClose: null });
+		const unfilled = toTradeOrders(
+			tradeOrdersWireSchema.parse(fixture('not-filled-and-orphan.json')),
+			RANGE,
+		).orders[0];
+		expect(unfilled).toMatchObject({
+			lotUnit: null,
+			margin: null,
+			equity: null,
+			marginPctEquity: null,
+			equityClose: null,
+			accountMarginOpen: null,
+		});
+	});
+
+	it('refuses a row that lacks a snapshot key (the contract requires all six, nullable)', () => {
+		const body = fixture('three-positions.json') as { data: Record<string, unknown>[] };
+		const { equity_close: _dropped, ...rest } = body.data[0] ?? {};
+		expect(tradeOrdersWireSchema.safeParse({ ...body, data: [rest] }).success).toBe(false);
+	});
+
 	it('parses the empty window with the switch (kill engaged, auto execution off)', () => {
 		const body = toTradeOrders(
 			tradeOrdersWireSchema.parse(fixture('empty-window.json')),

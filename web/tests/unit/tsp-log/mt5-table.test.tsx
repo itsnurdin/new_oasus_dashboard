@@ -130,6 +130,12 @@ const smoke: TradeOrder = toTradeOrder(
 		deal_ticket_open: 5001,
 		deal_ticket_close: 5002,
 		updated_at_et: '2026-12-17T10:12:31-05:00',
+		lot_unit: 1,
+		margin: 25.31,
+		equity: 4963.5,
+		margin_pct_equity: 0.51,
+		equity_close: 4962.88,
+		account_margin_open: 25.31,
 	}),
 );
 
@@ -202,8 +208,11 @@ describe('TspTable MT5 column group', () => {
 			'Price (open)',
 			'T/P',
 			'Price (close/current)',
+			'Lot size unit',
 			'Commission',
 			'Profit',
+			'Margin',
+			'Total equity',
 		])
 			expect(header(name)?.className).toContain('text-right');
 		for (const name of ['Symbol', 'Type', 'Comment'])
@@ -224,12 +233,25 @@ describe('TspTable MT5 column group', () => {
 		expect(within(open).queryByText('-0.31')).toBeNull();
 		expect(within(close).getByText('-0.31').className).toContain('text-destructive');
 		expect(within(close).getByText('1473.98')).toBeTruthy();
-		// D70: the ledger holds no lot size unit, margin or total equity: a dash with a note, never a value.
-		for (const slot of ['mt5-lot-unit', 'mt5-margin', 'mt5-equity']) {
-			const cell = open.querySelector(`[data-slot="${slot}"]`);
-			expect(cell?.textContent).toContain('—');
-			expect(cell?.querySelector('.sr-only')?.textContent).toContain('no value');
-		}
+		// D71: the broker snapshot fills the three columns. Open row: starting equity; close row: equity at the end.
+		const slot = (row: HTMLElement, name: string) =>
+			row.querySelector(`[data-slot="${name}"]`) as HTMLElement;
+		expect(slot(open, 'mt5-lot-unit').textContent).toBe('1');
+		expect(slot(close, 'mt5-lot-unit').textContent).toBe('1');
+		expect(slot(open, 'mt5-margin').textContent).toBe('25.31 (0.51%)');
+		expect(slot(open, 'mt5-equity').textContent).toBe('4963.50');
+		expect(slot(open, 'mt5-equity').getAttribute('title')).toBe(
+			'Total equity: starting equity at the beginning of the trade',
+		);
+		expect(slot(close, 'mt5-equity').textContent).toBe('4962.88');
+		expect(slot(close, 'mt5-equity').getAttribute('title')).toBe(
+			'Total equity: equity at the end of the trade',
+		);
+		// A closed position holds no margin: a dash with a note, never 0.
+		expect(slot(close, 'mt5-margin').textContent).toContain('—');
+		expect(slot(close, 'mt5-margin').querySelector('.sr-only')?.textContent).toContain(
+			'no margin',
+		);
 		// The derived column still shows its own text.
 		expect(open.querySelector('[data-slot="tsp-broker"]')?.textContent).toContain('BUY');
 	});
@@ -245,6 +267,31 @@ describe('TspTable MT5 column group', () => {
 		expect(within(open).queryByText('No MT5 order')).toBeNull();
 		expect(open.querySelector('[data-slot="mt5-symbol"]')?.textContent).toContain('—');
 		expect(open.querySelector('[data-slot="mt5-lot-unit"]')?.textContent).toContain('—');
+	});
+
+	it('shows the margin alone when the percent is unknown and a dash for an unknown snapshot, never 0 (D71)', async () => {
+		const { unmount } = renderTable([{ ...smoke, marginPctEquity: null }]);
+		const open = (await screen.findByText('10:08')).closest('tr') as HTMLElement;
+		expect(open.querySelector('[data-slot="mt5-margin"]')?.textContent).toBe('25.31');
+		unmount();
+		renderTable([
+			{
+				...smoke,
+				lotUnit: null,
+				margin: null,
+				marginPctEquity: null,
+				equity: null,
+				equityClose: null,
+			},
+		]);
+		const bare = (await screen.findByText('10:08')).closest('tr') as HTMLElement;
+		const close = screen.getByText('10:12').closest('tr') as HTMLElement;
+		for (const row of [bare, close])
+			for (const slot of ['mt5-lot-unit', 'mt5-margin', 'mt5-equity']) {
+				const cell = row.querySelector(`[data-slot="${slot}"]`);
+				expect(cell?.textContent).toContain('—');
+				expect(cell?.textContent).not.toMatch(/^0/);
+			}
 	});
 
 	it('a row the cut list may lack is state Not loaded (truncated) with its tooltip in the model, never No MT5 order; the table shows dashes', async () => {

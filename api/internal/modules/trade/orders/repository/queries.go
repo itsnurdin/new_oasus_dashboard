@@ -7,7 +7,7 @@ import "github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/trade/orde
 // ledger tables oasus.trade_intent / oasus.trade_exec; the role oasus_ro also holds SELECT on those tables through the grants of
 // P3_035, a separate item, but this module never names them). They are named without a schema and found through the session
 // search_path (OASUS_POSTGRES__SCHEMA=oasus_v1 -> oasus_v1,public), read as role oasus_ro, which has SELECT on them
-// only. The order is byte-wise (COLLATE "C"), never the database locale. numeric(18,8) columns are cast to float8 (prices stay below 15 significant digits); a NULL stays NULL.
+// only. The order is byte-wise (COLLATE "C"), never the database locale. numeric columns (the six broker-snapshot columns lot_unit .. account_margin_open of P3_041 included) are cast to float8 (prices stay below 15 significant digits); a NULL stays NULL.
 const (
 	sqlInstalled = `SELECT to_regclass('trade_orders') IS NOT NULL
 	AND to_regclass('trade_switch') IS NOT NULL AS installed`
@@ -52,7 +52,13 @@ const (
 	close_time_et,
 	deal_ticket_open,
 	deal_ticket_close,
-	updated_at_et
+	updated_at_et,
+	lot_unit::float8 AS lot_unit,
+	margin::float8 AS margin,
+	equity::float8 AS equity,
+	margin_pct_equity::float8 AS margin_pct_equity,
+	equity_close::float8 AS equity_close,
+	account_margin_open::float8 AS account_margin_open
 FROM trade_orders
 WHERE trading_day BETWEEN ?::date AND ?::date`
 

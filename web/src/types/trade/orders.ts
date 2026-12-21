@@ -53,6 +53,18 @@ export interface TradeOrder {
 	readonly dealTicketOpen: number | null;
 	readonly dealTicketClose: number | null;
 	readonly updatedAtEt: string | null;
+	/** Contract size read from the MT5 terminal: units per 1.0 lot. */
+	readonly lotUnit: number | null;
+	/** Margin of this trade (USD), from the broker snapshot at the open fill. */
+	readonly margin: number | null;
+	/** Account total equity at the START of the trade (the open fill). */
+	readonly equity: number | null;
+	/** `margin / equity * 100`: the percent of the equity invested at the beginning of the trade. */
+	readonly marginPctEquity: number | null;
+	/** Account total equity at the END of the trade; null until the exit is proven. */
+	readonly equityClose: number | null;
+	/** Account used margin (all positions) at the open fill. */
+	readonly accountMarginOpen: number | null;
 }
 
 /** The order switch of the executor (`oasus.trade_control`): kill = no order of any kind, armed = a real order may be sent. */

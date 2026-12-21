@@ -41,7 +41,13 @@
       "close_time_et": null,
       "deal_ticket_open": null,
       "deal_ticket_close": null,
-      "updated_at_et": "2026-12-17T16:00:02-05:00"
+      "updated_at_et": "2026-12-17T16:00:02-05:00",
+      "lot_unit": null,
+      "margin": null,
+      "equity": null,
+      "margin_pct_equity": null,
+      "equity_close": null,
+      "account_margin_open": null
     },
     {
       "chart": "aeth",
@@ -84,7 +90,13 @@
       "close_time_et": null,
       "deal_ticket_open": null,
       "deal_ticket_close": null,
-      "updated_at_et": "2026-12-17T16:00:02-05:00"
+      "updated_at_et": "2026-12-17T16:00:02-05:00",
+      "lot_unit": null,
+      "margin": null,
+      "equity": null,
+      "margin_pct_equity": null,
+      "equity_close": null,
+      "account_margin_open": null
     },
     {
       "chart": "aeth",
@@ -127,7 +139,13 @@
       "close_time_et": null,
       "deal_ticket_open": null,
       "deal_ticket_close": null,
-      "updated_at_et": "2026-12-17T16:00:02-05:00"
+      "updated_at_et": "2026-12-17T16:00:02-05:00",
+      "lot_unit": null,
+      "margin": null,
+      "equity": null,
+      "margin_pct_equity": null,
+      "equity_close": null,
+      "account_margin_open": null
     },
     {
       "chart": "aeth",
@@ -170,7 +188,13 @@
       "close_time_et": null,
       "deal_ticket_open": null,
       "deal_ticket_close": null,
-      "updated_at_et": "2026-12-17T16:00:02-05:00"
+      "updated_at_et": "2026-12-17T16:00:02-05:00",
+      "lot_unit": null,
+      "margin": null,
+      "equity": null,
+      "margin_pct_equity": null,
+      "equity_close": null,
+      "account_margin_open": null
     }
   ],
   "meta": {

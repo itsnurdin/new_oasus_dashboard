@@ -69,6 +69,13 @@ type orderRow struct {
 	DealTicketOpen  *int64  `gorm:"column:deal_ticket_open"`
 	DealTicketClose *int64  `gorm:"column:deal_ticket_close"`
 	UpdatedAtET     *string `gorm:"column:updated_at_et"`
+
+	LotUnit           *float64 `gorm:"column:lot_unit"`
+	Margin            *float64 `gorm:"column:margin"`
+	Equity            *float64 `gorm:"column:equity"`
+	MarginPctEquity   *float64 `gorm:"column:margin_pct_equity"`
+	EquityClose       *float64 `gorm:"column:equity_close"`
+	AccountMarginOpen *float64 `gorm:"column:account_margin_open"`
 }
 
 // switchRow is the scan target of the switch SELECT.

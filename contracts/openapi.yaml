@@ -1604,7 +1604,7 @@ components:
           description: "ET with offset."
     TradeOrder:
       type: "object"
-      required: ["chart", "trading_day", "minute_et", "close_minute_et", "position_key", "open_idem_key", "close_idem_key", "mode", "inverted", "logged_side", "status", "close_status", "reason", "close_reason", "state", "close_source", "close_attempts", "symbol", "ticket", "time_label", "time_utc", "time_et", "type", "volume", "price_open", "sl", "tp", "price_close_or_current", "swap", "commission", "profit", "fee", "comment", "close_type", "close_comment", "close_time_label", "close_time_utc", "close_time_et", "deal_ticket_open", "deal_ticket_close", "updated_at_et"]
+      required: ["chart", "trading_day", "minute_et", "close_minute_et", "position_key", "open_idem_key", "close_idem_key", "mode", "inverted", "logged_side", "status", "close_status", "reason", "close_reason", "state", "close_source", "close_attempts", "symbol", "ticket", "time_label", "time_utc", "time_et", "type", "volume", "price_open", "sl", "tp", "price_close_or_current", "swap", "commission", "profit", "fee", "comment", "close_type", "close_comment", "close_time_label", "close_time_utc", "close_time_et", "deal_ticket_open", "deal_ticket_close", "updated_at_et", "lot_unit", "margin", "equity", "margin_pct_equity", "equity_close", "account_margin_open"]
       properties:
         chart:
           type: "string"
@@ -1737,3 +1737,21 @@ components:
           type: ["string", "null"]
           format: "date-time"
           description: "Last update of the newest intent of the row, ET with offset."
+        lot_unit:
+          type: ["number", "null"]
+          description: "Contract size of the symbol read from the MT5 terminal: units per 1.0 lot. Null while the broker snapshot of the fill is not recorded (never 0)."
+        margin:
+          type: ["number", "null"]
+          description: "Margin of this trade in account currency (USD), from the broker snapshot at the open fill. Null while not recorded (never 0)."
+        equity:
+          type: ["number", "null"]
+          description: "Account total equity at the START of the trade (at the open fill). Null while not recorded (never 0)."
+        margin_pct_equity:
+          type: ["number", "null"]
+          description: "margin / equity * 100, 4 decimals: the percent of the equity invested at the beginning of the trade. Null while margin or equity is not recorded (never 0)."
+        equity_close:
+          type: ["number", "null"]
+          description: "Account total equity at the END of the trade. Null until the exit is proven (state closed), like close_type."
+        account_margin_open:
+          type: ["number", "null"]
+          description: "Account used margin (all positions) at the open fill. Null while not recorded (never 0)."

@@ -1,9 +1,12 @@
 import {
 	MT5_ET_MISSING_NOTE,
+	MT5_MARGIN_NOTE,
 	MT5_TIME_NOTE,
 	MT5_TIME_SR_NOTE,
 	TSP_LOG_MT5_COMMISSION_KEY,
+	TSP_LOG_MT5_EQUITY_KEY,
 	TSP_LOG_MT5_FILL_ET_KEY,
+	TSP_LOG_MT5_MARGIN_KEY,
 	TSP_LOG_MT5_PROFIT_KEY,
 	TSP_LOG_MT5_SERVER_TIME_KEY,
 	TSP_LOG_MT5_STATUS_KEY,
@@ -56,6 +59,14 @@ const moneyTone = (sign: -1 | 0 | 1 | null): string =>
 				? 'text-destructive'
 				: 'text-foreground';
 
+/** Title of the Total equity cell: the open row shows the starting equity, the close row the equity at the end (D71). */
+const equityTitle = (cell: Mt5Cell): string | undefined =>
+	cell.phase === null
+		? undefined
+		: cell.phase === 'close'
+			? 'Total equity: equity at the end of the trade'
+			: 'Total equity: starting equity at the beginning of the trade';
+
 function Dash({ slot, note, title }: { slot: string; note: string; title?: string }) {
 	return (
 		<span data-slot={slot} title={title} className="font-mono text-muted-foreground">
@@ -94,21 +105,43 @@ export function Mt5CellView({ cell, column }: { cell: Mt5Cell; column: string })
 		);
 	if (text === MT5_DASH) {
 		const missing = column === TSP_LOG_MT5_FILL_ET_KEY && mt5FillTimeMissing(cell);
-		return missing ? (
-			<Dash
-				slot={slot}
-				title={MT5_ET_MISSING_NOTE}
-				note="the broker label could not be converted; not guessed"
-			/>
-		) : (
-			<Dash slot={slot} note="no value" />
-		);
+		if (missing)
+			return (
+				<Dash
+					slot={slot}
+					title={MT5_ET_MISSING_NOTE}
+					note="the broker label could not be converted; not guessed"
+				/>
+			);
+		if (column === TSP_LOG_MT5_MARGIN_KEY && cell.phase === 'close')
+			return (
+				<Dash
+					slot={slot}
+					title={MT5_MARGIN_NOTE}
+					note="no margin, a closed position holds none"
+				/>
+			);
+		if (column === TSP_LOG_MT5_EQUITY_KEY)
+			return <Dash slot={slot} title={equityTitle(cell)} note="no value" />;
+		return <Dash slot={slot} note="no value" />;
 	}
 	if (column === TSP_LOG_MT5_SERVER_TIME_KEY)
 		return (
 			<span data-slot={slot} title={MT5_TIME_NOTE} className="font-mono tabular-nums">
 				{text}
 				<span className="sr-only"> {MT5_TIME_SR_NOTE}</span>
+			</span>
+		);
+	if (column === TSP_LOG_MT5_EQUITY_KEY)
+		return (
+			<span data-slot={slot} title={equityTitle(cell)} className="font-mono tabular-nums">
+				{text}
+			</span>
+		);
+	if (column === TSP_LOG_MT5_MARGIN_KEY)
+		return (
+			<span data-slot={slot} title={MT5_MARGIN_NOTE} className="font-mono tabular-nums">
+				{text}
 			</span>
 		);
 	if (MONEY_KEYS.has(column))

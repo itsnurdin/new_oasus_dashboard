@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { storyTokenRole } from '@/lib/glossary-tokens';
 import {
+	MT5_EQUITY_NOTE,
+	MT5_MARGIN_NOTE,
 	NOT_IN_PREZONE,
 	NOT_IN_PREZONE_SHORT,
 	PIPELINE_COLUMN_KEYS,
@@ -125,6 +127,20 @@ describe('pipelineColumnsOf', () => {
 		const columns = pipelineColumnsOf(['DomainName', 'time', 'Other', 'route']);
 		expect(columns.slice(12).map((column) => column.label)).toEqual(['DomainName', 'Other']);
 		expect(columns[11].label).toBe('TpPdLtime');
+	});
+});
+
+describe('TSP Log MT5 broker snapshot columns (D71)', () => {
+	const columns = pipelineColumnsOf([], { variant: 'tsp-log', mt5: true });
+	const column = (key: string) => columns.find((entry) => entry.key === key);
+
+	it('keeps Lot size unit, Margin and Total equity in the MT5 group and explains the open and close meaning in the header hint', () => {
+		expect(column('mt5_lot_unit')?.label).toBe('Lot size unit');
+		expect(column('mt5_margin')?.hint).toBe(MT5_MARGIN_NOTE);
+		expect(column('mt5_equity')?.hint).toBe(MT5_EQUITY_NOTE);
+		expect(MT5_EQUITY_NOTE).toContain('starting equity at the beginning of the trade');
+		expect(MT5_EQUITY_NOTE).toContain('equity at the end of the trade');
+		expect(MT5_MARGIN_NOTE).toContain('percent of the equity at the beginning of the trade');
 	});
 });
 

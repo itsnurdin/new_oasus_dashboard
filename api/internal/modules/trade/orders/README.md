@@ -31,6 +31,10 @@ not record is `null`, never `0`.
   `coalesce(minute_et, close_minute_et) ASC, chart, position_key NULLS LAST, coalesce(open_idem_key, close_idem_key)`.
 - `meta.switch` is the single row of `trade_switch` (`kill`, `armed`, `changed_at_et`; the free-text reason is not exposed), null
   when the view holds none; `meta.as_of_et` is the API clock on the ET clock (D-28).
+- Broker snapshot (migration P3_041, appended view columns): `lot_unit` (contract size, units per 1.0 lot), `margin` (USD, this
+  trade), `equity` (account total equity at the START of the trade = the open fill), `margin_pct_equity` (`margin / equity * 100`,
+  4 decimals), `equity_close` (account total equity at the END of the trade, null until the exit is proven) and
+  `account_margin_open`. All six are nullable numbers; null = not recorded, never `0`.
 - Numbers are read as `float8` (the ledger holds `numeric(18,8)`; prices stay below 15 significant digits) and written as JSON numbers.
 
 **Time rule.** `time_label` / `close_time_label` are the broker SERVER label as the MT5 terminal prints it

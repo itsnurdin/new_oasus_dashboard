@@ -58,6 +58,13 @@ export const tradeOrderWireSchema = z.object({
 	deal_ticket_open: nullableNumber,
 	deal_ticket_close: nullableNumber,
 	updated_at_et: nullableText,
+	// D71: the broker snapshot of the fills (migration P3_041); null = not recorded, never 0.
+	lot_unit: nullableNumber,
+	margin: nullableNumber,
+	equity: nullableNumber,
+	margin_pct_equity: nullableNumber,
+	equity_close: nullableNumber,
+	account_margin_open: nullableNumber,
 });
 
 export const tradeOrdersWireSchema = z.object({

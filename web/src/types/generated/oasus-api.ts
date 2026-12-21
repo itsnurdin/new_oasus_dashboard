@@ -1053,6 +1053,18 @@ export interface components {
              * @description Last update of the newest intent of the row, ET with offset.
              */
             updated_at_et: string | null;
+            /** @description Contract size of the symbol read from the MT5 terminal: units per 1.0 lot. Null while the broker snapshot of the fill is not recorded (never 0). */
+            lot_unit: number | null;
+            /** @description Margin of this trade in account currency (USD), from the broker snapshot at the open fill. Null while not recorded (never 0). */
+            margin: number | null;
+            /** @description Account total equity at the START of the trade (at the open fill). Null while not recorded (never 0). */
+            equity: number | null;
+            /** @description margin / equity * 100, 4 decimals: the percent of the equity invested at the beginning of the trade. Null while margin or equity is not recorded (never 0). */
+            margin_pct_equity: number | null;
+            /** @description Account total equity at the END of the trade. Null until the exit is proven (state closed), like close_type. */
+            equity_close: number | null;
+            /** @description Account used margin (all positions) at the open fill. Null while not recorded (never 0). */
+            account_margin_open: number | null;
         };
     };
     responses: {

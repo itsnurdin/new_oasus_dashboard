@@ -21,6 +21,16 @@ export function mt5Number(value: number | null): string {
 	return `${whole}.${kept}`;
 }
 
+/** Plain decimal text with no trailing zeros (`1` -> `1`, `100000` -> `100000`, `0.1` -> `0.1`), a dash for null (lot size unit). */
+export function mt5Plain(value: number | null): string {
+	if (value === null || !Number.isFinite(value)) return MT5_DASH;
+	return String(Number(value.toFixed(MAX_DECIMALS)));
+}
+
+/** Fixed 2-decimal text of an account amount (equity, margin), a dash for null. */
+export const mt5Amount = (value: number | null): string =>
+	value === null || !Number.isFinite(value) ? MT5_DASH : value.toFixed(MIN_DECIMALS);
+
 /** The MT5 ticket as a plain integer text, a dash for null. */
 export const mt5Ticket = (value: number | null): string =>
 	value === null ? MT5_DASH : String(Math.trunc(value));

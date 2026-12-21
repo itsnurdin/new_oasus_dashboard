@@ -31,7 +31,10 @@ import {
 	pipelineColumnsOf,
 	TSP_LOG_MT5_COMMENT_KEY,
 	TSP_LOG_MT5_COMMISSION_KEY,
+	TSP_LOG_MT5_EQUITY_KEY,
 	TSP_LOG_MT5_FILL_ET_KEY,
+	TSP_LOG_MT5_LOT_UNIT_KEY,
+	TSP_LOG_MT5_MARGIN_KEY,
 	TSP_LOG_MT5_PRICE_CLOSE_KEY,
 	TSP_LOG_MT5_PRICE_OPEN_KEY,
 	TSP_LOG_MT5_PROFIT_KEY,
@@ -123,6 +126,12 @@ function wire(over: Record<string, unknown> = {}) {
 		deal_ticket_open: 5001,
 		deal_ticket_close: 5002,
 		updated_at_et: '2026-12-17T10:12:31-05:00',
+		lot_unit: 1,
+		margin: 25.31,
+		equity: 4963.5,
+		margin_pct_equity: 0.51,
+		equity_close: 4962.88,
+		account_margin_open: 25.31,
 		...over,
 	});
 }
@@ -857,9 +866,14 @@ describe('CSV of the MT5 columns', () => {
 		expect(plain[symbol]).toBe('');
 		const total = rows.find((cells) => cells[0]?.startsWith('Total')) ?? [];
 		expect(total[symbol]).toBe('');
-		// D70: the ledger holds no lot size unit, margin or equity, so those CSV cells are empty even on an order row.
-		for (const name of ['Lot size unit', 'Margin', 'Total equity'])
-			expect(open[names.indexOf(name)]).toBe('');
+		// D71: the broker snapshot fills the three columns; the CSV carries plain numbers (the margin cell is text).
+		expect(open[names.indexOf('Lot size unit')]).toBe('1');
+		expect(open[names.indexOf('Margin')]).toBe('25.31 (0.51%)');
+		expect(open[names.indexOf('Total equity')]).toBe('4963.5');
+		expect(close[names.indexOf('Lot size unit')]).toBe('1');
+		expect(close[names.indexOf('Margin')]).toBe('');
+		expect(close[names.indexOf('Total equity')]).toBe('4962.88');
+		expect(plain[names.indexOf('Total equity')]).toBe('');
 	});
 
 	// D70: the MT5 status column is gone, so no state text reaches the CSV. The state stays in the cell model (the join
@@ -1229,5 +1243,101 @@ describe('the terminal close fallback compares times and claims once (W3)', () =
 		);
 		expect(join.cellOf('normal').order).toBe(withIntent);
 		expect(join.cellOf('late').kind).toBe('none');
+	});
+});
+
+describe('broker snapshot columns: Lot size unit, Margin, Total equity (D71)', () => {
+	const data = logData();
+	const ao = byTime(data.rows, '10:08');
+	const ac = byTime(data.rows, '10:12');
+	const cellsWith = (over: Record<string, unknown> = {}) => {
+		const join = joinMt5Orders(data.rows, ready(order(over)));
+		return { open: join.cellOf(ao.id), close: join.cellOf(ac.id) };
+	};
+
+	it('the open row shows the lot size unit, the margin with its percent of equity and the starting equity', () => {
+		const { open } = cellsWith();
+		expect(mt5Text(open, TSP_LOG_MT5_LOT_UNIT_KEY)).toBe('1');
+		expect(mt5Text(open, TSP_LOG_MT5_MARGIN_KEY)).toBe('25.31 (0.51%)');
+		expect(mt5Text(open, TSP_LOG_MT5_EQUITY_KEY)).toBe('4963.50');
+		expect(mt5Text(open, TSP_LOG_MT5_MARGIN_KEY, 'csv')).toBe('25.31 (0.51%)');
+		expect(mt5Text(open, TSP_LOG_MT5_EQUITY_KEY, 'csv')).toBe('4963.5');
+	});
+
+	it('the close row shows the lot size unit, a dash for the margin and the equity at the end of the trade', () => {
+		const { close } = cellsWith();
+		expect(mt5Text(close, TSP_LOG_MT5_LOT_UNIT_KEY)).toBe('1');
+		expect(mt5Text(close, TSP_LOG_MT5_MARGIN_KEY)).toBe('—');
+		expect(mt5Text(close, TSP_LOG_MT5_MARGIN_KEY, 'csv')).toBe('');
+		expect(mt5Text(close, TSP_LOG_MT5_EQUITY_KEY)).toBe('4962.88');
+		expect(mt5Text(close, TSP_LOG_MT5_EQUITY_KEY, 'csv')).toBe('4962.88');
+	});
+
+	it('rounds the margin and the percent to 2 decimals and keeps a big contract size whole', () => {
+		const { open } = cellsWith({ lot_unit: 100000, margin: 25.314, margin_pct_equity: 0.0296 });
+		expect(mt5Text(open, TSP_LOG_MT5_LOT_UNIT_KEY)).toBe('100000');
+		expect(mt5Text(open, TSP_LOG_MT5_MARGIN_KEY)).toBe('25.31 (0.03%)');
+		expect(mt5Text(cellsWith({ lot_unit: 0.1 }).open, TSP_LOG_MT5_LOT_UNIT_KEY)).toBe('0.1');
+	});
+
+	it('partial data: margin alone when the percent is unknown, a dash when only the percent is known or neither is', () => {
+		expect(mt5Text(cellsWith({ margin_pct_equity: null }).open, TSP_LOG_MT5_MARGIN_KEY)).toBe(
+			'25.31',
+		);
+		expect(
+			mt5Text(cellsWith({ margin_pct_equity: null }).open, TSP_LOG_MT5_MARGIN_KEY, 'csv'),
+		).toBe('25.31');
+		expect(mt5Text(cellsWith({ margin: null }).open, TSP_LOG_MT5_MARGIN_KEY)).toBe('—');
+		const neither = cellsWith({ margin: null, margin_pct_equity: null }).open;
+		expect(mt5Text(neither, TSP_LOG_MT5_MARGIN_KEY)).toBe('—');
+		expect(mt5Text(neither, TSP_LOG_MT5_MARGIN_KEY, 'csv')).toBe('');
+		// The equity and the lot size unit are independent of the margin.
+		expect(mt5Text(neither, TSP_LOG_MT5_EQUITY_KEY)).toBe('4963.50');
+	});
+
+	it('missing data is a dash and never 0; a recorded 0 stays a value', () => {
+		const none = cellsWith({
+			lot_unit: null,
+			margin: null,
+			equity: null,
+			margin_pct_equity: null,
+			equity_close: null,
+			account_margin_open: null,
+		});
+		for (const value of [none.open, none.close])
+			for (const key of [
+				TSP_LOG_MT5_LOT_UNIT_KEY,
+				TSP_LOG_MT5_MARGIN_KEY,
+				TSP_LOG_MT5_EQUITY_KEY,
+			]) {
+				expect(mt5Text(value, key)).toBe('—');
+				expect(mt5Text(value, key, 'csv')).toBe('');
+			}
+		// An open position has no end equity yet: the close row of a still open order is a dash.
+		const stillOpen = cellsWith({ state: 'open', equity_close: null });
+		expect(mt5Text(stillOpen.open, TSP_LOG_MT5_EQUITY_KEY)).toBe('4963.50');
+		expect(mt5Text(stillOpen.close, TSP_LOG_MT5_EQUITY_KEY)).toBe('—');
+		expect(mt5Text(cellsWith({ equity_close: 0 }).close, TSP_LOG_MT5_EQUITY_KEY)).toBe('0.00');
+	});
+
+	it('a never-filled order carries no snapshot value even if the view holds one', () => {
+		const { open } = cellsWith({ state: 'not_filled', status: 'rejected', equity: 5000 });
+		for (const key of [
+			TSP_LOG_MT5_LOT_UNIT_KEY,
+			TSP_LOG_MT5_MARGIN_KEY,
+			TSP_LOG_MT5_EQUITY_KEY,
+		])
+			expect(mt5Text(open, key)).toBe('—');
+	});
+
+	it('a row with no joined order keeps the dash cell for the three columns', () => {
+		const join = joinMt5Orders(data.rows, ready());
+		const plain = join.cellOf(byTime(data.rows, '10:20').id);
+		for (const key of [
+			TSP_LOG_MT5_LOT_UNIT_KEY,
+			TSP_LOG_MT5_MARGIN_KEY,
+			TSP_LOG_MT5_EQUITY_KEY,
+		])
+			expect(mt5Text(plain, key)).toBe('—');
 	});
 });

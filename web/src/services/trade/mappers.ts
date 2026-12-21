@@ -45,6 +45,12 @@ export function toTradeOrder(row: TradeOrderWire): TradeOrder {
 		dealTicketOpen: row.deal_ticket_open,
 		dealTicketClose: row.deal_ticket_close,
 		updatedAtEt: row.updated_at_et,
+		lotUnit: row.lot_unit,
+		margin: row.margin,
+		equity: row.equity,
+		marginPctEquity: row.margin_pct_equity,
+		equityClose: row.equity_close,
+		accountMarginOpen: row.account_margin_open,
 	};
 }
 

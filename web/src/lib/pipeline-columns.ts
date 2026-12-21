@@ -82,7 +82,7 @@ export const TSP_LOG_MT5_SWAP_KEY = 'mt5_swap';
 export const TSP_LOG_MT5_COMMISSION_KEY = 'mt5_commission';
 export const TSP_LOG_MT5_PROFIT_KEY = 'mt5_profit';
 export const TSP_LOG_MT5_COMMENT_KEY = 'mt5_comment';
-/** D70: columns the ledger does not hold yet; the cell model returns no value, so they show a dash (CSV: empty). */
+/** D71: filled from the broker snapshot of the fills (lot_unit, margin, equity, equity_close); a value not recorded shows a dash (CSV: empty). */
 export const TSP_LOG_MT5_LOT_UNIT_KEY = 'mt5_lot_unit';
 export const TSP_LOG_MT5_MARGIN_KEY = 'mt5_margin';
 export const TSP_LOG_MT5_EQUITY_KEY = 'mt5_equity';
@@ -96,6 +96,11 @@ export const MT5_TIME_NOTE =
 export const MT5_TIME_SR_NOTE = 'broker server time, Europe/Athens, not UTC';
 export const MT5_ET_MISSING_NOTE = 'The broker label could not be converted to UTC; not guessed.';
 export const MT5_MONEY_NOTE = 'Position total in the account currency, as MT5 prints it.';
+/** Header tooltips of the broker snapshot columns (D71). */
+export const MT5_MARGIN_NOTE =
+	'Open row: margin of this trade (USD) and, in brackets, the percent of the equity at the beginning of the trade. Close row: a dash, a closed position holds no margin.';
+export const MT5_EQUITY_NOTE =
+	'Open row: starting equity at the beginning of the trade. Close row: equity at the end of the trade. Account total equity from the MT5 terminal.';
 /** D70 (operator 2026-12-21): the MT5 group drops Ticket, MT5 status, S/L and Swap; the keys stay exported for the join. */
 const TSP_LOG_MT5_COLUMNS: readonly PipelineColumn[] = [
 	{ key: TSP_LOG_MT5_SYMBOL_KEY, label: 'Symbol', width: 88, hint: MT5_GROUP_NOTE },
@@ -116,8 +121,8 @@ const TSP_LOG_MT5_COLUMNS: readonly PipelineColumn[] = [
 	{ key: TSP_LOG_MT5_PRICE_CLOSE_KEY, label: 'Price (close/current)', width: 128 },
 	{ key: TSP_LOG_MT5_COMMISSION_KEY, label: 'Commission', width: 96, hint: MT5_MONEY_NOTE },
 	{ key: TSP_LOG_MT5_PROFIT_KEY, label: 'Profit', width: 88, hint: MT5_MONEY_NOTE },
-	{ key: TSP_LOG_MT5_MARGIN_KEY, label: 'Margin', width: 88 },
-	{ key: TSP_LOG_MT5_EQUITY_KEY, label: 'Total equity', width: 112 },
+	{ key: TSP_LOG_MT5_MARGIN_KEY, label: 'Margin', width: 128, hint: MT5_MARGIN_NOTE },
+	{ key: TSP_LOG_MT5_EQUITY_KEY, label: 'Total equity', width: 112, hint: MT5_EQUITY_NOTE },
 	{ key: TSP_LOG_MT5_COMMENT_KEY, label: 'Comment', width: 152 },
 ];
 const MT5_KEYS: ReadonlySet<string> = new Set(TSP_LOG_MT5_COLUMNS.map((column) => column.key));

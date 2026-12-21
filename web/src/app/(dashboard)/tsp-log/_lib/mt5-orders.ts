@@ -2,7 +2,10 @@ import { CHART_IDS, type ChartId } from '@/config/charts';
 import {
 	TSP_LOG_MT5_COMMENT_KEY,
 	TSP_LOG_MT5_COMMISSION_KEY,
+	TSP_LOG_MT5_EQUITY_KEY,
 	TSP_LOG_MT5_FILL_ET_KEY,
+	TSP_LOG_MT5_LOT_UNIT_KEY,
+	TSP_LOG_MT5_MARGIN_KEY,
 	TSP_LOG_MT5_PRICE_CLOSE_KEY,
 	TSP_LOG_MT5_PRICE_OPEN_KEY,
 	TSP_LOG_MT5_PROFIT_KEY,
@@ -19,7 +22,7 @@ import {
 import { tradingDayOf } from '@/lib/trading-day';
 import type { TradeOrder } from '@/types/trade';
 import type { Phase } from './inversion';
-import { etFillText, MT5_DASH, mt5Number, mt5Ticket } from './mt5-format';
+import { etFillText, MT5_DASH, mt5Amount, mt5Number, mt5Plain, mt5Ticket } from './mt5-format';
 
 /**
  * The real MT5 orders of the demo executor joined to the TSP Log rows (D61). Pure. The ledger is an ADDITIONAL column
@@ -33,6 +36,10 @@ import { etFillText, MT5_DASH, mt5Number, mt5Ticket } from './mt5-format';
  * that was opened at or before the AC minute (the latest such open), when the order's close day or open day is the trading
  * day of the AC row (a position opened before the 17:00 ET roll and closed after it matches). An order a normal close join
  * claimed is never taken.
+ *
+ * Broker snapshot (D71): `Lot size unit` shows on both rows; on the AO row `Margin` is `<margin> (<percent>%)` (2 decimals, the margin
+ * alone when the percent is unknown, a dash otherwise) and `Total equity` is the starting equity of the trade; on the AC row
+ * `Margin` is a dash (a closed position holds no margin) and `Total equity` is the equity at the end of the trade.
  *
  * Role split (no double counting): the AO row shows the entry (times, type, volume, open price, S/L, T/P, comment); the
  * AC row shows the exit (close time, close type, close price, swap, commission, profit, close comment). Swap,
@@ -537,6 +544,16 @@ export function joinMt5Orders(
 
 type Raw = string | number | null;
 
+/** AO `Margin` text: `25.31 (0.51%)`, the margin alone when the percent is unknown, null (dash) without a margin. */
+function marginText(order: TradeOrder): string | null {
+	if (order.margin === null || !Number.isFinite(order.margin)) return null;
+	const amount = mt5Amount(order.margin);
+	const percent = order.marginPctEquity;
+	return percent === null || !Number.isFinite(percent)
+		? amount
+		: `${amount} (${percent.toFixed(2)}%)`;
+}
+
 /** The raw values of the MT5 columns for the role of the row; a column the role does not show is null. */
 function rawOf(value: Mt5Cell): Record<string, Raw> {
 	const order = value.order;
@@ -560,6 +577,9 @@ function rawOf(value: Mt5Cell): Record<string, Raw> {
 		[TSP_LOG_MT5_COMMISSION_KEY]: entry ? null : order.commission,
 		[TSP_LOG_MT5_PROFIT_KEY]: entry ? null : order.profit,
 		[TSP_LOG_MT5_COMMENT_KEY]: entry ? order.comment : order.closeComment,
+		[TSP_LOG_MT5_LOT_UNIT_KEY]: order.lotUnit,
+		[TSP_LOG_MT5_MARGIN_KEY]: entry ? marginText(order) : null,
+		[TSP_LOG_MT5_EQUITY_KEY]: entry ? order.equity : order.equityClose,
 	};
 }
 
@@ -587,7 +607,7 @@ function csvStatus(value: Mt5Cell): string {
 
 /**
  * Text of one MT5 column of a row. `table`: formatted, a dash for no value, `Fill time (ET)` as `YYYY-MM-DD HH:MM:SS ET`.
- * `csv`: values as the API sent them (numbers unformatted, `Fill time (ET)` the ISO time with offset, `MT5 time (server)`
+ * `csv`: values as the API sent them (numbers unformatted, the margin cell as its table text `25.31 (0.51%)`, `Fill time (ET)` the ISO time with offset, `MT5 time (server)`
  * the broker label), empty for no value; `MT5 status` carries the state text in both (`Not loaded` when the ledger answer is missing).
  */
 export function mt5Text(value: Mt5Cell, key: string, mode: 'table' | 'csv' = 'table'): string {
@@ -597,6 +617,8 @@ export function mt5Text(value: Mt5Cell, key: string, mode: 'table' | 'csv' = 'ta
 	if (mode === 'csv') return String(raw);
 	if (key === TSP_LOG_MT5_FILL_ET_KEY) return etFillText(String(raw)) ?? MT5_DASH;
 	if (key === TSP_LOG_MT5_TICKET_KEY) return mt5Ticket(Number(raw));
+	if (key === TSP_LOG_MT5_LOT_UNIT_KEY) return mt5Plain(Number(raw));
+	if (key === TSP_LOG_MT5_EQUITY_KEY) return mt5Amount(Number(raw));
 	return typeof raw === 'number' ? mt5Number(raw) : raw;
 }
 

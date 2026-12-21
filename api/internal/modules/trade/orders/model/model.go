@@ -16,6 +16,12 @@ import "time"
 // Europe/Athens wall clock, NOT UTC). TimeUTC / TimeET are the true UTC and the ET (D-28) of the same instant and are
 // nil together when the executor could not convert the label. Minute fields are the ET wall clock "YYYY-MM-DD HH:MM"
 // of the signal minute.
+//
+// The six account columns come from the MT5 terminal snapshot of the fill (all nil while it is not recorded, never 0):
+// LotUnit is the contract size (units per 1.0 lot), Margin the margin of this trade (USD), Equity the account total
+// equity at the START of the trade (the open fill), MarginPctEquity = Margin / Equity * 100 (4 decimals), EquityClose
+// the account total equity at the END of the trade (nil until the exit is proven) and AccountMarginOpen the account
+// used margin at the open fill.
 type Order struct {
 	Chart         string
 	TradingDay    string
@@ -60,6 +66,13 @@ type Order struct {
 	DealTicketOpen  *int64
 	DealTicketClose *int64
 	UpdatedAtET     *string
+
+	LotUnit           *float64
+	Margin            *float64
+	Equity            *float64
+	MarginPctEquity   *float64
+	EquityClose       *float64
+	AccountMarginOpen *float64
 }
 
 // Switch is the order switch of view trade_switch: Kill true = no order of any kind, Armed true = a real order_send

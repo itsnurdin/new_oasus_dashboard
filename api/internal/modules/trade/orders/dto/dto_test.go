@@ -49,6 +49,45 @@ func TestToResponseMapsTheMetaAndKeepsNullsNull(t *testing.T) {
 	assert.Contains(t, fields, "close_time_label", "every key is always present")
 }
 
+// TestToResponseCarriesTheBrokerSnapshotColumns: the six account columns of the broker snapshot reach the wire under
+// their contract names; an unknown one is null (never 0).
+func TestToResponseCarriesTheBrokerSnapshotColumns(t *testing.T) {
+	t.Parallel()
+
+	recorded := model.Order{
+		Chart: "aeth", Mode: "demo", State: "open", LotUnit: new(1.0), Margin: new(25.31), Equity: new(4963.5),
+		MarginPctEquity: new(0.51), AccountMarginOpen: new(25.31),
+	}
+	unknown := model.Order{Chart: "abtc", Mode: "demo", State: "not_filled"}
+
+	response := ToResponse(model.List{Orders: []model.Order{recorded, unknown}})
+
+	encode := func(order OrderResponse) map[string]any {
+		encoded, err := json.Marshal(order)
+		require.NoError(t, err)
+
+		var fields map[string]any
+		require.NoError(t, json.Unmarshal(encoded, &fields))
+
+		return fields
+	}
+
+	first := encode(response.Data[0])
+	assert.InDelta(t, 1.0, first["lot_unit"], 0)
+	assert.InDelta(t, 25.31, first["margin"], 0)
+	assert.InDelta(t, 4963.5, first["equity"], 0)
+	assert.InDelta(t, 0.51, first["margin_pct_equity"], 0)
+	assert.InDelta(t, 25.31, first["account_margin_open"], 0)
+	assert.Contains(t, first, "equity_close", "every key is always present")
+	assert.Nil(t, first["equity_close"], "no proven exit yet: null, not 0")
+
+	second := encode(response.Data[1])
+	for _, key := range []string{"lot_unit", "margin", "equity", "margin_pct_equity", "equity_close", "account_margin_open"} {
+		assert.Contains(t, second, key)
+		assert.Nil(t, second[key], key)
+	}
+}
+
 func TestToResponseOfNothingIsAnEmptyArrayAndNoSwitch(t *testing.T) {
 	t.Parallel()
 

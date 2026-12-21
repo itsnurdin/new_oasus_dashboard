@@ -534,9 +534,10 @@ test('a ledger row shows the entry on the AO row, the exit and Profit on the AC 
 	const open = page.locator('tr[data-slot="tsp-row"]').filter({ hasText: 'ot:aaaaaaaaaaaa:o' });
 	await expect(open).toHaveCount(1);
 	await expect(open.locator('[data-slot="mt5-symbol"]')).toHaveText('ETHUSD');
-	// D70: the ledger holds no lot size unit, margin or total equity: a dash, never a value.
-	for (const slot of ['mt5-lot-unit', 'mt5-margin', 'mt5-equity'])
-		await expect(open.locator(`[data-slot="${slot}"]`)).toContainText('—');
+	// D71: the broker snapshot of the synthetic fixture (lot unit 1, margin 1.48 = 0.0296% of 5000 equity).
+	await expect(open.locator('[data-slot="mt5-lot-unit"]')).toHaveText('1');
+	await expect(open.locator('[data-slot="mt5-margin"]')).toHaveText('1.48 (0.03%)');
+	await expect(open.locator('[data-slot="mt5-equity"]')).toHaveText('5000.00');
 	await expect(open.locator('[data-slot="mt5-fill-et"]')).toHaveText('2026-12-17 10:08:08 ET');
 	await expect(open.locator('[data-slot="mt5-server-time"]')).toContainText(
 		'2026.12.17 17:08:08',

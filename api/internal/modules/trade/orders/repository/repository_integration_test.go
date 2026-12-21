@@ -39,7 +39,8 @@ func createViews(t *testing.T, admin *gorm.DB) {
 		sl numeric(18,8), tp numeric(18,8), price_close_or_current numeric(18,8), swap numeric(18,8),
 		commission numeric(18,8), profit numeric(18,8), fee numeric(18,8), comment text, close_type text,
 		close_comment text, close_time_label text, close_time_utc text, close_time_et text, deal_ticket_open bigint,
-		deal_ticket_close bigint, updated_at_et text)`).Error)
+		deal_ticket_close bigint, updated_at_et text, lot_unit numeric, margin numeric, equity numeric,
+		margin_pct_equity numeric, equity_close numeric, account_margin_open numeric)`).Error)
 	require.NoError(t, admin.Exec(`CREATE TABLE trade_switch (kill boolean, armed boolean, changed_at_et text)`).Error)
 }
 
@@ -125,6 +126,38 @@ func TestOrdersFilterOrderAndLimit(t *testing.T) {
 	limited, err := reader.Orders(t.Context(), service.Query{From: day(t, "2026-12-17"), To: day(t, "2026-12-18"), Limit: 2})
 	require.NoError(t, err)
 	assert.Len(t, limited, 2)
+}
+
+// TestOrdersReadsTheBrokerSnapshotColumns: the six account columns are read as float8, a NULL stays nil and a stored 0
+// stays 0.
+func TestOrdersReadsTheBrokerSnapshotColumns(t *testing.T) {
+	t.Parallel()
+
+	admin, reader := seed(t)
+	createViews(t, admin)
+	insert(t, admin, []position{
+		{chart: "aeth", day: "2026-12-17", minute: "2026-12-17 10:08", key: "FrA1-nMR", idem: "s1", state: "closed"},
+		{chart: "aeth", day: "2026-12-17", minute: "2026-12-17 10:09", key: "FrA2-nMR", idem: "s2", state: "open"},
+	})
+	require.NoError(t, admin.Exec(`UPDATE trade_orders SET lot_unit = 1, margin = 25.31, equity = 4963.5,
+		margin_pct_equity = 0.51, equity_close = 4962.88, account_margin_open = 25.31 WHERE open_idem_key = 's1'`).Error)
+	require.NoError(t, admin.Exec(`UPDATE trade_orders SET margin = 0 WHERE open_idem_key = 's2'`).Error)
+
+	rows, err := reader.Orders(t.Context(), service.Query{From: day(t, "2026-12-17"), To: day(t, "2026-12-17"), Limit: 10})
+	require.NoError(t, err)
+	require.Len(t, rows, 2)
+
+	assert.InDelta(t, 1.0, *rows[0].LotUnit, 0)
+	assert.InDelta(t, 25.31, *rows[0].Margin, 0)
+	assert.InDelta(t, 4963.5, *rows[0].Equity, 0)
+	assert.InDelta(t, 0.51, *rows[0].MarginPctEquity, 0)
+	assert.InDelta(t, 4962.88, *rows[0].EquityClose, 0)
+	assert.InDelta(t, 25.31, *rows[0].AccountMarginOpen, 0)
+
+	assert.Nil(t, rows[1].LotUnit, "NULL stays nil, not 0")
+	assert.Nil(t, rows[1].Equity)
+	assert.Nil(t, rows[1].EquityClose)
+	assert.InDelta(t, 0.0, *rows[1].Margin, 0, "a stored 0 stays 0")
 }
 
 func TestSwitchReadsTheSingleRowAndNilWhenEmpty(t *testing.T) {
