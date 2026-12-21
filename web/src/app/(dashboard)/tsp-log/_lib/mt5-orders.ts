@@ -311,6 +311,12 @@ function firstFirst(orders: readonly TradeOrder[]): TradeOrder[] {
 const joinable = (order: TradeOrder): boolean =>
 	order.mode === DEMO_MODE && DEMO_CHARTS.has(order.chart);
 
+/**
+ * The ledger position key is the FrA number only (`FrA1`: the connector keeps the part before the first dash), while the TSP Log
+ * label carries `FrA1-nMR`. Both sides are compared by that part, so either spelling joins.
+ */
+const joinKeyOf = (key: string): string => key.split('-')[0] ?? key;
+
 function indexOrders(
 	orders: readonly TradeOrder[],
 	minuteOf: (order: TradeOrder) => string | null,
@@ -319,7 +325,7 @@ function indexOrders(
 	for (const order of orders) {
 		const minute = minuteOf(order);
 		if (!joinable(order) || minute === null || order.positionKey === null) continue;
-		const key = `${order.chart}|${minute}|${order.positionKey}`;
+		const key = `${order.chart}|${minute}|${joinKeyOf(order.positionKey)}`;
 		const bucket = map.get(key);
 		if (bucket) bucket.push(order);
 		else map.set(key, [order]);
@@ -339,7 +345,7 @@ function indexTerminalCloses(orders: readonly TradeOrder[]): Map<string, TradeOr
 			order.positionKey === null
 		)
 			continue;
-		const key = `${order.chart}|${order.positionKey}`;
+		const key = `${order.chart}|${joinKeyOf(order.positionKey)}`;
 		const bucket = map.get(key);
 		if (bucket) bucket.push(order);
 		else map.set(key, [order]);
@@ -499,7 +505,9 @@ export function joinMt5Orders(
 	for (const { link, group } of linked) {
 		if (found.has(group)) continue;
 		const index = link.phase === 'open' ? opens : closes;
-		const list = firstFirst(index.get(`${link.chart}|${link.minute}|${link.key}`) ?? []);
+		const list = firstFirst(
+			index.get(`${link.chart}|${link.minute}|${joinKeyOf(link.key)}`) ?? [],
+		);
 		found.set(group, list);
 		const [first] = list;
 		if (first) {
@@ -515,7 +523,7 @@ export function joinMt5Orders(
 		if (link.phase !== 'close' || (found.get(group) ?? []).length > 0) continue;
 		const pick = terminalCloseFor(
 			link,
-			terminal.get(`${link.chart}|${link.key}`) ?? [],
+			terminal.get(`${link.chart}|${joinKeyOf(link.key)}`) ?? [],
 			closeClaimed,
 		);
 		if (!pick) continue;

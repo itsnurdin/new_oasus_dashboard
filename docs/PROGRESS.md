@@ -5,6 +5,10 @@ migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Log
 
+### 2026-12-21 - v0.1.46 TSP Log joins the ledger position key `FrA1` (fix)
+
+Found live on TD 24 Nov: the connector stores `position_key` as the part of the key before the first dash (`FrA1`, `derive.py`), the TSP Log row link carries `FrA1-nMR`, so no ledger order joined any row (all listed as unmatched). `mt5-orders.ts` now compares both sides by the FrA number (`joinKeyOf`); a regression test covers a ledger row keyed `FrA1`. Web vitest 2488 passed / 0 failed / 77 skipped; biome + tsc clean. Deployed as v0.1.46.
+
 ### 2026-12-21 - D71 TSP Log MT5 equity / margin / lot unit from the broker snapshot (implemented, not deployed)
 - Operator: the demo executor records the account data per fill; the TSP Log shows it. Contract first: `TradeOrder` gets six required nullable numbers (`lot_unit`, `margin`, `equity`, `margin_pct_equity`, `equity_close`, `account_margin_open`; view columns of migration P3_041, written outside this repo); Go module, five synthetic fixtures (additive), generated types, zod schema, mapper and the three MT5 columns follow it (AO: lot unit, `25.31 (0.51%)`, starting equity; AC: lot unit, dash, end equity). Design: `docs/design/tsp-log-mt5-orders.md` section 4.5.
 - Ladder: biome clean, tsc clean, vitest 2487 passed / 0 failed / 77 skipped, go vet + go test -race (golang:1.27.5 container) all packages ok, verify-fixtures PASS. e2e specs not touched and NOT run (dev server needs the env). Not deployed: needs P3_041 applied, the executor recording the snapshot, then API and web released together (the web schema requires the six keys).

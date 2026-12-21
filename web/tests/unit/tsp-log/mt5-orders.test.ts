@@ -1341,3 +1341,21 @@ describe('broker snapshot columns: Lot size unit, Margin, Total equity (D71)', (
 			expect(mt5Text(plain, key)).toBe('—');
 	});
 });
+
+describe('the ledger position key is the FrA number only (connector: key before the first dash)', () => {
+	it('joins a ledger row keyed `FrA1` to the TSP Log rows `FrA1-nMR AO` and `FrA1-nMR AC`', () => {
+		const data = logData();
+		const ao = byTime(data.rows, '10:08');
+		const ac = byTime(data.rows, '10:12');
+		const joined = joinMt5Orders(
+			[
+				{ id: 'ao', chart: 'aeth', orderLink: ao.orderLink },
+				{ id: 'ac', chart: 'aeth', orderLink: ac.orderLink },
+			],
+			ready(order({ position_key: 'FrA1' })),
+		);
+		expect(mt5Text(joined.cellOf('ao'), TSP_LOG_MT5_MARGIN_KEY)).toBe('25.31 (0.51%)');
+		expect(mt5Text(joined.cellOf('ac'), TSP_LOG_MT5_EQUITY_KEY)).toBe('4962.88');
+		expect(joined.unmatched).toHaveLength(0);
+	});
+});
