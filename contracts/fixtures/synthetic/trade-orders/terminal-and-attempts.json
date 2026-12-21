@@ -47,7 +47,8 @@
       "equity": 5000.0,
       "margin_pct_equity": 0.0294,
       "equity_close": 5000.06,
-      "account_margin_open": 1.47
+      "account_margin_open": 1.47,
+      "zone": "Zone 1"
     },
     {
       "chart": "abtc",
@@ -96,7 +97,8 @@
       "equity": 5000.06,
       "margin_pct_equity": 2.08,
       "equity_close": 5000.46,
-      "account_margin_open": 104.0
+      "account_margin_open": 104.0,
+      "zone": "Zone 1"
     },
     {
       "chart": "aeth",
@@ -145,7 +147,8 @@
       "equity": 5000.46,
       "margin_pct_equity": 0.0296,
       "equity_close": null,
-      "account_margin_open": 1.48
+      "account_margin_open": 1.48,
+      "zone": "Zone 1"
     },
     {
       "chart": "aeth",
@@ -194,7 +197,8 @@
       "equity": 5000.46,
       "margin_pct_equity": null,
       "equity_close": null,
-      "account_margin_open": null
+      "account_margin_open": null,
+      "zone": "Zone 1"
     }
   ],
   "meta": {

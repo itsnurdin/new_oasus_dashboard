@@ -1,5 +1,6 @@
 import type { AxiosInstance } from 'axios';
 import { parseWire } from '@/lib/api/parse';
+import { isDefaultZone } from '@/lib/trading-day';
 import { routes } from '@/routes';
 import { tradeOrdersWireSchema } from '@/schemas/trade';
 import type { TradeOrders, TradeOrdersRange } from '@/types/trade';
@@ -14,7 +15,12 @@ export async function requestTradeOrders(
 	range: TradeOrdersRange,
 ): Promise<TradeOrders> {
 	const response = await http.get<unknown>(routes.api.trade.orders, {
-		params: { from: range.from, to: range.to },
+		// Zone 1 (named or not) is today's request: the zone key is added for another zone only (D72).
+		params: {
+			from: range.from,
+			to: range.to,
+			...(isDefaultZone(range.zone) ? {} : { zone: range.zone }),
+		},
 	});
 	return toTradeOrders(parseWire(tradeOrdersWireSchema, response.data, 'trade orders'), range);
 }

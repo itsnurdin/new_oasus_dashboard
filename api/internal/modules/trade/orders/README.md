@@ -1,12 +1,12 @@
 # trade/orders
 
-**What it holds.** The real MT5 orders of the demo executor for the TSP Log (D61): `GET /api/v2/trade/orders?from&to[&chart][&limit]`
+**What it holds.** The real MT5 orders of the demo executor for the TSP Log (D61): `GET /api/v2/trade/orders?from&to[&chart][&zone][&limit]`
 (operation `listTradeOrders`, tag `trade-v2`). Kind: adapter. The module owns no table, runs no migration and never
 writes. Source: the views `oasus_v1.trade_orders` and `oasus_v1.trade_switch` of migration `P3_036_trade_orders_v1_view.sql`
 (`new_main_dashboard/backend/migrations/oasus/sql/`, over the ledger of `P3_035_trade_ledger.sql`; written by the hub
 package `oasus_trade`). The views are named without a schema and found through the session search_path
 (`OASUS_POSTGRES__SCHEMA=oasus_v1` -> `oasus_v1,public`), read as role `oasus_ro`. The module never reads
-`oasus.trade_intent`, `oasus.trade_exec` or `oasus.trade_control` (a unit test keeps it so).
+`oasus.trade_intent`, `oasus.trade_exec` or `oasus.trade_control` (a unit test keeps it so). The probe reads the catalog (`pg_attribute`) only.
 
 **Route.** `{data: [TradeOrder], meta: {total, truncated, from, to, chart, as_of_et, switch}}`
 (`contracts/openapi.yaml`, schemas `TradeOrdersV2`, `TradeOrder`, `TradeSwitch`; goldens
@@ -35,6 +35,11 @@ not record is `null`, never `0`.
   trade), `equity` (account total equity at the START of the trade = the open fill), `margin_pct_equity` (`margin / equity * 100`,
   4 decimals), `equity_close` (account total equity at the END of the trade, null until the exit is proven) and
   `account_margin_open`. All six are nullable numbers; null = not recorded, never `0`.
+- Zone (D72, migration P3_042, appended view column `zone`): every order carries `zone` (`Zone 1` / `Zone 2`) and `chart` is the base chart in both. The optional
+  `zone` parameter is exact text (no trim, no case folding): missing, empty or `Zone 1` = the Zone 1 orders (today's answer), `Zone 2` = the Zone 2 orders,
+  anything else is 422 naming `zone`. Fail safe before the migration: the repository asks the catalog per request whether the view has the column `zone`
+  (`sqlZoneColumn`); without it Zone 1 reads the view as before (the constant `'Zone 1'` is selected, no filter) and Zone 2 answers an empty list without reading
+  the view. With it the filter is a bound `zone = ?`.
 - Numbers are read as `float8` (the ledger holds `numeric(18,8)`; prices stay below 15 significant digits) and written as JSON numbers.
 
 **Time rule.** `time_label` / `close_time_label` are the broker SERVER label as the MT5 terminal prints it

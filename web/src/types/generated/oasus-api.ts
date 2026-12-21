@@ -409,7 +409,7 @@ export interface paths {
         };
         /**
          * Demo executor orders, one row per position, with the MT5 terminal columns (TSP Log, D61).
-         * @description Source: view oasus_v1.trade_orders (migration P3_036 over the ledger tables of P3_035, read with SELECT only by role oasus_ro through the search_path) and view oasus_v1.trade_switch for meta.switch. One row per position: the demo open intent, the close intent that targets it, and the MT5 columns of the entry deal and the exit deal. State is derived from the intents and from the reconciled deals: open (filled, no exit), closed (a filled close intent or an exit deal read from the terminal; close_source says which), not_filled (the open never filled, every MT5 value null), unknown (the ledger does not know the broker outcome: open intent unresolved, sending or pending, or a filled close with an unfilled open), orphan_close (a close intent whose open intent is not in the demo ledger). Every intent is listed. When several close intents target one open the row shows the filled one, else the newest, and close_attempts counts all of them (the others stay in the ledger for the audit). Mode dry is never listed. Window: from and to are trading days D (the window is [from-1 17:00 ET, to 17:00 ET), the trading day of a row is the one of its open minute, of its close minute for an orphan_close); at most 366 trading days (422 beyond; 422 also when to is before from, a date does not parse, chart is not a chart id or limit is out of range). Order, compared byte-wise (code point, never the database locale): coalesce(minute_et, close_minute_et) ASC, chart ASC, position_key ASC (null last), coalesce(open_idem_key, close_idem_key) ASC. At most limit rows; meta.truncated is true when more rows matched (never silent). While the kill switch is engaged and no order exists the answer is 200 with data [] and the switch in meta.switch (kill, armed, changed_at_et; the free-text reason of the switch is not exposed). Times: minute_et and close_minute_et are the ET wall clock of the signal minute (D-28). time_et / close_time_et are ET with offset, time_utc / close_time_utc are true UTC, time_label / close_time_label are the broker SERVER LABEL as the MT5 terminal prints it ('YYYY.MM.DD HH:MM:SS', the Europe/Athens wall clock on amarkets, UTC+2 winter / UTC+3 summer, NOT UTC); time_utc and time_et are null when the label is a repeated or missing hour without a verified fold (fail closed, never guessed; the fold of 2026-10-25 is verified for amarkets: label 03:30 = 00:30 UTC). Numbers are JSON numbers as stored (numeric(18,8)); null = not recorded or not known yet, never 0 (sl / tp 0 = not set). price_close_or_current is the exit deal price and null while the position is open (the ledger holds no mark-to-market price). While the state is open, profit, swap and fee are null and commission is the entry-deal commission when known; when the state is closed, swap, commission, profit and fee are position totals (entry deal + exit deal) and null when either side was not recorded. Answers 503 'trade ledger not installed' while a view is missing (before P3_035 / P3_036 or after the rollback of P3_036).
+         * @description Source: view oasus_v1.trade_orders (migration P3_036 over the ledger tables of P3_035, read with SELECT only by role oasus_ro through the search_path) and view oasus_v1.trade_switch for meta.switch. One row per position: the demo open intent, the close intent that targets it, and the MT5 columns of the entry deal and the exit deal. State is derived from the intents and from the reconciled deals: open (filled, no exit), closed (a filled close intent or an exit deal read from the terminal; close_source says which), not_filled (the open never filled, every MT5 value null), unknown (the ledger does not know the broker outcome: open intent unresolved, sending or pending, or a filled close with an unfilled open), orphan_close (a close intent whose open intent is not in the demo ledger). Every intent is listed. When several close intents target one open the row shows the filled one, else the newest, and close_attempts counts all of them (the others stay in the ledger for the audit). Mode dry is never listed. Window: from and to are trading days D (the window is [from-1 17:00 ET, to 17:00 ET), the trading day of a row is the one of its open minute, of its close minute for an orphan_close); at most 366 trading days (422 beyond; 422 also when to is before from, a date does not parse, chart is not a chart id, zone is neither Zone 1 nor Zone 2 or limit is out of range). Order, compared byte-wise (code point, never the database locale): coalesce(minute_et, close_minute_et) ASC, chart ASC, position_key ASC (null last), coalesce(open_idem_key, close_idem_key) ASC. At most limit rows; meta.truncated is true when more rows matched (never silent). While the kill switch is engaged and no order exists the answer is 200 with data [] and the switch in meta.switch (kill, armed, changed_at_et; the free-text reason of the switch is not exposed). Times: minute_et and close_minute_et are the ET wall clock of the signal minute (D-28). time_et / close_time_et are ET with offset, time_utc / close_time_utc are true UTC, time_label / close_time_label are the broker SERVER LABEL as the MT5 terminal prints it ('YYYY.MM.DD HH:MM:SS', the Europe/Athens wall clock on amarkets, UTC+2 winter / UTC+3 summer, NOT UTC); time_utc and time_et are null when the label is a repeated or missing hour without a verified fold (fail closed, never guessed; the fold of 2026-10-25 is verified for amarkets: label 03:30 = 00:30 UTC). Numbers are JSON numbers as stored (numeric(18,8)); null = not recorded or not known yet, never 0 (sl / tp 0 = not set). price_close_or_current is the exit deal price and null while the position is open (the ledger holds no mark-to-market price). While the state is open, profit, swap and fee are null and commission is the entry-deal commission when known; when the state is closed, swap, commission, profit and fee are position totals (entry deal + exit deal) and null when either side was not recorded. Answers 503 'trade ledger not installed' while a view is missing (before P3_035 / P3_036 or after the rollback of P3_036).
          */
         get: operations["listTradeOrders"];
         put?: never;
@@ -956,8 +956,11 @@ export interface components {
             changed_at_et: string;
         };
         TradeOrder: {
-            /** @enum {string} */
-            chart: "aeth" | "abtc";
+            /**
+             * @description The BASE chart of the order (a Zone 2 order of peth is chart peth, zone Zone 2).
+             * @enum {string}
+             */
+            chart: "peth" | "pbtc" | "fxeth" | "fxbtc" | "aeth" | "abtc";
             /**
              * Format: date
              * @description D of the trading day [D-1 17:00 ET, D 17:00 ET) of minute_et (of close_minute_et for an orphan_close).
@@ -1065,6 +1068,11 @@ export interface components {
             equity_close: number | null;
             /** @description Account used margin (all positions) at the open fill. Null while not recorded (never 0). */
             account_margin_open: number | null;
+            /**
+             * @description Zone of the order (view oasus_v1.trade_orders, last column, migration P3_042). chart is the base chart in both zones. A database without the column serves every order as Zone 1.
+             * @enum {string}
+             */
+            zone: "Zone 1" | "Zone 2";
         };
     };
     responses: {
@@ -1733,6 +1741,8 @@ export interface operations {
                 to: string;
                 /** @description Only the rows of this chart. Every chart can have orders (demo scope = all six charts, each executed at amarkets by asset); a chart without orders answers 200 with data []. An unknown id answers 422. */
                 chart?: "peth" | "pbtc" | "fxeth" | "fxbtc" | "aeth" | "abtc";
+                /** @description Zone of the orders, exact text (no trim, no case folding). Missing, empty or 'Zone 1': the Zone 1 orders only (today's behaviour). 'Zone 2': the Zone 2 orders only; 200 with data [] while the database view has no zone column yet (P3_042 not applied). Any other name answers 422 naming zone. The window is the trading-day window of the view, whatever the zone. */
+                zone?: "Zone 1" | "Zone 2";
                 /** @description Most rows returned; meta.truncated tells when more matched. */
                 limit?: number;
             };

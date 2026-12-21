@@ -37,7 +37,7 @@ interface ZoneSpecBase {
 	readonly ownerDayJoin: boolean;
 	/** True: the live engine serves this zone (live strip and polling). */
 	readonly liveServed: boolean;
-	/** True: the trade connector (MT5 orders) trades this zone. Only a traded zone ever shows or joins MT5 orders. */
+	/** True: the trade connector (MT5 orders) trades this zone (Zone 1 and Zone 2). Only a traded zone ever shows or joins MT5 orders. */
 	readonly ordersTraded: boolean;
 }
 
@@ -89,10 +89,11 @@ const ZONE_TABLE: readonly ConfiguredZoneSpec[] = [
 		dayStartHour: 23,
 		postStartHour: 7,
 		dayEndHour: 17,
-		// Its pipeline rows are served (`oasus.pipeline_v1_row_zone`); the live engine is dark and no order is traded.
+		// Its pipeline rows are served (`oasus.pipeline_v1_row_zone`); the live engine is dark. Its orders are traded by the
+		// demo executor (D72, plan D-55): same six charts, ledger chart id `<chart>@z2`, served with `zone = 'Zone 2'`.
 		ownerDayJoin: true,
 		liveServed: false,
-		ordersTraded: false,
+		ordersTraded: true,
 	},
 ].map((entry) => Object.freeze(entry) as ConfiguredZoneSpec);
 

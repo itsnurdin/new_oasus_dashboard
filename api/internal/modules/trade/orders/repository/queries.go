@@ -9,6 +9,11 @@ import "github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/trade/orde
 // search_path (OASUS_POSTGRES__SCHEMA=oasus_v1 -> oasus_v1,public), read as role oasus_ro, which has SELECT on them
 // only. The order is byte-wise (COLLATE "C"), never the database locale. numeric columns (the six broker-snapshot columns lot_unit .. account_margin_open of P3_041 included) are cast to float8 (prices stay below 15 significant digits); a NULL stays NULL.
 const (
+	// sqlZoneColumn asks the catalog whether the view trade_orders has the column zone (asked per request, so applying
+	// P3_042 needs no API restart). A missing view gives no row: false.
+	sqlZoneColumn = `SELECT EXISTS (SELECT 1 FROM pg_attribute
+	WHERE attrelid = to_regclass('trade_orders') AND attname = 'zone' AND attnum > 0 AND NOT attisdropped) AS has_zone`
+
 	sqlInstalled = `SELECT to_regclass('trade_orders') IS NOT NULL
 	AND to_regclass('trade_switch') IS NOT NULL AS installed`
 
@@ -58,9 +63,21 @@ const (
 	equity::float8 AS equity,
 	margin_pct_equity::float8 AS margin_pct_equity,
 	equity_close::float8 AS equity_close,
-	account_margin_open::float8 AS account_margin_open
+	account_margin_open::float8 AS account_margin_open,
+	`
+
+	// The last column is the zone of the order (migration P3_042, 'Zone 1' / 'Zone 2'; chart is then the BASE chart). While the view
+	// has no zone column yet (the API deployed before the migration) every row is a Zone 1 order: the constant is selected
+	// and no zone filter is added, so the answer is the one of before.
+	sqlZoneSelect = `zone`
+	sqlZoneLegacy = `'Zone 1'::text AS zone`
+
+	sqlOrdersFrom = `
 FROM trade_orders
 WHERE trading_day BETWEEN ?::date AND ?::date`
+
+	sqlZoneFilter = `
+	AND zone = ?`
 
 	sqlChartFilter = `
 	AND chart = ?`
@@ -73,10 +90,17 @@ LIMIT ?`
 	sqlSwitch = `SELECT kill, armed, changed_at_et FROM trade_switch LIMIT 1`
 )
 
-// buildOrders is the orders SELECT and its arguments (from, to, [chart], limit); chart is a bound value, never text.
+// buildOrders is the orders SELECT and its arguments (from, to, [zone], [chart], limit); zone and chart are bound
+// values, never text. The zone filter exists only when the view has the zone column (query.ZoneColumn).
 func buildOrders(query service.Query) (string, []any) {
 	args := []any{query.From, query.To}
-	statement := sqlOrdersHead
+	statement := sqlOrdersHead + sqlZoneLegacy + sqlOrdersFrom
+
+	if query.ZoneColumn {
+		statement = sqlOrdersHead + sqlZoneSelect + sqlOrdersFrom + sqlZoneFilter
+
+		args = append(args, query.Zone)
+	}
 
 	if query.Chart != nil {
 		statement += sqlChartFilter

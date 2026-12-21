@@ -19,7 +19,7 @@ import {
 	TSP_LOG_MT5_TYPE_KEY,
 	TSP_LOG_MT5_VOLUME_KEY,
 } from '@/lib/pipeline-columns';
-import { tradingDayOf } from '@/lib/trading-day';
+import { DEFAULT_ZONE_NAME, tradingDayOf } from '@/lib/trading-day';
 import type { TradeOrder } from '@/types/trade';
 import type { Phase } from './inversion';
 import { etFillText, MT5_DASH, mt5Amount, mt5Number, mt5Plain, mt5Ticket } from './mt5-format';
@@ -101,8 +101,8 @@ export type Mt5Source =
 	| { readonly state: 'unavailable' }
 	| { readonly state: 'too-long' }
 	/**
-	 * The zone of the view is not traded by the executor (only Zone 1 is): no ledger row is read or joined, whatever the
-	 * query cache holds (D-g). Every row says so.
+	 * The zone of the view is not traded by the executor (Zone 1 and Zone 2 are; any other zone is not): no ledger row is
+	 * read or joined, whatever the query cache holds (D-g). Every row says so.
 	 */
 	| { readonly state: 'not-traded'; readonly zone: string }
 	| {
@@ -121,13 +121,19 @@ export function lastMinuteOf(orders: readonly TradeOrder[]): string | null {
 	return last;
 }
 
-/** The answered source, with the truncation facts the join needs. */
-export const readySource = (orders: readonly TradeOrder[], truncated: boolean): Mt5Source => ({
-	state: 'ready',
-	orders,
-	truncated,
-	lastMinute: lastMinuteOf(orders),
-});
+/**
+ * The answered source, with the truncation facts the join needs. Only the orders of `zone` are kept (D72, default Zone 1):
+ * the request already asks for one zone, so this is a second safety, and an order of the other zone is neither joined nor
+ * listed as unmatched (it belongs to the other page).
+ */
+export const readySource = (
+	orders: readonly TradeOrder[],
+	truncated: boolean,
+	zone: string = DEFAULT_ZONE_NAME,
+): Mt5Source => {
+	const own = orders.filter((order) => order.zone === zone);
+	return { state: 'ready', orders: own, truncated, lastMinute: lastMinuteOf(own) };
+};
 
 export interface Mt5Join {
 	/** The MT5 cell of a TSP Log row id; a row that is no order has the dash cell. */
@@ -193,7 +199,7 @@ export const MT5_SEE_FIRST_CSV = 'See first row';
 export const MT5_TERMINAL_CLOSE = 'Closed in the terminal (not by the executor)';
 /** CSV text of a cell whose ledger answer is missing (loading, failed, not asked): never a status look-alike. */
 export const MT5_NOT_LOADED = 'Not loaded';
-/** Status text of every row of a zone that is not traded: `Not traded in Zone 2` (the zone verbatim). */
+/** Status text of every row of a zone that is not traded: `Not traded in Zone 9` (the zone verbatim). */
 export const MT5_NOT_TRADED_PREFIX = 'Not traded in ';
 export const mt5NotTradedText = (zone: string): string => `${MT5_NOT_TRADED_PREFIX}${zone}`;
 
@@ -225,7 +231,7 @@ export function mt5StatusTitle(value: Mt5Cell): string | undefined {
 		case 'too-long':
 			return 'Range over 365 days: not requested';
 		case 'not-traded':
-			return `${value.status}: the demo executor trades Zone 1 only, so this view holds no MT5 order and none is read.`;
+			return `${value.status}: the demo executor trades Zone 1 and Zone 2 only, so this zone holds no MT5 order and none is read.`;
 		case 'unknown':
 			return 'The ledger does not know whether the broker filled this order (no answer was recorded).';
 		case 'close_pending':

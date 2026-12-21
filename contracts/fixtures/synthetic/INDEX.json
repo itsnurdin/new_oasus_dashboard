@@ -160,6 +160,13 @@
       "status": 200
     },
     {
+      "file": "trade-orders/zone2-open-position.json",
+      "operation": "trade-orders",
+      "pathTemplate": "/api/v2/trade/orders",
+      "request": "/api/v2/trade/orders?from=2026-12-17&to=2026-12-17&zone=Zone%202",
+      "status": 200
+    },
+    {
       "file": "trade-orders/ledger-not-installed.json",
       "operation": "trade-orders",
       "pathTemplate": "/api/v2/trade/orders",

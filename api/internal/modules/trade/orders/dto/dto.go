@@ -15,12 +15,13 @@ type Input struct {
 	From  string  `query:"from" binding:"required" required:"true" format:"date" description:"First trading day D (inclusive); the window opens at the previous calendar day 17:00 ET."`
 	To    string  `query:"to" binding:"required" required:"true" format:"date" description:"Last trading day D (inclusive); the window closes before to 17:00 ET (exclusive). to minus from is at most 365."`
 	Chart *string `query:"chart" enum:"peth,pbtc,fxeth,fxbtc,aeth,abtc" description:"Only the rows of this chart. Every chart can have orders (demo scope = all six charts, each executed at amarkets by asset); a chart without orders answers 200 with data []."`
+	Zone  *string `query:"zone" binding:"omitempty,max=200" maxLength:"200" default:"Zone 1" description:"Zone name, exact text. Missing, empty or Zone 1: the Zone 1 orders (unchanged). Zone 2: the Zone 2 orders only; an empty list while the database has no zone column yet. Any other name is 422 naming zone."`
 	Limit *int    `query:"limit" minimum:"1" maximum:"5000" default:"1000" description:"Most rows returned; meta.truncated tells when more matched."`
 }
 
 // ToRequest maps the input onto the service request.
 func (i Input) ToRequest() service.Request {
-	return service.Request{From: i.From, To: i.To, Chart: i.Chart, Limit: i.Limit}
+	return service.Request{From: i.From, To: i.To, Chart: i.Chart, Zone: i.Zone, Limit: i.Limit}
 }
 
 // OrderResponse is one demo position. Its fields mirror model.Order one to one; time_label and close_time_label are
@@ -77,6 +78,8 @@ type OrderResponse struct {
 	MarginPctEquity   *float64 `json:"margin_pct_equity"`
 	EquityClose       *float64 `json:"equity_close"`
 	AccountMarginOpen *float64 `json:"account_margin_open"`
+
+	Zone string `json:"zone"`
 }
 
 // SwitchResponse is the order switch: kill true = no order of any kind, armed true = a real order_send is allowed.

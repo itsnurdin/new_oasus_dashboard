@@ -51,6 +51,7 @@ export function toTradeOrder(row: TradeOrderWire): TradeOrder {
 		marginPctEquity: row.margin_pct_equity,
 		equityClose: row.equity_close,
 		accountMarginOpen: row.account_margin_open,
+		zone: row.zone,
 	};
 }
 

@@ -93,6 +93,26 @@ describe.skipIf(!has && !inCi)('trade orders schema and mapper', () => {
 		});
 	});
 
+	it('maps the zone of every order (D72): Zone 1 rows and a Zone 2 row', () => {
+		const one = toTradeOrders(
+			tradeOrdersWireSchema.parse(fixture('three-positions.json')),
+			RANGE,
+		);
+		expect(one.orders.map((order) => order.zone)).toEqual(['Zone 1', 'Zone 1', 'Zone 1']);
+		const two = toTradeOrders(
+			tradeOrdersWireSchema.parse(fixture('zone2-open-position.json')),
+			{ ...RANGE, zone: 'Zone 2' },
+		);
+		expect(two.orders).toHaveLength(1);
+		expect(two.orders[0]).toMatchObject({
+			chart: 'peth',
+			zone: 'Zone 2',
+			state: 'open',
+			positionKey: 'FrA2-nMR',
+			minuteEt: '2026-12-16 23:40',
+		});
+	});
+
 	it('refuses a row that lacks a snapshot key (the contract requires all six, nullable)', () => {
 		const body = fixture('three-positions.json') as { data: Record<string, unknown>[] };
 		const { equity_close: _dropped, ...rest } = body.data[0] ?? {};
@@ -228,6 +248,16 @@ describe.skipIf(!has && !inCi)('trade orders schema and mapper', () => {
 	});
 });
 
+describe.skipIf(!has && !inCi)('trade orders wire schema zone (D72)', () => {
+	it('serves a row without the zone key as Zone 1 (an API older than the migration)', () => {
+		const row = {
+			...(fixture('three-positions.json') as { data: Record<string, unknown>[] }).data[0],
+		};
+		const { zone: _dropped, ...legacy } = row;
+		expect(tradeOrdersWireSchema.shape.data.element.parse(legacy).zone).toBe('Zone 1');
+	});
+});
+
 describe('trade orders request', () => {
 	it('asks the v2 path with the trading-day range only', async () => {
 		const get = vi.fn().mockResolvedValue({
@@ -249,6 +279,42 @@ describe('trade orders request', () => {
 		expect(routes.api.trade.orders).toBe('/v2/trade/orders');
 		expect(result.orders).toEqual([]);
 		expect(result.switch).toBeNull();
+	});
+
+	it('adds the zone key only for a non-default zone (D72)', async () => {
+		const get = vi.fn().mockResolvedValue({
+			data: {
+				data: [],
+				meta: {
+					total: 0,
+					truncated: false,
+					from: RANGE.from,
+					to: RANGE.to,
+					chart: null,
+					as_of_et: '2026-12-17T18:30:00-05:00',
+					switch: null,
+				},
+			},
+		});
+		const http = { get } as unknown as AxiosInstance;
+		await requestTradeOrders(http, { ...RANGE, zone: 'Zone 2' });
+		expect(get).toHaveBeenLastCalledWith(routes.api.trade.orders, {
+			params: { ...RANGE, zone: 'Zone 2' },
+		});
+		// Zone 1, named or not, is today's request byte for byte.
+		await requestTradeOrders(http, { ...RANGE, zone: 'Zone 1' });
+		expect(get).toHaveBeenLastCalledWith(routes.api.trade.orders, { params: RANGE });
+		await requestTradeOrders(http, { ...RANGE, zone: undefined });
+		expect(get).toHaveBeenLastCalledWith(routes.api.trade.orders, { params: RANGE });
+	});
+
+	it('keys the query by the zone: Zone 1 and the absent zone share a key, Zone 2 has its own', () => {
+		expect(tradeQueryKeys.orders({ ...RANGE, zone: 'Zone 1' })).toEqual(
+			tradeQueryKeys.orders(RANGE),
+		);
+		expect(tradeQueryKeys.orders({ ...RANGE, zone: 'Zone 2' })).not.toEqual(
+			tradeQueryKeys.orders(RANGE),
+		);
 	});
 
 	it('is a quiet, non-polling, non-retrying query keyed by the range', () => {

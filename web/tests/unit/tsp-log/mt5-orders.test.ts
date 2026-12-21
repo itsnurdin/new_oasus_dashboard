@@ -251,6 +251,70 @@ describe('the TSP Log row carries the effective order it is joined to', () => {
 	});
 });
 
+describe('Zone 2 orders (D72)', () => {
+	const data = logData();
+	const ao = byTime(data.rows, '10:08');
+	const ac = byTime(data.rows, '10:12');
+	const one = order({ ticket: 1001, zone: 'Zone 1' });
+	// Same chart, minute and FrA number in the other zone (the two zones overlap 01:00-06:59 and 23:00-00:59 ET).
+	const two = order({ ticket: 2002, zone: 'Zone 2' });
+
+	it('a Zone 2 order joins the Zone 2 rows by chart, minute and FrA number, exactly like Zone 1', () => {
+		const join = joinMt5Orders(data.rows, readySource([two], false, 'Zone 2'));
+		const open = join.cellOf(ao.id);
+		expect(open.kind).toBe('filled');
+		expect(open.order?.ticket).toBe(2002);
+		expect(open.order?.zone).toBe('Zone 2');
+		expect(mt5Text(open, TSP_LOG_MT5_TICKET_KEY)).toBe('2002');
+		expect(join.cellOf(ac.id).kind).toBe('filled');
+		expect(join.unmatched).toEqual([]);
+	});
+
+	it('the Zone 1 page never shows or lists a Zone 2 order, and the reverse', () => {
+		const answer = [one, two];
+		const zoneOne = joinMt5Orders(data.rows, readySource(answer, false));
+		expect(zoneOne.cellOf(ao.id).order?.ticket).toBe(1001);
+		expect(zoneOne.unmatched).toEqual([]);
+		const zoneTwo = joinMt5Orders(data.rows, readySource(answer, false, 'Zone 2'));
+		expect(zoneTwo.cellOf(ao.id).order?.ticket).toBe(2002);
+		expect(zoneTwo.unmatched).toEqual([]);
+		// A Zone 2 order alone leaves the Zone 1 rows with no order (never borrowed).
+		const alone = joinMt5Orders(data.rows, readySource([two], false));
+		expect(alone.cellOf(ao.id).kind).toBe('none');
+		expect(alone.unmatched).toEqual([]);
+		const reverse = joinMt5Orders(data.rows, readySource([one], false, 'Zone 2'));
+		expect(reverse.cellOf(ao.id).kind).toBe('none');
+	});
+
+	it('takes the truncation facts from the orders of the zone only', () => {
+		const late = order({ minute_et: '2026-12-17 23:59', zone: 'Zone 2' });
+		const source = readySource([one, late], true, 'Zone 1');
+		expect(source).toMatchObject({
+			state: 'ready',
+			orders: [one],
+			lastMinute: '2026-12-17 10:08',
+		});
+	});
+
+	it('a row served without the zone key is a Zone 1 order', () => {
+		const { zone: _zone, ...legacy } = wire();
+		expect(toTradeOrder(tradeOrderWireSchema.parse(legacy)).zone).toBe('Zone 1');
+	});
+
+	it('names the executor trade of both zones in the tooltip of an untraded zone', () => {
+		const text = mt5StatusTitle({
+			kind: 'not-traded',
+			status: 'Not traded in Zone 9',
+			phase: null,
+			order: null,
+			extra: 0,
+			group: null,
+		});
+		expect(text).toContain('Zone 1 and Zone 2');
+		expect(text).toContain('Zone 9');
+	});
+});
+
 describe('joinMt5Orders', () => {
 	const data = logData();
 	const ao = byTime(data.rows, '10:08');

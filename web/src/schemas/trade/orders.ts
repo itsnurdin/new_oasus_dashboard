@@ -65,6 +65,9 @@ export const tradeOrderWireSchema = z.object({
 	margin_pct_equity: nullableNumber,
 	equity_close: nullableNumber,
 	account_margin_open: nullableNumber,
+	// D72: the zone of the order (migration P3_042). The base chart is in `chart`. An API older than the migration sends no
+	// key: every order is then a Zone 1 order.
+	zone: z.string().default('Zone 1'),
 });
 
 export const tradeOrdersWireSchema = z.object({

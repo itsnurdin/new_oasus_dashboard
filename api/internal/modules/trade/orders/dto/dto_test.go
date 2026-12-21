@@ -20,6 +20,27 @@ func TestToRequestCarriesEveryParameter(t *testing.T) {
 	assert.Equal(t, service.Request{From: "2026-12-01", To: "2026-12-17", Chart: new("abtc"), Limit: new(25)}, input.ToRequest())
 }
 
+func TestToRequestCarriesTheZone(t *testing.T) {
+	t.Parallel()
+
+	input := Input{From: "2026-12-17", To: "2026-12-17", Zone: new("Zone 2")}
+
+	assert.Equal(t, service.Request{From: "2026-12-17", To: "2026-12-17", Zone: new("Zone 2")}, input.ToRequest())
+}
+
+// TestToResponseCarriesTheZoneAsTheLastKey: every order answers its zone under the contract name.
+func TestToResponseCarriesTheZoneAsTheLastKey(t *testing.T) {
+	t.Parallel()
+
+	response := ToResponse(model.List{Orders: []model.Order{{Chart: "peth", Zone: "Zone 2"}, {Chart: "aeth", Zone: "Zone 1"}}})
+
+	encoded, err := json.Marshal(response.Data)
+	require.NoError(t, err)
+
+	assert.Contains(t, string(encoded), `"account_margin_open":null,"zone":"Zone 2"}`)
+	assert.Contains(t, string(encoded), `"account_margin_open":null,"zone":"Zone 1"}`)
+}
+
 func TestToResponseMapsTheMetaAndKeepsNullsNull(t *testing.T) {
 	t.Parallel()
 

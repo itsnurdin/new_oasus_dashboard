@@ -25,6 +25,31 @@ func TestBuildOrdersBindsEveryValueAsAParameter(t *testing.T) {
 	assert.True(t, strings.HasSuffix(statement, "\nLIMIT ?"))
 }
 
+func TestBuildOrdersFiltersTheZoneAsABoundParameterWhenTheColumnExists(t *testing.T) {
+	t.Parallel()
+
+	from := time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)
+
+	statement, args := buildOrders(service.Query{From: from, To: from, Zone: "Zone 2", ZoneColumn: true, Chart: new("peth"), Limit: 7})
+
+	assert.NotContains(t, statement, "Zone 2", "the zone never enters the SQL text")
+	assert.Contains(t, statement, "WHERE trading_day BETWEEN ?::date AND ?::date\n\tAND zone = ?\n\tAND chart = ?\nORDER BY")
+	assert.Equal(t, []any{from, from, "Zone 2", "peth", 7}, args)
+	assert.Contains(t, statement, "\n\tzone\nFROM trade_orders\n", "zone is the last selected column")
+}
+
+// TestBuildOrdersWithoutAZoneColumnStaysTheZoneOneRead: before the view has its zone column the statement is the one of
+// before (no zone filter, same arguments) and the answer carries the constant 'Zone 1'.
+func TestBuildOrdersWithoutAZoneColumnStaysTheZoneOneRead(t *testing.T) {
+	t.Parallel()
+
+	statement, args := buildOrders(service.Query{Zone: "Zone 1", ZoneColumn: false, Limit: 5})
+
+	assert.NotContains(t, statement, "zone = ?")
+	assert.Contains(t, statement, "'Zone 1'::text AS zone\nFROM trade_orders\n")
+	assert.Len(t, args, 3)
+}
+
 func TestBuildOrdersWithoutAChartHasNoChartFilter(t *testing.T) {
 	t.Parallel()
 
@@ -52,7 +77,9 @@ func TestStatementsReadOnlyTheTwoViewsAndNeverAWriteOrALedgerTable(t *testing.T)
 	withChart, _ := buildOrders(service.Query{Chart: new("aeth")})
 	withoutChart, _ := buildOrders(service.Query{})
 
-	for _, statement := range []string{sqlInstalled, withChart, withoutChart, sqlSwitch} {
+	withZone, _ := buildOrders(service.Query{Zone: "Zone 2", ZoneColumn: true})
+
+	for _, statement := range []string{sqlInstalled, sqlZoneColumn, withChart, withoutChart, withZone, sqlSwitch} {
 		upper := strings.ToUpper(statement)
 		assert.True(t, strings.HasPrefix(upper, "SELECT "), statement)
 
@@ -80,10 +107,21 @@ func TestOrdersSelectsEveryContractKeyOnce(t *testing.T) {
 		"time_utc", "time_et", "type", "volume", "price_open", "sl", "tp", "price_close_or_current", "swap", "commission",
 		"profit", "fee", "comment", "close_type", "close_comment", "close_time_label", "close_time_utc", "close_time_et",
 		"deal_ticket_open", "deal_ticket_close", "updated_at_et",
-		"lot_unit", "margin", "equity", "margin_pct_equity", "equity_close", "account_margin_open",
+		"lot_unit", "margin", "equity", "margin_pct_equity", "equity_close", "account_margin_open", "zone",
 	}
 
-	head, _, found := strings.Cut(sqlOrdersHead, "FROM trade_orders")
+	for _, zoneColumn := range []bool{true, false} {
+		assert.Equal(t, keys, selectedColumns(t, zoneColumn), "zoneColumn=%v", zoneColumn)
+	}
+}
+
+// selectedColumns lists the output names of the orders SELECT, in order.
+func selectedColumns(t *testing.T, zoneColumn bool) []string {
+	t.Helper()
+
+	statement, _ := buildOrders(service.Query{ZoneColumn: zoneColumn})
+
+	head, _, found := strings.Cut(statement, "\nFROM trade_orders")
 	require.True(t, found)
 
 	head = strings.ReplaceAll(head, ", 'YYYY-MM-DD')", ")")
@@ -99,5 +137,5 @@ func TestOrdersSelectsEveryContractKeyOnce(t *testing.T) {
 		columns = append(columns, name)
 	}
 
-	assert.Equal(t, keys, columns)
+	return columns
 }

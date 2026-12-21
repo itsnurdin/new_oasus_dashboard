@@ -47,7 +47,8 @@
       "equity": 5000.0,
       "margin_pct_equity": 0.05,
       "equity_close": null,
-      "account_margin_open": 2.5
+      "account_margin_open": 2.5,
+      "zone": "Zone 1"
     },
     {
       "chart": "aeth",
@@ -96,7 +97,8 @@
       "equity": 5000.0,
       "margin_pct_equity": 0.05,
       "equity_close": null,
-      "account_margin_open": 2.5
+      "account_margin_open": 2.5,
+      "zone": "Zone 1"
     },
     {
       "chart": "aeth",
@@ -145,7 +147,8 @@
       "equity": 5000.0,
       "margin_pct_equity": 0.05,
       "equity_close": null,
-      "account_margin_open": 2.5
+      "account_margin_open": 2.5,
+      "zone": "Zone 1"
     }
   ],
   "meta": {

@@ -14,7 +14,7 @@ import { useActiveRange } from '@/hooks/use-active-range';
 import { useActiveZone } from '@/hooks/use-active-zone';
 import { BROKER_RULE_NOTE, pipelineColumnsOf } from '@/lib/pipeline-columns';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
-import { nonDefaultZone, zoneSpecOf, zoneWindowText } from '@/lib/trading-day';
+import { DEFAULT_ZONE_NAME, nonDefaultZone, zoneSpecOf, zoneWindowText } from '@/lib/trading-day';
 import { calendarSpanOf, daysInRange, rangeLabel } from '@/lib/trading-range';
 import { useGetPipelineAll } from '@/services/pipeline/get-pipeline-all';
 import { useSstRange } from '@/services/sst/get-sst-range';
@@ -60,8 +60,10 @@ export function PipelineClient() {
 	const active = useActiveZone();
 	const { zone, value: zoneValue } = active;
 	const requestZone = nonDefaultZone(zoneValue);
-	// Only a traded zone (Zone 1) asks for or joins MT5 orders; the decision follows the URL zone, never a cached answer.
+	// Only a traded zone (Zone 1, Zone 2) asks for or joins MT5 orders; the decision follows the URL zone, never a cached answer.
 	const traded = zoneSpecOf(zoneValue).ordersTraded;
+	// The zone of the orders (D72): Zone 1 is the default and adds no key to the request; Zone 2 asks for `?zone=Zone 2`.
+	const orderZone = requestZone ?? DEFAULT_ZONE_NAME;
 	const settings = useViewSettings();
 	const hidden = usePairFilter((state) => state.hidden);
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
@@ -81,7 +83,9 @@ export function PipelineClient() {
 	const ordersWindow = range ? tradeOrdersWindow(range) : null;
 	const tooLong = traded && range !== undefined && ordersWindow === null;
 	const orders = useTradeOrders(
-		ordersWindow ?? { from: '', to: '' },
+		ordersWindow
+			? { ...ordersWindow, ...(requestZone === undefined ? {} : { zone: requestZone }) }
+			: { from: '', to: '' },
 		traded && ordersWindow !== null,
 	);
 	const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
@@ -137,13 +141,13 @@ export function PipelineClient() {
 			!traded
 				? { state: 'not-traded', zone: zoneValue }
 				: orders.data
-					? readySource(orders.data.orders, orders.data.truncated)
+					? readySource(orders.data.orders, orders.data.truncated, orderZone)
 					: tooLong
 						? { state: 'too-long' }
 						: orders.isError
 							? { state: 'unavailable' }
 							: { state: 'pending' },
-		[traded, zoneValue, orders.data, orders.isError, tooLong],
+		[traded, zoneValue, orderZone, orders.data, orders.isError, tooLong],
 	);
 	// Joined over every listed row (not the filtered ones), so a filter never changes the unmatched count. The carrier of an
 	// order that several rows share is chosen later, over the rows shown (`mt5Shown`).

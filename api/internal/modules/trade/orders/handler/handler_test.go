@@ -105,13 +105,14 @@ func TestOrdersWriteTheContractFixtures(t *testing.T) {
 	t.Parallel()
 
 	// The request of each fixture is the one INDEX.json records for it.
-	fixtures := []struct{ name, from, to string }{
-		{"three-positions.json", "2026-12-17", "2026-12-17"},
-		{"empty-window.json", "2026-12-16", "2026-12-16"},
-		{"not-filled-and-orphan.json", "2026-12-17", "2026-12-17"},
-		{"terminal-and-attempts.json", "2026-12-17", "2026-12-17"},
-		{"order-tiebreak.json", "2026-12-17", "2026-12-17"},
-		{"amarkets-fold.json", "2026-10-25", "2026-10-25"},
+	fixtures := []struct{ name, from, to, query string }{
+		{"three-positions.json", "2026-12-17", "2026-12-17", ""},
+		{"empty-window.json", "2026-12-16", "2026-12-16", ""},
+		{"not-filled-and-orphan.json", "2026-12-17", "2026-12-17", ""},
+		{"terminal-and-attempts.json", "2026-12-17", "2026-12-17", ""},
+		{"order-tiebreak.json", "2026-12-17", "2026-12-17", ""},
+		{"amarkets-fold.json", "2026-10-25", "2026-10-25", ""},
+		{"zone2-open-position.json", "2026-12-17", "2026-12-17", "&zone=Zone%202"},
 	}
 
 	for _, fixture := range fixtures {
@@ -121,12 +122,18 @@ func TestOrdersWriteTheContractFixtures(t *testing.T) {
 			body := readFixture(t, fixture.name)
 			stub := &stubService{list: listOf(t, body)}
 
-			result := handlertest.Get(t, router(t, stub), "/api/v2/trade/orders?from="+fixture.from+"&to="+fixture.to)
+			result := handlertest.Get(t, router(t, stub), "/api/v2/trade/orders?from="+fixture.from+"&to="+fixture.to+fixture.query)
 
 			require.Equal(t, http.StatusOK, result.Status)
 			assert.Equal(t, "application/json", result.ContentType)
 			assert.JSONEq(t, string(body), string(result.Body))
-			assert.Equal(t, service.Request{From: fixture.from, To: fixture.to}, stub.request)
+
+			want := service.Request{From: fixture.from, To: fixture.to}
+			if fixture.query != "" {
+				want.Zone = new("Zone 2")
+			}
+
+			assert.Equal(t, want, stub.request)
 		})
 	}
 }
@@ -152,6 +159,24 @@ func TestChartAndLimitReachTheService(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, result.Status)
 	assert.Equal(t, service.Request{From: "2026-12-01", To: "2026-12-17", Chart: new("aeth"), Limit: new(50)}, stub.request)
+}
+
+func TestZoneReachesTheServiceAndABadZoneFromTheServiceIs422(t *testing.T) {
+	t.Parallel()
+
+	stub := &stubService{}
+
+	result := handlertest.Get(t, router(t, stub), "/api/v2/trade/orders?from=2026-12-17&to=2026-12-17&zone=Zone%202")
+
+	require.Equal(t, http.StatusOK, result.Status)
+	assert.Equal(t, service.Request{From: "2026-12-17", To: "2026-12-17", Zone: new("Zone 2")}, stub.request)
+
+	failing := &stubService{err: apperror.Validation("Some values are invalid. Fix them and try again.", apperror.Param("zone", "must be one of"))}
+
+	result = handlertest.Get(t, router(t, failing), "/api/v2/trade/orders?from=2026-12-17&to=2026-12-17&zone=Zone%203")
+
+	assert.Equal(t, http.StatusUnprocessableEntity, result.Status)
+	assert.True(t, handlertest.DecodeProblem(t, result).HasParameter("zone"))
 }
 
 func TestAMissingFromOrToIs422NamingTheParameter(t *testing.T) {

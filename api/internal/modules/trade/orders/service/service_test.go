@@ -17,6 +17,8 @@ import (
 type stubRepository struct {
 	installed    bool
 	installedErr error
+	zoneColumn   bool
+	zoneErr      error
 	orders       []model.Order
 	ordersErr    error
 	state        *model.Switch
@@ -27,6 +29,8 @@ type stubRepository struct {
 }
 
 func (s *stubRepository) Installed(context.Context) (bool, error) { return s.installed, s.installedErr }
+
+func (s *stubRepository) HasZoneColumn(context.Context) (bool, error) { return s.zoneColumn, s.zoneErr }
 
 func (s *stubRepository) Orders(_ context.Context, query Query) ([]model.Order, error) {
 	s.query, s.queried = query, true
@@ -61,7 +65,7 @@ func TestOrdersAnswersTheWindowTheSwitchAndTheEtClock(t *testing.T) {
 
 	assert.Equal(t, Query{
 		From: time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC), To: time.Date(2026, 12, 17, 0, 0, 0, 0, time.UTC),
-		Chart: new("aeth"), Limit: DefaultLimit + 1,
+		Chart: new("aeth"), Zone: ZoneOne, Limit: DefaultLimit + 1,
 	}, stub.query)
 	assert.Len(t, list.Orders, 2)
 	assert.False(t, list.Truncated)
@@ -152,6 +156,10 @@ func TestOrdersRejectsEveryBadParameterAndNamesIt(t *testing.T) {
 		{"limit is 0", Request{From: "2026-12-17", To: "2026-12-17", Limit: new(0)}, []string{"limit"}, ""},
 		{"limit is 5001", Request{From: "2026-12-17", To: "2026-12-17", Limit: new(5001)}, []string{"limit"}, ""},
 		{"several are bad", Request{From: "x", To: "2026-12-17", Chart: new("zz"), Limit: new(-1)}, []string{"from", "chart", "limit"}, ""},
+		{"zone is unknown", Request{From: "2026-12-17", To: "2026-12-17", Zone: new("Zone 3")}, []string{"zone"}, ""},
+		{"zone is case folded", Request{From: "2026-12-17", To: "2026-12-17", Zone: new("zone 2")}, []string{"zone"}, ""},
+		{"zone is padded", Request{From: "2026-12-17", To: "2026-12-17", Zone: new(" Zone 2")}, []string{"zone"}, ""},
+		{"zone with chart and limit", Request{From: "x", To: "2026-12-17", Chart: new("zz"), Zone: new("Z"), Limit: new(0)}, []string{"from", "chart", "zone", "limit"}, ""},
 	}
 
 	for _, testCase := range tests {
@@ -195,6 +203,9 @@ func TestOrdersAcceptsTheEdgesOfTheRules(t *testing.T) {
 		{"limit 1", Request{From: "2026-12-17", To: "2026-12-17", Limit: new(1)}},
 		{"limit 5000", Request{From: "2026-12-17", To: "2026-12-17", Limit: new(5000)}},
 		{"a chart without orders", Request{From: "2026-12-17", To: "2026-12-17", Chart: new("peth")}},
+		{"zone 1 named", Request{From: "2026-12-17", To: "2026-12-17", Zone: new("Zone 1")}},
+		{"zone 2", Request{From: "2026-12-17", To: "2026-12-17", Zone: new("Zone 2")}},
+		{"zone empty is zone 1", Request{From: "2026-12-17", To: "2026-12-17", Zone: new("")}},
 	}
 
 	for _, testCase := range tests {
@@ -220,6 +231,7 @@ func TestOrdersPassesRepositoryFailuresThrough(t *testing.T) {
 		{"probe fails", &stubRepository{installedErr: boom}},
 		{"orders fail", &stubRepository{installed: true, ordersErr: boom}},
 		{"switch fails", &stubRepository{installed: true, switchErr: boom}},
+		{"zone probe fails", &stubRepository{installed: true, zoneErr: boom}},
 	}
 
 	for _, testCase := range tests {
@@ -229,6 +241,51 @@ func TestOrdersPassesRepositoryFailuresThrough(t *testing.T) {
 			_, err := New(testCase.stub, fixedClock()).Orders(t.Context(), request("2026-12-17", "2026-12-17"))
 
 			require.ErrorIs(t, err, boom)
+		})
+	}
+}
+
+func TestOrdersZoneSelection(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		zone       *string
+		zoneColumn bool
+		wantZone   string
+		wantRead   bool
+		wantOrders int
+	}{
+		{"absent is zone 1, column present", nil, true, "Zone 1", true, 2},
+		{"absent is zone 1, no column yet", nil, false, "Zone 1", true, 2},
+		{"empty is zone 1", new(""), true, "Zone 1", true, 2},
+		{"zone 1 named", new("Zone 1"), true, "Zone 1", true, 2},
+		{"zone 1 named, no column yet", new("Zone 1"), false, "Zone 1", true, 2},
+		{"zone 2, column present", new("Zone 2"), true, "Zone 2", true, 2},
+		{"zone 2, no column yet: empty, nothing read", new("Zone 2"), false, "", false, 0},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			stub := &stubRepository{
+				installed: true, zoneColumn: testCase.zoneColumn, orders: rows(2), state: &model.Switch{Armed: true},
+			}
+
+			list, err := New(stub, fixedClock()).Orders(t.Context(), Request{From: "2026-12-17", To: "2026-12-17", Zone: testCase.zone})
+			require.NoError(t, err)
+
+			assert.Equal(t, testCase.wantRead, stub.queried)
+			assert.Len(t, list.Orders, testCase.wantOrders)
+			assert.NotNil(t, list.Orders, "an empty answer is a slice, never null")
+			assert.False(t, list.Truncated)
+			assert.Equal(t, &model.Switch{Armed: true}, list.Switch, "the switch is read whatever the zone")
+
+			if testCase.wantRead {
+				assert.Equal(t, testCase.wantZone, stub.query.Zone)
+				assert.Equal(t, testCase.zoneColumn, stub.query.ZoneColumn)
+			}
 		})
 	}
 }

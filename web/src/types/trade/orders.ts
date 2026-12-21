@@ -65,6 +65,8 @@ export interface TradeOrder {
 	readonly equityClose: number | null;
 	/** Account used margin (all positions) at the open fill. */
 	readonly accountMarginOpen: number | null;
+	/** Zone of the order (D72): `Zone 1` or `Zone 2`; `chart` is the base chart in both. A row served without the key is `Zone 1`. */
+	readonly zone: string;
 }
 
 /** The order switch of the executor (`oasus.trade_control`): kill = no order of any kind, armed = a real order may be sent. */
@@ -78,6 +80,8 @@ export interface TradeOrdersRange {
 	/** Trading days D, `YYYY-MM-DD`, inclusive. */
 	readonly from: string;
 	readonly to: string;
+	/** The zone to read (D72). Absent or `Zone 1` = the Zone 1 orders and no `zone` key on the request. */
+	readonly zone?: string | undefined;
 }
 
 export interface TradeOrders {

@@ -76,6 +76,8 @@ type orderRow struct {
 	MarginPctEquity   *float64 `gorm:"column:margin_pct_equity"`
 	EquityClose       *float64 `gorm:"column:equity_close"`
 	AccountMarginOpen *float64 `gorm:"column:account_margin_open"`
+
+	Zone string `gorm:"column:zone"`
 }
 
 // switchRow is the scan target of the switch SELECT.
@@ -96,6 +98,19 @@ func (r *Repository) Installed(ctx context.Context) (bool, error) {
 	}
 
 	return row.Installed, nil
+}
+
+// HasZoneColumn reports whether view trade_orders has the column zone (migration P3_042), asked per request.
+func (r *Repository) HasZoneColumn(ctx context.Context) (bool, error) {
+	var row struct {
+		HasZone bool `gorm:"column:has_zone"`
+	}
+
+	if err := r.database.WithContext(ctx).Raw(sqlZoneColumn).Scan(&row).Error; err != nil {
+		return false, postgres.ReadError(err)
+	}
+
+	return row.HasZone, nil
 }
 
 // Orders reads view trade_orders for query, ordered byte-wise (COLLATE "C") by signal minute ASC, chart, position key (NULLS LAST), idem key.

@@ -142,7 +142,7 @@ describe('MT5 source of a zone that is not traded', () => {
 		expect(mt5StatusTitle(join.cellOf('a'))).toContain('Zone 2');
 	});
 
-	it('never joins a Zone 1 order that lies on the same 23:30 minute (Zone 1 and Zone 2 PreZone overlap)', () => {
+	it('never joins a Zone 1 order to a Zone 2 page on the same 23:30 minute (Zone 1 and Zone 2 PreZone overlap)', () => {
 		const zoneOneOrder = {
 			chart: 'aeth',
 			tradingDay: '2026-09-08',
@@ -152,9 +152,13 @@ describe('MT5 source of a zone that is not traded', () => {
 			state: 'closed',
 			mode: 'demo',
 			closeAttempts: 1,
+			zone: 'Zone 1',
 		} as unknown as TradeOrder;
 		const ready = joinMt5Orders(rows, readySource([zoneOneOrder], false));
 		expect(ready.cellOf('a').kind).toBe('filled');
+		const zoneTwoPage = joinMt5Orders(rows, readySource([zoneOneOrder], false, 'Zone 2'));
+		expect(zoneTwoPage.cellOf('a').kind).toBe('none');
+		expect(zoneTwoPage.cellOf('a').order).toBeNull();
 		const notTraded = joinMt5Orders(rows, zone2);
 		expect(notTraded.cellOf('a').kind).toBe('not-traded');
 		expect(notTraded.cellOf('a').order).toBeNull();

@@ -137,14 +137,23 @@ const cachedZoneOneOrders: TradeOrders = {
 			closeAttempts: 1,
 			symbol: 'ETHUSD',
 			ticket: 424242,
+			zone: 'Zone 1',
 		} as unknown as TradeOrders['orders'][number],
 	],
 	truncated: false,
 	switch: null,
 	asOfEt: '2026-09-08T08:00:00-04:00',
 } as unknown as TradeOrders;
+// A Zone 2 order of the same chart, minute and FrA number as the Zone 1 one (the two zones overlap 01:00-06:59 ET).
+const zoneTwoOrder = {
+	...cachedZoneOneOrders.orders[0],
+	symbol: 'ETHZ2',
+	ticket: 777777,
+	zone: 'Zone 2',
+} as unknown as TradeOrders['orders'][number];
+let served: TradeOrders = cachedZoneOneOrders;
 const ordersResult = () => ({
-	data: cachedZoneOneOrders,
+	data: served,
 	error: null,
 	isError: false,
 	isPending: false,
@@ -155,6 +164,7 @@ beforeEach(() => {
 	mocks.range = { start: '2026-09-08', end: '2026-09-08' };
 	mocks.sstRange.mockReset().mockReturnValue(sstResult);
 	mocks.pipelineAll.mockReset().mockReturnValue(pipelineResult);
+	served = cachedZoneOneOrders;
 	mocks.tradeOrders.mockReset().mockImplementation(() => ordersResult());
 });
 
@@ -178,15 +188,28 @@ describe('TSP Log page, Zone 1 (default)', () => {
 		expect('zone' in range).toBe(false);
 		expect(enabled).toBe(true);
 		expect(mocks.tradeOrders.mock.calls.at(-1)?.[1]).toBe(true);
+		// Zone 1 adds no zone key to the orders request (today's request, byte for byte).
+		expect('zone' in (mocks.tradeOrders.mock.calls.at(-1)?.[0] ?? {})).toBe(false);
 		expect(document.querySelector('[data-slot="mt5-notice-not-traded"]')).toBeNull();
 		expect(document.querySelector('[data-slot="zone-context-note"]')).not.toBeNull();
 		const info = document.querySelector('h1 + p')?.textContent ?? '';
 		expect(info).toContain('trading day 17:00-17:00 ET');
+		const row = (await screen.findAllByText('07:10'))[0].closest('tr') as HTMLElement;
+		expect(row.querySelector('[data-slot="mt5-symbol"]')?.textContent).toContain('ETHUSD');
+	});
+
+	it('never joins or lists a Zone 2 order that came with the answer (second safety)', async () => {
+		served = { ...cachedZoneOneOrders, orders: [zoneTwoOrder] } as TradeOrders;
+		renderPage('');
+		const row = (await screen.findAllByText('07:10'))[0].closest('tr') as HTMLElement;
+		expect(row.querySelector('[data-slot="mt5-symbol"]')?.textContent).not.toContain('ETHZ2');
+		expect(document.querySelector('[data-slot="mt5-notice-unmatched"]')).toBeNull();
 	});
 });
 
 describe('TSP Log page, Zone 2', () => {
-	it('reads sst and the pipeline of the zone, never asks for orders, and never reads the cached Zone 1 orders', async () => {
+	it('reads sst and the pipeline of the zone and asks for the orders of Zone 2', async () => {
+		served = { ...cachedZoneOneOrders, orders: [zoneTwoOrder] } as TradeOrders;
 		renderPage('?zone=Zone%202');
 		await screen.findAllByText('07:10');
 		expect(mocks.sstRange.mock.calls.at(-1)?.[1]).toBe('Zone 2');
@@ -197,24 +220,28 @@ describe('TSP Log page, Zone 2', () => {
 			limit: 5000,
 			zone: 'Zone 2',
 		});
-		// Every call of the orders hook has `enabled` false: no request to /v2/trade/orders in this view.
-		expect(mocks.tradeOrders.mock.calls.length).toBeGreaterThan(0);
-		for (const call of mocks.tradeOrders.mock.calls) expect(call[1]).toBe(false);
-		// The cached Zone 1 order (ticket 424242) is not read: no ticket, no Filled, no MT5 value on the row.
-		// D70: the MT5 status column is gone, so the row shows no state text, only dashes in the MT5 cells.
-		expect(screen.queryByText('424242')).toBeNull();
-		expect(screen.queryByText('Filled')).toBeNull();
-		expect(screen.queryByText('Not traded in Zone 2')).toBeNull();
+		// Zone 2 is traded: the orders request is enabled and carries the zone.
+		const [ordersRange, ordersEnabled] = mocks.tradeOrders.mock.calls.at(-1) ?? [];
+		expect(ordersEnabled).toBe(true);
+		expect(ordersRange).toEqual({ from: '2026-09-07', to: '2026-09-08', zone: 'Zone 2' });
+		// The Zone 2 order joins the Zone 2 row (chart + minute + FrA number).
 		const row = (await screen.findAllByText('07:10'))[0].closest('tr') as HTMLElement;
-		expect(row.querySelector('[data-slot="mt5-symbol"]')?.textContent).toContain('—');
-		// No notice in a zone the executor does not trade (D68).
+		expect(row.querySelector('[data-slot="mt5-symbol"]')?.textContent).toContain('ETHZ2');
 		expect(document.querySelector('[data-slot="mt5-notice-not-traded"]')).toBeNull();
-		expect(document.querySelector('[data-slot="mt5-notice-empty"]')).toBeNull();
 		expect(document.querySelector('[data-slot="mt5-notice-unmatched"]')).toBeNull();
 		const info = document.querySelector('h1 + p')?.textContent ?? '';
 		expect(info).toContain('Zone 2 window 23:00 -> 07:00 -> 17:00 ET');
 		expect(info).not.toContain('17:00-17:00');
 		expect(document.querySelector('[data-slot="zone-one-note"]')).toBeNull();
+	});
+
+	it('never reads a cached Zone 1 order (second safety by the zone of the order)', async () => {
+		renderPage('?zone=Zone%202');
+		const row = (await screen.findAllByText('07:10'))[0].closest('tr') as HTMLElement;
+		expect(screen.queryByText('424242')).toBeNull();
+		expect(row.querySelector('[data-slot="mt5-symbol"]')?.textContent).toContain('—');
+		// The Zone 1 order is not an unmatched Zone 2 order either: it is not this page's.
+		expect(document.querySelector('[data-slot="mt5-notice-unmatched"]')).toBeNull();
 	});
 
 	it('titles the row with chart, trading day, date + time ET and the zone', async () => {

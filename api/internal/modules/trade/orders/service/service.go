@@ -29,9 +29,14 @@ const (
 	// DetailNotInstalled is the 503 detail while view trade_orders or trade_switch is missing.
 	DetailNotInstalled = "trade ledger not installed"
 
+	// ZoneOne is the default zone (a request without zone); ZoneTwo is the Zone 2 demo trade (D-55).
+	ZoneOne = "Zone 1"
+	ZoneTwo = "Zone 2"
+
 	paramFrom  = "from"
 	paramTo    = "to"
 	paramChart = "chart"
+	paramZone  = "zone"
 	paramLimit = "limit"
 
 	detailInvalid    = "Some values are invalid. Fix them and try again."
@@ -39,6 +44,7 @@ const (
 	messageDate      = "must be a calendar date in the form YYYY-MM-DD"
 	messageBeforeTo  = "must not be before from"
 	messageSpan      = "to minus from is at most 365 days"
+	messageZone      = `must be one of ["Zone 1" "Zone 2"]`
 
 	easternZone = "America/New_York"
 )
@@ -59,11 +65,13 @@ func mustLoad(name string) *time.Location {
 	return location
 }
 
-// Request is the parsed query of one orders call; a nil Limit means DefaultLimit and a nil Chart means every chart.
+// Request is the parsed query of one orders call; a nil Limit means DefaultLimit, a nil Chart means every chart and a
+// nil or empty Zone means ZoneOne.
 type Request struct {
 	From  string
 	To    string
 	Chart *string
+	Zone  *string
 	Limit *int
 }
 
@@ -96,9 +104,22 @@ func (s *Service) Orders(ctx context.Context, request Request) (model.List, erro
 		return model.List{}, apperror.Unavailable(DetailNotInstalled, nil)
 	}
 
-	rows, err := s.repository.Orders(ctx, query)
+	zoneColumn, err := s.repository.HasZoneColumn(ctx)
 	if err != nil {
 		return model.List{}, err
+	}
+
+	// Fail safe while migration P3_042 is not applied: the view has no Zone 2 order, so Zone 2 is an empty list and
+	// Zone 1 is read exactly as before.
+	var rows []model.Order
+
+	if zoneColumn || query.Zone == ZoneOne {
+		query.ZoneColumn = zoneColumn
+
+		rows, err = s.repository.Orders(ctx, query)
+		if err != nil {
+			return model.List{}, err
+		}
 	}
 
 	truncated := len(rows) > limit
@@ -125,7 +146,8 @@ func (s *Service) Orders(ctx context.Context, request Request) (model.List, erro
 func parse(request Request) (Query, int, error) {
 	from, to, window := parseWindow(request)
 
-	violations := slices.Concat(window.violations, chartViolations(request.Chart))
+	zone, zoneProblems := parseZone(request.Zone)
+	violations := slices.Concat(window.violations, chartViolations(request.Chart), zoneProblems)
 
 	limit := DefaultLimit
 	if request.Limit != nil {
@@ -145,7 +167,20 @@ func parse(request Request) (Query, int, error) {
 		return Query{}, 0, apperror.Validation(detail, violations...)
 	}
 
-	return Query{From: from, To: to, Chart: request.Chart, Limit: limit + 1}, limit, nil
+	return Query{From: from, To: to, Chart: request.Chart, Zone: zone, Limit: limit + 1}, limit, nil
+}
+
+// parseZone normalises the zone: missing or empty is ZoneOne; the name is exact (no trim, no case folding) and must be
+// ZoneOne or ZoneTwo, else a violation naming zone.
+func parseZone(zone *string) (string, []apperror.Violation) {
+	switch {
+	case zone == nil || *zone == "" || *zone == ZoneOne:
+		return ZoneOne, nil
+	case *zone == ZoneTwo:
+		return ZoneTwo, nil
+	default:
+		return "", []apperror.Violation{apperror.Param(paramZone, messageZone)}
+	}
 }
 
 // windowCheck is the outcome of the from / to checks.

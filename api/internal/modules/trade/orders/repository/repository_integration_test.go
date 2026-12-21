@@ -44,6 +44,13 @@ func createViews(t *testing.T, admin *gorm.DB) {
 	require.NoError(t, admin.Exec(`CREATE TABLE trade_switch (kill boolean, armed boolean, changed_at_et text)`).Error)
 }
 
+// addZone gives the stand-in table the zone column of migration P3_042 (chart then holds the base chart).
+func addZone(t *testing.T, admin *gorm.DB) {
+	t.Helper()
+
+	require.NoError(t, admin.Exec(`ALTER TABLE trade_orders ADD COLUMN zone text NOT NULL DEFAULT 'Zone 1'`).Error)
+}
+
 type position struct {
 	chart, day, minute, key, idem, state string
 	price, profit                        *float64
@@ -82,6 +89,78 @@ func TestInstalledFollowsTheViewsPerRequest(t *testing.T) {
 	installed, err = reader.Installed(t.Context())
 	require.NoError(t, err)
 	assert.True(t, installed, "a later migration needs no restart")
+}
+
+func TestHasZoneColumnFollowsTheViewPerRequest(t *testing.T) {
+	t.Parallel()
+
+	admin, reader := seed(t)
+
+	has, err := reader.HasZoneColumn(t.Context())
+	require.NoError(t, err)
+	assert.False(t, has, "a missing view has no zone column")
+
+	createViews(t, admin)
+
+	has, err = reader.HasZoneColumn(t.Context())
+	require.NoError(t, err)
+	assert.False(t, has, "the view of before P3_042")
+
+	addZone(t, admin)
+
+	has, err = reader.HasZoneColumn(t.Context())
+	require.NoError(t, err)
+	assert.True(t, has, "a later migration needs no restart")
+}
+
+// TestOrdersWithoutAZoneColumnAreZoneOneOrders: the API deployed before P3_042 reads every row as a Zone 1 order.
+func TestOrdersWithoutAZoneColumnAreZoneOneOrders(t *testing.T) {
+	t.Parallel()
+
+	admin, reader := seed(t)
+	createViews(t, admin)
+	insert(t, admin, []position{{chart: "aeth", day: "2026-12-17", minute: "2026-12-17 10:08", key: "FrA1-nMR", idem: "a1", state: "open"}})
+
+	rows, err := reader.Orders(t.Context(), service.Query{From: day(t, "2026-12-17"), To: day(t, "2026-12-17"), Zone: "Zone 1", Limit: 10})
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, "Zone 1", rows[0].Zone)
+}
+
+// TestOrdersFilterByZone: with the column the filter keeps one zone; the base chart filter works in both zones.
+func TestOrdersFilterByZone(t *testing.T) {
+	t.Parallel()
+
+	admin, reader := seed(t)
+	createViews(t, admin)
+	addZone(t, admin)
+	insert(t, admin, []position{
+		{chart: "peth", day: "2026-12-17", minute: "2026-12-17 01:10", key: "FrA1-nMR", idem: "z1", state: "open"},
+		{chart: "peth", day: "2026-12-17", minute: "2026-12-16 23:40", key: "FrA1-nMR", idem: "z2", state: "open"},
+		{chart: "aeth", day: "2026-12-17", minute: "2026-12-17 10:08", key: "FrA1-nMR", idem: "z3", state: "open"},
+	})
+	require.NoError(t, admin.Exec(`UPDATE trade_orders SET zone = 'Zone 2' WHERE open_idem_key = 'z2'`).Error)
+
+	read := func(zone string, chart *string) []string {
+		rows, err := reader.Orders(t.Context(), service.Query{
+			From: day(t, "2026-12-17"), To: day(t, "2026-12-17"), Zone: zone, ZoneColumn: true, Chart: chart, Limit: 10,
+		})
+		require.NoError(t, err)
+
+		var keys []string
+		for _, row := range rows {
+			assert.Equal(t, zone, row.Zone)
+
+			keys = append(keys, *row.OpenIdemKey)
+		}
+
+		return keys
+	}
+
+	assert.Equal(t, []string{"z1", "z3"}, read("Zone 1", nil))
+	assert.Equal(t, []string{"z2"}, read("Zone 2", nil))
+	assert.Equal(t, []string{"z2"}, read("Zone 2", new("peth")))
+	assert.Empty(t, read("Zone 2", new("aeth")))
 }
 
 func TestOrdersFilterOrderAndLimit(t *testing.T) {
