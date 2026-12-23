@@ -213,8 +213,11 @@ export function PriceChart({
 	const [viewSeq, setViewSeq] = useState(0);
 	const hoverRef = useRef(onHover);
 	const clickRef = useRef(onClickBar);
+	// Read by the crosshair formatter, which is set once.
+	const zoneRef = useRef(zone);
 	hoverRef.current = onHover;
 	clickRef.current = onClickBar;
+	zoneRef.current = zone;
 
 	// Create once; remove on unmount.
 	useEffect(() => {
@@ -225,7 +228,10 @@ export function PriceChart({
 		const api = createChart(container, {
 			autoSize: true,
 			...themeOptions(initial),
-			localization: { timeFormatter: (time: Time) => chartTimeLabel(time as UTCTimestamp) },
+			localization: {
+				timeFormatter: (time: Time) =>
+					chartTimeLabel(time as UTCTimestamp, zoneRef.current),
+			},
 			timeScale: {
 				...themeOptions(initial).timeScale,
 				timeVisible: true,
@@ -465,7 +471,7 @@ export function PriceChart({
 			{hover && hoverRecords.length > 0 ? (
 				<HoverCard
 					chart={chart}
-					heading={barHeading(chart, hover.time, tf)}
+					heading={barHeading(chart, hover.time, tf, zone)}
 					summary={hoverSummaryOf(hoverRecords)}
 					candle={candleAt(hover.time)}
 					origin={hoverOrigin ? originLabel(hoverOrigin) : null}

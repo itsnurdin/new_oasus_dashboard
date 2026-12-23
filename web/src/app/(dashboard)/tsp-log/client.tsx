@@ -60,7 +60,7 @@ export function PipelineClient() {
 	const active = useActiveZone();
 	const { zone, value: zoneValue } = active;
 	const requestZone = nonDefaultZone(zoneValue);
-	// Only a traded zone (Zone 1, Zone 2) asks for or joins MT5 orders; the decision follows the URL zone, never a cached answer.
+	// Only a traded zone (`ZoneSpec.ordersTraded`) asks for or joins MT5 orders; the decision follows the URL zone, never a cached answer.
 	const traded = zoneSpecOf(zoneValue).ordersTraded;
 	// The zone of the orders (D72): Zone 1 is the default and adds no key to the request; Zone 2 asks for `?zone=Zone 2`.
 	const orderZone = requestZone ?? DEFAULT_ZONE_NAME;
@@ -68,7 +68,7 @@ export function PipelineClient() {
 	const hidden = usePairFilter((state) => state.hidden);
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
 	const sst = useSstRange(days, zone);
-	const span = range ? calendarSpanOf(range) : { from: '', to: '' };
+	const span = range ? calendarSpanOf(range, zoneValue) : { from: '', to: '' };
 	const pipeline = useGetPipelineAll(
 		{
 			from: span.from,
@@ -112,6 +112,7 @@ export function PipelineClient() {
 					detectionZone: record.detection_zone,
 				}));
 			}),
+			requestZone,
 		);
 		const points: SstPoint[] = sst.charts.flatMap((entry) => {
 			const chart = entry.chart?.id;
@@ -152,8 +153,8 @@ export function PipelineClient() {
 	// Joined over every listed row (not the filtered ones), so a filter never changes the unmatched count. The carrier of an
 	// order that several rows share is chosen later, over the rows shown (`mt5Shown`).
 	const mt5 = useMemo(
-		() => (data && range ? joinMt5Orders(data.rows, mt5Source, range) : undefined),
-		[data, range, mt5Source],
+		() => (data && range ? joinMt5Orders(data.rows, mt5Source, range, requestZone) : undefined),
+		[data, range, mt5Source, requestZone],
 	);
 
 	const filters = useMemo(
@@ -169,9 +170,9 @@ export function PipelineClient() {
 	const items = useMemo(
 		() =>
 			url.mode === 'mc'
-				? groupedLogItems(groups, collapsed, shown, url.order)
-				: flatLogItems(shown, url.order),
-		[url.mode, url.order, groups, collapsed, shown],
+				? groupedLogItems(groups, collapsed, shown, url.order, requestZone)
+				: flatLogItems(shown, url.order, requestZone),
+		[url.mode, url.order, groups, collapsed, shown, requestZone],
 	);
 	const mt5Shown = useMemo(() => mt5?.carry(logRowsOf(items)), [mt5, items]);
 	const kpis = useMemo(
@@ -197,7 +198,7 @@ export function PipelineClient() {
 			csvFileName('all', range.start, range.end, requestZone),
 			toTspLogCsv(
 				pipelineColumnsOf(pipeline.data.columns, { variant: 'tsp-log', mt5: true }),
-				flatLogItems(shown, url.order),
+				flatLogItems(shown, url.order, requestZone),
 				mt5,
 				requestZone,
 			),
@@ -222,7 +223,7 @@ export function PipelineClient() {
 				title="TSP Log"
 				info={
 					range
-						? `${rangeLabel(range)} · non-eGVA tSP windows (#tSP-N until #dePrio) and iSP windows (#iSP until #dePrio) · ${dayText} · times are ET`
+						? `${rangeLabel(range, zoneValue)} · non-eGVA tSP windows (#tSP-N until #dePrio) and iSP windows (#iSP until #dePrio) · ${dayText} · times are ET`
 						: requestZone === undefined
 							? 'Trading day starts 17:00 ET'
 							: zoneWindowText(zoneValue)
@@ -283,7 +284,7 @@ export function PipelineClient() {
 							onRetry={() => void orders.refetch()}
 						/>
 					) : null}
-					<TspKpiStrip kpis={kpis} />
+					<TspKpiStrip kpis={kpis} zone={requestZone} />
 					<p
 						data-slot="tsp-count"
 						role="status"
@@ -344,7 +345,7 @@ export function PipelineClient() {
 						items={items}
 						columns={pipeline.data?.columns ?? []}
 						rowHeight={ROW_HEIGHT[settings.density]}
-						label={`tSP window rows of all charts, ${rangeLabel(range)}, times in ET`}
+						label={`tSP window rows of all charts, ${rangeLabel(range, zoneValue)}, times in ET`}
 						onToggleGroup={toggleGroup}
 						mt5={mt5Shown}
 						zone={requestZone}
@@ -359,7 +360,7 @@ export function PipelineClient() {
 											? `No data for ${zoneValue}`
 											: 'No non-eGVA tSP window in this range'
 								}
-								description={`${rangeLabel(range)} · ${fmt(data.transactionCount)} transactions of the range are outside tSP windows`}
+								description={`${rangeLabel(range, zoneValue)} · ${fmt(data.transactionCount)} transactions of the range are outside tSP windows`}
 							/>
 						}
 					/>

@@ -423,7 +423,7 @@ export function TspTable({
 										data-slot="mc-end"
 										title={
 											group.closure
-												? mcClosureTitle(group.chart, group.closure)
+												? mcClosureTitle(group.chart, group.closure, zone)
 												: undefined
 										}
 										className="font-mono text-xs text-foreground"

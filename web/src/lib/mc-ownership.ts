@@ -1,9 +1,12 @@
 import { adoptSameMinuteIds } from '@/lib/mc-adoption';
-import { addTradingDays, type TradingDay, tradingDayOf } from '@/lib/trading-day';
-import { calendarSpanOf, SPAN_DAYS_AFTER, SPAN_DAYS_BEFORE } from '@/lib/trading-range';
+import { addTradingDays, dayEndClockOf, type TradingDay, tradingDayOf } from '@/lib/trading-day';
+import { calendarSpanOf, spanDaysOf } from '@/lib/trading-range';
 
 /**
  * Magnetic Cycle (MC) ownership of the pipeline rows of ONE chart. Clock values are ET, as-is (D19).
+ *
+ * D-56: the day cut is the one of the zone the rows are read for (`zone`, default Zone 1). "17:00" below is the Zone 1 cut;
+ * it is 23:00 in Zone 2 and 05:00 of the next date in Zone 3. An unconfigured zone has no trading day: its rows get day null.
  *
  * - windowDay: the nominal 17:00 cut of the row's own time.
  * - ownerDay: every row that carries an MC id (stored or adopted) belongs to the day its MC started (D40;
@@ -76,7 +79,7 @@ export interface McOwnedRow<T> {
 	 */
 	readonly startKnown: boolean;
 	/**
-	 * D41 amendment 2: the calendar date of the row is at most `SPAN_DAYS_AFTER` days after its owner day, so the
+	 * D41 amendment 2: the calendar date of the row is at most `spanDaysOf(zone).after` days after its owner day, so the
 	 * single-day page of the owner day loads it (and so does every range that holds the owner day). False without an MC.
 	 */
 	readonly inOwnerSpan: boolean;
@@ -117,10 +120,11 @@ export function normaliseClock(time: string): string | null {
 	return `${match[1]} ${match[2]}:${match[3]}:${match[4] ?? '00'}`;
 }
 
-export function dayOfClock(clock: string | null): TradingDay | null {
+/** Trading day of a normalised clock in the zone (default Zone 1); null when it does not parse or the zone is unconfigured. */
+export function dayOfClock(clock: string | null, zone?: string | null): TradingDay | null {
 	if (clock === null) return null;
 	try {
-		return tradingDayOf(`${clock.slice(0, 10)}T${clock.slice(11)}Z`);
+		return tradingDayOf(`${clock.slice(0, 10)}T${clock.slice(11)}Z`, zone);
 	} catch {
 		return null;
 	}
@@ -222,19 +226,22 @@ export function ownerDayOfMc(
 	firstRow: string,
 	tpPdLtime: string | null | undefined,
 	frontDate?: string | null,
+	zone?: string | null,
 ): TradingDay | null {
 	const first = normaliseClock(firstRow);
 	if (first === null) return null;
 	const tp = tpPdLtime ? normaliseClock(tpPdLtime) : null;
 	return dayOfClock(
 		frontDate === undefined ? earlierStart(first, tp) : startOf(first, tp, frontDate),
+		zone,
 	);
 }
 
-/** The 17:00 (clock text) that ends a trading day: the day D covers [D-1 17:00, D 17:00). */
-export const ownerDayEndOf = (day: TradingDay): string => `${day} 17:00:00`;
+/** The clock text that ends a trading day of the zone (Zone 1: D 17:00:00); null for an unconfigured zone. */
+export const ownerDayEndOf = (day: TradingDay, zone?: string | null): string | null =>
+	dayEndClockOf(day, zone);
 
-/** Where a detection lies against the 17:00 that ends its MC's owner day. */
+/** Where a detection lies against the clock that ends its MC's owner day (17:00 in Zone 1). */
 export type DetectionPhase = 'before' | 'after';
 
 /**
@@ -242,10 +249,15 @@ export type DetectionPhase = 'before' | 'after';
  * (`before`); at or after it (the next trading day's clock) it is a tail row (`after`). Null when the time or the owner
  * day is missing or does not parse: the row is then no tail row.
  */
-export function detectionPhaseOf(time: string, ownerDay: TradingDay | null): DetectionPhase | null {
+export function detectionPhaseOf(
+	time: string,
+	ownerDay: TradingDay | null,
+	zone?: string | null,
+): DetectionPhase | null {
 	const clock = normaliseClock(time);
-	if (clock === null || ownerDay === null) return null;
-	return clock < ownerDayEndOf(ownerDay) ? 'before' : 'after';
+	const end = ownerDay === null ? null : ownerDayEndOf(ownerDay, zone);
+	if (clock === null || end === null) return null;
+	return clock < end ? 'before' : 'after';
 }
 
 export interface TailPlacement {
@@ -257,12 +269,16 @@ export interface TailPlacement {
 
 /**
  * Both steps for one row: its detection time against the start clock of its MC (`ownerStart`, null without an MC).
- * The label zone (`tail · noPZ` in the Prezone clock, `tail · Postzone` from 01:00) is read from the row time by
+ * The label zone (`tail · noPZ` in the Prezone clock, `tail · Postzone` in the Postzone clock) is read from the row time by
  * `pipelineTag`; it is not part of the placement.
  */
-export function tailPlacementOf(time: string, ownerStart: string | null): TailPlacement {
-	const ownerDay = dayOfClock(ownerStart === null ? null : normaliseClock(ownerStart));
-	return { ownerDay, phase: detectionPhaseOf(time, ownerDay) };
+export function tailPlacementOf(
+	time: string,
+	ownerStart: string | null,
+	zone?: string | null,
+): TailPlacement {
+	const ownerDay = dayOfClock(ownerStart === null ? null : normaliseClock(ownerStart), zone);
+	return { ownerDay, phase: detectionPhaseOf(time, ownerDay, zone) };
 }
 
 /** First clock >= `front` of the time-sorted clocks (unparseable clocks, null, sort last); null when none. */
@@ -280,9 +296,9 @@ function firstAtOrAfter(clocks: readonly (string | null)[], front: string): stri
 
 /**
  * The day that lists a row of an MC no page else lists (null when some page lists it). A page for trading day X loads
- * the rows dated X-2 .. X+1 and takes the MC start from the first of them (D45: or from the earliest TpPdLtime those
+ * the rows dated X-2 .. X+1 (Zone 1; `spanDaysOf` of the zone) and takes the MC start from the first of them (D45: or from the earliest TpPdLtime those
  * rows carry, when earlier), so it lists the row as own / tail when that start is in day X. Only the pages X of
- * calendar date-1 .. date+2 load the row, and the rows of THIS page decide all of them: every first row lies between
+ * calendar date-1 .. date+2 (Zone 1) load the row, and the rows of THIS page decide all of them: every first row lies between
  * the page front and the row itself, and a page reads the TpPdLtime only from the rows dated like its first loaded row of the
  * MC (`tpOnDateOf`), so it is the same value on every page that loads that first row.
  */
@@ -290,12 +306,14 @@ function fallbackDayOf(
 	span: McSpan,
 	clock: string,
 	chartClocks: readonly (string | null)[],
+	zone: string | null | undefined,
 ): TradingDay | null {
+	const { before, after } = spanDaysOf(zone);
 	const date = clock.slice(0, 10);
-	for (let shift = -SPAN_DAYS_AFTER; shift <= SPAN_DAYS_BEFORE; shift++) {
+	for (let shift = -after; shift <= before; shift++) {
 		const page = addTradingDays(date, shift);
-		const front = `${addTradingDays(page, -SPAN_DAYS_BEFORE)} 00:00:00`;
-		const back = addTradingDays(page, SPAN_DAYS_AFTER);
+		const front = `${addTradingDays(page, -before)} 00:00:00`;
+		const back = addTradingDays(page, after);
 		const loaded = span.clocks.filter((value) => value >= front && value.slice(0, 10) <= back);
 		const first = loaded[0];
 		if (first === undefined) continue;
@@ -307,16 +325,18 @@ function fallbackDayOf(
 				return known === undefined ? [] : [[value, known] as const];
 			}),
 		);
-		if (ownerDayOfMc(first, tp, chartFirst?.slice(0, 10) ?? null) === page) return null;
+		if (ownerDayOfMc(first, tp, chartFirst?.slice(0, 10) ?? null, zone) === page) return null;
 	}
-	return addTradingDays(date, -SPAN_DAYS_AFTER);
+	return addTradingDays(date, -after);
 }
 
-/** Ownership of every row of one chart; rows come back sorted by time (stable), none dropped. */
+/** Ownership of every row of one chart in a zone (default Zone 1); rows come back sorted by time (stable), none dropped. */
 export function assignMcOwnership<T>(
 	rows: readonly T[],
 	read: (row: T) => McRowInput,
+	zone?: string | null,
 ): McOwnedRow<T>[] {
+	const { after } = spanDaysOf(zone);
 	const decorated = rows.map((row, position) => {
 		const input = read(row);
 		return { row, input, clock: normaliseClock(input.time), position };
@@ -342,17 +362,17 @@ export function assignMcOwnership<T>(
 	/** Last calendar date (`YYYY-MM-DD`) that the single-day page of an MC's owner day loads, per MC id. */
 	const ownerSpanEnd = new Map<string, string>();
 	for (const [mcId, span] of spans) {
-		const ownerDay = ownerDayOfMc(span.start, span.tp, frontDate);
-		if (ownerDay !== null) ownerSpanEnd.set(mcId, addTradingDays(ownerDay, SPAN_DAYS_AFTER));
+		const ownerDay = ownerDayOfMc(span.start, span.tp, frontDate, zone);
+		if (ownerDay !== null) ownerSpanEnd.set(mcId, addTradingDays(ownerDay, after));
 	}
 	return decorated.map((entry, index) => {
-		const windowDay = dayOfClock(entry.clock);
+		const windowDay = dayOfClock(entry.clock, zone);
 		const mcId = mcIds[index] ?? '';
 		const span = mcId ? spans.get(mcId) : undefined;
 		const ownerStart = span === undefined ? null : startOf(span.start, span.tp, frontDate);
 		const ownerDay =
 			span !== undefined && entry.clock !== null
-				? ownerDayOfMc(span.start, span.tp, frontDate)
+				? ownerDayOfMc(span.start, span.tp, frontDate, zone)
 				: windowDay;
 		return {
 			row: entry.row,
@@ -361,10 +381,10 @@ export function assignMcOwnership<T>(
 			adopted: mcId !== '' && entry.input.mcId === '',
 			windowDay,
 			ownerDay,
-			phase: entry.clock === null ? null : detectionPhaseOf(entry.clock, ownerDay),
+			phase: entry.clock === null ? null : detectionPhaseOf(entry.clock, ownerDay, zone),
 			fallbackDay:
 				span !== undefined && entry.clock !== null
-					? fallbackDayOf(span, entry.clock, clocks)
+					? fallbackDayOf(span, entry.clock, clocks, zone)
 					: null,
 			startKnown: ownerStart !== null && firstClock !== null && firstClock < ownerStart,
 			inOwnerSpan:
@@ -388,11 +408,12 @@ const within = (day: TradingDay, range: DayRange) => day >= range.from && day <=
  * the owner day loads (`inOwnerSpan`). Anything else is listed on the view of its own window day, so no row is lost
  * (a row may then be listed on two views of one partition, never twice on one).
  */
-function mayHide<T>(owned: McOwnedRow<T>, range: DayRange): boolean {
+function mayHide<T>(owned: McOwnedRow<T>, range: DayRange, zone?: string | null): boolean {
 	if (range.from === range.to) return true;
 	if (!owned.startKnown || !owned.inOwnerSpan || owned.ownerStart === null) return false;
 	return (
-		owned.ownerStart.slice(0, 10) > calendarSpanOf({ start: range.from, end: range.to }).from
+		owned.ownerStart.slice(0, 10) >
+		calendarSpanOf({ start: range.from, end: range.to }, zone).from
 	);
 }
 
@@ -400,24 +421,29 @@ function mayHide<T>(owned: McOwnedRow<T>, range: DayRange): boolean {
 function placeInRange<T>(
 	owned: McOwnedRow<T>,
 	range: DayRange,
+	zone?: string | null,
 ): { kind: RowKind; day: TradingDay | null } | null {
 	const { windowDay, ownerDay, fallbackDay } = owned;
 	if (windowDay === null || ownerDay === null) return { kind: '', day: windowDay };
-	// D48 STEP 2: a row after the 17:00 that ends its owner day is a tail row of it.
+	// D48 STEP 2: a row after the clock that ends its owner day is a tail row of it.
 	if (within(ownerDay, range))
 		return { kind: owned.phase === 'after' ? 'tail' : '', day: ownerDay };
 	if (fallbackDay !== null && within(fallbackDay, range))
 		return { kind: 'tail', day: fallbackDay };
 	if (ownerDay < range.from && within(windowDay, range))
-		return mayHide(owned, range)
+		return mayHide(owned, range, zone)
 			? { kind: 'carry', day: windowDay }
 			: { kind: 'tail', day: windowDay };
 	return null;
 }
 
 /** Kind of one row for a range, or null when the row is not listed in that range. */
-export function kindInRange<T>(owned: McOwnedRow<T>, range: DayRange): RowKind | null {
-	return placeInRange(owned, range)?.kind ?? null;
+export function kindInRange<T>(
+	owned: McOwnedRow<T>,
+	range: DayRange,
+	zone?: string | null,
+): RowKind | null {
+	return placeInRange(owned, range, zone)?.kind ?? null;
 }
 
 export interface RowsInRangeOptions {
@@ -428,6 +454,8 @@ export interface RowsInRangeOptions {
 	 * page plots rows by clock time and needs them next to their candles).
 	 */
 	readonly carry?: 'hide' | 'list';
+	/** The zone the rows were owned for (default Zone 1): the calendar span its pages load. */
+	readonly zone?: string | null;
 }
 
 /** The rows listed for a range, each physical row at most once, in time order. */
@@ -438,7 +466,7 @@ export function rowsInRange<T>(
 ): RangedRow<T>[] {
 	const hideCarry = options.carry !== 'list';
 	return owned.flatMap((entry) => {
-		const place = placeInRange(entry, range);
+		const place = placeInRange(entry, range, options.zone);
 		if (place === null || (place.kind === 'carry' && hideCarry)) return [];
 		return [{ owned: entry, kind: place.kind, day: place.day }];
 	});

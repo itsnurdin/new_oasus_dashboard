@@ -3,6 +3,10 @@
 Living status of the migration from `new_main_dashboard` to this repo. Newest log entry first. Phases follow the
 migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
+### 2026-12-23 - D73 (workspace D-56): three 24 h zones in API and web (code complete locally, not committed, not deployed)
+- Zone 2 day 23:00 -> 23:00 ET (no dead window), Zone 3 05:00 -> 05:00; new orders only in the execute time of the zone. CONTEXT.md and DECISIONS D73 updated.
+- A council review asked for fixes before the release; the release gates and order are in the hub `new_main_crypto/docs/ops/RUNBOOK-D56-ROLLOUT.md`.
+
 ## Log
 
 ### 2026-12-21 - D72 Zone 2 orders in the API and the TSP Log (implemented, not deployed)

@@ -1,6 +1,6 @@
 // Package service holds the demo-order rules: the parameter checks (422 naming each bad parameter), 503 while the
 // P3_036 views are missing, and the limit+1 read that makes truncation visible. The window is a range of trading days
-// D = [D-1 17:00 ET, D 17:00 ET); the view already carries each row's trading day, so the filter is a date range.
+// D of the zone (package zone); the view already carries each row's trading day, so the filter is a date range.
 package service
 
 import (
@@ -16,6 +16,7 @@ import (
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/apperror"
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/clock"
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/trade/orders/model"
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/zone"
 )
 
 const (
@@ -29,9 +30,12 @@ const (
 	// DetailNotInstalled is the 503 detail while view trade_orders or trade_switch is missing.
 	DetailNotInstalled = "trade ledger not installed"
 
-	// ZoneOne is the default zone (a request without zone); ZoneTwo is the Zone 2 demo trade (D-55).
-	ZoneOne = "Zone 1"
-	ZoneTwo = "Zone 2"
+	// ZoneOne is the default zone (a request without zone).
+	ZoneOne = zone.One
+	// ZoneTwo is the Zone 2 demo trade (D-55).
+	ZoneTwo = zone.Two
+	// ZoneThree (D-56) has no order until migration P3_044 and its shadow worker write one.
+	ZoneThree = zone.Three
 
 	paramFrom  = "from"
 	paramTo    = "to"
@@ -44,7 +48,7 @@ const (
 	messageDate      = "must be a calendar date in the form YYYY-MM-DD"
 	messageBeforeTo  = "must not be before from"
 	messageSpan      = "to minus from is at most 365 days"
-	messageZone      = `must be one of ["Zone 1" "Zone 2"]`
+	messageZone      = `must be one of ["Zone 1" "Zone 2" "Zone 3"]`
 
 	easternZone = "America/New_York"
 )
@@ -109,7 +113,7 @@ func (s *Service) Orders(ctx context.Context, request Request) (model.List, erro
 		return model.List{}, err
 	}
 
-	// Fail safe while migration P3_042 is not applied: the view has no Zone 2 order, so Zone 2 is an empty list and
+	// Fail safe while migration P3_042 is not applied: the view has no order of another zone, so Zone 2 and 3 are empty lists and
 	// Zone 1 is read exactly as before.
 	var rows []model.Order
 
@@ -146,7 +150,7 @@ func (s *Service) Orders(ctx context.Context, request Request) (model.List, erro
 func parse(request Request) (Query, int, error) {
 	from, to, window := parseWindow(request)
 
-	zone, zoneProblems := parseZone(request.Zone)
+	zoneName, zoneProblems := parseZone(request.Zone)
 	violations := slices.Concat(window.violations, chartViolations(request.Chart), zoneProblems)
 
 	limit := DefaultLimit
@@ -167,20 +171,22 @@ func parse(request Request) (Query, int, error) {
 		return Query{}, 0, apperror.Validation(detail, violations...)
 	}
 
-	return Query{From: from, To: to, Chart: request.Chart, Zone: zone, Limit: limit + 1}, limit, nil
+	return Query{From: from, To: to, Chart: request.Chart, Zone: zoneName, Limit: limit + 1}, limit, nil
 }
 
 // parseZone normalises the zone: missing or empty is ZoneOne; the name is exact (no trim, no case folding) and must be
-// ZoneOne or ZoneTwo, else a violation naming zone.
-func parseZone(zone *string) (string, []apperror.Violation) {
-	switch {
-	case zone == nil || *zone == "" || *zone == ZoneOne:
+// a zone of the zone table, else a violation naming zone.
+func parseZone(name *string) (string, []apperror.Violation) {
+	if name == nil {
 		return ZoneOne, nil
-	case *zone == ZoneTwo:
-		return ZoneTwo, nil
-	default:
+	}
+
+	clock, known := zone.Of(*name)
+	if !known {
 		return "", []apperror.Violation{apperror.Param(paramZone, messageZone)}
 	}
+
+	return clock.Name, nil
 }
 
 // windowCheck is the outcome of the from / to checks.

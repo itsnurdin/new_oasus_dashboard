@@ -8,11 +8,12 @@ import (
 	"time"
 
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/setstory/sst/model"
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/zone"
 )
 
 // DefaultZone is the zone a request without zone reads (together with the legacy rows of the empty zone): a missing
 // zone never means "all zones", otherwise the rows of Zone 2 would leak into every zone-less caller.
-const DefaultZone = "Zone 1"
+const DefaultZone = zone.One
 
 // Filter is the parsed request filter of the list and grouped views. Empty strings do not filter.
 type Filter struct {
@@ -41,7 +42,7 @@ func New(repository Repository) *Service {
 
 // List returns every row the filter selects, newest first with id DESC as tie-break.
 func (s *Service) List(ctx context.Context, filter Filter) ([]model.Record, error) {
-	window, err := TradingWindow(filter.DateFilter)
+	window, err := TradingWindow(filter.Zone, filter.DateFilter)
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +55,7 @@ func (s *Service) List(ctx context.Context, filter Filter) ([]model.Record, erro
 // Grouped returns the rows per chart. All six charts are always present, in gsheet order; a chart without rows has
 // no records and status "None" ("nothing hide": the page still shows it with "No data").
 func (s *Service) Grouped(ctx context.Context, filter Filter) ([]PairGroup, error) {
-	window, err := TradingWindow(filter.DateFilter)
+	window, err := TradingWindow(filter.Zone, filter.DateFilter)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +73,8 @@ func (s *Service) Zones(ctx context.Context) ([]model.ZoneCount, error) {
 	return s.repository.Zones(ctx)
 }
 
-// Dates returns the distinct calendar dates of the rows of zone, newest first; an empty zone is DefaultZone.
+// Dates returns the distinct days of the rows of zone, newest first: calendar dates for Zone 1, trading days for Zone 2
+// and 3 (D-56). An empty zone is DefaultZone.
 func (s *Service) Dates(ctx context.Context, zone string) ([]time.Time, error) {
 	return s.repository.Dates(ctx, zoneOrDefault(zone))
 }

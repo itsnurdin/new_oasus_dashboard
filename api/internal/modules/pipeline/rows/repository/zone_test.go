@@ -44,6 +44,22 @@ func TestLiveStatementReadsTheZoneLiveViewInLedgerOrder(t *testing.T) {
 	assert.Equal(t, []any{"pbtc", "Zone 2"}, args)
 }
 
+// D-56: the date bounds are calendar dates in every zone (time[:10]). The web loads whole calendar dates and decides the
+// owner day from them, so the hours of the zone never move the bounds.
+func TestDatesAreCalendarDatesInEveryZone(t *testing.T) {
+	t.Parallel()
+
+	for _, zone := range []string{"Zone 2", "Zone 3", "Zone 9"} {
+		statement, args, err := buildZoneRows(sourceLive, zone, model.PBTC,
+			model.Range{From: new("2026-09-01"), To: new("2026-09-30")})
+		require.NoError(t, err)
+
+		assert.Equal(t, "SELECT cells::text AS cells FROM oasus_v1.pipeline_live_row_zone WHERE chart = ? AND zone = ? "+
+			"AND ts_et >= CAST(? AS date) AND ts_et < CAST(? AS date) + 1 ORDER BY ts_et, seq, run_id", statement, zone)
+		assert.Equal(t, []any{"pbtc", zone, "2026-09-01", "2026-09-30"}, args, zone)
+	}
+}
+
 func TestOnlyISODatesNarrowTheRead(t *testing.T) {
 	t.Parallel()
 

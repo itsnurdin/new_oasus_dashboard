@@ -4,7 +4,7 @@
 //
 // Checks: INDEX.json provenance says "synthetic"; every indexed file exists and validates against the response
 // schema of its path + status (application/json or application/problem+json); no unindexed file; candles follow the
-// route rules (ET clock, bucket grid at the zone day start: 17:00 ET Zone 1, 23:00 ET Zone 2, ASC order, window, high/low, total); Max CAP fields are both-or-neither
+// route rules (ET clock, bucket grid at the zone day start: 17:00 ET Zone 1, 23:00 ET Zone 2, 05:00 ET Zone 3, ASC order, window, high/low, total); Max CAP fields are both-or-neither
 // and non-negative. max_cap_cum may be below max_cap (an event the CAP-01 gate rejects prints V but adds 0; Sept 2026
 // fxbtc / abtc 26 Sep 09:22 ET: V 22.8, cum 0).
 
@@ -47,32 +47,35 @@ function dayMs(date) {
 	return Date.parse(`${date}T00:00:00Z`);
 }
 
-function previousDay(date) {
-	return new Date(dayMs(date) - DAY_MS).toISOString().slice(0, 10);
+// Offset in hours from Zone 1 per candle zone (D-56: every zone is a 24 h day, no dead window). meta.zone is present
+// only for a non-default zone; absent = Zone 1. Trading day D starts at D 00:00 + (offset - 7) h on the ET clock.
+const ZONE_OFFSET_HOURS = { 'Zone 1': 0, 'Zone 2': 6, 'Zone 3': 12 };
+const HOUR_MS = 3_600_000;
+
+function zoneStartMinute(meta) {
+	const offset = ZONE_OFFSET_HOURS[meta.zone ?? 'Zone 1'];
+	return offset === undefined ? undefined : ((17 + offset) % 24) * 60;
 }
 
-// Trading-day start hour (ET) per candle zone. meta.zone is present only for a non-default zone; absent = Zone 1.
-// Zone 2 has a dead window 17:00-22:59 ET with no candle.
-const ZONE_START_HOURS = { 'Zone 1': 17, 'Zone 2': 23 };
-const DEAD_WINDOW_ZONES = new Set(['Zone 2']);
-const ZONE_END_HOUR = 17;
+// Clock text of the start of trading day `date` in the zone of meta.
+function dayStart(meta, date) {
+	const offset = ZONE_OFFSET_HOURS[meta.zone ?? 'Zone 1'];
+	return new Date(dayMs(date) + (offset - 7) * HOUR_MS).toISOString().slice(0, 19).replace('T', ' ');
+}
 
-function zoneStartHour(meta) {
-	return ZONE_START_HOURS[meta.zone ?? 'Zone 1'];
+function nextDay(date) {
+	return new Date(dayMs(date) + DAY_MS).toISOString().slice(0, 10);
 }
 
 function checkCandle(candle, meta, lower, upper, previous) {
 	const out = [];
 	const parts = CLOCK.exec(candle.time);
 	if (!parts) return [`time "${candle.time}" is not 'YYYY-MM-DD HH:MM:SS'`];
-	const startHour = zoneStartHour(meta);
+	const startMinute = zoneStartMinute(meta);
 	const minuteOfDay = Number(parts[2]) * 60 + Number(parts[3]);
-	const sinceOpen = (minuteOfDay - startHour * 60 + 1440) % 1440;
+	const sinceOpen = (minuteOfDay - startMinute + 1440) % 1440;
 	if (parts[4] !== '00' || sinceOpen % meta.tf !== 0) {
-		out.push(`${candle.time} is off the ${meta.tf}-minute bucket grid anchored at ${String(startHour).padStart(2, '0')}:00 ET (aligned buckets only)`);
-	}
-	if (DEAD_WINDOW_ZONES.has(meta.zone) && minuteOfDay >= ZONE_END_HOUR * 60 && minuteOfDay < startHour * 60) {
-		out.push(`${candle.time} lies in the ${meta.zone} dead window 17:00-22:59 ET (no candle there)`);
+		out.push(`${candle.time} is off the ${meta.tf}-minute bucket grid anchored at ${String(startMinute / 60).padStart(2, '0')}:00 ET (aligned buckets only)`);
 	}
 	if (candle.time < lower || candle.time >= upper) out.push(`${candle.time} is outside the window [${lower}, ${upper})`);
 	if (candle.time <= previous) out.push(`${candle.time} breaks the ascending time order (no duplicate bucket)`);
@@ -93,12 +96,12 @@ function checkCandles(body) {
 	}
 	if ((meta.first === null) !== (meta.last === null)) out.push('meta.first and meta.last must be both null or both set');
 	if (meta.first !== null && meta.last !== null && meta.first > meta.last) out.push('meta.first is after meta.last');
-	if (zoneStartHour(meta) === undefined) {
-		out.push(`meta.zone "${meta.zone}" has no configured clock (Zone 1 and Zone 2 only)`);
+	if (zoneStartMinute(meta) === undefined) {
+		out.push(`meta.zone "${meta.zone}" has no configured clock (Zone 1, Zone 2 and Zone 3 only)`);
 		return out;
 	}
-	const lower = `${previousDay(meta.from)} ${String(zoneStartHour(meta)).padStart(2, '0')}:00:00`;
-	const upper = `${meta.to} ${String(ZONE_END_HOUR).padStart(2, '0')}:00:00`;
+	const lower = dayStart(meta, meta.from);
+	const upper = dayStart(meta, nextDay(meta.to));
 	let previous = '';
 	for (const candle of data) {
 		out.push(...checkCandle(candle, meta, lower, upper, previous));

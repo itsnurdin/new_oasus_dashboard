@@ -11,7 +11,7 @@ import { computeKpis } from '@/app/(dashboard)/set-story/_lib/stats';
 import type { SstRecord } from '@/schemas/sst';
 import { toSetStoryCharts } from '@/services/sst/mappers';
 
-/** Zone 2 clock zones: PreZone 23:00-06:59, PostZone 07:00-16:59 (ET, as stored). Zone 1 stays the default. */
+/** Zone 2 clock zones: PreZone 23:00-06:59, PostZone 07:00-22:59 (ET, as stored; D-56). Zone 1 stays the default. */
 function record(id: number, timestamp: string, detection: string | null = null): SstRecord {
 	return {
 		id,
@@ -43,9 +43,10 @@ describe('zoneKindOf: stored text first, else the clock of the dataset zone', ()
 		expect(zoneKindOf(record(1, timestamp), 'Zone 2')).toBe(kind);
 	});
 
-	it('Zone 2 dead-window clock (17:00-22:59) is not classified, never mislabelled', () => {
-		expect(zoneKindOf(record(1, '2026-09-07T17:00:00Z'), 'Zone 2')).toBeNull();
-		expect(zoneKindOf(record(1, '2026-09-07T22:59:00Z'), 'Zone 2')).toBeNull();
+	it('17:00-22:59 is the extra time of Zone 2, a Postzone clock (D-56: no dead window)', () => {
+		expect(zoneKindOf(record(1, '2026-09-07T17:00:00Z'), 'Zone 2')).toBe('post');
+		expect(zoneKindOf(record(1, '2026-09-07T22:59:00Z'), 'Zone 2')).toBe('post');
+		expect(zoneKindOf(record(1, '2026-09-07T22:59:00Z'), 'Zone 9')).toBeNull();
 	});
 
 	it('the stored detection_zone wins over the clock in both zones', () => {
@@ -169,7 +170,7 @@ describe('csvFileName for Zone 2', () => {
 });
 
 describe('legacy empty-zone row inside a Zone 2 day (v1 `zone = ? OR zone = ""`, D10)', () => {
-	// The API still serves the legacy row id 55 under every zone filter. At 20:00 ET it is in the Zone 2 dead window.
+	// The API still serves the legacy row id 55 under every zone filter. At 20:00 ET it is in the Zone 2 extra time (D-56).
 	const legacy = { ...record(55, '2026-09-07T20:00:00Z'), zone: '' };
 	const charts = toSetStoryCharts({
 		success: true,
@@ -185,16 +186,16 @@ describe('legacy empty-zone row inside a Zone 2 day (v1 `zone = ? OR zone = ""`,
 		],
 	});
 
-	it('is kept in its chart (nothing hidden) and has no detection zone', () => {
+	it('is kept in its chart (nothing hidden) and reads its clock as Postzone (D-56: no dead window)', () => {
 		const eth = charts.find((entry) => entry.key === 'fxeth');
 		expect(eth?.records.map((entry) => entry.id)).toEqual([55, 1]);
-		expect(zoneKindOf(legacy, 'Zone 2')).toBeNull();
+		expect(zoneKindOf(legacy, 'Zone 2')).toBe('post');
 	});
 
-	it('matches neither Zone pill, and the minute row has zone null', () => {
+	it('matches the Postzone pill only, and the minute row is PostZone (D-56)', () => {
 		expect(recordMatches(legacy, { ...NONE, zone: 'pre', datasetZone: 'Zone 2' })).toBe(false);
-		expect(recordMatches(legacy, { ...NONE, zone: 'post', datasetZone: 'Zone 2' })).toBe(false);
+		expect(recordMatches(legacy, { ...NONE, zone: 'post', datasetZone: 'Zone 2' })).toBe(true);
 		expect(recordMatches(legacy, { ...NONE, datasetZone: 'Zone 2' })).toBe(true);
-		expect(groupByMinute([legacy], 'Zone 2')[0].zone).toBeNull();
+		expect(groupByMinute([legacy], 'Zone 2')[0].zone).toBe('PostZone');
 	});
 });

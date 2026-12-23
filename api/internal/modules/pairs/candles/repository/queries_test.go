@@ -91,22 +91,22 @@ func TestBuildCandlesZone1HasNoDeadWindowFilter(t *testing.T) {
 	assert.Equal(t, args[:2], explicitArgs[:2])
 }
 
-// Zone 2: origin 23:00 (so tf 240 opens 23, 03, 07, 11, 15) and the 17:00-22:59 ET dead window is filtered out of the
-// continuous instant window. Every value, the hours too, is a bound parameter.
-func TestBuildCandlesZone2AnchorsAt2300AndDropsTheDeadWindow(t *testing.T) {
+// D-56: Zone 2 and 3 are 24 h days, so only the bucket origin differs from Zone 1 (23:00 and 05:00 ET) and there is no
+// dead-window filter. Every value is a bound parameter.
+func TestBuildCandlesShiftedZonesOnlyMoveTheOrigin(t *testing.T) {
 	t.Parallel()
 
 	start := time.Date(2026, 9, 8, 3, 0, 0, 0, time.UTC)
-	end := time.Date(2026, 9, 8, 21, 0, 0, 0, time.UTC)
+	end := time.Date(2026, 9, 9, 3, 0, 0, 0, time.UTC)
+	zone1, _ := build(t, service.Query{Chart: "peth", TF: 240}, true)
 
-	statement, args := build(t, service.Query{Chart: "peth", TF: 240, Zone: "Zone 2", Start: start, End: end}, true)
+	for zone, origin := range map[string]int{"Zone 2": 23, "Zone 3": 5} {
+		statement, args := build(t, service.Query{Chart: "peth", TF: 240, Zone: zone, Start: start, End: end}, true)
 
-	assert.Contains(t, statement, "make_timestamp(2000, 1, 1, ?, 0, 0)")
-	assert.Contains(t, statement, "(ts AT TIME ZONE 'America/New_York')::time < make_time(?, 0, 0)")
-	assert.Contains(t, statement, "(ts AT TIME ZONE 'America/New_York')::time >= make_time(?, 0, 0)")
-	assert.NotContains(t, statement, "Zone")
-	assert.Equal(t, []any{240, 23, "peth", start, end, 17, 23}, args)
-	assert.Equal(t, 1+1+3+2, strings.Count(statement, "?"), "tf, origin, chart, start, end, dead window from and to")
+		assert.Equal(t, zone1, statement, zone)
+		assert.NotContains(t, statement, "make_time(", zone)
+		assert.Equal(t, []any{240, origin, "peth", start, end}, args, zone)
+	}
 }
 
 // The service rejects an unknown zone with a 422 before the repository; the repository still never builds a statement

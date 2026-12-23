@@ -19,6 +19,7 @@ import {
 } from '@/lib/mc-ownership';
 import { isGreyRow, type PrezoneIndex } from '@/lib/prezone-grey';
 import {
+	dayCutText,
 	formatEtDateTime,
 	labelOf,
 	nonDefaultZone,
@@ -128,10 +129,12 @@ interface RefParts {
 function refOf({ chart, time, day, kind, mcId, adopted, zone }: RefParts): string {
 	const where = zone === undefined ? '' : ` · ${zone}`;
 	const match = MINUTE.exec(time.trim());
-	if (!match || day === null) return `${chart} · ${time} (unparsed time)${where}`;
+	if (!match) return `${chart} · ${time} (unparsed time)${where}`;
 	const tag = kind === '' ? '' : ` · ${kind} of MC ${mcId}`;
 	const note = adopted ? ` · MC_id empty, listed with MC ${mcId}` : '';
-	return `${chart} · ${labelOf(day)} · ${match[1]} ${match[2]} ET${tag}${note}${where}`;
+	// A row of an unconfigured zone has no trading day to name.
+	const dayText = day === null ? '' : ` · ${labelOf(day, zone)}`;
+	return `${chart}${dayText} · ${match[1]} ${match[2]} ET${tag}${note}${where}`;
 }
 
 /** Options of `buildPipelineView`. */
@@ -143,14 +146,19 @@ export interface PipelineViewOptions {
 	/** `hide` (default, D41) lists a row only on its owner day; `list` also lists rows of an earlier day's MC as carry. */
 	readonly carry?: 'hide' | 'list';
 	/**
-	 * The zone of the view (default Zone 1): its Prezone clock decides the grey rule, and a non-default zone is named in the
-	 * row ref. The owner-day maths (+7 h roll, 17:00 day end) is the same for every zone.
+	 * The zone of the view (default Zone 1): its clock decides the owner day, the day end and the grey rule, and a non-default
+	 * zone is named in the row ref.
 	 */
 	readonly zone?: string | null;
 }
 
 /** MC id -> holes + pill note, for the MCs whose [first row, MCEND or last row] overlaps a hole of `chart` (D39). */
-function gapsOfMcs<T>(chart: ChartId, owned: readonly McOwnedRow<T>[], timeOf: (row: T) => string) {
+function gapsOfMcs<T>(
+	chart: ChartId,
+	owned: readonly McOwnedRow<T>[],
+	timeOf: (row: T) => string,
+	zone: string | null | undefined,
+) {
 	const last = new Map<string, string>();
 	for (const entry of owned) {
 		const clock = entry.mcId === '' ? null : normaliseClock(timeOf(entry.row));
@@ -165,6 +173,7 @@ function gapsOfMcs<T>(chart: ChartId, owned: readonly McOwnedRow<T>[], timeOf: (
 			chart,
 			entry.mcStart,
 			until ?? entry.mcEnd ?? last.get(entry.mcId) ?? entry.mcStart,
+			zone,
 		);
 		if (gap) found.set(entry.mcId, gap);
 	}
@@ -184,22 +193,26 @@ export function buildPipelineView<T>(
 ): PipelineViewRow<T>[] {
 	const adopt = options.adopt !== false;
 	const refZone = nonDefaultZone(options.zone);
-	const owned = assignMcOwnership(rows, (row) => {
-		const input = read(row);
-		return {
-			time: input.time,
-			mcId: input.mcId,
-			mr: input.mr,
-			exitType: adopt ? input.exitType : undefined,
-			tpPdLtime: input.tpPdLtime,
-		};
-	});
+	const owned = assignMcOwnership(
+		rows,
+		(row) => {
+			const input = read(row);
+			return {
+				time: input.time,
+				mcId: input.mcId,
+				mr: input.mr,
+				exitType: adopt ? input.exitType : undefined,
+				tpPdLtime: input.tpPdLtime,
+			};
+		},
+		options.zone,
+	);
 	// Rule S looks at every row of the chart table given, not only at the rows of `range`.
 	const closures =
 		options.closure === false
 			? new Map<string, McClosure>()
 			: closuresOf(owned, (row) => read(row).time);
-	const mcGaps = gapsOfMcs(chart, owned, (row) => read(row).time);
+	const mcGaps = gapsOfMcs(chart, owned, (row) => read(row).time, options.zone);
 	// A row without a TpPdLtime of its own (an entry, exit or close row) takes the latest TpPdLtime of the
 	// same MC above it, so an MC that already entered Prezone does not turn grey again.
 	const lastTp = new Map<string, string>();
@@ -210,7 +223,7 @@ export function buildPipelineView<T>(
 		const known = input.tpPdLtime || (entry.mcId ? lastTp.get(entry.mcId) : undefined);
 		if (known) tpOf.set(entry.index, known);
 	}
-	return rowsInRange(owned, range, { carry: options.carry }).map(
+	return rowsInRange(owned, range, { carry: options.carry, zone: options.zone }).map(
 		({ owned: entry, kind, day: listedDay }) => {
 			const input = read(entry.row);
 			return {
@@ -337,11 +350,15 @@ export function mcSpanText<T>(group: McGroup<T>): string {
 }
 
 /** D45: chart, TpPdL trading day, TpPdL and first detection row of an MC whose TpPdL lies before its first row; else null. */
-export function mcStartNote<T>(chart: string, group: McGroup<T>): string | null {
+export function mcStartNote<T>(
+	chart: string,
+	group: McGroup<T>,
+	zone?: string | null,
+): string | null {
 	if (group.start === null || group.firstRow === null || group.start === group.firstRow)
 		return null;
-	const day = dayOfClock(group.start);
-	const where = day === null ? chart : `${chart} · ${labelOf(day)}`;
+	const day = dayOfClock(group.start, zone);
+	const where = day === null ? chart : `${chart} · ${labelOf(day, zone)}`;
 	return `${where} · MC ${group.mcId}: TpPdL ${etMinute(group.start)} (TpPdLtime), first row ${etMinute(group.firstRow)} -> ${endTextOf(group)}`;
 }
 
@@ -350,14 +367,18 @@ export function mcStartNote<T>(chart: string, group: McGroup<T>): string | null 
  * first detection row), then the rule S closure sentence, or the D40 sentence naming the day the MC started when rows
  * follow its MCEND row; undefined when none applies.
  */
-export function mcSpanTitle<T>(chart: string, group: McGroup<T>): string | undefined {
+export function mcSpanTitle<T>(
+	chart: string,
+	group: McGroup<T>,
+	zone?: string | null,
+): string | undefined {
 	const after = mcAfterEnd(group.end, group.last, group.lastNonEnd);
 	const rest = group.closure
-		? mcClosureTitle(chart, group.closure)
+		? mcClosureTitle(chart, group.closure, zone)
 		: after && group.start !== null
-			? mcAfterEndTitle(chart, group.start, after.end, after.last)
+			? mcAfterEndTitle(chart, group.start, after.end, after.last, zone)
 			: null;
-	const parts = [mcStartNote(chart, group), rest].filter((part) => part !== null);
+	const parts = [mcStartNote(chart, group, zone), rest].filter((part) => part !== null);
 	return parts.length === 0 ? undefined : parts.join('; ');
 }
 
@@ -412,13 +433,16 @@ export interface CarryPointer {
 }
 
 /** One pointer per MC and listing day of the hidden carry rows (time order), see `splitCarry`. */
-export function carryPointersOf<T>(hidden: readonly PipelineViewRow<T>[]): CarryPointer[] {
+export function carryPointersOf<T>(
+	hidden: readonly PipelineViewRow<T>[],
+	zone?: string | null,
+): CarryPointer[] {
 	const groups = new Map<
 		string,
 		{ mcId: string; ownerDay: TradingDay; rows: PipelineViewRow<T>[] }
 	>();
 	for (const entry of hidden) {
-		const ownerDay = entry.fallbackDay ?? dayOfClock(entry.ownerStart);
+		const ownerDay = entry.fallbackDay ?? dayOfClock(entry.ownerStart, zone);
 		if (ownerDay === null) continue;
 		const key = `${entry.groupId}|${ownerDay}`;
 		const group = groups.get(key) ?? { mcId: entry.groupId, ownerDay, rows: [] };
@@ -436,9 +460,9 @@ export function carryPointersOf<T>(hidden: readonly PipelineViewRow<T>[]): Carry
 }
 
 /** The line is `lead` + `label`; `day` is the trading day `label` names (the page that lists the rows). */
-export function carryPointerParts(pointer: CarryPointer) {
-	const label = labelOf(pointer.ownerDay);
-	const started = labelOf(dayOfClock(pointer.start) ?? pointer.ownerDay);
+export function carryPointerParts(pointer: CarryPointer, zone?: string | null) {
+	const label = labelOf(pointer.ownerDay, zone);
+	const started = labelOf(dayOfClock(pointer.start, zone) ?? pointer.ownerDay, zone);
 	return {
 		lead: `${rowCountText(pointer.count)} of MC ${pointer.mcId} (started ${started}) fall in this clock window, listed under `,
 		label,
@@ -448,7 +472,7 @@ export function carryPointerParts(pointer: CarryPointer) {
 
 /**
  * Chart + trading day + clock window of a range: `17-18 Oct · clock window 2026-10-16 17:00 ET -> 2026-10-17 17:00 ET`
- * (default Zone 1; Zone 2 starts 23:00). A zone without a configured window names none.
+ * (default Zone 1). A zone without a configured window names none.
  */
 export function pointerContextOf(
 	range: { readonly start: TradingDay; readonly end: TradingDay },
@@ -456,18 +480,23 @@ export function pointerContextOf(
 ) {
 	const first = windowOf(range.start, zone);
 	const last = windowOf(range.end, zone);
-	if (!first || !last) return `${rangeLabel(range)} · ${zone}: ${ZONE_NOT_CONFIGURED_TEXT}`;
-	return `${rangeLabel(range)} · clock window ${formatEtDateTime(first.start)} -> ${formatEtDateTime(last.end)}`;
+	if (!first || !last) return `${rangeLabel(range, zone)} · ${zone}: ${ZONE_NOT_CONFIGURED_TEXT}`;
+	return `${rangeLabel(range, zone)} · clock window ${formatEtDateTime(first.start)} -> ${formatEtDateTime(last.end)}`;
 }
 
 /** Title of a pointer line: chart, trading day + clock window (`pointerContextOf`), the MC start and the rows. */
-export function carryPointerTitle(chart: string, context: string, pointer: CarryPointer): string {
-	const label = labelOf(pointer.ownerDay);
+export function carryPointerTitle(
+	chart: string,
+	context: string,
+	pointer: CarryPointer,
+	zone?: string | null,
+): string {
+	const label = labelOf(pointer.ownerDay, zone);
 	return `${chart} · ${context} · MC ${pointer.mcId} started ${etMinute(pointer.start)}; rows ${etMinute(pointer.first)} .. ${etMinute(pointer.last)} are listed under ${label} (${pointer.ownerDay})`;
 }
 
 export interface TradingDayVerdict {
-	/** MCs that cross 17:00 ET: they own a tail row in this range (a carry row only with `carry: 'list'`, D41). */
+	/** MCs that cross the day cut of the zone (17:00 ET in Zone 1): they own a tail row in this range (a carry row only with `carry: 'list'`, D41). */
 	readonly crossing: number;
 	readonly text: string;
 }
@@ -480,7 +509,9 @@ export function verdictOf<T>(
 	chart: ChartId,
 	groups: readonly McGroup<T>[],
 	carried = 0,
+	zone?: string | null,
 ): TradingDayVerdict {
+	const cut = dayCutText(zone);
 	const crossing = groups.filter(
 		(group) => group.mcId !== '' && (group.carry > 0 || group.tail > 0),
 	).length;
@@ -488,9 +519,9 @@ export function verdictOf<T>(
 		crossing,
 		text:
 			crossing > 0
-				? `${crossing} MC cross 17:00 ET in this range`
+				? `${crossing} MC cross ${cut} in this range`
 				: carried > 0
-					? `${chart}: no MC of this range crosses 17:00 ET, ${carried} MC from the day before ${carried === 1 ? 'runs' : 'run'} into its window`
-					: `${chart} cuts cleanly at 17:00 ET in this range`,
+					? `${chart}: no MC of this range crosses ${cut}, ${carried} MC from the day before ${carried === 1 ? 'runs' : 'run'} into its window`
+					: `${chart} cuts cleanly at ${cut} in this range`,
 	};
 }

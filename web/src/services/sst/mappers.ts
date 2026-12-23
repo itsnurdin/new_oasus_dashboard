@@ -81,30 +81,35 @@ function uniqueKeys(entries: SetStoryChart[]): SetStoryChart[] {
 	});
 }
 
-function toOptions(days: readonly string[]): TradingDayOption[] {
+function toOptions(days: readonly string[], zone?: string | null): TradingDayOption[] {
 	const unique = [...new Set(days.filter(isTradingDay))].sort((a, b) => b.localeCompare(a));
-	return unique.map((day) => ({ day, label: labelOf(day) }));
+	return unique.map((day) => ({ day, label: labelOf(day, zone) }));
 }
 
 /**
- * Valid trading days, newest first, without duplicates. D54: the live trading days of `live` are merged in ONLY while
+ * Valid trading days, newest first, without duplicates, named in the zone (default Zone 1). D54: the live trading days of `live` are merged in ONLY while
  * serving is enabled (ops review O7), so with serving off the list and its default (latest) day stay the batch ones.
  */
-export function toTradingDayOptions(body: SstDates, live?: SstLiveStatus): TradingDayOption[] {
-	return toOptions([...body.dates, ...liveDaysOf(live).map((day) => day.tradingDay)]);
+export function toTradingDayOptions(
+	body: SstDates,
+	live?: SstLiveStatus,
+	zone?: string | null,
+): TradingDayOption[] {
+	return toOptions([...body.dates, ...liveDaysOf(live).map((day) => day.tradingDay)], zone);
 }
 
 /** D54: the day options plus the live trading days (serving on only), de-duplicated, newest first. */
 export function withLiveTradingDays(
 	options: readonly TradingDayOption[],
 	live: SstLiveStatus | undefined,
+	zone?: string | null,
 ): TradingDayOption[] {
 	const liveDays = liveDaysOf(live);
 	if (liveDays.length === 0) return [...options];
-	return toOptions([
-		...options.map((option) => option.day),
-		...liveDays.map((day) => day.tradingDay),
-	]);
+	return toOptions(
+		[...options.map((option) => option.day), ...liveDays.map((day) => day.tradingDay)],
+		zone,
+	);
 }
 
 /** One live day wire -> domain; shared with the live Single Story status (D-48). */

@@ -1,7 +1,7 @@
 import type { ChartId } from '@/config/charts';
 import type { ChartMarker, MarkerKind } from '@/lib/chart-view/markers';
 import { bucketChartTime } from '@/lib/chart-view/time-axis';
-import { labelOf, tradingDayOf } from '@/lib/trading-day';
+import { dayNameOf } from '@/lib/trading-day';
 import type { CandleTimeframe } from '@/schemas/pairs';
 import { stampOf } from './chart-markers';
 import { TF_LABEL } from './timeframe';
@@ -56,10 +56,16 @@ export function markersByBar(
 	return byBar;
 }
 
-/** `peth · 7-8 Sep · 2026-09-08 21:00 ET · 4h bar`: the bar open (chart seconds = the ET clock as stored) and its size. */
-export function barHeading(chart: ChartId, time: number, tf: CandleTimeframe): string {
+/** `peth · 7-8 Sep · 2026-09-08 21:00 ET · 4h bar`: the bar open (chart seconds = the ET clock as stored) and its size; the day is named in `zone` (default Zone 1). */
+export function barHeading(
+	chart: ChartId,
+	time: number,
+	tf: CandleTimeframe,
+	zone?: string | null,
+): string {
 	const ms = time * MS_PER_SECOND;
-	return `${chart} · ${labelOf(tradingDayOf(new Date(ms)))} · ${stampOf(ms)} ET · ${TF_LABEL[tf]} bar`;
+	const day = dayNameOf(ms, zone);
+	return `${chart}${day === null ? '' : ` · ${day}`} · ${stampOf(ms)} ET · ${TF_LABEL[tf]} bar`;
 }
 
 export function barTooltipOf(
@@ -68,10 +74,11 @@ export function barTooltipOf(
 	tf: CandleTimeframe,
 	ohlc: BarOhlc | null,
 	records: readonly ChartMarker[],
+	zone?: string | null,
 ): BarTooltip {
 	const groups = GROUPS.flatMap(({ kind, title }) => {
 		const members = records.filter((record) => record.kind === kind);
 		return members.length === 0 ? [] : [{ kind, title, records: members }];
 	});
-	return { heading: barHeading(chart, time, tf), ohlc, total: records.length, groups };
+	return { heading: barHeading(chart, time, tf, zone), ohlc, total: records.length, groups };
 }

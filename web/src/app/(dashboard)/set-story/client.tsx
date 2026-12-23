@@ -84,8 +84,8 @@ export function SetStoryClient() {
 				info={
 					range
 						? isDefault
-							? `${rangeLabel(range)} · ${zoneWindowText(zoneValue)} · times are ET · ${zone ?? ''}`
-							: `${rangeLabel(range)} · times are ET · ${zoneValue}`
+							? `${rangeLabel(range, zoneValue)} · ${zoneWindowText(zoneValue)} · times are ET · ${zone ?? ''}`
+							: `${rangeLabel(range, zoneValue)} · times are ET · ${zoneValue}`
 						: isDefault
 							? 'Trading day starts 17:00 ET'
 							: zoneWindowText(zoneValue)

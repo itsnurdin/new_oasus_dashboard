@@ -79,7 +79,7 @@ export { filterTspRows, groupTspRows, sortTspRows } from './tsp-view';
 export interface TspLogRow extends TspRow {
 	/** `pipeline` = a transaction row of the pipeline; `sst` = built from an sst record that has no pipeline row. */
 	readonly origin: 'pipeline' | 'sst';
-	/** Trading day of the window, hence of the row's clock (17:00 -> 17:00). */
+	/** Trading day of the window, hence of the row's clock (the day cut of the zone, 17:00 in Zone 1). */
 	readonly tradingDay: TradingDay;
 	readonly windowKey: string;
 	/** The window runs to the end of the trading day (no dePrio). */
@@ -303,7 +303,8 @@ function sstLogRow(
 	carriesPips: boolean,
 	minutePoints: readonly SstPoint[],
 	orders: BrokerOrders,
-	closeOnly = false,
+	closeOnly: boolean,
+	zone: string | null | undefined,
 ): TspLogRow {
 	const match = CLOCK.exec(point.timestamp.trim());
 	const date = match ? match[1] : '';
@@ -346,7 +347,7 @@ function sstLogRow(
 		action,
 		entry: '',
 		exit: '',
-		ref: `${point.chart} · ${labelOf(window.day)} · ${date} ${hhmm} ET · sst record #${point.id}${windowSuffix(window)}${closeOnly ? CLOSE_ONLY_NOTE : ''}${order.inverted ? INVERTED_NOTE : ''}`,
+		ref: `${point.chart} · ${labelOf(window.day, zone)} · ${date} ${hhmm} ET · sst record #${point.id}${windowSuffix(window)}${closeOnly ? CLOSE_ONLY_NOTE : ''}${order.inverted ? INVERTED_NOTE : ''}`,
 		// After every pipeline row of the chart; the sst id keeps two records of one minute apart.
 		position: 1_000_000 + point.id,
 		haystack: haystackOf(`${point.chart} ${action} sst record`, statuses, event),
@@ -379,6 +380,8 @@ interface LogIndex {
 	readonly pointsByChart: Map<string, MinutePoint[]>;
 	readonly rowsByChart: Map<string, TspRow[]>;
 	readonly orders: BrokerOrders;
+	/** Zone of the records (day names of the refs). */
+	readonly zone: string | null | undefined;
 	/** Order decisions by `chart|minute`. */
 	readonly ordersByMinute: Map<string, OrderDecision[]>;
 	/** F2: per window key, the effective ACs that close a ticket opened in the window but lie after its end. */
@@ -390,6 +393,7 @@ function indexOf(
 	sst: readonly SstPoint[],
 	orders: BrokerOrders,
 	closeOnly: ReadonlyMap<string, readonly OrderDecision[]>,
+	zone: string | null | undefined,
 ): LogIndex {
 	const dated: MinutePoint[] = [];
 	for (const point of sst) {
@@ -413,6 +417,7 @@ function indexOf(
 	return {
 		pointsByMinute,
 		orders,
+		zone,
 		ordersByMinute,
 		closeOnly,
 		pointsByChart: groupBy(dated, (entry) => entry.point.chart),
@@ -454,6 +459,7 @@ function sstRowOf(
 		index.pointsByMinute.get(`${window.chart}|${minute}`) ?? [],
 		index.orders,
 		closeOnly,
+		index.zone,
 	);
 }
 
@@ -584,8 +590,9 @@ function ordersWithSides(
 	sst: readonly SstPoint[],
 	windows: readonly TspWindow[],
 	rows: readonly TspRow[],
+	zone: string | null | undefined,
 ): BrokerOrders {
-	const first = brokerOrdersOf(sst, windows);
+	const first = brokerOrdersOf(sst, windows, undefined, zone);
 	const byMinute = groupBy(rows, (row) =>
 		row.clock === null ? null : `${row.chart}|${minuteOfRow(row)}`,
 	);
@@ -597,7 +604,7 @@ function ordersWithSides(
 		);
 		if (side !== null) sides.set(decision.id, side);
 	}
-	return sides.size > 0 ? brokerOrdersOf(sst, windows, sides) : first;
+	return sides.size > 0 ? brokerOrdersOf(sst, windows, sides, zone) : first;
 }
 
 /** F2: per window key, the effective ACs after the window end whose ticket was opened by an AO of that window. */
@@ -640,13 +647,13 @@ export function buildTspLogData(
 ): TspLogData {
 	// D41: the carry rows stay hidden (the stored ownership of the TSP Log is unchanged).
 	const base = buildTspData(byChart, prezone, range, { zone: options.zone });
-	const all = windowsOf(sst);
+	const all = windowsOf(sst, options.zone);
 	// The order machine walks every record (the ledger and the eGVA state run across the range), then the rows are cut.
-	const orders = ordersWithSides(sst, all.windows, base.rows);
+	const orders = ordersWithSides(sst, all.windows, base.rows, options.zone);
 	const windows = all.windows.filter(
 		(window) => window.day >= range.from && window.day <= range.to,
 	);
-	const index = indexOf(base.rows, sst, orders, closeOnlyOf(orders, all.windows));
+	const index = indexOf(base.rows, sst, orders, closeOnlyOf(orders, all.windows), options.zone);
 	const claimed: Claimed = {
 		rows: new Set(),
 		points: new Set(),

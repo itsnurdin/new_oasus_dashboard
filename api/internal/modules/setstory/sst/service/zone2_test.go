@@ -10,19 +10,44 @@ import (
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/setstory/sst/model"
 )
 
-// The trading-day window stays [D-1 17:00Z, D 17:00Z) for every zone (v1 parity, one function): Zone 2 is [D-1 23:00, D 17:00)
-// and lies inside it, so the zone WHERE clause does the cut and the window needs no zone argument.
-func TestZone2WindowIsTheSameFunctionAndSupersetOfTheZone2Range(t *testing.T) {
+// D-56: the date_filter window is the zone day on the stored ET wall clock. Zone 1 is unchanged; an unknown zone keeps
+// the v1 window (it selects only the legacy rows of the empty zone).
+func TestTradingWindowIsTheZoneDay(t *testing.T) {
 	t.Parallel()
 
-	window, err := TradingWindow("2026-09-08")
+	at := func(day, hour int) time.Time { return time.Date(2026, 9, day, hour, 0, 0, 0, time.UTC) }
+
+	for zone, want := range map[string]Window{
+		"":       {Start: at(7, 17), End: at(8, 17)},
+		"Zone 1": {Start: at(7, 17), End: at(8, 17)},
+		"Zone 2": {Start: at(7, 23), End: at(8, 23)},
+		"Zone 3": {Start: at(8, 5), End: at(9, 5)},
+		"Zone 9": {Start: at(7, 17), End: at(8, 17)},
+	} {
+		window, err := TradingWindow(zone, "2026-09-08")
+		require.NoError(t, err, zone)
+		assert.Equal(t, want, *window, zone)
+	}
+}
+
+func TestEveryReadPassesItsZoneWindow(t *testing.T) {
+	t.Parallel()
+
+	repository := &stubRepository{}
+	service := New(repository)
+	filter := Filter{Zone: "Zone 3", DateFilter: "2026-09-08"}
+
+	_, err := service.List(t.Context(), filter)
+	require.NoError(t, err)
+	_, err = service.Grouped(t.Context(), filter)
 	require.NoError(t, err)
 
-	zone2Start := time.Date(2026, 9, 7, 23, 0, 0, 0, time.UTC)
-	zone2End := time.Date(2026, 9, 8, 17, 0, 0, 0, time.UTC)
-	assert.False(t, zone2Start.Before(window.Start), "Zone 2 starts inside the window")
-	assert.True(t, zone2Start.Before(window.End))
-	assert.Equal(t, window.End, zone2End, "both zones end at 17:00")
+	require.Len(t, repository.queries, 2)
+
+	for _, query := range repository.queries {
+		assert.Equal(t, time.Date(2026, 9, 8, 5, 0, 0, 0, time.UTC), query.Window.Start)
+		assert.Equal(t, time.Date(2026, 9, 9, 5, 0, 0, 0, time.UTC), query.Window.End)
+	}
 }
 
 func TestListPassesZone2ToTheRepositoryUnchanged(t *testing.T) {
@@ -34,8 +59,8 @@ func TestListPassesZone2ToTheRepositoryUnchanged(t *testing.T) {
 
 	require.Len(t, repository.queries, 1)
 	assert.Equal(t, "Zone 2", repository.queries[0].Zone)
-	assert.Equal(t, time.Date(2026, 9, 7, 17, 0, 0, 0, time.UTC), repository.queries[0].Window.Start,
-		"the fetch window is not narrowed for Zone 2")
+	assert.Equal(t, time.Date(2026, 9, 7, 23, 0, 0, 0, time.UTC), repository.queries[0].Window.Start,
+		"D-56: the Zone 2 day opens 23:00 of D-1")
 }
 
 func TestGroupedZone2WithoutRowsStillAnswersSixEmptyChartsOfZone2(t *testing.T) {

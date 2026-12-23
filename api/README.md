@@ -13,7 +13,7 @@ for registration and OpenAPI, RFC 9457 problems, `caarlos0/env` config with unkn
 | `cmd/server` | cmd | Lifecycle: signal context, timeouts 10/30/90/120 s, errgroup, 15 s graceful shutdown |
 | `cmd/healthcheck` | cmd | Docker HEALTHCHECK probe (dials `127.0.0.1`, 2 s, no redirect) |
 | `cmd/exportopenapi` | cmd | Writes the code-first OpenAPI 3.1 document (`make openapi`) |
-| `internal/apperror`, `clock`, `requestid`, `config` | L0 | Problem types, the only wall clock, correlation id, `OASUS_*` config |
+| `internal/apperror`, `clock`, `requestid`, `config`, `zone` (the one trading-zone table) | L0 | Problem types, the only wall clock, correlation id, `OASUS_*` config |
 | `internal/storage/postgres`, `storage/memcache` | L1 | GORM + pgx pool (5 open / 2 idle, slow query 500 ms), dynamic row reader, TTL cache |
 | `internal/transport/{middleware,response,route,validation}` | L2 | Global chain, v1 body writer, typed route table, query binding |
 | `internal/modules/<context>/<resource>` | L3 | `setstory/sst`, `market/pairs`, `market/quotes`, `pipeline/rows`; each `dto/ handler/ service/ repository/ model/ README.md` |

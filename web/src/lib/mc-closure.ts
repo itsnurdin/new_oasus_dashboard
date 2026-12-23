@@ -162,16 +162,22 @@ export function mcEndText(
  * Tooltip of the span of an MC whose rows follow its MCEND row: chart, the trading day the MC STARTED (its owner day,
  * not the day of the MCEND row), and the full date + time (ET) of the start, the MCEND row and the last row.
  */
-export function mcAfterEndTitle(chart: string, start: string, end: string, last: string): string {
-	const day = dayOfClock(normaliseClock(start));
-	const where = day === null ? chart : `${chart} · ${labelOf(day)}`;
+export function mcAfterEndTitle(
+	chart: string,
+	start: string,
+	end: string,
+	last: string,
+	zone?: string | null,
+): string {
+	const day = dayOfClock(normaliseClock(start), zone);
+	const where = day === null ? chart : `${chart} · ${labelOf(day, zone)}`;
 	return `${where} · MC started ${minuteOf(start)}; MCEND row ${minuteOf(end)}; rows of the same MC_id follow it until ${minuteOf(last)} and stay in the trading day the MC started`;
 }
 
 /** Tooltip of that text: chart, trading day, date + time (ET) of the last row and of the next MC. */
-export function mcClosureTitle(chart: string, closure: McClosure): string {
-	const day = dayOfClock(closure.lastRow);
-	const where = day === null ? chart : `${chart} · ${labelOf(day)}`;
+export function mcClosureTitle(chart: string, closure: McClosure, zone?: string | null): string {
+	const day = dayOfClock(closure.lastRow, zone);
+	const where = day === null ? chart : `${chart} · ${labelOf(day, zone)}`;
 	const { next } = closure;
 	const far = closure.replaced ? '' : ' (too far to call a replacement)';
 	return `${where} · no MCEND row in the data; last row ${minuteOf(closure.lastRow)}; the next MC ${next.mcId} starts ${minuteOf(next.start)}, ${next.gapMinutes} min later${far}`;

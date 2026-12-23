@@ -33,6 +33,8 @@ export interface OwnerMark {
 	readonly mcId: string;
 	/** `YYYY-MM-DD HH:MM:SS`, the stored clock (ET, D19). */
 	readonly mcStart: string;
+	/** Zone of the page when it is not Zone 1: the day names of the texts. */
+	readonly zone?: string;
 }
 
 /** A stored sst record, plus the owner mark of D44 when the page lists it on a day other than its clock day. */
@@ -55,6 +57,8 @@ export interface OwnerPointer {
 	readonly first: string;
 	readonly last: string;
 	readonly recordIds: readonly number[];
+	/** Zone of the page when it is not Zone 1: the day names of the texts. */
+	readonly zone?: string;
 }
 
 /** One chart card of the page: one of the six fixed charts, or an unknown pair (shown raw, last). */
@@ -122,8 +126,10 @@ export interface OwnerDaysParts {
 	readonly chunks: readonly PipelineChunkPart[];
 	/** False while the zone is not known (nothing is requested yet). */
 	readonly zoneKnown: boolean;
-	/** False for a zone without a pipeline stream (Zone 2): no join, every record stays on its clock window. Default true. */
+	/** False for a zone without a pipeline stream (an unconfigured zone): no join, every record stays on its clock window. Default true. */
 	readonly ownerJoin?: boolean;
+	/** Zone of the page (default Zone 1): its day cut. */
+	readonly zone?: string | null;
 }
 
 /** State of `useSstOwnerDays`. */

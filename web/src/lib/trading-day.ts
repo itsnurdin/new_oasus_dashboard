@@ -5,18 +5,20 @@
  * which is only a calendar container: the "Z" is not a claim that the values are UTC (that claim
  * of F-080/D16 is UNVERIFIED on the VM and conflicts with the data, see docs/DECISIONS.md D19).
  *
- * - Trading day D (ISO date "YYYY-MM-DD") covers the half-open clock window [D-1 17:00, D 17:00).
- * - It is named "D-1 to D", e.g. D = 2026-09-08 is "7-8 Sep".
- * - PreZone = 17:00-00:59 ET, PostZone = 01:00-16:59 ET.
+ * Zones (D-56, `ZONE_TABLE`, the only table of zone clocks, keyed by the stored zone name). Every zone is Zone 1 moved by
+ * whole hours and its day is 24 h long, so each minute lies in exactly one trading day per zone and there is no dead window:
  *
- * Zones (`ZONE_TABLE`, the only table of zone boundaries, keyed by the stored zone name). Zone 1 is the default on every
- * path: `zoneOf`, `windowOf` and `isInTradingDay` take an optional zone name and behave as before without it. A zone name
- * the table does not hold is UNCONFIGURED (`ZoneSpec.configured === false`): it has no window and never borrows Zone 1's.
- * - Zone 1: day starts 17:00, PreZone 17:00-00:59, PostZone 01:00-16:59, day ends 17:00.
- * - Zone 2: day starts 23:00 (D-1), PreZone 23:00-06:59, PostZone 07:00-16:59, day ends 17:00 (D). The hours
- *   17:00-22:59 are a dead window: no Zone 2 row lies there, `zoneOf` returns null for them.
- * - The trading-day NAME is shared: (D-1 23:00) + 7 h is D 06:00, so `tradingDayOf`, `labelOf` and
- *   `addTradingDays` do not take a zone.
+ * | zone   | hours | day start | Prezone     | Postzone, real execute | Postzone, extra time | day end (exclusive) |
+ * |--------|-------|-----------|-------------|------------------------|----------------------|---------------------|
+ * | Zone 1 | 0     | 17:00 D-1 | 17:00-00:59 | 01:00-11:00            | 11:01-16:59          | 17:00 D             |
+ * | Zone 2 | +6    | 23:00 D-1 | 23:00-06:59 | 07:00-17:00            | 17:01-22:59          | 23:00 D             |
+ * | Zone 3 | +12   | 05:00 D   | 05:00-12:59 | 13:00-23:00            | 23:01-04:59          | 05:00 D+1           |
+ *
+ * - Zone 1 is the default on every path: each helper takes an optional zone name and behaves as before without it.
+ * - The day is named by its calendar dates: "7-8 Sep" for D = 2026-09-08 in Zone 1 and Zone 2 (both start the evening
+ *   before), "8 Sep" in Zone 3 (its Prezone and Postzone are both on D).
+ * - A zone name the table does not hold is UNCONFIGURED (`ZoneSpec.configured === false`): it has no window, no trading day
+ *   and no Prezone / Postzone, and never borrows those of another zone.
  */
 export type TradingDay = string;
 export type DayZone = 'PreZone' | 'PostZone';
@@ -37,23 +39,30 @@ interface ZoneSpecBase {
 	readonly ownerDayJoin: boolean;
 	/** True: the live engine serves this zone (live strip and polling). */
 	readonly liveServed: boolean;
-	/** True: the trade connector (MT5 orders) trades this zone (Zone 1 and Zone 2). Only a traded zone ever shows or joins MT5 orders. */
+	/** True: the trade connector (MT5 orders) trades this zone. Only a traded zone ever shows or joins MT5 orders. */
 	readonly ordersTraded: boolean;
 }
 
 /** A zone whose clock windows are in the registry. */
 export interface ConfiguredZoneSpec extends ZoneSpecBase {
 	readonly configured: true;
-	/** First hour of a trading day (D-1): 17 for Zone 1, 23 for Zone 2. */
+	/** Hours the zone lies after Zone 1. */
+	readonly offsetHours: number;
+	/** First hour of a trading day: 17 (D-1) for Zone 1, 23 (D-1) for Zone 2, 5 (D) for Zone 3. */
 	readonly dayStartHour: number;
-	/** First hour of the PostZone, which is also the end of the PreZone (the PreZone wraps over midnight). */
+	/** Calendar date of the day start relative to D: -1 = the evening before, 0 = D itself. */
+	readonly startDateShift: -1 | 0;
+	/** First hour of the Postzone, which is also the end of the Prezone. */
 	readonly postStartHour: number;
-	/** The hour that ends the trading day (D): exclusive, 17 for both zones (fixed-clock rules do not move). */
+	/** The hour that ends the trading day (exclusive), `startDateShift + 1` calendar days after D. */
 	readonly dayEndHour: number;
+	/** Real execute time, "HH:MM" of the first and the last minute (both inclusive). */
+	readonly executeFrom: string;
+	readonly executeTo: string;
 }
 
 /**
- * A zone name the registry does not know (Zone 3..8 until they are configured, or a hand-typed name). It has NO window:
+ * A zone name the registry does not know (Zone 4..8 until they are configured, or a hand-typed name). It has NO window:
  * never Zone 1's. Pages show the "window not configured" notice and rely on the data only (no owner-day join, no live
  * strip, no orders).
  */
@@ -68,34 +77,38 @@ export type ZoneSpec = ConfiguredZoneSpec | UnconfiguredZoneSpec;
 
 export const DEFAULT_ZONE_NAME: ZoneName = 'Zone 1';
 
+type ZoneSwitches = Pick<ZoneSpecBase, 'ownerDayJoin' | 'liveServed' | 'ordersTraded'>;
+
+const pad2 = (value: number): string => String(value).padStart(2, '0');
+
+/** Zone 1 moved by `offsetHours`: every clock of a zone follows from this one number (D-56). */
+function shiftedZone(name: ZoneName, offsetHours: number, on: ZoneSwitches): ConfiguredZoneSpec {
+	const start = 17 + offsetHours;
+	return Object.freeze({
+		name,
+		configured: true,
+		offsetHours,
+		dayStartHour: start % 24,
+		startDateShift: start < 24 ? -1 : 0,
+		postStartHour: 1 + offsetHours,
+		dayEndHour: start % 24,
+		executeFrom: `${pad2(1 + offsetHours)}:00`,
+		executeTo: `${pad2(11 + offsetHours)}:00`,
+		...on,
+	} as const);
+}
+
 /**
- * The ONE table of zone clocks. Adding a zone (Zone 3..8) is one entry here; nothing else lists zone names. A zone absent
- * from this table is "not configured" (`zoneSpecOf(name).configured === false`).
+ * The ONE table of zone clocks. Adding a zone is one entry here; nothing else lists zone names. A zone absent from this
+ * table is "not configured" (`zoneSpecOf(name).configured === false`).
  */
 const ZONE_TABLE: readonly ConfiguredZoneSpec[] = [
-	{
-		name: 'Zone 1',
-		configured: true,
-		dayStartHour: 17,
-		postStartHour: 1,
-		dayEndHour: 17,
-		ownerDayJoin: true,
-		liveServed: true,
-		ordersTraded: true,
-	},
-	{
-		name: 'Zone 2',
-		configured: true,
-		dayStartHour: 23,
-		postStartHour: 7,
-		dayEndHour: 17,
-		// Its pipeline rows are served (`oasus.pipeline_v1_row_zone`); the live engine is dark. Its orders are traded by the
-		// demo executor (D72, plan D-55): same six charts, ledger chart id `<chart>@z2`, served with `zone = 'Zone 2'`.
-		ownerDayJoin: true,
-		liveServed: false,
-		ordersTraded: true,
-	},
-].map((entry) => Object.freeze(entry) as ConfiguredZoneSpec);
+	shiftedZone('Zone 1', 0, { ownerDayJoin: true, liveServed: true, ordersTraded: true }),
+	// The live engine is dark; the orders are traded by the demo executor (D72, D-55: ledger chart id `<chart>@z2`).
+	shiftedZone('Zone 2', 6, { ownerDayJoin: true, liveServed: false, ordersTraded: true }),
+	// Orders stay shadow only until the operator starts them (D-56), so no MT5 order is shown or joined.
+	shiftedZone('Zone 3', 12, { ownerDayJoin: true, liveServed: false, ordersTraded: false }),
+];
 
 const ZONE_BY_NAME: ReadonlyMap<string, ConfiguredZoneSpec> = new Map(
 	ZONE_TABLE.map((spec) => [spec.name, spec]),
@@ -152,8 +165,10 @@ export function zoneSpecOf(zone?: string | null): ZoneSpec {
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
-/** 17:00Z + 7 h = 00:00Z of the next calendar day, so a +7 h shift maps a window onto D. */
-const ROLL_OFFSET_MS = 7 * HOUR_MS;
+/** Hours from the Zone 1 day start (17:00) to midnight: +7 h minus the zone offset maps a window onto D. */
+const ROLL_HOURS = 7;
+/** Hours from the day start to the Postzone, the same in every zone. */
+const PREZONE_HOURS = 8;
 const TRADING_DAY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MONTHS = [
 	'Jan',
@@ -174,10 +189,6 @@ function toDate(value: Instant): Date {
 	const date = value instanceof Date ? value : new Date(value);
 	if (Number.isNaN(date.getTime())) throw new RangeError(`Not a valid instant: ${String(value)}`);
 	return date;
-}
-
-function pad2(value: number): string {
-	return String(value).padStart(2, '0');
 }
 
 function isoDateOf(date: Date): TradingDay {
@@ -203,14 +214,23 @@ export function addTradingDays(day: TradingDay, days: number): TradingDay {
 	return isoDateOf(new Date(parseTradingDay(day).getTime() + days * DAY_MS));
 }
 
-/** Trading day D that contains the clock value: ts in [D-1 17:00, D 17:00). */
-export function tradingDayOf(value: Instant): TradingDay {
-	return isoDateOf(new Date(toDate(value).getTime() + ROLL_OFFSET_MS));
+/**
+ * Trading day D that contains the clock value (default Zone 1: ts in [D-1 17:00, D 17:00)): the date of
+ * `ts + 7 h - zone offset`. An UNCONFIGURED zone has no trading day: null.
+ */
+export function tradingDayOf(value: Instant, zone?: null): TradingDay;
+export function tradingDayOf(value: Instant, zone: string | null | undefined): TradingDay | null;
+export function tradingDayOf(value: Instant, zone?: string | null): TradingDay | null {
+	const spec = zoneSpecOf(zone);
+	if (!spec.configured) return null;
+	const roll = (ROLL_HOURS - spec.offsetHours) * HOUR_MS;
+	return isoDateOf(new Date(toDate(value).getTime() + roll));
 }
 
 /**
- * Half-open clock window [start, end) of trading day D in a zone (default Zone 1: [D-1 17:00, D 17:00); Zone 2:
- * [D-1 23:00, D 17:00)). The Date carries the ET clock, see header. An UNCONFIGURED zone has no window: null.
+ * Half-open 24 h clock window [start, end) of trading day D in a zone (default Zone 1: [D-1 17:00, D 17:00); Zone 2:
+ * [D-1 23:00, D 23:00); Zone 3: [D 05:00, D+1 05:00)). The Date carries the ET clock, see header. An UNCONFIGURED zone has
+ * no window: null.
  */
 export function windowOf(day: TradingDay, zone?: null): TradingWindow;
 export function windowOf(day: TradingDay, zone: string | null | undefined): TradingWindow | null;
@@ -218,35 +238,58 @@ export function windowOf(day: TradingDay, zone?: string | null): TradingWindow |
 	const spec = zoneSpecOf(zone);
 	if (!spec.configured) return null;
 	const midnight = parseTradingDay(day).getTime();
-	const end = new Date(midnight + spec.dayEndHour * HOUR_MS);
-	const start = new Date(midnight - DAY_MS + spec.dayStartHour * HOUR_MS);
-	return { start, end };
+	const start = midnight + spec.startDateShift * DAY_MS + spec.dayStartHour * HOUR_MS;
+	return { start: new Date(start), end: new Date(start + DAY_MS) };
 }
 
-/** "D-1 to D" label: "7-8 Sep", or "31 Aug-1 Sep" across a month boundary. */
-export function labelOf(day: TradingDay): string {
+const clockTextOf = (date: Date): string =>
+	`${isoDateOf(date)} ${pad2(date.getUTCHours())}:${pad2(date.getUTCMinutes())}`;
+
+/** The clock that ends trading day D (exclusive), "YYYY-MM-DD HH:MM:SS"; null for an unconfigured zone. */
+export function dayEndClockOf(day: TradingDay, zone?: string | null): string | null {
+	const window = windowOf(day, zone);
+	return window && `${clockTextOf(window.end)}:00`;
+}
+
+/** The last minute of trading day D, "YYYY-MM-DD HH:MM" (16:59 D, 22:59 D, 04:59 D+1); null for an unconfigured zone. */
+export function dayLastMinuteOf(day: TradingDay, zone?: string | null): string | null {
+	const window = windowOf(day, zone);
+	return window && clockTextOf(new Date(window.end.getTime() - 60_000));
+}
+
+/**
+ * Name of a trading day: "7-8 Sep", or "31 Aug-1 Sep" across a month boundary, for a zone whose day starts the evening
+ * before (Zone 1, Zone 2); "8 Sep" for Zone 3. An unconfigured zone has no known start, so its day keeps the ISO text.
+ */
+export function labelOf(day: TradingDay, zone?: string | null): string {
 	const end = parseTradingDay(day);
+	const spec = zoneSpecOf(zone);
+	if (!spec.configured) return day;
+	const endMonth = MONTHS[end.getUTCMonth()];
+	if (spec.startDateShift === 0) return `${end.getUTCDate()} ${endMonth}`;
 	const start = new Date(end.getTime() - DAY_MS);
 	const startMonth = MONTHS[start.getUTCMonth()];
-	const endMonth = MONTHS[end.getUTCMonth()];
 	if (startMonth === endMonth) return `${start.getUTCDate()}-${end.getUTCDate()} ${endMonth}`;
 	return `${start.getUTCDate()} ${startMonth}-${end.getUTCDate()} ${endMonth}`;
 }
 
+/** Name of the trading day of a clock value ("7-8 Sep"); null for an unconfigured zone. */
+export function dayNameOf(value: Instant, zone?: string | null): string | null {
+	const day = tradingDayOf(value, zone);
+	return day === null ? null : labelOf(day, zone);
+}
+
 /**
- * Zone 1 (default): PreZone 17:00-00:59 ET, PostZone 01:00-16:59 ET, never null.
- * With a zone name: Zone 2 is PreZone 23:00-06:59, PostZone 07:00-16:59 and null for the dead window 17:00-22:59.
- * An unconfigured zone has no windows: null (never the Zone 1 split).
+ * Prezone / Postzone of a clock value: the first 8 h of the zone's day are the Prezone, the rest is the Postzone (real
+ * execute and extra time). Never null for a configured zone; an unconfigured zone has no split: null.
  */
-export function zoneOf(value: Instant): DayZone;
+export function zoneOf(value: Instant, zone?: null): DayZone;
 export function zoneOf(value: Instant, zone: string | null | undefined): DayZone | null;
 export function zoneOf(value: Instant, zone?: string | null): DayZone | null {
 	const hour = toDate(value).getUTCHours();
 	const spec = zoneSpecOf(zone);
 	if (!spec.configured) return null;
-	const { dayStartHour, postStartHour, dayEndHour } = spec;
-	if (hour >= dayStartHour || hour < postStartHour) return 'PreZone';
-	return hour < dayEndHour ? 'PostZone' : null;
+	return (hour - spec.dayStartHour + 24) % 24 < PREZONE_HOURS ? 'PreZone' : 'PostZone';
 }
 
 /**
@@ -260,6 +303,19 @@ export function isInTradingDay(value: Instant, day: TradingDay, zone?: string | 
 	return time >= window.start.getTime() && time < window.end.getTime();
 }
 
+const MINUTE_CLOCK = /^\d{4}-\d{2}-\d{2}[ T](\d{2}:\d{2})/;
+
+/**
+ * True when a clock text ("YYYY-MM-DD HH:MM[:SS]", ET) lies in the real execute time of the zone, both ends inclusive to the
+ * minute (Zone 1 01:00-11:00). False for text that does not parse and for an unconfigured zone: it has no execute time.
+ */
+export function inExecuteTime(clock: string, zone?: string | null): boolean {
+	const minute = MINUTE_CLOCK.exec(clock)?.[1];
+	const spec = zoneSpecOf(zone);
+	if (minute === undefined || !spec.configured) return false;
+	return minute >= spec.executeFrom && minute <= spec.executeTo;
+}
+
 const pad2Hour = (hour: number): string => `${pad2(hour)}:00`;
 const pad2Last = (hour: number): string => `${pad2((hour + 23) % 24)}:59`;
 
@@ -268,7 +324,8 @@ export const ZONE_NOT_CONFIGURED_TEXT = 'window for this zone is not configured'
 
 /**
  * Heading text of the day boundaries. Zone 1 keeps the text of every Zone 1 page ("trading day starts 17:00 ET");
- * Zone 2 names its window ("Zone 2 window 23:00 -> 07:00 -> 17:00 ET"); an unconfigured zone says so.
+ * another zone names its window ("Zone 2 window 23:00 -> 07:00 -> 23:00 ET": day start, Postzone start, day end); an
+ * unconfigured zone says so.
  */
 export function zoneWindowText(zone?: string | null): string {
 	const spec = zoneSpecOf(zone);
@@ -278,13 +335,42 @@ export function zoneWindowText(zone?: string | null): string {
 	return `${spec.name} window ${pad2Hour(spec.dayStartHour)} -> ${pad2Hour(spec.postStartHour)} -> ${pad2Hour(spec.dayEndHour)} ET`;
 }
 
-/** "Prezone 23:00-06:59, Postzone 07:00-16:59" of a zone (clock values as stored, ET); the not-configured text for an unknown zone. */
-export function zoneRangesText(zone?: string | null): string {
+/** Clock ranges of the phases of a zone, "HH:MM-HH:MM" (ET, both ends inclusive). */
+export interface ZonePhases {
+	readonly prezone: string;
+	/** Real execute time and extra time together: both are stored as Postzone. */
+	readonly postzone: string;
+	readonly execute: string;
+	readonly extra: string;
+}
+
+/** The phases of a zone (default Zone 1); null for an unconfigured zone. */
+export function zonePhasesOf(zone?: string | null): ZonePhases | null {
 	const spec = zoneSpecOf(zone);
-	if (!spec.configured) return ZONE_NOT_CONFIGURED_TEXT;
-	const pre = `${pad2Hour(spec.dayStartHour)}-${pad2Last(spec.postStartHour)}`;
-	const post = `${pad2Hour(spec.postStartHour)}-${pad2Last(spec.dayEndHour)}`;
-	return `Prezone ${pre}, Postzone ${post}`;
+	if (!spec.configured) return null;
+	const last = pad2Last(spec.dayEndHour);
+	return {
+		prezone: `${pad2Hour(spec.dayStartHour)}-${pad2Last(spec.postStartHour)}`,
+		postzone: `${pad2Hour(spec.postStartHour)}-${last}`,
+		execute: `${spec.executeFrom}-${spec.executeTo}`,
+		extra: `${spec.executeTo.slice(0, 2)}:01-${last}`,
+	};
+}
+
+/**
+ * The phases as one text: "Prezone 17:00-00:59, Postzone 01:00-16:59 (real execute 01:00-11:00, extra time 11:01-16:59)";
+ * the not-configured text for an unknown zone.
+ */
+export function zoneRangesText(zone?: string | null): string {
+	const phases = zonePhasesOf(zone);
+	if (phases === null) return ZONE_NOT_CONFIGURED_TEXT;
+	return `Prezone ${phases.prezone}, Postzone ${phases.postzone} (real execute ${phases.execute}, extra time ${phases.extra})`;
+}
+
+/** Clock that starts and ends a trading day of the zone, "17:00 ET"; "day end" for an unconfigured zone (no hour is known). */
+export function dayCutText(zone?: string | null): string {
+	const spec = zoneSpecOf(zone);
+	return spec.configured ? `${pad2Hour(spec.dayEndHour)} ET` : 'day end';
 }
 
 /** "HH:MM" of the stored clock (ET, as-is). */
@@ -299,7 +385,8 @@ export function formatEtDateTime(value: Instant): string {
 	return `${isoDateOf(date)} ${formatEtTime(date)} ET`;
 }
 
-/** "7-8 Sep (2026-09-08)": label plus the ISO trading day, for pickers and row context. */
-export function describeTradingDay(day: TradingDay): string {
-	return `${labelOf(day)} (${day})`;
+/** "7-8 Sep (2026-09-08)": the name plus the ISO trading day, for pickers and row context. */
+export function describeTradingDay(day: TradingDay, zone?: string | null): string {
+	const label = labelOf(day, zone);
+	return label === day ? day : `${label} (${day})`;
 }

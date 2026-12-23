@@ -45,6 +45,27 @@ describe('clockInPrezone(time, zone)', () => {
 	});
 });
 
+describe('createPrezoneIndex with a zone (D-56)', () => {
+	const record = (clock: string) => ({
+		chart: 'peth' as const,
+		timestamp: `${clock.replace(' ', 'T')}:00+00:00`,
+		detectionZone: 'Prezone',
+	});
+	it('keys the first Prezone detection by the trading day of the zone', () => {
+		// 05:10 of 23 Dec: day 23 Dec in every zone; 23:10 of 22 Dec: day 23 Dec in Zone 1 and Zone 2, 22 Dec in Zone 3.
+		const rows = [record('2026-12-23 05:10'), record('2026-12-22 23:10')];
+		expect(createPrezoneIndex(rows).firstPreDetection('2026-12-23', 'peth')).toBe(
+			'2026-12-22 23:10',
+		);
+		expect(createPrezoneIndex(rows, 'Zone 3').firstPreDetection('2026-12-23', 'peth')).toBe(
+			'2026-12-23 05:10',
+		);
+		expect(
+			createPrezoneIndex(rows, 'Zone 9').firstPreDetection('2026-12-23', 'peth'),
+		).toBeNull();
+	});
+});
+
 describe('isGreyRow with a zone', () => {
 	const noPre = createPrezoneIndex([]);
 
@@ -54,7 +75,7 @@ describe('isGreyRow with a zone', () => {
 		expect(isGreyRow(noPre, 'peth', row, 'Zone 1')).toBe(true);
 	});
 
-	it('Zone 2: 18:00 is the dead window (not Prezone, not grey); 23:30 is a grey Prezone row', () => {
+	it('Zone 2: 18:00 is the extra time (Postzone, not grey); 23:30 is a grey Prezone row', () => {
 		expect(
 			isGreyRow(
 				noPre,
@@ -131,14 +152,17 @@ describe('pipelineTag with a zone', () => {
 		expect(pipelineTag('', false, time, { zone: 'Zone 2' })).toBe(zone);
 	});
 
-	it('keeps the kind prefix and the grey text; an unconfigured zone or the dead window names no zone', () => {
+	it('keeps the kind prefix and the grey text; an unconfigured zone names no zone', () => {
 		expect(pipelineTag('tail', false, '2026-09-09 08:00', { zone: 'Zone 2' })).toBe(
 			'tail · Postzone',
 		);
 		expect(pipelineTag('carry', true, '2026-09-09 03:00', { zone: 'Zone 2' })).toBe(
 			'carry · not in Prezone yet',
 		);
-		expect(pipelineTag('', false, '2026-09-08 20:00', { zone: 'Zone 2' })).toBe('');
+		// D-56: 17:00-22:59 is the extra time of Zone 2, a Postzone clock (it was a dead window without a name).
+		expect(pipelineTag('', false, '2026-09-08 20:00', { zone: 'Zone 2' })).toBe('Postzone');
+		expect(pipelineTag('', false, '2026-09-08 04:59', { zone: 'Zone 3' })).toBe('Postzone');
+		expect(pipelineTag('', false, '2026-09-08 05:00', { zone: 'Zone 3' })).toBe('Prezone');
 		expect(pipelineTag('tail', false, '2026-09-09 03:00', { zone: 'Zone 9' })).toBe('tail');
 	});
 });
@@ -180,10 +204,14 @@ describe('time axis with a zone', () => {
 		expect(bucketChartTime(t, 240, 'Zone 9')).toBe(secondsOf(2026, 9, 8, 12, 0));
 	});
 
-	it('the crosshair label (trading-day name) is shared by every zone', () => {
+	it('the crosshair label names the trading day of the zone (D-56)', () => {
 		expect(chartTimeLabel(toChartTime('2026-09-08 23:00:00') as number)).toBe(
 			'2026-09-08 23:00 ET · 8-9 Sep',
 		);
+		const late = toChartTime('2026-09-08 22:59:00') as number;
+		expect(chartTimeLabel(late, 'Zone 2')).toBe('2026-09-08 22:59 ET · 7-8 Sep');
+		expect(chartTimeLabel(late, 'Zone 3')).toBe('2026-09-08 22:59 ET · 8 Sep');
+		expect(chartTimeLabel(late, 'Zone 9')).toBe('2026-09-08 22:59 ET');
 	});
 });
 
@@ -195,15 +223,25 @@ describe('rangeGapOf with a zone', () => {
 		expect(a?.note).toContain('2026-10-16 17:00 ET -> 2026-10-17 16:59 ET');
 	});
 
-	it('Zone 2: the window starts at 23:00 of the day before', () => {
+	it('Zone 2: the window is 23:00 of the day before to 22:59 (D-56, it ended at 16:59)', () => {
 		const note = rangeGapOf('fxeth', '2026-10-17', '2026-10-17', 'Zone 2')?.note;
-		expect(note).toContain('2026-10-16 23:00 ET -> 2026-10-17 16:59 ET');
+		expect(note).toContain('2026-10-16 23:00 ET -> 2026-10-17 22:59 ET');
 	});
 
 	it('Zone 2: a hole that ends before 23:00 of the day before does not overlap the day', () => {
-		// aeth hole 24 Oct 21:00-21:59 lies in the Zone 2 dead window of TD 25 Oct (17:00-22:59 of the 24th)
+		// aeth hole 24 Oct 21:00-21:59: Zone 1 day 25 Oct, Zone 2 extra time of day 24 Oct (D-56)
 		expect(rangeGapOf('aeth', '2026-10-25', '2026-10-25')).not.toBeNull();
 		expect(rangeGapOf('aeth', '2026-10-25', '2026-10-25', 'Zone 2')).toBeNull();
+		expect(rangeGapOf('aeth', '2026-10-24', '2026-10-24', 'Zone 2')?.note).toContain(
+			'aeth · 23-24 Oct · 2026-10-23 23:00 ET -> 2026-10-24 22:59 ET',
+		);
+	});
+
+	it('Zone 3: the window is 05:00 of the day to 04:59 of the next date', () => {
+		expect(rangeGapOf('aeth', '2026-10-24', '2026-10-24', 'Zone 3')?.note).toContain(
+			'aeth · 24 Oct · 2026-10-24 05:00 ET -> 2026-10-25 04:59 ET',
+		);
+		expect(rangeGapOf('aeth', '2026-10-25', '2026-10-25', 'Zone 3')).toBeNull();
 	});
 
 	it('an unconfigured zone claims no hole', () => {

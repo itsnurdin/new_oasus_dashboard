@@ -58,7 +58,7 @@ function haystackOf(record: ShownRecord): string {
 
 /**
  * Detection zone of a record: its stored text, else the clock zone of the dataset zone (ET, as-is, default Zone 1);
- * null if unknown, or for a clock inside the dead window of Zone 2 (17:00-22:59).
+ * null if unknown, or for a zone without a configured clock.
  */
 export function zoneKindOf(record: SstRecord, datasetZone?: string): ZoneFilter | null {
 	const stored = (record.detection_zone ?? '').trim().toLocaleLowerCase('en');

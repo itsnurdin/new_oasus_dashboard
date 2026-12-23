@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+// D-56: the Zone 2 day is 24 h long, [D-1 23:00, D 23:00); the old 17:00 end and its dead window 17:00-22:59 are gone.
 import {
 	DEFAULT_ZONE_NAME,
 	isDefaultZone,
@@ -17,7 +18,7 @@ import {
 } from '@/lib/trading-day';
 
 describe('ZONE_RANGES: the only table of zone boundaries', () => {
-	it('holds Zone 1 (17:00 / 01:00 / 17:00) and Zone 2 (23:00 / 07:00 / 17:00)', () => {
+	it('holds Zone 1 (17:00 / 01:00 / 17:00) and Zone 2 (23:00 / 07:00 / 23:00, D-56)', () => {
 		expect(ZONE_RANGES['Zone 1']).toMatchObject({
 			name: 'Zone 1',
 			dayStartHour: 17,
@@ -28,7 +29,7 @@ describe('ZONE_RANGES: the only table of zone boundaries', () => {
 			name: 'Zone 2',
 			dayStartHour: 23,
 			postStartHour: 7,
-			dayEndHour: 17,
+			dayEndHour: 23,
 		});
 	});
 
@@ -51,7 +52,7 @@ describe('ZONE_RANGES: the only table of zone boundaries', () => {
 		expect(zoneSpecOf('Zone 1').configured).toBe(true);
 		expect(zoneSpecOf('Zone 2').configured).toBe(true);
 		for (const name of [
-			'Zone 3',
+			'Zone 4',
 			'Zone 8',
 			'Zone 9',
 			'zone 1',
@@ -90,7 +91,8 @@ describe('ZONE_RANGES: the only table of zone boundaries', () => {
 		expect(isKnownZone('Zone 2')).toBe(true);
 		expect(isKnownZone('zone 2')).toBe(false);
 		expect(isKnownZone(' Zone 2')).toBe(false);
-		expect(isKnownZone('Zone 3')).toBe(false);
+		expect(isKnownZone('Zone 3')).toBe(true);
+		expect(isKnownZone('Zone 4')).toBe(false);
 		expect(isKnownZone(undefined)).toBe(false);
 	});
 
@@ -135,12 +137,12 @@ describe('zoneOf(value, zone): Zone 1 stays the default', () => {
 	});
 });
 
-describe('zoneOf(value, "Zone 2"): PreZone 23:00-06:59, PostZone 07:00-16:59', () => {
+describe('zoneOf(value, "Zone 2"): PreZone 23:00-06:59, PostZone 07:00-22:59 (D-56)', () => {
 	it.each([
 		['2026-09-07T16:59:59Z', 'PostZone'],
-		['2026-09-07T17:00:00Z', null],
-		['2026-09-07T20:00:00Z', null],
-		['2026-09-07T22:59:59Z', null],
+		['2026-09-07T17:00:00Z', 'PostZone'],
+		['2026-09-07T20:00:00Z', 'PostZone'],
+		['2026-09-07T22:59:59Z', 'PostZone'],
 		['2026-09-07T23:00:00Z', 'PreZone'],
 		['2026-09-07T23:59:59Z', 'PreZone'],
 		['2026-09-08T00:00:00Z', 'PreZone'],
@@ -151,7 +153,7 @@ describe('zoneOf(value, "Zone 2"): PreZone 23:00-06:59, PostZone 07:00-16:59', (
 		['2026-09-08T07:00:59Z', 'PostZone'],
 		['2026-09-08T11:00:00Z', 'PostZone'],
 		['2026-09-08T16:59:59Z', 'PostZone'],
-		['2026-09-08T17:00:00Z', null],
+		['2026-09-08T17:00:00Z', 'PostZone'],
 	])('%s -> %s', (instant, expected) => {
 		expect(zoneOf(instant, 'Zone 2')).toBe(expected);
 	});
@@ -170,13 +172,13 @@ describe('windowOf(day, zone)', () => {
 		}
 	});
 
-	it('Zone 2 is [D-1 23:00, D 17:00)', () => {
+	it('Zone 2 is [D-1 23:00, D 23:00) (D-56)', () => {
 		const { start, end } = windowOf('2026-09-08', 'Zone 2') ?? {
 			start: new Date(0),
 			end: new Date(0),
 		};
 		expect(start.toISOString()).toBe('2026-09-07T23:00:00.000Z');
-		expect(end.toISOString()).toBe('2026-09-08T17:00:00.000Z');
+		expect(end.toISOString()).toBe('2026-09-08T23:00:00.000Z');
 	});
 
 	it('Zone 2 crosses a month and a year boundary on the calendar', () => {
@@ -188,19 +190,21 @@ describe('windowOf(day, zone)', () => {
 		);
 	});
 
-	it('isInTradingDay: Zone 2 excludes 22:59 of D-1 and 17:00 of D, includes 23:00 and 16:59', () => {
+	it('isInTradingDay: Zone 2 excludes 22:59 of D-1 and 23:00 of D, includes 23:00 of D-1 and 22:59 of D (D-56)', () => {
 		const day = '2026-09-08';
 		expect(isInTradingDay('2026-09-07T22:59:59Z', day, 'Zone 2')).toBe(false);
 		expect(isInTradingDay('2026-09-07T23:00:00Z', day, 'Zone 2')).toBe(true);
 		expect(isInTradingDay('2026-09-08T16:59:59Z', day, 'Zone 2')).toBe(true);
-		expect(isInTradingDay('2026-09-08T17:00:00Z', day, 'Zone 2')).toBe(false);
-		// the same instant of the dead window is inside Zone 1, outside Zone 2
+		expect(isInTradingDay('2026-09-08T17:00:00Z', day, 'Zone 2')).toBe(true);
+		expect(isInTradingDay('2026-09-08T22:59:59Z', day, 'Zone 2')).toBe(true);
+		expect(isInTradingDay('2026-09-08T23:00:00Z', day, 'Zone 2')).toBe(false);
+		// 20:00 of D-1 is inside D for Zone 1 and still D-1 for Zone 2
 		expect(isInTradingDay('2026-09-07T20:00:00Z', day)).toBe(true);
 		expect(isInTradingDay('2026-09-07T20:00:00Z', day, 'Zone 2')).toBe(false);
 	});
 });
 
-describe('the trading-day name is shared by both zones', () => {
+describe('the trading day of a clock value without a zone is the Zone 1 day', () => {
 	it.each([
 		['2026-09-07T22:59:59Z', '2026-09-08'],
 		['2026-09-07T23:00:00Z', '2026-09-08'],
@@ -212,14 +216,14 @@ describe('the trading-day name is shared by both zones', () => {
 		expect(tradingDayOf(instant)).toBe(day);
 	});
 
-	it('the Zone 2 window edges map to D (start) and D+1 (end)', () => {
+	it('the Zone 2 window edges map to D (start) and D+1 (end) on the Zone 2 clock (D-56)', () => {
 		const { start, end } = windowOf('2026-09-08', 'Zone 2') ?? {
 			start: new Date(0),
 			end: new Date(0),
 		};
-		expect(tradingDayOf(start)).toBe('2026-09-08');
-		expect(tradingDayOf(new Date(end.getTime() - 1))).toBe('2026-09-08');
-		expect(tradingDayOf(end)).toBe('2026-09-09');
+		expect(tradingDayOf(start, 'Zone 2')).toBe('2026-09-08');
+		expect(tradingDayOf(new Date(end.getTime() - 1), 'Zone 2')).toBe('2026-09-08');
+		expect(tradingDayOf(end, 'Zone 2')).toBe('2026-09-09');
 	});
 
 	it('labelOf is unchanged (D-1 to D)', () => {
@@ -231,12 +235,16 @@ describe('zone texts', () => {
 	it('zoneWindowText: Zone 1 keeps the existing heading text, Zone 2 names its window', () => {
 		expect(zoneWindowText()).toBe('trading day starts 17:00 ET');
 		expect(zoneWindowText('Zone 1')).toBe('trading day starts 17:00 ET');
-		expect(zoneWindowText('Zone 2')).toBe('Zone 2 window 23:00 -> 07:00 -> 17:00 ET');
+		expect(zoneWindowText('Zone 2')).toBe('Zone 2 window 23:00 -> 07:00 -> 23:00 ET');
 	});
 
 	it('zoneRangesText gives both ranges of the zone', () => {
-		expect(zoneRangesText('Zone 1')).toBe('Prezone 17:00-00:59, Postzone 01:00-16:59');
-		expect(zoneRangesText('Zone 2')).toBe('Prezone 23:00-06:59, Postzone 07:00-16:59');
+		expect(zoneRangesText('Zone 1')).toBe(
+			'Prezone 17:00-00:59, Postzone 01:00-16:59 (real execute 01:00-11:00, extra time 11:01-16:59)',
+		);
+		expect(zoneRangesText('Zone 2')).toBe(
+			'Prezone 23:00-06:59, Postzone 07:00-22:59 (real execute 07:00-17:00, extra time 17:01-22:59)',
+		);
 	});
 
 	it('an unconfigured zone says that its window is not configured', () => {

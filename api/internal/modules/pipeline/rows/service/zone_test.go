@@ -172,3 +172,36 @@ func TestAZoneLedgerThatIsNotInstalledReadsAsEmptyAndIsLogged(t *testing.T) {
 	assert.Empty(t, rows)
 	assert.Contains(t, logs.String(), "zone Single Story ledger not installed")
 }
+
+// D-56: date_from and date_to are calendar dates in every zone. The web needs the whole dates: a Zone 2 MC that still runs
+// at 23:00 of date_to keeps its 23:00-23:59 rows on the page of its owner day.
+func TestZoneRowsFilterByTheCalendarDateInEveryZone(t *testing.T) {
+	t.Parallel()
+
+	zones := &fakeZones{}
+	for _, at := range []string{
+		"2026-09-07 23:59:00", "2026-09-08 00:00:00", "2026-09-08 04:59:00", "2026-09-08 23:30:00", "2026-09-09 00:00:00",
+		"no clock", "2026-09-08",
+	} {
+		zones.released = append(zones.released, model.LiveRecord{Cells: map[string]string{"time": at}})
+	}
+
+	service := New(repository.New(""), false, WithZones(zones, nil))
+	span := model.Range{From: new("2026-09-08"), To: new("2026-09-08")}
+
+	for _, zone := range []string{"Zone 2", "Zone 3", "Zone 9"} {
+		rows, err := service.ZoneRows(t.Context(), zone, model.PBTC, span, 500, []string{"time"})
+		require.NoError(t, err)
+		assert.Equal(t, []string{"2026-09-08", "2026-09-08 00:00:00", "2026-09-08 04:59:00", "2026-09-08 23:30:00"},
+			values(rows, "time"), zone)
+	}
+}
+
+func values(rows []model.Row, column string) []string {
+	found := make([]string, 0, len(rows))
+	for _, row := range rows {
+		found = append(found, row.Value(column))
+	}
+
+	return found
+}

@@ -38,12 +38,15 @@ function point(
 	};
 }
 
-describe('TSP windows of a Zone 2 trading day (23:00 D-1 -> 17:00 D)', () => {
+describe('TSP windows of a Zone 2 trading day (23:00 D-1 -> 23:00 D, D-56)', () => {
 	it('opens at a 23:30 holder of D-1, closes at the dePrio of the next morning, one trading day D', () => {
-		const { windows } = windowsOf([
-			point('peth', '2026-09-07 23:30', '#tSP-1'),
-			point('peth', '2026-09-08 07:05', '#dePrio'),
-		]);
+		const { windows } = windowsOf(
+			[
+				point('peth', '2026-09-07 23:30', '#tSP-1'),
+				point('peth', '2026-09-08 07:05', '#dePrio'),
+			],
+			'Zone 2',
+		);
 		expect(windows).toHaveLength(1);
 		expect(windows[0]).toMatchObject({
 			kind: 'tSP',
@@ -55,23 +58,26 @@ describe('TSP windows of a Zone 2 trading day (23:00 D-1 -> 17:00 D)', () => {
 		});
 	});
 
-	it('closes an open window at 16:59 of the trading day D, never at midnight and never at 22:59', () => {
-		const { windows } = windowsOf([point('peth', '2026-09-07 23:10', '#tSP-1')]);
+	it('closes an open window at 22:59 of the trading day D, never at midnight (D-56: it was 16:59)', () => {
+		const { windows } = windowsOf([point('peth', '2026-09-07 23:10', '#tSP-1')], 'Zone 2');
 		expect(windows[0]).toMatchObject({
 			day: '2026-09-08',
 			open: '2026-09-07 23:10',
-			close: '2026-09-08 16:59',
+			close: '2026-09-08 22:59',
 			closedBy: 'day-end',
 		});
 	});
 
-	it('keeps the Pre (23:00-06:59) and the Post (07:00-16:59) records of one day in one window', () => {
-		const { windows } = windowsOf([
-			point('fxeth', '2026-09-07 23:00', '#tSP-1'),
-			point('fxeth', '2026-09-08 06:59', '#tSP-1'),
-			point('fxeth', '2026-09-08 07:00', '#tSP-1'),
-			point('fxeth', '2026-09-08 16:40', '#dePrio'),
-		]);
+	it('keeps the Pre (23:00-06:59) and the Post (07:00-22:59, D-56) records of one day in one window', () => {
+		const { windows } = windowsOf(
+			[
+				point('fxeth', '2026-09-07 23:00', '#tSP-1'),
+				point('fxeth', '2026-09-08 06:59', '#tSP-1'),
+				point('fxeth', '2026-09-08 07:00', '#tSP-1'),
+				point('fxeth', '2026-09-08 16:40', '#dePrio'),
+			],
+			'Zone 2',
+		);
 		expect(windows).toHaveLength(1);
 		expect(windows[0]).toMatchObject({
 			open: '2026-09-07 23:00',
@@ -81,10 +87,13 @@ describe('TSP windows of a Zone 2 trading day (23:00 D-1 -> 17:00 D)', () => {
 	});
 
 	it('opens an iSP window at 23:45 and ends it at the iSP dePrio of D', () => {
-		const { windows } = windowsOf([
-			point('aeth', '2026-09-07 23:45', '#iSP'),
-			point('aeth', '2026-09-08 08:00', '#dePrio #iSP'),
-		]);
+		const { windows } = windowsOf(
+			[
+				point('aeth', '2026-09-07 23:45', '#iSP'),
+				point('aeth', '2026-09-08 08:00', '#dePrio #iSP'),
+			],
+			'Zone 2',
+		);
 		expect(windows).toHaveLength(1);
 		expect(windows[0]).toMatchObject({
 			kind: 'iSP',
@@ -94,13 +103,39 @@ describe('TSP windows of a Zone 2 trading day (23:00 D-1 -> 17:00 D)', () => {
 		});
 	});
 
-	it('starts a new trading day at 23:00 of D, not at 17:00: 22:59 of D belongs to D+1', () => {
-		const { windows } = windowsOf([
-			point('peth', '2026-09-08 23:05', '#tSP-1'),
-			point('peth', '2026-09-09 07:30', '#dePrio'),
+	it('starts a new trading day at 23:00 of D: 17:00-22:59 is still D (D-56)', () => {
+		const { windows } = windowsOf(
+			[
+				point('peth', '2026-09-08 18:05', '#tSP-1'),
+				point('peth', '2026-09-08 23:05', '#tSP-1'),
+				point('peth', '2026-09-09 07:30', '#dePrio'),
+			],
+			'Zone 2',
+		);
+		expect(windows.map(({ day, open, close }) => [day, open, close])).toEqual([
+			['2026-09-08', '2026-09-08 18:05', '2026-09-08 22:59'],
+			['2026-09-09', '2026-09-08 23:05', '2026-09-09 07:30'],
 		]);
-		expect(windows).toHaveLength(1);
-		expect(windows[0].day).toBe('2026-09-09');
+	});
+});
+
+describe('TSP windows of a Zone 3 trading day (05:00 D -> 05:00 D+1)', () => {
+	it('runs over midnight to 04:59 of the next date and starts new at 05:00', () => {
+		const { windows } = windowsOf(
+			[
+				point('peth', '2026-12-23 05:00', '#tSP-1'),
+				point('peth', '2026-12-24 04:59', '#tSP-1'),
+				point('peth', '2026-12-24 05:00', '#tSP-1'),
+				point('peth', '2026-12-24 06:00', '#dePrio'),
+				point('pbtc', '2026-12-23 14:00', '#iSP'),
+			],
+			'Zone 3',
+		);
+		expect(windows.map((w) => [w.chart, w.kind, w.day, w.open, w.close, w.closedBy])).toEqual([
+			['peth', 'tSP', '2026-12-23', '2026-12-23 05:00', '2026-12-24 04:59', 'day-end'],
+			['pbtc', 'iSP', '2026-12-23', '2026-12-23 14:00', '2026-12-24 04:59', 'day-end'],
+			['peth', 'tSP', '2026-12-24', '2026-12-24 05:00', '2026-12-24 06:00', 'dePrio'],
+		]);
 	});
 });
 
@@ -119,6 +154,38 @@ describe('MT5 source of a zone that is not traded', () => {
 		},
 		{ id: 'b', chart: 'peth' as ChartId },
 	];
+
+	it('Zone 3 is not traded yet (D-56): every row says so and the title names the traded zones', () => {
+		const join = joinMt5Orders(rows, { state: 'not-traded', zone: 'Zone 3' });
+		expect(join.cellOf('a').status).toBe('Not traded in Zone 3');
+		const title = mt5StatusTitle(join.cellOf('a'));
+		expect(title).toContain('trades Zone 1 and Zone 2 only');
+		// The page does not ask, so it must not claim that the ledger holds no order.
+		expect(title).toContain('not read here');
+		expect(title).not.toContain('holds no MT5 order');
+	});
+
+	it('keeps an order without a TSP Log row in the unmatched list, by the close day of the zone', () => {
+		const order = {
+			chart: 'pbtc',
+			tradingDay: '2026-09-06',
+			minuteEt: '2026-09-06 00:30',
+			closeMinuteEt: '2026-09-07 18:00',
+			closeTimeEt: null,
+			positionKey: 'FrA1',
+			state: 'closed',
+			mode: 'demo',
+			closeAttempts: 1,
+			zone: 'Zone 2',
+		} as unknown as TradeOrder;
+		const source = readySource([order], false, 'Zone 2');
+		const unmatched = (day: string) =>
+			joinMt5Orders([], source, { start: day, end: day }, 'Zone 2').unmatched.length;
+		expect(unmatched('2026-09-06')).toBe(1);
+		// 18:00 of 7 Sep is the extra time of 7 Sep in Zone 2 (8 Sep in Zone 1).
+		expect(unmatched('2026-09-07')).toBe(1);
+		expect(unmatched('2026-09-08')).toBe(0);
+	});
 
 	it('names the text "Not traded in <zone>" with the zone verbatim', () => {
 		expect(mt5NotTradedText('Zone 2')).toBe('Not traded in Zone 2');
@@ -215,11 +282,47 @@ describe('TSP Log data and CSV of a non-default zone', () => {
 			expect(row.ref).toContain('2026-09-0');
 	});
 
-	it('an unknown zone is carried verbatim, never rewritten to Zone 1', () => {
-		for (const row of build('Zone 9').rows) {
-			expect(once(row.ref, 'Zone 9')).toBe(true);
-			expect(row.ref).not.toContain('Zone 1');
-		}
+	it('an unknown zone has no trading day, so no window and no row: its transactions are counted as outside (D-56)', () => {
+		const data = build('Zone 9');
+		expect(data.windows).toEqual([]);
+		expect(data.rows).toEqual([]);
+		expect(data.transactionCount).toBe(1);
+		expect(data.outsideWindows).toBe(1);
+	});
+
+	it('Zone 3 rows and totals name the single date', () => {
+		// The Zone 3 day 8 Sep starts at 05:00, so the holder of 7 Sep 23:30 is not its window: a holder of its own.
+		const data = buildTspLogData(
+			byChart,
+			createPrezoneIndex([]),
+			range,
+			[point('aeth', '2026-09-08 06:30', '#tSP-1', 'story'), ...sst.slice(1)],
+			{ zone: 'Zone 3' },
+		);
+		expect(data.rows.length).toBeGreaterThan(0);
+		for (const row of data.rows) expect(row.ref).toMatch(/ · 8 Sep · .* · Zone 3( |$)/);
+		const totals = flatLogItems(data.rows, 'asc', 'Zone 3').flatMap((item) =>
+			item.type === 'total' ? [item.total.label] : [],
+		);
+		expect(totals).toEqual(['8 Sep']);
+	});
+
+	it('the order gate reads the zone of the page: an AO at 07:10 is sent in Zone 1 and Zone 2, not in Zone 3', () => {
+		const orders = (zone?: string) =>
+			buildTspLogData(
+				byChart,
+				createPrezoneIndex([]),
+				range,
+				[
+					point('aeth', '2026-09-08 06:30', '#tSP-1', 'story'),
+					point('aeth', '2026-09-08 07:10', null, 'FrA1-nMR AO'),
+				],
+				{ zone },
+			).rows.find((row) => row.origin === 'pipeline');
+		expect(orders()?.brokerOrder).toBe('Open LONG (BUY)');
+		expect(orders('Zone 2')?.brokerOrder).toBe('Open LONG (BUY)');
+		expect(orders('Zone 3')?.brokerOrder).toBe('No order (outside execute time)');
+		expect(orders('Zone 3')?.orderLink).toBeNull();
 	});
 
 	it('the CSV Tag of a 03:00 row is Prezone in Zone 2 and Postzone in Zone 1', () => {

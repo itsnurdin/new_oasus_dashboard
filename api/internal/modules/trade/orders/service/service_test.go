@@ -156,7 +156,7 @@ func TestOrdersRejectsEveryBadParameterAndNamesIt(t *testing.T) {
 		{"limit is 0", Request{From: "2026-12-17", To: "2026-12-17", Limit: new(0)}, []string{"limit"}, ""},
 		{"limit is 5001", Request{From: "2026-12-17", To: "2026-12-17", Limit: new(5001)}, []string{"limit"}, ""},
 		{"several are bad", Request{From: "x", To: "2026-12-17", Chart: new("zz"), Limit: new(-1)}, []string{"from", "chart", "limit"}, ""},
-		{"zone is unknown", Request{From: "2026-12-17", To: "2026-12-17", Zone: new("Zone 3")}, []string{"zone"}, ""},
+		{"zone is unknown", Request{From: "2026-12-17", To: "2026-12-17", Zone: new("Zone 4")}, []string{"zone"}, ""},
 		{"zone is case folded", Request{From: "2026-12-17", To: "2026-12-17", Zone: new("zone 2")}, []string{"zone"}, ""},
 		{"zone is padded", Request{From: "2026-12-17", To: "2026-12-17", Zone: new(" Zone 2")}, []string{"zone"}, ""},
 		{"zone with chart and limit", Request{From: "x", To: "2026-12-17", Chart: new("zz"), Zone: new("Z"), Limit: new(0)}, []string{"from", "chart", "zone", "limit"}, ""},
@@ -287,5 +287,22 @@ func TestOrdersZoneSelection(t *testing.T) {
 				assert.Equal(t, testCase.zoneColumn, stub.query.ZoneColumn)
 			}
 		})
+	}
+}
+
+// D-56: Zone 3 is a known zone. Without its orders (P3_044) the view answers none; without the zone column (no P3_042)
+// the view is not read at all.
+func TestOrdersAcceptsZone3AndIsEmptyWithoutItsOrders(t *testing.T) {
+	t.Parallel()
+
+	for _, hasZoneColumn := range []bool{true, false} {
+		stub := &stubRepository{installed: true, zoneColumn: hasZoneColumn}
+
+		list, err := New(stub, fixedClock()).Orders(t.Context(), Request{From: "2026-12-17", To: "2026-12-17", Zone: new("Zone 3")})
+		require.NoError(t, err)
+
+		assert.Empty(t, list.Orders)
+		assert.NotNil(t, list.Orders)
+		assert.Equal(t, hasZoneColumn, stub.queried)
 	}
 }

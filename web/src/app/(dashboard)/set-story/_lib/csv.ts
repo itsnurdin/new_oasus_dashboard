@@ -43,7 +43,13 @@ export function csvCell(value: string | number | null | undefined): string {
 	return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
-function lineOf(chart: string, day: TradingDay, record: SstRecord, pair: string): string {
+function lineOf(
+	chart: string,
+	day: TradingDay,
+	record: SstRecord,
+	pair: string,
+	zone?: string | null,
+): string {
 	let et = record.timestamp;
 	try {
 		et = formatEtDateTime(record.timestamp);
@@ -53,7 +59,7 @@ function lineOf(chart: string, day: TradingDay, record: SstRecord, pair: string)
 	return [
 		chart,
 		day,
-		labelOf(day),
+		labelOf(day, zone),
 		et,
 		record.id,
 		record.timestamp,
@@ -75,9 +81,16 @@ function lineOf(chart: string, day: TradingDay, record: SstRecord, pair: string)
 		.join(',');
 }
 
-export function buildSetStoryCsv(visible: readonly VisibleChart[], day: TradingDay): string {
+/** The CSV text; `zone` (default Zone 1) names the trading day in `trading_day_label`. */
+export function buildSetStoryCsv(
+	visible: readonly VisibleChart[],
+	day: TradingDay,
+	zone?: string | null,
+): string {
 	const lines = visible.flatMap(({ entry, records }) =>
-		records.map((record) => lineOf(entry.chart?.id ?? entry.pair, day, record, entry.pair)),
+		records.map((record) =>
+			lineOf(entry.chart?.id ?? entry.pair, day, record, entry.pair, zone),
+		),
 	);
 	return `${[CSV_COLUMNS.join(','), ...lines].join('\r\n')}\r\n`;
 }

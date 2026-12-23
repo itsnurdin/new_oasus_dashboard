@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/apperror"
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/zone"
 )
 
 func date(t *testing.T, value string) time.Time {
@@ -171,11 +172,11 @@ func violatedParameter(t *testing.T, err error) string {
 	return name
 }
 
-func clockOf(t *testing.T, zone string) Clock {
+func clockOf(t *testing.T, name string) zone.Zone {
 	t.Helper()
 
-	clock, ok := ClockOf(zone)
-	require.True(t, ok, zone)
+	clock, ok := ClockOf(name)
+	require.True(t, ok, name)
 
 	return clock
 }
@@ -194,7 +195,7 @@ func TestWindowInZone1IsTheLegacyWindow(t *testing.T) {
 	assert.Equal(t, wantEnd, end)
 }
 
-// Zone 2 trading day D = [D-1 23:00 ET, D 17:00 ET): 8 Sep opens 7 Sep 23:00 EDT (03:00Z) and closes 8 Sep 17:00 EDT.
+// D-56: Zone 2 trading day D = [D-1 23:00 ET, D 23:00 ET): 8 Sep opens 7 Sep 23:00 EDT (03:00Z) and ends 8 Sep 23:00 EDT.
 func TestWindowInZone2OpensAt2300OfThePreviousDay(t *testing.T) {
 	t.Parallel()
 
@@ -202,8 +203,8 @@ func TestWindowInZone2OpensAt2300OfThePreviousDay(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, instant(t, "2026-09-08T03:00:00Z"), start, "7 Sep 23:00 EDT")
-	assert.Equal(t, instant(t, "2026-09-08T21:00:00Z"), end, "8 Sep 17:00 EDT")
-	assert.Equal(t, 18*time.Hour, end.Sub(start))
+	assert.Equal(t, instant(t, "2026-09-09T03:00:00Z"), end, "D-56: 8 Sep 23:00 EDT")
+	assert.Equal(t, 24*time.Hour, end.Sub(start))
 }
 
 // The wall clock decides, not a fixed offset: 11-02 runs on EST, so 23:00 on 1 Nov is 04:00Z.
@@ -214,7 +215,18 @@ func TestWindowInZone2ReadsTheETWallClockInNovember(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, instant(t, "2026-11-02T04:00:00Z"), start, "1 Nov 23:00 EST")
-	assert.Equal(t, instant(t, "2026-11-02T22:00:00Z"), end, "2 Nov 17:00 EST")
+	assert.Equal(t, instant(t, "2026-11-03T04:00:00Z"), end, "D-56: 2 Nov 23:00 EST")
+}
+
+// D-56: Zone 3 trading day D = [D 05:00 ET, D+1 05:00 ET).
+func TestWindowInZone3IsTheShiftedDay(t *testing.T) {
+	t.Parallel()
+
+	start, end, err := WindowIn(date(t, "2026-09-08"), date(t, "2026-09-09"), clockOf(t, "Zone 3"))
+	require.NoError(t, err)
+
+	assert.Equal(t, instant(t, "2026-09-08T09:00:00Z"), start, "8 Sep 05:00 EDT")
+	assert.Equal(t, instant(t, "2026-09-10T09:00:00Z"), end, "10 Sep 05:00 EDT")
 }
 
 func TestWindowInKeepsTheSpanAndOrderRules(t *testing.T) {
@@ -229,20 +241,16 @@ func TestWindowInKeepsTheSpanAndOrderRules(t *testing.T) {
 	assert.Equal(t, "to", violatedParameter(t, err))
 }
 
-func TestClockOfIsACompileTimeTableOfDayStartHours(t *testing.T) {
+// D-56: the clocks are the shared zone table; an unconfigured name has none.
+func TestClockOfReadsTheZoneTable(t *testing.T) {
 	t.Parallel()
 
-	zone1, ok := ClockOf("Zone 1")
-	require.True(t, ok)
-	assert.Equal(t, Clock{DayStartHour: 17, DayEndHour: 17}, zone1)
-	assert.False(t, zone1.HasDeadWindow())
+	for name, hour := range map[string]int{"Zone 1": 17, "Zone 2": 23, "Zone 3": 5} {
+		assert.Equal(t, hour, clockOf(t, name).DayStartHour, name)
+		assert.Equal(t, hour, clockOf(t, name).DayEndHour, name)
+	}
 
-	zone2, ok := ClockOf("Zone 2")
-	require.True(t, ok)
-	assert.Equal(t, Clock{DayStartHour: 23, DayEndHour: 17}, zone2)
-	assert.True(t, zone2.HasDeadWindow(), "17:00-22:59 holds no candle")
-
-	for _, unknown := range []string{"Zone 3", "zone 1", " Zone 1", "Zone 1 ", "Zone 9", "x"} {
+	for _, unknown := range []string{"Zone 4", "zone 1", " Zone 1", "Zone 1 ", "Zone 9", "x"} {
 		_, ok := ClockOf(unknown)
 		assert.False(t, ok, "verbatim: %q", unknown)
 	}

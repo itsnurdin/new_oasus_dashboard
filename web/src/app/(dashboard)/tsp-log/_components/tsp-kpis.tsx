@@ -1,4 +1,5 @@
 import { BROKER_RULE_NOTE } from '@/lib/pipeline-columns';
+import { dayCutText } from '@/lib/trading-day';
 import { Tile } from '../../set-story/_components/kpi-strip';
 import { centisText } from '../_lib/pips';
 import type { TspLogKpis } from '../_lib/tsp-log-view';
@@ -9,9 +10,11 @@ const fmt = (value: number) => value.toLocaleString('en-US');
  * Five left-aligned stat tiles (D22): tSP windows (non-eGVA, `#tSP-N` until `#dePrio`), iSP windows (`#iSP` until
  * `#dePrio`, with the inverted actions and the broker pips), Rows ("N of M" when filtered, with the transactions of
  * the range that lie outside every window), Total pips of the shown tSP rows (iSP pips never added), Last record.
- * Every number follows the filters except the baselines named in the sub-lines (D58).
+ * Every number follows the filters except the baselines named in the sub-lines (D58). `zone` (default Zone 1) names the clock
+ * that ends the trading day.
  */
-export function TspKpiStrip({ kpis }: { kpis: TspLogKpis }) {
+export function TspKpiStrip({ kpis, zone }: { kpis: TspLogKpis; zone?: string }) {
+	const dayEnd = dayCutText(zone);
 	const flags = [
 		kpis.overlapAnomalies > 0 ? `${fmt(kpis.overlapAnomalies)} overlap anomalies` : '',
 		kpis.orderAnomalies > 0 ? `${fmt(kpis.orderAnomalies)} order anomalies` : '',
@@ -29,7 +32,7 @@ export function TspKpiStrip({ kpis }: { kpis: TspLogKpis }) {
 				value={fmt(kpis.windows)}
 				sub={`${fmt(kpis.openAtDayEnd)} open at day end`}
 				wrap
-				title="Non-eGVA #tSP-N holders, from the holder record to its #dePrio (inclusive) or to the end of the trading day (17:00 ET). An eGVA #tSP-N holder is not listed."
+				title={`Non-eGVA #tSP-N holders, from the holder record to its #dePrio (inclusive) or to the end of the trading day (${dayEnd}). An eGVA #tSP-N holder is not listed.`}
 			/>
 			<Tile
 				label="iSP windows"
@@ -38,7 +41,7 @@ export function TspKpiStrip({ kpis }: { kpis: TspLogKpis }) {
 					flags.length > 0 ? `, ${flags.join(', ')}` : ''
 				}`}
 				wrap
-				title={`Inversion windows: from a record with #iSP to the first later #dePrio of the chart (inclusive) or the end of the trading day (17:00 ET). As read ${centisText(kpis.ispPipsCentis)}; Broker pips = -pips of the InV events. ${BROKER_RULE_NOTE}`}
+				title={`Inversion windows: from a record with #iSP to the first later #dePrio of the chart (inclusive) or the end of the trading day (${dayEnd}). As read ${centisText(kpis.ispPipsCentis)}; Broker pips = -pips of the InV events. ${BROKER_RULE_NOTE}`}
 			/>
 			<Tile
 				label="Rows"

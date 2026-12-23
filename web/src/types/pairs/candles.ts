@@ -33,7 +33,7 @@ export interface PairCandles {
 	readonly zone?: string;
 }
 
-/** Request of the candles route: trading days `from..to` (window `[from-1 17:00 ET, to 17:00 ET)` for Zone 1, `[from-1 23:00 ET, to 17:00 ET)` for Zone 2). */
+/** Request of the candles route: trading days `from..to` (their clock windows in the zone, `windowOf`: `[from-1 17:00 ET, to 17:00 ET)` for Zone 1). */
 export interface PairCandlesParams {
 	readonly chart: ChartId;
 	readonly from: TradingDay;

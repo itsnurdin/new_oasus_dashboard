@@ -95,7 +95,7 @@ describe('McSection carry pointer in Zone 2', () => {
 	it('names the 23:00 clock window and links the owner day with the zone', () => {
 		const { container } = page('Zone 2', ROWS);
 		const line = container.querySelector('[data-slot="carry-pointer"]') as HTMLElement;
-		expect(line.getAttribute('title')).toContain('2026-10-16 23:00 ET -> 2026-10-17 17:00 ET');
+		expect(line.getAttribute('title')).toContain('2026-10-16 23:00 ET -> 2026-10-17 23:00 ET'); // D-56
 		const link = line.querySelector('a') as HTMLAnchorElement;
 		expect(link.getAttribute('href')).toBe(
 			'/single-story/peth?start=2026-10-16&end=2026-10-16&zone=Zone+2',

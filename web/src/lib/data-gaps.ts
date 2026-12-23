@@ -1,5 +1,5 @@
 import { dayOfClock, normaliseClock } from '@/lib/mc-ownership';
-import { addTradingDays, isTradingDay, labelOf, zoneSpecOf } from '@/lib/trading-day';
+import { dayLastMinuteOf, isTradingDay, labelOf, windowOf } from '@/lib/trading-day';
 
 /**
  * D39, display only: the documented holes of the candle archive (Oct 2026). System A emits no row while its candle is
@@ -104,10 +104,15 @@ export interface McGap {
 	readonly note: string;
 }
 
-export function mcGapOf(chart: string, start: string, end: string): McGap | null {
+export function mcGapOf(
+	chart: string,
+	start: string,
+	end: string,
+	zone?: string | null,
+): McGap | null {
 	const gaps = gapsOfInterval(chart, start, end);
 	if (gaps.length === 0) return null;
-	return { gaps, note: gaps.map((hole) => dataGapNote(chart, hole, start, end)).join(' ') };
+	return { gaps, note: gaps.map((hole) => dataGapNote(chart, hole, start, end, zone)).join(' ') };
 }
 
 /** The rule sentence of a pill: D50 reason for the DST day, else D39 with what the hole means for an MC or a day. */
@@ -122,10 +127,10 @@ function ruleOf(chart: string, hole: DataGap, subject: 'mc' | 'day'): string {
 	return `display rule D39: ${span}; ${effect}`;
 }
 
-function contextOf(chart: string, clock: string, until?: string): string {
+function contextOf(chart: string, clock: string, until?: string, zone?: string | null): string {
 	const from = minuteOf(clock) ?? clock;
-	const day = dayOfClock(normaliseClock(clock));
-	const where = day === null ? chart : `${chart} · ${labelOf(day)}`;
+	const day = dayOfClock(normaliseClock(clock), zone);
+	const where = day === null ? chart : `${chart} · ${labelOf(day, zone)}`;
 	const to = until === undefined ? '' : ` -> ${minuteOf(until) ?? until} ET`;
 	return `${where} · ${from} ET${to}`;
 }
@@ -134,13 +139,19 @@ function contextOf(chart: string, clock: string, until?: string): string {
  * Title and screen-reader text of the `data gap` pill: the rule, then the context of the row or MC (chart, trading day,
  * date + time ET; `until` makes it an interval).
  */
-export function dataGapNote(chart: string, hole: DataGap, clock: string, until?: string): string {
-	return `${ruleOf(chart, hole, 'mc')} ${contextOf(chart, clock, until)}`;
+export function dataGapNote(
+	chart: string,
+	hole: DataGap,
+	clock: string,
+	until?: string,
+	zone?: string | null,
+): string {
+	return `${ruleOf(chart, hole, 'mc')} ${contextOf(chart, clock, until, zone)}`;
 }
 
 /**
  * The holes a range of whole trading days (inclusive ISO days) overlaps, for an EMPTY page state (no row, no candle):
- * the clock window of the range is [from-1 17:00, to 16:59] (default Zone 1; Zone 2: [from-1 23:00, to 16:59]). Null for
+ * the clock window of the range is [from-1 17:00, to 16:59] in Zone 1 (the default), `windowOf` of the zone else. Null for
  * no overlap, a reversed range, a bad day or a zone without a configured window (it claims no hole).
  */
 export function rangeGapOf(
@@ -150,14 +161,13 @@ export function rangeGapOf(
 	zone?: string | null,
 ): McGap | null {
 	if (!isTradingDay(from) || !isTradingDay(to) || from > to) return null;
-	const spec = zoneSpecOf(zone);
-	if (!spec.configured) return null;
-	const hh = (hour: number) => String(hour).padStart(2, '0');
-	const start = `${addTradingDays(from, -1)} ${hh(spec.dayStartHour)}:00`;
-	const end = `${to} ${hh((spec.dayEndHour + 23) % 24)}:59`;
+	const window = windowOf(from, zone);
+	const end = dayLastMinuteOf(to, zone);
+	if (window === null || end === null) return null;
+	const start = window.start.toISOString().slice(0, 16).replace('T', ' ');
 	const gaps = gapsOfInterval(chart, start, end);
 	if (gaps.length === 0) return null;
-	const context = contextOf(chart, start, end);
+	const context = contextOf(chart, start, end, zone);
 	return { gaps, note: `${gaps.map((hole) => ruleOf(chart, hole, 'day')).join(' ')} ${context}` };
 }
 
@@ -226,23 +236,28 @@ export interface DataGapMark {
 	readonly note: string;
 }
 
-/** The mark of one Set Story row (chart, ET clock, stored `story_action`), or null when the row is not affected. */
+/**
+ * The mark of one Set Story row (chart, ET clock, stored `story_action`), or null when the row is not affected. The MC spans
+ * are the same in every zone; `zone` only names the trading day of the note.
+ */
 export function gapMarkOfRecord(
 	chart: string,
 	clock: string,
 	storyAction: string | null,
+	zone?: string | null,
 ): DataGapMark | null {
 	const minute = minuteOf(clock);
 	if (minute === null) return null;
 	const inside = gapOfInstant(chart, minute);
-	if (inside) return { gap: inside, role: 'in-gap', note: dataGapNote(chart, inside, minute) };
+	const noteOf = (hole: DataGap) => dataGapNote(chart, hole, minute, undefined, zone);
+	if (inside) return { gap: inside, role: 'in-gap', note: noteOf(inside) };
 	for (const entry of DATA_GAP_ANCHORS) {
 		if (entry.chart !== chart || entry.minute !== minute) continue;
 		if (!(storyAction ?? '').includes(entry.storyActionIncludes)) continue;
 		const hole = DATA_GAPS.find(
 			(item) => item.chart === chart && item.start === entry.gapStart,
 		);
-		if (hole) return { gap: hole, role: entry.role, note: dataGapNote(chart, hole, minute) };
+		if (hole) return { gap: hole, role: entry.role, note: noteOf(hole) };
 	}
 	return null;
 }

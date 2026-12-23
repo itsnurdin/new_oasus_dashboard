@@ -49,8 +49,8 @@ export function useSstDates({
 	const livePoll = openLiveDaysOf(liveStatus).size > 0;
 	const query = useQuery(sstDatesQueryOptions(livePoll, zone));
 	const data = useMemo(
-		() => (query.data && live ? withLiveTradingDays(query.data, liveStatus) : query.data),
-		[query.data, live, liveStatus],
+		() => (query.data && live ? withLiveTradingDays(query.data, liveStatus, zone) : query.data),
+		[query.data, live, liveStatus, zone],
 	);
 	const waitingForLive = live && status.isPending;
 	return {

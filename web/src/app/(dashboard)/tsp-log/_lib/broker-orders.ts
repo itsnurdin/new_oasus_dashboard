@@ -1,11 +1,12 @@
 import type { ChartId } from '@/config/charts';
-import type { TradingDay } from '@/lib/trading-day';
+import { inExecuteTime, type TradingDay } from '@/lib/trading-day';
 import {
 	NO_ORDER,
 	NO_ORDER_ANOMALY,
 	NO_ORDER_EGVA,
 	NO_ORDER_INV_OUTSIDE,
 	NO_ORDER_NO_TICKET,
+	NO_ORDER_OUTSIDE_EXECUTE,
 	NO_ORDER_OUTSIDE_WINDOW,
 	NO_ORDER_SHADOWVOID,
 	NO_ORDER_STALE,
@@ -47,8 +48,11 @@ import {
  *   5. AO without InV inside an iSP window (E10)          -> `anomaly`, reported `plain-in-iSP`
  *   6. AO without InV in no window at all (F3, fail closed) -> `outside-window`
  *   7. AO read as FSA (shadow side of its joined B row, F1)  -> `fsa`, shown `No order (shadow)`
+ *   8. AO outside the real execute time of its zone (D-56, `inExecuteTime`: HH:MM, both ends inclusive; Zone 1 01:00-11:00,
+ *      Zone 2 07:00-17:00, Zone 3 13:00-23:00) -> `outside_execute_time`; it opens no ticket
  * An InV AO (3) is an `anomaly`, reported `inv-after-dePrio`, when an iSP window of the same chart and trading day
  * was closed by a dePrio record that sorts BEFORE it and no iSP window holds its minute (E7, F2: any later minute).
+ * The execute time is asked of an AO only: an AC closes its ticket at any minute of the trading day, also in the extra time.
  * An AC closes the ticket of its chart and key, inside or outside the window, whatever its status (E1 exception,
  * E5, E7) and with the inversion of the ticket. It is NOT an order when there is no ticket (`no-ticket`; reason
  * `shadowVoid` / `egva` when it carries them), or the ticket was opened on an earlier trading day (`stale-ticket`, E3:
@@ -64,6 +68,7 @@ export type NoOrderReason =
 	| 'inv-outside-isp'
 	| 'outside-window'
 	| 'fsa'
+	| 'outside_execute_time'
 	| 'anomaly'
 	| 'stale-ticket'
 	| 'no-ticket';
@@ -138,6 +143,7 @@ const NO_ORDER_TEXT: Record<NoOrderReason, string> = {
 	'inv-outside-isp': NO_ORDER_INV_OUTSIDE,
 	'outside-window': NO_ORDER_OUTSIDE_WINDOW,
 	fsa: NO_ORDER,
+	outside_execute_time: NO_ORDER_OUTSIDE_EXECUTE,
 	anomaly: NO_ORDER_ANOMALY,
 	'stale-ticket': NO_ORDER_STALE,
 	'no-ticket': NO_ORDER_NO_TICKET,
@@ -198,6 +204,7 @@ function checkOpen(
 	windows: readonly TspWindow[],
 	byId: ReadonlyMap<number, Dated>,
 	side: SideRead | undefined,
+	zone: string | null | undefined,
 ): OpenCheck {
 	if (isShadowVoid(entry.point.status)) return { reason: 'shadowVoid', anomaly: null };
 	if (egva) return { reason: 'egva', anomaly: null };
@@ -221,16 +228,21 @@ function checkOpen(
 		if (isp) return { reason: 'anomaly', anomaly: 'plain-in-iSP' };
 		if (!window) return { reason: 'outside-window', anomaly: null };
 	}
-	return { reason: side === 'Shadow' ? 'fsa' : null, anomaly: null };
+	if (side === 'Shadow') return { reason: 'fsa', anomaly: null };
+	return {
+		reason: inExecuteTime(entry.minute, zone) ? null : 'outside_execute_time',
+		anomaly: null,
+	};
 }
 
-/** Every order decision of the records, given the windows of the same records (`windowsOf`). */
+/** Every order decision of the records of ONE zone (default Zone 1), given the windows of the same records (`windowsOf`). */
 export function brokerOrdersOf(
 	points: readonly SstPoint[],
 	windows: readonly TspWindow[],
 	sides: ReadonlyMap<number, SideRead> = new Map(),
+	zone?: string | null,
 ): BrokerOrders {
-	const dated = datedOf(points);
+	const dated = datedOf(points, zone);
 	const byId = new Map(dated.map((entry) => [entry.point.id, entry]));
 	const decisions = new Map<number, OrderDecision>();
 	const blocked = new Set<number>();
@@ -258,7 +270,8 @@ export function brokerOrdersOf(
 		let openedBy: number | null = null;
 		let ticketSide: SideRead | null = null;
 		if (label.phase === 'open') {
-			const check = checkOpen(entry, label, egva, windows, byId, sides.get(point.id));
+			const side = sides.get(point.id);
+			const check = checkOpen(entry, label, egva, windows, byId, side, zone);
 			reason = check.reason;
 			if (check.anomaly)
 				anomalies.push({

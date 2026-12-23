@@ -22,8 +22,8 @@ import { sstGroupedQueryOptions } from './get-sst-grouped';
 import { sstQueryKeys } from './query-keys';
 
 /**
- * D44: the sst of trading days by OWNER day. The API cuts sst by the clock window of a day; a record counted after 17:00
- * whose MC started earlier is listed on the MC's start day (`lib/sst-owner.ts`). This is the ONE read path of that rule
+ * D44: the sst of trading days by OWNER day. The API cuts sst by the clock window of a day; a record counted after the day
+ * cut of the zone (17:00 in Zone 1) whose MC started earlier is listed on the MC's start day (`lib/sst-owner.ts`). This is the ONE read path of that rule
  * (Set Story day blocks, Single Story recap): it loads the clock windows `D .. D+3` through the cached per-day queries of
  * `useSstGrouped` (same keys, so a day is fetched once for all pages) and the pipeline rows in fixed chunks
  * (`useGetPipelineChunks`), and returns, per requested day, the records that day lists.
@@ -77,7 +77,9 @@ export function chunksOfDays(
 ): { from: string; to: string }[] {
 	if (days.length === 0 || !zoneSpecOf(zone).ownerDayJoin) return [];
 	const sorted = [...days].sort();
-	return pipelineChunksOf(ownerSpanOf({ start: sorted[0], end: sorted[sorted.length - 1] }));
+	return pipelineChunksOf(
+		ownerSpanOf({ start: sorted[0], end: sorted[sorted.length - 1] }, zone),
+	);
 }
 
 const MC_ID = 'MC_id';
@@ -111,7 +113,7 @@ export function pipelineRowsOf(chunks: readonly { data?: PipelineAll }[]): {
 
 /** Pure state of the hook: status, the owner-day listing of every requested day, and the fallback notice. */
 export function resolveOwnerDays(parts: OwnerDaysParts): SstOwnerDays {
-	const { days, clockDays, sst, chunks, zoneKnown, ownerJoin = true } = parts;
+	const { days, clockDays, sst, chunks, zoneKnown, ownerJoin = true, zone } = parts;
 	if (!zoneKnown || days.length === 0) {
 		return { status: 'pending', byDay: NO_DAYS, notice: null, error: null };
 	}
@@ -162,6 +164,7 @@ export function resolveOwnerDays(parts: OwnerDaysParts): SstOwnerDays {
 		rows: loaded ? loaded.rows : null,
 		loadedFrom: chunks.length > 0 ? chunks[0].from : null,
 		capped: loaded ? loaded.capped : [],
+		zone,
 	});
 	return {
 		status: 'ready',
@@ -215,6 +218,7 @@ export function useSstOwnerDays(
 				chunks,
 				zoneKnown: zone !== undefined,
 				ownerJoin,
+				zone,
 			}),
 		[days, clockDays, sst, chunks, zone, ownerJoin],
 	);

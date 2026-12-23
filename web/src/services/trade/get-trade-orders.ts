@@ -18,7 +18,7 @@ export const TRADE_ORDERS_MAX_SPAN_DAYS = 365;
 
 /**
  * The window to ask the ledger for a trading-day range, or null when the range is too long to ask. The view gives
- * `trading_day` from the OPEN minute, so a position opened before the 17:00 ET roll and closed after it lies in the day
+ * `trading_day` from the OPEN minute, so a position opened before the day cut of its zone (17:00 ET in Zone 1) and closed after it lies in the day
  * BEFORE the range: the request starts one day earlier. The cap is on the user range (at most 365 trading days), which keeps
  * `to - from` of the extended window within the 365 days the API accepts.
  */

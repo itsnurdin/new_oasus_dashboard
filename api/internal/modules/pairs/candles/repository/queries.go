@@ -9,9 +9,9 @@ import (
 
 // The statements are fixed text: only `?` placeholders vary, so no request value ever reaches the SQL string, and the
 // one table is a constant. The ET clock of a stored minute is `ts AT TIME ZONE 'America/New_York'`; a bucket is
-// date_bin over that wall clock with the origin at the zone day start (17:00 ET for Zone 1, 23:00 for Zone 2), so every
-// bucket starts on a multiple of tf minutes after it (every tf of the enum divides 24 hours). The origin and the dead-window
-// hours are bound parameters taken from the compile-time clock table, never from the request text. On the fall-back day the repeated 01:00-01:59 hour folds into one
+// date_bin over that wall clock with the origin at the zone day start (17:00 ET for Zone 1, 23:00 for Zone 2, 05:00 for Zone 3), so every
+// bucket starts on a multiple of tf minutes after it (every tf of the enum divides 24 hours). The origin hour is a bound parameter
+// taken from the zone table (D-56), never from the request text. On the fall-back day the repeated 01:00-01:59 hour folds into one
 // set of buckets, which keeps the ET times of a series unique. Spread (D29, migration 085) is the spread of the bucket's
 // last stored minute; the column is read only when it exists (sqlHasSpread), else every bar carries NULL.
 const (
@@ -42,12 +42,6 @@ FROM (
 	FROM candles_m1
 	WHERE chart = ? AND ts >= ? AND ts < ?`
 
-	// sqlDeadWindow drops the minutes whose ET time of day is in [end hour, start hour): the dead window of a zone
-	// whose day starts later than it ends (Zone 2: 17:00-22:59). Zone 1 has none and gets no clause.
-	sqlDeadWindow = `
-	AND ((ts AT TIME ZONE 'America/New_York')::time < make_time(?, 0, 0)
-		OR (ts AT TIME ZONE 'America/New_York')::time >= make_time(?, 0, 0))`
-
 	sqlCandlesTail = `
 ) AS minutes
 GROUP BY bucket
@@ -59,10 +53,10 @@ FROM candles_m1
 WHERE chart = ?`
 )
 
-// buildCandles is the bucket aggregation SELECT and its arguments (tf, origin hour, chart, start, end and, for a zone with
-// a dead window, the dead window's first and last hour). withSpread selects the spread of the last stored minute of each
-// bucket; without it the bars carry NULL (table loaded before migration 085). A zone without a clock is an error: the
-// service rejects it first, and the Zone 1 clock is never a silent default for it.
+// buildCandles is the bucket aggregation SELECT and its arguments (tf, origin hour, chart, start, end). withSpread
+// selects the spread of the last stored minute of each bucket; without it the bars carry NULL (table loaded before
+// migration 085). A zone without a clock is an error: the service rejects it first, and the Zone 1 clock is never a
+// silent default for it.
 func buildCandles(query service.Query, withSpread bool) (string, []any, error) {
 	clock, known := service.ClockOf(query.Zone)
 	if !known {
@@ -75,12 +69,5 @@ func buildCandles(query service.Query, withSpread bool) (string, []any, error) {
 	}
 
 	args := []any{query.TF, clock.DayStartHour, query.Chart, query.Start, query.End}
-	dead := ""
-
-	if clock.HasDeadWindow() {
-		dead = sqlDeadWindow
-		args = append(args, clock.DayEndHour, clock.DayStartHour)
-	}
-
-	return sqlCandlesHead + spread + sqlCandlesMiddle + inner + sqlCandlesFrom + dead + sqlCandlesTail, args, nil
+	return sqlCandlesHead + spread + sqlCandlesMiddle + inner + sqlCandlesFrom + sqlCandlesTail, args, nil
 }

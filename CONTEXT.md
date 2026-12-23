@@ -37,7 +37,9 @@ Forex history pairs (no chart id): `amarkets-eurusd`, `amarkets-usdcad`, `metaq-
 | **trading-day label** | "D-1 to D" written `7-8 Sep` (for D = 2026-09-08); across a month end `31 Aug-1 Sep` | "8 Sep" alone |
 | **PreZone** | 17:00-00:59 UTC of a trading day | the old 13:00-17:00 New York rule |
 | **PostZone** | 01:00-16:59 UTC of a trading day | |
-| **Zone 2 window** | D62: the Zone 2 day runs 23:00 (D-1) -> 07:00 -> 17:00 (D) ET. PreZone 23:00-06:59, PostZone 07:00-16:59. 17:00-22:59 holds no Zone 2 record (exception: the legacy empty-zone row id 55 still comes with every zone filter, v1 clause; it has no detection zone there). The trading day keeps its name `D-1 to D` | a Zone 2 row on 17:00-22:59 |
+| **Zone 2 window** | D73 (workspace D-56): the Zone 2 day runs 23:00 (D-1) -> 23:00 (D) ET. PreZone 23:00-06:59, PostZone 07:00-22:59 (real execute 07:00-17:00, extra time after it). No dead window. The trading day keeps its name `D-1 to D` | a Zone 2 day ending at 17:00 |
+| **Zone 3 window** | D73: 05:00 (D) -> 05:00 (D+1) ET. PreZone 05:00-12:59, PostZone 13:00-04:59 (real execute 13:00-23:00) | - |
+| **Real execute time** | D73: the part of PostZone in which a new order may open: Zone 1 01:00-11:00, Zone 2 07:00-17:00, Zone 3 13:00-23:00 ET, both ends inclusive. A close is never held back. The rest of PostZone is extra time | the whole PostZone |
 | **calendar date** | `sst.date`; listed by `/api/v1/sst/dates`. Not a trading day | |
 | **display timezone** | `newyork` (`America/New_York`, EST UTC-5 / EDT UTC-4), `mexico` (fixed UTC-6, table suffix `_utcmin6`), `rio` (fixed UTC-3, `_utcmin3`); selects the table variant. Market-data `time` is that zone's local wall clock (not UTC); the UI shows it verbatim with the zone label plus the derived UTC. Set Story and Pipeline always show UTC | |
 

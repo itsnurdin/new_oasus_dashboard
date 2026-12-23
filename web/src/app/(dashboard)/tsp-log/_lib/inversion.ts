@@ -32,6 +32,8 @@ export const NO_ORDER_ANOMALY = 'No order (anomaly)';
 export const NO_ORDER_STALE = 'No order (stale ticket)';
 /** A plain FrA AO outside every tSP / iSP window is never an order (D-51 F3, fail closed). */
 export const NO_ORDER_OUTSIDE_WINDOW = 'No order (outside window)';
+/** An AO outside the real execute time of its zone (D-56). */
+export const NO_ORDER_OUTSIDE_EXECUTE = 'No order (outside execute time)';
 /** An AC with no open ledger ticket of its chart and position key. */
 export const NO_ORDER_NO_TICKET = 'No order (no open ticket)';
 

@@ -20,6 +20,8 @@ interface TradingRangeFilterProps {
 	/** Data bounds; while unknown (lookup loading) the controls are disabled. */
 	bounds: TradingBounds | undefined;
 	onChange: (next: TradingRange) => void;
+	/** Zone whose day names the label shows (default Zone 1). */
+	zone?: string | null;
 }
 
 function DayField({
@@ -57,13 +59,14 @@ function DayField({
 }
 
 /**
- * Trading-day range (top right of the page head). Dates are trading days D, labelled "D-1 to D"
- * in ET. Prev / Next shift by the range length and are disabled at the data bounds.
+ * Trading-day range (top right of the page head). Dates are trading days D, named as in the zone
+ * ("7-8 Sep", Zone 3 "8 Sep"). Prev / Next shift by the range length and are disabled at the data bounds.
  */
 export function TradingRangeFilter({
 	range,
 	bounds: knownBounds,
 	onChange,
+	zone,
 }: TradingRangeFilterProps) {
 	// Bounds can already sit in the client query cache while the server HTML was built without
 	// them. Ignore them until hydration is done so both renders agree.
@@ -92,7 +95,7 @@ export function TradingRangeFilter({
 				className="min-w-24 text-center font-mono text-sm font-semibold tabular-nums"
 				title={`${range.start} to ${range.end} (trading days, ET)`}
 			>
-				{rangeLabel(range)}
+				{rangeLabel(range, zone)}
 			</span>
 			<Button
 				variant="outline"

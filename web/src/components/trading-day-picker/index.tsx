@@ -29,18 +29,21 @@ interface TradingDayPickerProps {
 	options: readonly TradingDayPickerOption[];
 	value: TradingDay | undefined;
 	onChange: (day: TradingDay) => void;
+	/** Zone whose day names the trigger shows (default Zone 1); the options carry their own labels. */
+	zone?: string | null;
 	disabled?: boolean;
 	className?: string;
 }
 
-export function tradingDayText(day: TradingDay): string {
-	return `${labelOf(day)} · ${day}`;
+export function tradingDayText(day: TradingDay, zone?: string | null): string {
+	return `${labelOf(day, zone)} · ${day}`;
 }
 
 export function TradingDayPicker({
 	options,
 	value,
 	onChange,
+	zone,
 	disabled = false,
 	className,
 }: TradingDayPickerProps) {
@@ -50,7 +53,9 @@ export function TradingDayPicker({
 		<Popover open={open} onOpenChange={setOpen}>
 			<PopoverTrigger
 				disabled={disabled}
-				aria-label={value ? `Trading day ${tradingDayText(value)}` : 'Choose a trading day'}
+				aria-label={
+					value ? `Trading day ${tradingDayText(value, zone)}` : 'Choose a trading day'
+				}
 				data-slot="trading-day-picker"
 				className={cn(
 					buttonVariants({ variant: 'outline' }),
@@ -60,7 +65,7 @@ export function TradingDayPicker({
 			>
 				<span className="inline-flex items-center gap-2">
 					<CalendarDaysIcon aria-hidden className="text-muted-foreground" />
-					{value ? tradingDayText(value) : 'Trading day'}
+					{value ? tradingDayText(value, zone) : 'Trading day'}
 				</span>
 				<ChevronsUpDownIcon aria-hidden className="text-muted-foreground" />
 			</PopoverTrigger>

@@ -12,10 +12,10 @@ import (
 // Input is the query of GET /api/v2/trade/orders. The service validates the values so that every bad parameter is
 // named in one 422; the binding only requires from and to.
 type Input struct {
-	From  string  `query:"from" binding:"required" required:"true" format:"date" description:"First trading day D (inclusive); the window opens at the previous calendar day 17:00 ET."`
-	To    string  `query:"to" binding:"required" required:"true" format:"date" description:"Last trading day D (inclusive); the window closes before to 17:00 ET (exclusive). to minus from is at most 365."`
+	From  string  `query:"from" binding:"required" required:"true" format:"date" description:"First trading day D of the zone (inclusive): Zone 1 [D-1 17:00, D 17:00), Zone 2 [D-1 23:00, D 23:00), Zone 3 [D 05:00, D+1 05:00) ET."`
+	To    string  `query:"to" binding:"required" required:"true" format:"date" description:"Last trading day D of the zone (inclusive): Zone 1 [D-1 17:00, D 17:00), Zone 2 [D-1 23:00, D 23:00), Zone 3 [D 05:00, D+1 05:00) ET. to minus from is at most 365."`
 	Chart *string `query:"chart" enum:"peth,pbtc,fxeth,fxbtc,aeth,abtc" description:"Only the rows of this chart. Every chart can have orders (demo scope = all six charts, each executed at amarkets by asset); a chart without orders answers 200 with data []."`
-	Zone  *string `query:"zone" binding:"omitempty,max=200" maxLength:"200" default:"Zone 1" description:"Zone name, exact text. Missing, empty or Zone 1: the Zone 1 orders (unchanged). Zone 2: the Zone 2 orders only; an empty list while the database has no zone column yet. Any other name is 422 naming zone."`
+	Zone  *string `query:"zone" binding:"omitempty,max=200" maxLength:"200" default:"Zone 1" description:"Zone name, exact text. Missing, empty or Zone 1: the Zone 1 orders (unchanged). Zone 2 or Zone 3: the orders of that zone only; an empty list while the database has no zone column or no order of the zone. Any other name is 422 naming zone."`
 	Limit *int    `query:"limit" minimum:"1" maximum:"5000" default:"1000" description:"Most rows returned; meta.truncated tells when more matched."`
 }
 

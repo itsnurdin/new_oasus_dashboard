@@ -34,7 +34,7 @@ export default async function TspLogPage({
 	const explicit = explicitRangeOf(urlState);
 	if (explicit) {
 		await prefetchPipeline(queryClient, {
-			...calendarSpanOf(explicit),
+			...calendarSpanOf(explicit, urlState.zone),
 			limit: PIPELINE_MAX_LIMIT,
 			// Only a non-default zone enters the request and the key: a Zone 1 prefetch is exactly what it was.
 			...zoneParamOf(urlState.zone),

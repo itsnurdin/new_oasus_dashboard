@@ -19,7 +19,8 @@ are null unless closed; an open row carries the entry commission only. Mode `dry
 not record is `null`, never `0`.
 
 **Rules (`service/`).**
-- `from`, `to` are trading days `YYYY-MM-DD` (`[from-1 17:00 ET, to 17:00 ET)`); the view already carries each row's
+- `from`, `to` are trading days D of the zone, `YYYY-MM-DD` (Zone 1 `[D-1 17:00, D 17:00)`, Zone 2 `[D-1 23:00,
+  D 23:00)`, Zone 3 `[D 05:00, D+1 05:00)` ET); the view already carries each row's
   `trading_day`, so the filter is `trading_day BETWEEN from AND to`. `to` before `from`, or `to - from` over 365 days
   (more than 366 trading days), is 422 naming `to`; `chart` must be one of `peth pbtc fxeth fxbtc aeth abtc` (another
   valid chart answers `data: []`, only `aeth` / `abtc` have orders); `limit` is 1..5000, default 1000. Every bad
@@ -35,10 +36,10 @@ not record is `null`, never `0`.
   trade), `equity` (account total equity at the START of the trade = the open fill), `margin_pct_equity` (`margin / equity * 100`,
   4 decimals), `equity_close` (account total equity at the END of the trade, null until the exit is proven) and
   `account_margin_open`. All six are nullable numbers; null = not recorded, never `0`.
-- Zone (D72, migration P3_042, appended view column `zone`): every order carries `zone` (`Zone 1` / `Zone 2`) and `chart` is the base chart in both. The optional
-  `zone` parameter is exact text (no trim, no case folding): missing, empty or `Zone 1` = the Zone 1 orders (today's answer), `Zone 2` = the Zone 2 orders,
-  anything else is 422 naming `zone`. Fail safe before the migration: the repository asks the catalog per request whether the view has the column `zone`
-  (`sqlZoneColumn`); without it Zone 1 reads the view as before (the constant `'Zone 1'` is selected, no filter) and Zone 2 answers an empty list without reading
+- Zone (D72, migration P3_042, appended view column `zone`): every order carries `zone` (`Zone 1` / `Zone 2` / `Zone 3`) and `chart` is the base chart in each. The optional
+  `zone` parameter is exact text (no trim, no case folding): missing, empty or `Zone 1` = the Zone 1 orders (today's answer), `Zone 2` / `Zone 3` = the orders of that
+  zone (Zone 3 is empty until P3_044 and a Zone 3 worker write orders), anything else is 422 naming `zone`. Fail safe before the migration: the repository asks the catalog per request whether the view has the column `zone`
+  (`sqlZoneColumn`); without it Zone 1 reads the view as before (the constant `'Zone 1'` is selected, no filter) and Zone 2 / 3 answer an empty list without reading
   the view. With it the filter is a bound `zone = ?`.
 - Numbers are read as `float8` (the ledger holds `numeric(18,8)`; prices stay below 15 significant digits) and written as JSON numbers.
 

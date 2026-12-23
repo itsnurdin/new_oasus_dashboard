@@ -13,7 +13,9 @@ adapter. The module owns no table, runs no migration and never writes. Routes un
 | `GET /sst/dates` | `{success, dates[]}` | `get_dates` (optional `zone`, see below) |
 
 **Rules (ported line by line, `service/`).**
-- Trading day D = `[D-1 17:00Z, D 17:00Z)`, named "D-1 to D" (`date_filter=2026-09-08` is 7-8 Sep). One- or two-digit
+- Trading day D of the requested zone on the stored ET wall clock (`internal/zone`, D-56): Zone 1 (and a missing or
+  unknown zone) `[D-1 17:00Z, D 17:00Z)`, Zone 2 `[D-1 23:00Z, D 23:00Z)`, Zone 3 `[D 05:00Z, D+1 05:00Z)`
+  (`date_filter=2026-09-08` is 7-8 Sep in Zone 1). One- or two-digit
   month and day are accepted, as Python `strptime("%Y-%m-%d")` accepts them.
 - Order `timestamp DESC, id DESC` (KP-004); grouped `pair, timestamp DESC, id DESC`.
 - Grouped always lists the six charts in gsheet order `poly-ethusd, poly-btcusd, fx-ethusd, fx-btcusd, amarket-ethusd,
@@ -28,7 +30,8 @@ adapter. The module owns no table, runs no migration and never writes. Routes un
   The service resolves it, so the repository always gets a concrete zone. An empty chart of `/grouped` still echoes the
   zone the caller sent (`""` when absent), keeping that body unchanged.
 - `GET /sst/dates?zone=X` lists only the dates of the rows of zone X (plus the legacy empty zone), same predicate as the
-  rows; an unknown zone answers `dates: []` apart from the legacy zone '' rows.
+  rows. Zone 1 lists the stored `date` column (SQL text unchanged); Zone 2 and Zone 3 list trading days computed from
+  `timestamp`; an unknown zone answers `dates: []` apart from the legacy zone '' rows.
 - Winners keeps the v1 rule (`status LIKE '%Winner%'`, `eGVA`, `isoeGVA`), which no System C status matches (D8).
   Children are sorted in gsheet order (repo `sst.py`; the VM copy did not sort them). `pips` NULL is the integer `0`.
 

@@ -20,15 +20,19 @@ through the session search_path (`oasus_v1,public` on the VM), read as role `oas
 - A live rows read error while serving is on is an error (503 / 504 / 500): an answer without the live rows would hide
   them.
 
-**Zone parameter (Zone 2 rollout, D-h M4).** Optional `zone` on both routes (any string up to 200 characters, exact
+**Zone parameter (Zone 2 rollout, D-h M4; D-56).** Optional `zone` on both routes (any string up to 200 characters, exact
 text, no trim, no case folding; longer is 422). Missing, empty or exactly `Zone 1` is the default path above, byte
 identical, and never touches the zone repository. Any other value reads the zone-keyed Single Story rows
 (`repository/zone.go`, `service.ZoneRows`):
-- Released rows from `oasus.pipeline_v1_row_zone` (the `api_v1` / `api_v1_z2` channel rows, header and cells as parallel
-  arrays zipped into one cell map; ordered `ts_et, part, row_no`) and live rows from `oasus_v1.pipeline_live_row_zone`
+- Released rows from `oasus.pipeline_v1_row_zone` (the `api_v1` / `api_v1_z2` / `api_v1_z3` channel rows, Zone 3 once
+  P3_043 is applied; header and cells as parallel arrays zipped into one cell map; ordered `ts_et, part, row_no`) and
+  live rows from `oasus_v1.pipeline_live_row_zone`
   (ordered `ts_et, seq, run_id`; already limited to the trading days above the zone horizon while the zone is served).
   Both view names come from a compile-time allow-list keyed by an internal enum and are schema qualified; the zone, the
   chart and the ISO dates are bound parameters, never part of the SQL text.
+- `date_from` / `date_to` are calendar dates in every zone (`time[:10]`, and the same dates as SQL bounds on `ts_et`),
+  never trading days of the zone. The web asks for whole calendar dates around its trading days and decides the owner
+  day of a Magnetic Cycle from them, so a bound at the zone day cut would hide rows after the cut.
 - Same envelope, columns, `time[:10]` filter, stable `time` sort and cap as the default path. The Zone 1 live switch is
   not read for another zone (the views carry their own gate).
 - A zone without rows, an unknown zone, a nil database or views that are not installed (P3_038 not applied, SQLSTATE

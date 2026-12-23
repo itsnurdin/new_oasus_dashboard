@@ -65,10 +65,12 @@ export function dayAndRef(chart: ChartId, ms: number | null, raw: string, zone?:
 	if (ms === null) {
 		return { tradingDay: '', ref: refInZone(`${chart} · ${raw} (unparsed time)`, zone) };
 	}
-	const tradingDay = tradingDayOf(new Date(ms));
+	// An unconfigured zone has no trading day: the ref then names the minute only.
+	const tradingDay = tradingDayOf(new Date(ms), zone) ?? '';
 	const date = new Date(ms).toISOString();
 	const stamp = `${date.slice(0, 10)} ${date.slice(11, 16)}`;
-	return { tradingDay, ref: refInZone(`${chart} · ${labelOf(tradingDay)} · ${stamp} ET`, zone) };
+	const day = tradingDay === '' ? '' : ` · ${labelOf(tradingDay, zone)}`;
+	return { tradingDay, ref: refInZone(`${chart}${day} · ${stamp} ET`, zone) };
 }
 
 export function sstMarkersOf(
@@ -134,7 +136,7 @@ export function pipeMarkersOf(
 				kind: 'pipe',
 				ms,
 				chart,
-				tradingDay: ms === null ? '' : tradingDayOf(new Date(ms)),
+				tradingDay: ms === null ? '' : (tradingDayOf(new Date(ms), zone) ?? ''),
 				ref: refInZone(row.ref, zone),
 				text,
 				detail: cells.AQnum ?? '',

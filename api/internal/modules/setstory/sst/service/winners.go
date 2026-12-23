@@ -25,7 +25,7 @@ type ChildGroup struct {
 
 // Winners returns one winner per pair and, for each, the rows of its zone in the same window grouped per chart.
 func (s *Service) Winners(ctx context.Context, filter Filter) ([]Winner, error) {
-	window, err := TradingWindow(filter.DateFilter)
+	window, err := TradingWindow(filter.Zone, filter.DateFilter)
 	if err != nil {
 		return nil, err
 	}

@@ -29,7 +29,7 @@ export default async function ChartPage({ searchParams }: { searchParams: Promis
 		const zoned = zone === undefined ? {} : { zone };
 		await Promise.all([
 			prefetchPipeline(queryClient, {
-				...calendarSpanOf(explicit),
+				...calendarSpanOf(explicit, urlState.zone),
 				limit: PIPELINE_MAX_LIMIT,
 				...zoned,
 			}),

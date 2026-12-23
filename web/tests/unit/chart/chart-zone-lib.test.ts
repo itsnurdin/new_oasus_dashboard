@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { barOf, originOfBar } from '@/app/(dashboard)/chart/_lib/bar-navigation';
-import { markersByBar } from '@/app/(dashboard)/chart/_lib/bar-tooltip';
+import { barHeading, markersByBar } from '@/app/(dashboard)/chart/_lib/bar-tooltip';
 import { originOf, pipeMarkersOf, sstMarkersOf } from '@/app/(dashboard)/chart/_lib/chart-markers';
 import { cycleMarkersOf } from '@/app/(dashboard)/chart/_lib/cycle-events';
 import { markerSlots, originSlots } from '@/app/(dashboard)/chart/_lib/price-series';
@@ -9,7 +9,7 @@ import { clockMs, toChartTime } from '@/lib/chart-view/time-axis';
 
 /**
  * The Chart follows the global zone (D-f): the bar of a record is the bucket of the zone day start (Zone 1 17:00,
- * Zone 2 23:00). Zone 1 (no zone argument) stays exactly as before.
+ * Zone 2 23:00, Zone 3 05:00). Zone 1 (no zone argument) stays exactly as before.
  */
 const at = (clock: string): number => toChartTime(clock) as number;
 const ms = (clock: string): number => clockMs(clock) as number;
@@ -71,7 +71,7 @@ describe('markersByBar / markerSlots by zone', () => {
 		]);
 	});
 
-	it('keeps a dead-window record (17:00-22:59) on its own bar, never dropped', () => {
+	it('keeps a record of 17:00-22:59 (Zone 2 extra time since D-56) on its own bar, never dropped', () => {
 		const dead = marker('2026-09-15 20:30:00');
 		const byBar = markersByBar([dead], 240, 'Zone 2');
 		expect([...byBar.values()].flat()).toEqual([dead]);
@@ -157,20 +157,22 @@ describe('marker context names the zone only when it is not Zone 1', () => {
 	});
 });
 
-describe('cycle markers in the Zone 2 dead window', () => {
+describe('cycle markers in the Zone 2 extra time 17:00-22:59 (D-56: day D, it rolled to D+1 before)', () => {
 	const rows = [
 		{ id: 'peth#1', cells: { time: '2026-09-15 20:00:00', MR: 'MCEND', MC_id: 'a' } },
 	];
-	it('compares a dead-window event with the range like every other event (rolled day past the range = dropped)', () => {
-		// 20:00 rolls to trading day 16 Sep: it is dropped for a range ending 15 Sep in every zone, kept for 16 Sep.
+	it('belongs to the trading day of its zone: 20:00 is D+1 in Zone 1 and D in Zone 2', () => {
 		const range = { from: '2026-09-15', to: '2026-09-15' };
 		expect(cycleMarkersOf('peth', rows, range)).toHaveLength(0);
-		expect(cycleMarkersOf('peth', rows, range, 'Zone 2')).toHaveLength(0);
+		expect(cycleMarkersOf('peth', rows, range, 'Zone 2')).toHaveLength(1);
 		const next = { from: '2026-09-16', to: '2026-09-16' };
-		expect(cycleMarkersOf('peth', rows, next, 'Zone 2')).toHaveLength(1);
+		expect(cycleMarkersOf('peth', rows, next)).toHaveLength(1);
+		expect(cycleMarkersOf('peth', rows, next, 'Zone 2')).toHaveLength(0);
+		// An unconfigured zone has no trading day to compare: the event is kept.
+		expect(cycleMarkersOf('peth', rows, next, 'Zone 9')).toHaveLength(1);
 	});
 
-	it('drops a dead-window TpPdL anchor of an earlier day on a row of the range, keeps an in-range one', () => {
+	it('drops a TpPdL anchor of an earlier day on a row of the range, keeps an in-range one', () => {
 		const row = (anchor: string) => [
 			{
 				id: 'peth#2',
@@ -185,10 +187,43 @@ describe('cycle markers in the Zone 2 dead window', () => {
 		const range = { from: '2026-09-10', to: '2026-09-10' };
 		const events = (anchor: string, r: typeof range) =>
 			cycleMarkersOf('peth', row(anchor), r, 'Zone 2').filter((m) => m.text === 'TpPdL');
-		// 2026-09-07 19:00 is in the Zone 2 dead window and rolls to trading day 8 Sep: outside 10 Sep.
+		// 2026-09-07 19:00 is the extra time of the Zone 2 day 7 Sep: outside 10 Sep.
 		expect(events('2026-09-07 19:00:00', range)).toHaveLength(0);
 		expect(
-			events('2026-09-07 19:00:00', { from: '2026-09-08', to: '2026-09-08' }),
+			events('2026-09-07 19:00:00', { from: '2026-09-07', to: '2026-09-07' }),
 		).toHaveLength(1);
+	});
+});
+
+describe('Zone 3 markers and bars (D-56)', () => {
+	const rows = [
+		{ id: 'peth#1', cells: { time: '2026-12-24 04:59:00', MR: 'MCEND', MC_id: 'a' } },
+	];
+	it('04:59 of D+1 is still trading day D, named by its single date', () => {
+		const [event] = cycleMarkersOf(
+			'peth',
+			rows,
+			{ from: '2026-12-23', to: '2026-12-23' },
+			'Zone 3',
+		);
+		expect(event.tradingDay).toBe('2026-12-23');
+		expect(event.ref).toBe('peth · 23 Dec · 2026-12-24 04:59 ET · Zone 3');
+	});
+
+	it('4h bars open at 05:00, 09:00, 13:00', () => {
+		expect(barOf(ms('2026-12-23 05:00:00'), 240, 'Zone 3')).toBe(at('2026-12-23 05:00:00'));
+		expect(barOf(ms('2026-12-23 12:59:00'), 240, 'Zone 3')).toBe(at('2026-12-23 09:00:00'));
+		expect(barOf(ms('2026-12-24 04:59:00'), 240, 'Zone 3')).toBe(at('2026-12-24 01:00:00'));
+	});
+
+	it('the bar heading and the crosshair label name the day of the zone', () => {
+		const bar = at('2026-12-24 01:00:00');
+		expect(barHeading('peth', bar, 240, 'Zone 3')).toBe(
+			'peth · 23 Dec · 2026-12-24 01:00 ET · 4h bar',
+		);
+		expect(barHeading('peth', bar, 240)).toBe(
+			'peth · 23-24 Dec · 2026-12-24 01:00 ET · 4h bar',
+		);
+		expect(barHeading('peth', bar, 240, 'Zone 9')).toBe('peth · 2026-12-24 01:00 ET · 4h bar');
 	});
 });

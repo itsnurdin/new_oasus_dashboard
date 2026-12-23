@@ -193,11 +193,11 @@ describe('Single Story, Zone 2', () => {
 		expect((lastOf(state.pipelineArgs)[0] as { zone?: string }).zone).toBe('Zone 2');
 	});
 
-	it('names the Zone 2 window and clock in the note and the head', () => {
+	it('names the Zone 2 window and clock in the note and the head (D-56: ends 23:00)', () => {
 		view(SEARCH);
 		expect(screen.getByText(zoneContextText('Zone 2'))).toBeTruthy();
 		expect(
-			screen.getAllByText(/Zone 2 window 23:00 -> 07:00 -> 17:00 ET/).length,
+			screen.getAllByText(/Zone 2 window 23:00 -> 07:00 -> 23:00 ET/).length,
 		).toBeGreaterThan(0);
 		expect(screen.queryByText(/trading day starts 17:00 ET/)).toBeNull();
 	});

@@ -1,5 +1,5 @@
 import type { UTCTimestamp } from 'lightweight-charts';
-import { labelOf, tradingDayOf, zoneSpecOf } from '@/lib/trading-day';
+import { dayNameOf, zoneSpecOf } from '@/lib/trading-day';
 
 /**
  * Time maths of the Chart page. Every instant is the stored clock read as UTC ("clock-as-UTC",
@@ -39,7 +39,7 @@ const mod = (value: number, size: number) => ((value % size) + size) % size;
 
 /**
  * Open of the `tfMinutes` bar that holds `time`; bars align to the trading-day start of the zone (as the API buckets):
- * 17:00 for Zone 1 (the default), 23:00 for Zone 2. A zone without a configured window has no day start: bars align to
+ * 17:00 for Zone 1 (the default), 23:00 for Zone 2, 05:00 for Zone 3. A zone without a configured window has no day start: bars align to
  * the clock midnight.
  */
 export function bucketChartTime(
@@ -55,9 +55,13 @@ export function bucketChartTime(
 
 const pad2 = (value: number) => String(value).padStart(2, '0');
 
-/** Crosshair label of a chart time: `YYYY-MM-DD HH:MM ET · 7-8 Sep` (chart time = fake-UTC seconds). */
-export function chartTimeLabel(time: number): string {
+/**
+ * Crosshair label of a chart time: `YYYY-MM-DD HH:MM ET · 7-8 Sep` (chart time = fake-UTC seconds), the day named in the
+ * zone (default Zone 1); an unconfigured zone has no trading day to name.
+ */
+export function chartTimeLabel(time: number, zone?: string | null): string {
 	const date = new Date(time * 1000);
 	const stamp = `${date.getUTCFullYear()}-${pad2(date.getUTCMonth() + 1)}-${pad2(date.getUTCDate())} ${pad2(date.getUTCHours())}:${pad2(date.getUTCMinutes())}`;
-	return `${stamp} ET · ${labelOf(tradingDayOf(date))}`;
+	const day = dayNameOf(date, zone);
+	return day === null ? `${stamp} ET` : `${stamp} ET · ${day}`;
 }

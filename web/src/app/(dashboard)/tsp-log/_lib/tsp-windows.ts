@@ -1,6 +1,6 @@
 import type { ChartId } from '@/config/charts';
 import { minuteOf } from '@/lib/prezone-grey';
-import { type TradingDay, tradingDayOf } from '@/lib/trading-day';
+import { dayLastMinuteOf, type TradingDay, tradingDayOf } from '@/lib/trading-day';
 
 /**
  * Windows of the TSP Log (D58, D59, D60 = operator decisions D-51). Pure; reads only sst records. The executor
@@ -8,7 +8,9 @@ import { type TradingDay, tradingDayOf } from '@/lib/trading-day';
  *
  * Order of records: ascending by the stored clock text to the second, then by sst id. A window is a set of MINUTES
  * (`YYYY-MM-DD HH:MM`, both ends inclusive); membership of a record is by its minute. Clock values are ET as stored
- * (D19); the trading day is `tradingDayOf(timestamp)`, never the sst `date` column.
+ * (D19); the trading day is `tradingDayOf(timestamp, zone)`, never the sst `date` column. The day end is the last minute of
+ * that day in the zone (D-56, `dayLastMinuteOf`): D 16:59 in Zone 1, D 22:59 in Zone 2, D+1 04:59 in Zone 3; "16:59" and
+ * "17:00" below are the Zone 1 values. A zone without a configured clock has no trading day, so it has no window.
  *
  * Pass 1, tSP windows (the v0.1.32 machine, never changed by any iSP record). One machine per (chart, trading day).
  * A window opens at the first record whose status holds a `#tSP` token without an eGVA prefix (`#tSP-N`,
@@ -68,12 +70,6 @@ const DEPRIO_TOKENS = new Set(['#dePrio', 'dePrio']);
 /** Legacy spelling of the iSP closer: `dePrio #n iSP-cC`. */
 const ISP_LEGACY_TOKEN = 'iSP-cC';
 const SHADOW_VOID_TOKEN = '#shadowVoid';
-/**
- * Last minute of a trading day D: the window is [D-1 17:00, D 17:00) in Zone 1 and [D-1 23:00, D 17:00) in Zone 2. Both end at
- * 17:00 and share the trading-day name (`tradingDayOf`, +7 h), so this file needs no zone argument (the records of one zone are
- * given to it; tests cover a Zone 2 day).
- */
-const DAY_END_MINUTE = '16:59';
 
 const tokensOf = (status: string | null | undefined): string[] =>
 	(status ?? '').trim().split(/\s+/).filter(Boolean);
@@ -123,9 +119,9 @@ export function isShadowVoid(status: string | null | undefined): boolean {
 /** `YYYY-MM-DD HH:MM` of an sst clock, or null when it does not parse. */
 export const minuteOfPoint = (point: SstPoint): string | null => minuteOf(point.timestamp);
 
-function tradingDayOfMinute(minute: string): TradingDay | null {
+function tradingDayOfMinute(minute: string, zone?: string | null): TradingDay | null {
 	try {
-		return tradingDayOf(`${minute.slice(0, 10)}T${minute.slice(11)}:00Z`);
+		return tradingDayOf(`${minute.slice(0, 10)}T${minute.slice(11)}:00Z`, zone);
 	} catch {
 		return null;
 	}
@@ -135,16 +131,20 @@ export interface Dated {
 	readonly point: SstPoint;
 	readonly minute: string;
 	readonly day: TradingDay;
+	/** Last minute of `day` in the zone, `YYYY-MM-DD HH:MM`: where a window without a dePrio ends. */
+	readonly dayEnd: string;
 	readonly sort: string;
 }
 
-export function datedOf(points: readonly SstPoint[]): Dated[] {
+export function datedOf(points: readonly SstPoint[], zone?: string | null): Dated[] {
 	const dated: Dated[] = [];
 	for (const point of points) {
 		const minute = minuteOfPoint(point);
-		const day = minute === null ? null : tradingDayOfMinute(minute);
-		if (minute === null || day === null) continue;
-		dated.push({ point, minute, day, sort: point.timestamp.slice(0, 19).replace('T', ' ') });
+		const day = minute === null ? null : tradingDayOfMinute(minute, zone);
+		const dayEnd = day === null ? null : dayLastMinuteOf(day, zone);
+		if (minute === null || day === null || dayEnd === null) continue;
+		const sort = point.timestamp.slice(0, 19).replace('T', ' ');
+		dated.push({ point, minute, day, dayEnd, sort });
 	}
 	return dated.sort((a, b) =>
 		a.sort === b.sort ? a.point.id - b.point.id : a.sort < b.sort ? -1 : 1,
@@ -182,7 +182,7 @@ function windowOf(open: OpenWindow, closing: Closing | null): TspWindow {
 		chart: open.chart,
 		day: open.day,
 		open: open.open.minute,
-		close: closing ? closing.minute : `${open.day} ${DAY_END_MINUTE}`,
+		close: closing ? closing.minute : open.open.dayEnd,
 		closedBy: closing ? closing.by : 'day-end',
 		openId: open.open.point.id,
 		closeId: record ? record.point.id : null,
@@ -312,15 +312,18 @@ function ispWindowsOfDated(
 }
 
 /**
- * Every window of the records (both kinds) and the anomalies, ordered by trading day, open minute, chart. The tSP
+ * Every window of the records of ONE zone (default Zone 1; both kinds) and the anomalies, ordered by trading day, open minute, chart. The tSP
  * windows are the ones of v0.1.32, untouched by any iSP record; the iSP windows are laid around them (see
  * `ispWindowsOfDated`).
  */
-export function windowsOf(points: readonly SstPoint[]): {
+export function windowsOf(
+	points: readonly SstPoint[],
+	zone?: string | null,
+): {
 	readonly windows: TspWindow[];
 	readonly anomalies: WindowAnomaly[];
 } {
-	const dated = datedOf(points);
+	const dated = datedOf(points, zone);
 	const tsp = tspWindowsOfDated(dated);
 	const isp = ispWindowsOfDated(dated, tsp);
 	return {
@@ -330,4 +333,5 @@ export function windowsOf(points: readonly SstPoint[]): {
 }
 
 /** Every window of the records, both kinds (`windowsOf` without the anomalies). */
-export const tspWindowsOf = (points: readonly SstPoint[]): TspWindow[] => windowsOf(points).windows;
+export const tspWindowsOf = (points: readonly SstPoint[], zone?: string | null): TspWindow[] =>
+	windowsOf(points, zone).windows;

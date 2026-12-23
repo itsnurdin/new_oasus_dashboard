@@ -14,6 +14,7 @@ import (
 
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/apperror"
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/pipeline/rows/model"
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/zone"
 )
 
 const (
@@ -23,9 +24,6 @@ const (
 	MaxLimit = 5000
 
 	dateLength = 10
-
-	// tradingDayShift moves 17:00 ET to the next midnight: the trading day is the date of time + 7 h (D19).
-	tradingDayShift = 7 * time.Hour
 )
 
 // Repository is the CSV access the Service needs.
@@ -88,8 +86,8 @@ func WithZones(zones ZoneRepository, logger *slog.Logger) Option {
 
 // IsDefaultZone is true for the zone of every request without zone: missing, empty or exactly "Zone 1" (no trim, no
 // case folding). That zone is the CSV + Zone 1 live path, byte-identical to before the zone parameter existed.
-func IsDefaultZone(zone string) bool {
-	return zone == "" || zone == model.DefaultZone
+func IsDefaultZone(name string) bool {
+	return zone.IsDefault(name)
 }
 
 // New returns a Service; allColumns appends every other CSV column after the 13 display columns. Without WithLive it
@@ -199,14 +197,14 @@ func (s *Service) Rows(
 	return rows[:min(limit, len(rows))], nil
 }
 
-// ZoneRows returns the rows of chart in zone inside span, oldest first, at most limit: the released rows of the zone
-// ledger, then its live rows, merged by time. The default zone is the existing path (CSV + Zone 1 live) and never
-// reads the zone ledger. A zone without rows, an unknown zone, or no zone adapter answers an empty list, never the rows
-// of the default zone.
+// ZoneRows returns the rows of chart in zone inside span (calendar dates in every zone, not trading days: the web decides
+// the owner day from whole dates), oldest first, at most limit: the released rows of the zone ledger, then its live rows,
+// merged by time. The default zone is the existing path (CSV + Zone 1 live) and never reads the zone ledger. A zone
+// without rows, an unknown zone, or no zone adapter answers an empty list, never the rows of the default zone.
 func (s *Service) ZoneRows(
-	ctx context.Context, zone string, chart model.Chart, span model.Range, limit int, columns []string,
+	ctx context.Context, name string, chart model.Chart, span model.Range, limit int, columns []string,
 ) ([]model.Row, error) {
-	if IsDefaultZone(zone) {
+	if IsDefaultZone(name) {
 		live, err := s.Live(ctx)
 		if err != nil {
 			return []model.Row{}, err
@@ -222,14 +220,14 @@ func (s *Service) ZoneRows(
 	unique := uniqueColumns(columns)
 
 	released, err := s.zoneRecords(ctx, "released", chart, func() ([]model.LiveRecord, error) {
-		return s.zones.ReleasedRows(ctx, zone, chart, span)
+		return s.zones.ReleasedRows(ctx, name, chart, span)
 	})
 	if err != nil {
 		return []model.Row{}, err
 	}
 
 	served, err := s.zoneRecords(ctx, "live", chart, func() ([]model.LiveRecord, error) {
-		return s.zones.LiveRows(ctx, zone, chart, span)
+		return s.zones.LiveRows(ctx, name, chart, span)
 	})
 	if err != nil {
 		return []model.Row{}, err
@@ -330,12 +328,14 @@ func cell(cells map[string]string, column string) string {
 	return ""
 }
 
-// tradingDayOf returns D of the trading day [D-1 17:00 ET, D 17:00 ET) of an ET clock value as stored (D19), or ""
-// when the text is no clock value.
+// tradingDayOf returns D of the Zone 1 trading day [D-1 17:00 ET, D 17:00 ET) of an ET clock value as stored (D19), or
+// "" when the text is no clock value.
 func tradingDayOf(at string) string {
+	clock, _ := zone.Of(model.DefaultZone)
+
 	for _, layout := range []string{time.DateTime, "2006-01-02T15:04:05"} {
 		if parsed, err := time.Parse(layout, at); err == nil {
-			return parsed.Add(tradingDayShift).Format(time.DateOnly)
+			return clock.TradingDay(parsed)
 		}
 	}
 

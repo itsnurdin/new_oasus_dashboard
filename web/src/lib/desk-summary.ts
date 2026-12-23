@@ -1,5 +1,5 @@
 import { CHARTS, type ChartId } from '@/config/charts';
-import { formatEtDateTime, formatEtTime, labelOf, tradingDayOf } from '@/lib/trading-day';
+import { dayNameOf, formatEtDateTime, formatEtTime } from '@/lib/trading-day';
 import type { SstRecord } from '@/schemas/sst';
 import type { SetStoryChart } from '@/types/sst';
 
@@ -69,14 +69,19 @@ export function summarizePairs(charts: readonly SetStoryChart[]): PairSummary[] 
 	});
 }
 
-/** One row per pair that has a record; a record with an unparseable time keeps its raw text. */
-export function latestActivity(charts: readonly SetStoryChart[]): ActivityRow[] {
+/** One row per pair that has a record (its day named in the zone, default Zone 1); an unparseable time keeps its raw text. */
+export function latestActivity(
+	charts: readonly SetStoryChart[],
+	zone?: string | null,
+): ActivityRow[] {
 	return CHARTS.flatMap(({ id }) => {
 		const latest = latestOf(recordsOf(charts, id));
 		if (!latest) return [];
 		const parsed = !Number.isNaN(Date.parse(latest.timestamp));
 		const when = parsed
-			? `${labelOf(tradingDayOf(latest.timestamp))} · ${formatEtDateTime(latest.timestamp)}`
+			? [dayNameOf(latest.timestamp, zone), formatEtDateTime(latest.timestamp)]
+					.filter((part) => part !== null)
+					.join(' · ')
 			: `${latest.timestamp} (unparseable time)`;
 		return [
 			{

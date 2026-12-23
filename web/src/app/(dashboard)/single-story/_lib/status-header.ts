@@ -9,11 +9,11 @@ import {
 } from '@/lib/live-day-status';
 import { dayOfClock, normaliseClock } from '@/lib/mc-ownership';
 import {
-	addTradingDays,
+	dayLastMinuteOf,
 	labelOf,
 	nonDefaultZone,
 	type TradingDay,
-	zoneSpecOf,
+	windowOf,
 } from '@/lib/trading-day';
 import { liveDayOf } from '@/services/sst/mappers';
 import type { PipelineLiveStatus, PipelineRow } from '@/types/pipeline';
@@ -26,7 +26,7 @@ import type { SstLiveDay } from '@/types/sst';
  *
  * State machine (first match wins):
  * - batch day (no live day while serving is on): `data gap` when a documented hole (D39, D50) covers the whole
- *   17:00-16:59 window, or touches it and the day lists no row; else `historical`, a partial hole named in the reason; a day above the release horizon and after every listed live day is `pending` (no cycle yet);
+ *   window of the day in the zone (17:00-16:59 in Zone 1), or touches it and the day lists no row; else `historical`, a partial hole named in the reason; a day above the release horizon and after every listed live day is `pending` (no cycle yet);
  * - final live day: `final` when the chart coverage is ok, else `final (<state>)` (held / absent / incomplete);
  * - open live day: `pending` (no worker cycle yet) > `stalled` (cycle older than 600 s) > the chart state of the cycle
  *   (`down`, `held: SR edge` / `held: B error`, `stale`, any other token verbatim) > `delayed` (180..600 s) > `pending`
@@ -120,25 +120,29 @@ interface Verdict {
 	readonly reason: string | null;
 }
 
-function clockOf(day: TradingDay, clock: string): StatusClock {
+function clockOf(day: TradingDay, clock: string, zone: string | null | undefined): StatusClock {
 	const full = `${clock.slice(0, 16)} ET`;
-	return { text: dayOfClock(clock) === day ? `${clock.slice(11, 16)} ET` : full, full };
+	return { text: dayOfClock(clock, zone) === day ? `${clock.slice(11, 16)} ET` : full, full };
 }
 
-function liveBarOf(day: TradingDay, iso: string | null): StatusHloc | null {
+function liveBarOf(
+	day: TradingDay,
+	iso: string | null,
+	zone: string | null | undefined,
+): StatusHloc | null {
 	if (iso === null) return null;
 	const parts = etOfIso(iso);
 	if (!parts) return { text: iso, full: iso, source: 'live-bar' };
-	const clock = clockOf(day, `${parts.date} ${parts.time}:00`);
+	const clock = clockOf(day, `${parts.date} ${parts.time}:00`, zone);
 	return { text: clock.text, full: formatEtIso(iso), source: 'live-bar' };
 }
 
 /** Clock rows of the chart by trading day, newest row and newest detection per day (row order is not trusted). */
-function newestByDay(rows: readonly PipelineRow[]) {
+function newestByDay(rows: readonly PipelineRow[], zone: string | null | undefined) {
 	const newest = new Map<TradingDay, { any: string; detection: string | null }>();
 	for (const row of rows) {
 		const clock = normaliseClock(row.cells.time ?? '');
-		const day = dayOfClock(clock);
+		const day = dayOfClock(clock, zone);
 		if (clock === null || day === null) continue;
 		const seen = newest.get(day) ?? { any: clock, detection: null };
 		const detection =
@@ -207,14 +211,12 @@ function batchVerdict(
 			reason: 'waiting for the first live cycle of this trading day',
 		};
 	}
-	// The window of the zone (Zone 1 17:00, Zone 2 23:00); a zone without a configured window claims no hole.
-	const spec = zoneSpecOf(zone);
-	const start = spec.configured
-		? `${addTradingDays(day, -1)} ${String(spec.dayStartHour).padStart(2, '0')}:00`
-		: null;
-	const end = `${day} 16:59`;
-	const holes = start === null ? [] : gapsOfInterval(chart, start, end);
-	const whole = start !== null && holes.some((hole) => hole.start <= start && hole.end >= end);
+	// The clock window of the zone; a zone without a configured window claims no hole.
+	const start = windowOf(day, zone)?.start.toISOString().slice(0, 16).replace('T', ' ');
+	const end = dayLastMinuteOf(day, zone);
+	const known = start !== undefined && end !== null;
+	const holes = known ? gapsOfInterval(chart, start, end) : [];
+	const whole = known && holes.some((hole) => hole.start <= start && hole.end >= end);
 	// A day with rows after a partial hole is a normal batch day; only an empty or wholly missing day is the artefact.
 	if (whole || (holes.length > 0 && !hasRows)) {
 		const gap = rangeGapOf(chart, day, day, zone);
@@ -252,7 +254,7 @@ export function dayStatusesOf({
 	zone?: string | null;
 }): SingleStoryDayStatus[] {
 	const named = nonDefaultZone(zone);
-	const newest = newestByDay(rows);
+	const newest = newestByDay(rows, zone);
 	return [...days]
 		.sort((a, b) => b.localeCompare(a))
 		.map((day) => {
@@ -264,16 +266,17 @@ export function dayStatusesOf({
 				: batchVerdict(chart, day, live, newest.has(day), zone);
 			const picked = newest.get(day);
 			const hlocLabel: HlocLabel = liveDay ? 'Latest HLOC' : 'Latest row';
-			const detection = picked?.detection ? clockOf(day, picked.detection) : null;
+			const detection = picked?.detection ? clockOf(day, picked.detection, zone) : null;
 			const hloc: StatusHloc | null = liveDay
 				? liveBarOf(
 						day,
 						liveDay.charts.find((item) => item.chart === chart)?.lastBarEt ?? null,
+						zone,
 					)
 				: picked
-					? { ...clockOf(day, picked.any), source: 'rows' }
+					? { ...clockOf(day, picked.any, zone), source: 'rows' }
 					: null;
-			const label = labelOf(day);
+			const label = labelOf(day, zone);
 			const title = [
 				chart,
 				`${label} (${day})`,

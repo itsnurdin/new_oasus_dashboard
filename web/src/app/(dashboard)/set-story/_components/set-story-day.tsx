@@ -134,7 +134,7 @@ export function SetStoryDay({
 		() => computeKpis(charts, view.shown, day, zone),
 		[charts, view.shown, day, zone],
 	);
-	const dayLabel = labelOf(day);
+	const dayLabel = labelOf(day, zone);
 	// An empty day names its zone in the title when the zone is not the default Zone 1.
 	const zoneTitleSuffix = nonDefaultZone(zone) === undefined ? '' : ` in ${zone}`;
 	// D44: a day with no record but with pointers says it once, in the pointer block (no second empty state).
@@ -178,7 +178,10 @@ export function SetStoryDay({
 						className="ml-auto"
 						disabled={view.shown === 0}
 						onClick={() =>
-							downloadText(buildSetStoryCsv(visible, day), csvFileName(day, zone))
+							downloadText(
+								buildSetStoryCsv(visible, day, zone),
+								csvFileName(day, zone),
+							)
 						}
 					>
 						<DownloadIcon data-icon="inline-start" />

@@ -1,21 +1,26 @@
+import { dayCutText } from '@/lib/trading-day';
 import { Tile } from '../../set-story/_components/kpi-strip';
 import type { SetStoryKpis } from '../../set-story/_lib/stats';
 
 /**
  * Four left-aligned stat tiles of one chart (D22): records, active status, Magnetic Cycles (MC)
- * with the 17:00 crossing note (D41: a row is listed on its owner day only, so no MC is carried over), last record.
+ * with the day-cut crossing note (D41: a row is listed on its owner day only, so no MC is carried over), last record.
  * No icon badges, no filler tile.
  */
 export function SingleKpis({
 	kpis,
 	mcCount,
 	crossing,
+	zone,
 }: {
 	kpis: SetStoryKpis;
 	mcCount: number;
-	/** MCs of the range that own a row past 17:00 ET (tail). */
+	/** MCs of the range that own a row past the day cut (tail). */
 	crossing: number;
+	/** Zone of the page (default Zone 1): its day cut is named. */
+	zone?: string | null;
 }) {
+	const cut = dayCutText(zone);
 	return (
 		<dl
 			data-slot="kpi-strip"
@@ -35,7 +40,7 @@ export function SingleKpis({
 			<Tile
 				label="Magnetic Cycles (MC)"
 				value={String(mcCount)}
-				sub={crossing === 0 ? 'none cross 17:00 ET' : `${crossing} cross 17:00 ET`}
+				sub={crossing === 0 ? `none cross ${cut}` : `${crossing} cross ${cut}`}
 			/>
 			<Tile
 				label="Last record"

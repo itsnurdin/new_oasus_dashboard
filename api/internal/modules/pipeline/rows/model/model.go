@@ -1,10 +1,12 @@
 // Package model names the six pipeline charts, their CSV files and the display columns (FastAPI pipeline.py).
 package model
 
+import "github.com/itsnurdin/new_oasus_dashboard/api/internal/zone"
+
 import "errors"
 
 // DefaultZone is the zone of every request without zone: the CSV files and the Zone 1 live ledger (the default path).
-const DefaultZone = "Zone 1"
+const DefaultZone = zone.One
 
 // ErrZoneLedgerMissing is returned by a zone read when the zone-keyed ledger views are not installed (migration
 // P3_038 not applied). The service reads it as a zone without rows.

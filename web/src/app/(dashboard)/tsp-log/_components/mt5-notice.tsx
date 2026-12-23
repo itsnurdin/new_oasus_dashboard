@@ -45,8 +45,11 @@ export const LOAD_ERROR_TEXT =
 export const TOO_LONG_TEXT =
 	'MT5 orders were not requested: the range is longer than 365 days. The derived Broker order column is still valid.';
 
+/** What the page says of an order no TSP Log row claims, e.g. one whose sst row is gone after a regeneration (D-56). */
+export const NO_MATCHING_ROW_TEXT = 'no matching row';
+
 const unmatchedLine = (order: TradeOrder): string =>
-	`${order.chart} · ${order.tradingDay} · ${order.minuteEt ?? order.closeMinuteEt ?? 'no minute'} ET · ${order.positionKey ?? 'no key'} · ${order.state}${order.mode === 'demo' ? '' : ` · mode ${order.mode}`}`;
+	`${order.chart} · ${order.tradingDay} · ${order.minuteEt ?? order.closeMinuteEt ?? 'no minute'} ET · ${order.positionKey ?? 'no key'} · ${order.state}${order.mode === 'demo' ? '' : ` · mode ${order.mode}`} · ${NO_MATCHING_ROW_TEXT}`;
 
 export interface Mt5NoticesProps {
 	readonly query: {
@@ -102,7 +105,8 @@ export function Mt5Notices({ query, tooLong, unmatched, onRetry }: Mt5NoticesPro
 						{unmatched.length.toLocaleString('en-US')} MT5 order
 						{unmatched.length === 1 ? '' : 's'} of this range match no TSP Log row
 						(orphan close, another order on the same key, a chart or mode outside the
-						demo scope, or outside the visible rows).
+						demo scope, outside the visible rows, an opening outside the execute time,
+						or a Set Story row that no longer exists).
 					</span>
 					<ul className="m-0 list-none p-0 font-mono">
 						{unmatched.map((order) => (

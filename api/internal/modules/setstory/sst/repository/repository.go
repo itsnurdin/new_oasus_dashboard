@@ -99,7 +99,7 @@ func (r *Repository) Zones(ctx context.Context) ([]model.ZoneCount, error) {
 	return zones, nil
 }
 
-// Dates lists the distinct calendar dates of zone (and of the legacy empty zone), newest first.
+// Dates lists the distinct days of zone (and of the legacy empty zone), newest first (see buildDates).
 func (r *Repository) Dates(ctx context.Context, zone string) ([]time.Time, error) {
 	var rows []struct {
 		Date time.Time `gorm:"column:date"`

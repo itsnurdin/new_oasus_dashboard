@@ -28,7 +28,7 @@ export function DeskPanel() {
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
 	const feed = useSstRange(days, zone);
 	const summaries = useMemo(() => summarizePairs(feed.charts), [feed.charts]);
-	const activity = useMemo(() => latestActivity(feed.charts), [feed.charts]);
+	const activity = useMemo(() => latestActivity(feed.charts, zone), [feed.charts, zone]);
 
 	return (
 		<TelemetryDesk

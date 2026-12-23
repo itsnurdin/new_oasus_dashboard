@@ -1,4 +1,18 @@
+import { labelOf, ZONE_RANGES, zonePhasesOf } from '@/lib/trading-day';
 import { SettingCard } from './setting-card';
+
+const ZONES = Object.keys(ZONE_RANGES);
+/** Example day of the texts. */
+const EXAMPLE_DAY = '2026-12-23';
+
+/** One zone: its three phases, where the day starts and ends, and how the day is named. All from the zone table. */
+export function zoneBasisText(zone: string): string {
+	const spec = ZONE_RANGES[zone];
+	const phases = zonePhasesOf(zone);
+	if (!spec || !phases) return zone;
+	const starts = spec.startDateShift === 0 ? 'on the day itself' : 'the evening before';
+	return `${zone}: Prezone ${phases.prezone} ET (starts ${starts}), Postzone (real execute) ${phases.execute} ET, extra time ${phases.extra} ET (still Postzone). Trading day ${EXAMPLE_DAY} is named ${labelOf(EXAMPLE_DAY, zone)}.`;
+}
 
 /** The written time basis (D19). Plain text, no control. */
 export function BasisCard() {
@@ -10,24 +24,19 @@ export function BasisCard() {
 					time). Nothing is converted.
 				</li>
 				<li>
-					A trading day starts at 17:00 ET and ends at 16:59 ET the next day, unless a
-					Magnetic Cycle (MC) is still running (no cMCE yet): an MC keeps every row that
-					carries its MC_id in the day it started, also the rows that follow its first
-					MCEND row. In a single-day view a row is listed only in that day, never again in
-					the next one. A view of several days lists each row once; a row of an MC that
-					started before its first day can sit in two different views, never twice in one.
-					A row moves to its own day, it is never dropped.
+					A trading day has 24 hours and starts at the hour of its zone. A Magnetic Cycle
+					(MC) that is still running then (no cMCE yet) keeps every row that carries its
+					MC_id in the day it started, also the rows that follow its first MCEND row. In a
+					single-day view a row is listed only in that day, never again in the next one. A
+					view of several days lists each row once; a row of an MC that started before its
+					first day can sit in two different views, never twice in one. A row moves to its
+					own day, it is never dropped.
 				</li>
-				<li>
-					Zone 1: Prezone is the clock window 17:00 to 00:59 ET. Postzone is 01:00 to
-					16:59 ET.
-				</li>
-				<li>
-					Zone 2 (Set Story only): the day starts at 23:00 ET and ends at 17:00 ET.
-					Prezone is 23:00 to 06:59 ET. Postzone is 07:00 to 16:59 ET. The hours 17:00 to
-					22:59 hold no Zone 2 record. The trading day carries the same name in both
-					zones.
-				</li>
+				{ZONES.map((zone) => (
+					<li key={zone} data-slot="basis-zone">
+						{zoneBasisText(zone)}
+					</li>
+				))}
 				<li>
 					A pipeline row in the Prezone window is grey while the chart has not entered
 					Prezone yet, or while its MC is still running. A Postzone row is never grey. A

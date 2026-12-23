@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/setstory/sst/service"
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/zone"
 )
 
 // The statements are fixed text: only `?` placeholders vary, so no request value ever reaches the SQL string.
@@ -27,6 +28,9 @@ const (
 
 	sqlZones = `SELECT zone, COUNT(*) AS count FROM sst WHERE zone IS NOT NULL AND zone != '' GROUP BY zone ORDER BY zone`
 	sqlDates = `SELECT DISTINCT date FROM sst WHERE (zone = ? OR zone = '') ORDER BY date DESC`
+	// sqlTradingDates lists trading days: the stored ET wall clock (written as UTC) moved by the bound hours of the zone.
+	sqlTradingDates = `SELECT DISTINCT (timestamp AT TIME ZONE 'UTC' + make_interval(hours => ?))::date AS date ` +
+		`FROM sst WHERE (zone = ? OR zone = '') AND timestamp IS NOT NULL ORDER BY date DESC`
 )
 
 // buildRecords is the list and grouped SELECT.
@@ -70,9 +74,14 @@ func buildRecords(query service.RecordQuery) (string, []any) {
 	return builder.String(), args
 }
 
-// buildDates is the distinct-dates SELECT of one zone: the same predicate as the rows, the zone bound.
-func buildDates(zone string) (string, []any) {
-	return sqlDates, []any{zone}
+// buildDates is the distinct-dates SELECT of one zone: the same predicate as the rows, the zone bound. Zone 1 (and an
+// unknown zone) reads the stored date column; Zone 2 and 3 name trading days from the timestamp (D-56).
+func buildDates(name string) (string, []any) {
+	if clock, known := zone.Of(name); known && !zone.IsDefault(name) {
+		return sqlTradingDates, []any{clock.DayShiftHours(), name}
+	}
+
+	return sqlDates, []any{name}
 }
 
 // buildWinnerHeads is the v1 DISTINCT ON (pair) winner SELECT.

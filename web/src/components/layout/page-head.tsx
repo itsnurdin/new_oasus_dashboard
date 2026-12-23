@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { TradingRangeFilter } from '@/components/layout/range-filter';
 import { useActiveRange } from '@/hooks/use-active-range';
+import { useActiveZone } from '@/hooks/use-active-zone';
 
 /**
  * Page head: h1, info text and (top right) the shared trading-day range filter. Pages without a
@@ -35,6 +36,7 @@ export function PageHead({
 
 function ActiveRangeFilter() {
 	const { range, bounds, setRange } = useActiveRange();
+	const { value: zone } = useActiveZone();
 	if (!range) return <p className="text-xs text-muted-foreground">No trading days loaded.</p>;
-	return <TradingRangeFilter range={range} bounds={bounds} onChange={setRange} />;
+	return <TradingRangeFilter range={range} bounds={bounds} onChange={setRange} zone={zone} />;
 }

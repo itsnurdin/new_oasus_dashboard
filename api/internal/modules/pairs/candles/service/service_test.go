@@ -213,7 +213,8 @@ func TestCandlesInZone2UsesTheZone2WindowAndNamesTheZone(t *testing.T) {
 
 	assert.Equal(t, Query{
 		Chart: "peth", TF: 240, Zone: "Zone 2",
-		Start: time.Date(2026, 9, 8, 3, 0, 0, 0, time.UTC), End: time.Date(2026, 9, 8, 21, 0, 0, 0, time.UTC),
+		// D-56: the Zone 2 day ends 23:00 ET.
+		Start: time.Date(2026, 9, 8, 3, 0, 0, 0, time.UTC), End: time.Date(2026, 9, 9, 3, 0, 0, 0, time.UTC),
 	}, stub.query)
 	assert.Equal(t, "Zone 2", series.Zone)
 }
@@ -222,7 +223,7 @@ func TestCandlesInZone2UsesTheZone2WindowAndNamesTheZone(t *testing.T) {
 func TestCandlesRejectsAZoneWithoutAClock(t *testing.T) {
 	t.Parallel()
 
-	for _, zone := range []string{"Zone 3", "Zone 8", "zone 2", "Zone 2 ", " Zone 2", "Zone 9", "Z"} {
+	for _, zone := range []string{"Zone 4", "Zone 8", "zone 2", "Zone 2 ", " Zone 2", "Zone 9", "Z"} {
 		stub := &stubRepository{available: true}
 
 		_, err := New(stub).Candles(t.Context(), zoned("peth", "2026-09-08", "2026-09-08", nil, new(zone)))

@@ -1,5 +1,10 @@
 {
-	"note": "Output of tsp-windows.ts windowsOf + broker-orders.ts brokerOrdersOf (D60 = D-51). The synthetic-rules-day rows are listed in tsp-parity-golden.test.ts (RULES_DAY) and exported below as input.",
+	"note": "Output of tsp-windows.ts windowsOf + broker-orders.ts brokerOrdersOf (D60 = D-51). The synthetic-rules-day rows are listed in tsp-parity-golden.test.ts (RULES_DAY) and exported below as input. D-56: the synthetic-execute-zone-N rows (EXECUTE_DAYS) belong to the zone named in zones, every other day to Zone 1; an AO outside the real execute time of its zone has reason outside_execute_time (last check), an AC is never gated.",
+	"zones": {
+		"synthetic-execute-zone-1": "Zone 1",
+		"synthetic-execute-zone-2": "Zone 2",
+		"synthetic-execute-zone-3": "Zone 3"
+	},
 	"input": {
 		"synthetic-rules-day": [
 			{
@@ -148,7 +153,7 @@
 			},
 			{
 				"id": 17,
-				"timestamp": "2026-09-08T16:50:00+00:00",
+				"timestamp": "2026-09-08T10:50:00+00:00",
 				"pair": "amarket-ethusd",
 				"story_action": "FrA1-nMR AO",
 				"status": "#tSP-1",
@@ -242,6 +247,444 @@
 				"pair": "amarket-btcusd",
 				"story_action": "FrA2-nMR AO",
 				"status": "None",
+				"pips": null,
+				"aq_num": null
+			}
+		],
+		"synthetic-execute-zone-1": [
+			{
+				"id": 101,
+				"timestamp": "2026-09-07T17:00:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FSP",
+				"status": "#tSP-1",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 102,
+				"timestamp": "2026-09-08T00:59:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA1-nMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 103,
+				"timestamp": "2026-09-08T01:00:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA2-nMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 104,
+				"timestamp": "2026-09-08T01:05:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA1-nMR AC",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 105,
+				"timestamp": "2026-09-08T10:00:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA3-nMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 106,
+				"timestamp": "2026-09-08T11:00:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA4-nMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 107,
+				"timestamp": "2026-09-08T11:01:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA5-nMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 108,
+				"timestamp": "2026-09-08T11:02:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA6-nMR AO",
+				"status": "#shadowVoid",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 109,
+				"timestamp": "2026-09-08T12:00:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA2-nMR AC",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 110,
+				"timestamp": "2026-09-08T16:59:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA4-nMR AC",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 111,
+				"timestamp": "2026-09-08T17:00:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA3-nMR AC",
+				"status": "#tSP-1",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 112,
+				"timestamp": "2026-09-08T12:00:00+00:00",
+				"pair": "poly-btcusd",
+				"story_action": "FrA1-nMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 113,
+				"timestamp": "2026-09-08T10:00:00+00:00",
+				"pair": "amarket-ethusd",
+				"story_action": "P-offPre AQH xPip",
+				"status": "#iSP",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 114,
+				"timestamp": "2026-09-08T11:00:00+00:00",
+				"pair": "amarket-ethusd",
+				"story_action": "InV FrA1-cMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 115,
+				"timestamp": "2026-09-08T11:01:00+00:00",
+				"pair": "amarket-ethusd",
+				"story_action": "InV FrA2-cMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 116,
+				"timestamp": "2026-09-08T11:30:00+00:00",
+				"pair": "amarket-ethusd",
+				"story_action": "InV FrA1-cMR AC",
+				"status": "#dePrio #iSP",
+				"pips": null,
+				"aq_num": null
+			}
+		],
+		"synthetic-execute-zone-2": [
+			{
+				"id": 201,
+				"timestamp": "2026-09-07T23:00:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FSP",
+				"status": "#tSP-1",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 202,
+				"timestamp": "2026-09-08T06:59:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA1-nMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 203,
+				"timestamp": "2026-09-08T07:00:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA2-nMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 204,
+				"timestamp": "2026-09-08T07:05:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA1-nMR AC",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 205,
+				"timestamp": "2026-09-08T16:00:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA3-nMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 206,
+				"timestamp": "2026-09-08T17:00:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA4-nMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 207,
+				"timestamp": "2026-09-08T17:01:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA5-nMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 208,
+				"timestamp": "2026-09-08T17:02:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA6-nMR AO",
+				"status": "#shadowVoid",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 209,
+				"timestamp": "2026-09-08T18:00:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA2-nMR AC",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 210,
+				"timestamp": "2026-09-08T22:59:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA4-nMR AC",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 211,
+				"timestamp": "2026-09-08T23:00:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA3-nMR AC",
+				"status": "#tSP-1",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 212,
+				"timestamp": "2026-09-08T18:00:00+00:00",
+				"pair": "poly-btcusd",
+				"story_action": "FrA1-nMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 213,
+				"timestamp": "2026-09-08T16:00:00+00:00",
+				"pair": "amarket-ethusd",
+				"story_action": "P-offPre AQH xPip",
+				"status": "#iSP",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 214,
+				"timestamp": "2026-09-08T17:00:00+00:00",
+				"pair": "amarket-ethusd",
+				"story_action": "InV FrA1-cMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 215,
+				"timestamp": "2026-09-08T17:01:00+00:00",
+				"pair": "amarket-ethusd",
+				"story_action": "InV FrA2-cMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 216,
+				"timestamp": "2026-09-08T17:30:00+00:00",
+				"pair": "amarket-ethusd",
+				"story_action": "InV FrA1-cMR AC",
+				"status": "#dePrio #iSP",
+				"pips": null,
+				"aq_num": null
+			}
+		],
+		"synthetic-execute-zone-3": [
+			{
+				"id": 301,
+				"timestamp": "2026-09-08T05:00:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FSP",
+				"status": "#tSP-1",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 302,
+				"timestamp": "2026-09-08T12:59:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA1-nMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 303,
+				"timestamp": "2026-09-08T13:00:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA2-nMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 304,
+				"timestamp": "2026-09-08T13:05:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA1-nMR AC",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 305,
+				"timestamp": "2026-09-08T22:00:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA3-nMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 306,
+				"timestamp": "2026-09-08T23:00:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA4-nMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 307,
+				"timestamp": "2026-09-08T23:01:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA5-nMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 308,
+				"timestamp": "2026-09-08T23:02:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA6-nMR AO",
+				"status": "#shadowVoid",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 309,
+				"timestamp": "2026-09-09T00:00:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA2-nMR AC",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 310,
+				"timestamp": "2026-09-09T04:59:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA4-nMR AC",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 311,
+				"timestamp": "2026-09-09T05:00:00+00:00",
+				"pair": "poly-ethusd",
+				"story_action": "FrA3-nMR AC",
+				"status": "#tSP-1",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 312,
+				"timestamp": "2026-09-09T00:00:00+00:00",
+				"pair": "poly-btcusd",
+				"story_action": "FrA1-nMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 313,
+				"timestamp": "2026-09-08T22:00:00+00:00",
+				"pair": "amarket-ethusd",
+				"story_action": "P-offPre AQH xPip",
+				"status": "#iSP",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 314,
+				"timestamp": "2026-09-08T23:00:00+00:00",
+				"pair": "amarket-ethusd",
+				"story_action": "InV FrA1-cMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 315,
+				"timestamp": "2026-09-08T23:01:00+00:00",
+				"pair": "amarket-ethusd",
+				"story_action": "InV FrA2-cMR AO",
+				"status": "None",
+				"pips": null,
+				"aq_num": null
+			},
+			{
+				"id": 316,
+				"timestamp": "2026-09-08T23:30:00+00:00",
+				"pair": "amarket-ethusd",
+				"story_action": "InV FrA1-cMR AC",
+				"status": "#dePrio #iSP",
 				"pips": null,
 				"aq_num": null
 			}
@@ -563,7 +1006,7 @@
 					"pair": "amarket-ethusd",
 					"kind": "tSP",
 					"day": "2026-09-08",
-					"open": "2026-09-08 16:50",
+					"open": "2026-09-08 10:50",
 					"close": "2026-09-08 16:59",
 					"closedBy": "day-end",
 					"openId": 17,
@@ -772,6 +1215,546 @@
 			],
 			"blocked": [3, 4, 6, 8, 13, 15, 16, 18, 19, 20, 21, 22, 27],
 			"shadowVoid": [19, 20, 21]
+		},
+		"synthetic-execute-zone-1": {
+			"windows": [
+				{
+					"pair": "poly-ethusd",
+					"kind": "tSP",
+					"day": "2026-09-08",
+					"open": "2026-09-07 17:00",
+					"close": "2026-09-08 16:59",
+					"closedBy": "day-end",
+					"openId": 101,
+					"closeId": null
+				},
+				{
+					"pair": "amarket-ethusd",
+					"kind": "iSP",
+					"day": "2026-09-08",
+					"open": "2026-09-08 10:00",
+					"close": "2026-09-08 11:30",
+					"closedBy": "dePrio",
+					"openId": 113,
+					"closeId": 116
+				},
+				{
+					"pair": "poly-ethusd",
+					"kind": "tSP",
+					"day": "2026-09-09",
+					"open": "2026-09-08 17:00",
+					"close": "2026-09-09 16:59",
+					"closedBy": "day-end",
+					"openId": 111,
+					"closeId": null
+				}
+			],
+			"windowAnomalies": [],
+			"orderAnomalies": [],
+			"decisions": [
+				{
+					"id": 102,
+					"pair": "poly-ethusd",
+					"phase": "open",
+					"key": "FrA1-nMR",
+					"inv": false,
+					"effective": false,
+					"inverted": false,
+					"reason": "outside_execute_time"
+				},
+				{
+					"id": 103,
+					"pair": "poly-ethusd",
+					"phase": "open",
+					"key": "FrA2-nMR",
+					"inv": false,
+					"effective": true,
+					"inverted": false,
+					"reason": null
+				},
+				{
+					"id": 104,
+					"pair": "poly-ethusd",
+					"phase": "close",
+					"key": "FrA1-nMR",
+					"inv": false,
+					"effective": false,
+					"inverted": false,
+					"reason": "no-ticket"
+				},
+				{
+					"id": 105,
+					"pair": "poly-ethusd",
+					"phase": "open",
+					"key": "FrA3-nMR",
+					"inv": false,
+					"effective": true,
+					"inverted": false,
+					"reason": null
+				},
+				{
+					"id": 106,
+					"pair": "poly-ethusd",
+					"phase": "open",
+					"key": "FrA4-nMR",
+					"inv": false,
+					"effective": true,
+					"inverted": false,
+					"reason": null
+				},
+				{
+					"id": 107,
+					"pair": "poly-ethusd",
+					"phase": "open",
+					"key": "FrA5-nMR",
+					"inv": false,
+					"effective": false,
+					"inverted": false,
+					"reason": "outside_execute_time"
+				},
+				{
+					"id": 108,
+					"pair": "poly-ethusd",
+					"phase": "open",
+					"key": "FrA6-nMR",
+					"inv": false,
+					"effective": false,
+					"inverted": false,
+					"reason": "shadowVoid"
+				},
+				{
+					"id": 109,
+					"pair": "poly-ethusd",
+					"phase": "close",
+					"key": "FrA2-nMR",
+					"inv": false,
+					"effective": true,
+					"inverted": false,
+					"reason": null
+				},
+				{
+					"id": 110,
+					"pair": "poly-ethusd",
+					"phase": "close",
+					"key": "FrA4-nMR",
+					"inv": false,
+					"effective": true,
+					"inverted": false,
+					"reason": null
+				},
+				{
+					"id": 111,
+					"pair": "poly-ethusd",
+					"phase": "close",
+					"key": "FrA3-nMR",
+					"inv": false,
+					"effective": false,
+					"inverted": false,
+					"reason": "stale-ticket"
+				},
+				{
+					"id": 112,
+					"pair": "poly-btcusd",
+					"phase": "open",
+					"key": "FrA1-nMR",
+					"inv": false,
+					"effective": false,
+					"inverted": false,
+					"reason": "outside-window"
+				},
+				{
+					"id": 114,
+					"pair": "amarket-ethusd",
+					"phase": "open",
+					"key": "FrA1-cMR",
+					"inv": true,
+					"effective": true,
+					"inverted": true,
+					"reason": null
+				},
+				{
+					"id": 115,
+					"pair": "amarket-ethusd",
+					"phase": "open",
+					"key": "FrA2-cMR",
+					"inv": true,
+					"effective": false,
+					"inverted": false,
+					"reason": "outside_execute_time"
+				},
+				{
+					"id": 116,
+					"pair": "amarket-ethusd",
+					"phase": "close",
+					"key": "FrA1-cMR",
+					"inv": true,
+					"effective": true,
+					"inverted": true,
+					"reason": null
+				}
+			],
+			"blocked": [102, 104, 107, 108, 111, 112, 115],
+			"shadowVoid": [108]
+		},
+		"synthetic-execute-zone-2": {
+			"windows": [
+				{
+					"pair": "poly-ethusd",
+					"kind": "tSP",
+					"day": "2026-09-08",
+					"open": "2026-09-07 23:00",
+					"close": "2026-09-08 22:59",
+					"closedBy": "day-end",
+					"openId": 201,
+					"closeId": null
+				},
+				{
+					"pair": "amarket-ethusd",
+					"kind": "iSP",
+					"day": "2026-09-08",
+					"open": "2026-09-08 16:00",
+					"close": "2026-09-08 17:30",
+					"closedBy": "dePrio",
+					"openId": 213,
+					"closeId": 216
+				},
+				{
+					"pair": "poly-ethusd",
+					"kind": "tSP",
+					"day": "2026-09-09",
+					"open": "2026-09-08 23:00",
+					"close": "2026-09-09 22:59",
+					"closedBy": "day-end",
+					"openId": 211,
+					"closeId": null
+				}
+			],
+			"windowAnomalies": [],
+			"orderAnomalies": [],
+			"decisions": [
+				{
+					"id": 202,
+					"pair": "poly-ethusd",
+					"phase": "open",
+					"key": "FrA1-nMR",
+					"inv": false,
+					"effective": false,
+					"inverted": false,
+					"reason": "outside_execute_time"
+				},
+				{
+					"id": 203,
+					"pair": "poly-ethusd",
+					"phase": "open",
+					"key": "FrA2-nMR",
+					"inv": false,
+					"effective": true,
+					"inverted": false,
+					"reason": null
+				},
+				{
+					"id": 204,
+					"pair": "poly-ethusd",
+					"phase": "close",
+					"key": "FrA1-nMR",
+					"inv": false,
+					"effective": false,
+					"inverted": false,
+					"reason": "no-ticket"
+				},
+				{
+					"id": 205,
+					"pair": "poly-ethusd",
+					"phase": "open",
+					"key": "FrA3-nMR",
+					"inv": false,
+					"effective": true,
+					"inverted": false,
+					"reason": null
+				},
+				{
+					"id": 206,
+					"pair": "poly-ethusd",
+					"phase": "open",
+					"key": "FrA4-nMR",
+					"inv": false,
+					"effective": true,
+					"inverted": false,
+					"reason": null
+				},
+				{
+					"id": 207,
+					"pair": "poly-ethusd",
+					"phase": "open",
+					"key": "FrA5-nMR",
+					"inv": false,
+					"effective": false,
+					"inverted": false,
+					"reason": "outside_execute_time"
+				},
+				{
+					"id": 208,
+					"pair": "poly-ethusd",
+					"phase": "open",
+					"key": "FrA6-nMR",
+					"inv": false,
+					"effective": false,
+					"inverted": false,
+					"reason": "shadowVoid"
+				},
+				{
+					"id": 209,
+					"pair": "poly-ethusd",
+					"phase": "close",
+					"key": "FrA2-nMR",
+					"inv": false,
+					"effective": true,
+					"inverted": false,
+					"reason": null
+				},
+				{
+					"id": 210,
+					"pair": "poly-ethusd",
+					"phase": "close",
+					"key": "FrA4-nMR",
+					"inv": false,
+					"effective": true,
+					"inverted": false,
+					"reason": null
+				},
+				{
+					"id": 211,
+					"pair": "poly-ethusd",
+					"phase": "close",
+					"key": "FrA3-nMR",
+					"inv": false,
+					"effective": false,
+					"inverted": false,
+					"reason": "stale-ticket"
+				},
+				{
+					"id": 212,
+					"pair": "poly-btcusd",
+					"phase": "open",
+					"key": "FrA1-nMR",
+					"inv": false,
+					"effective": false,
+					"inverted": false,
+					"reason": "outside-window"
+				},
+				{
+					"id": 214,
+					"pair": "amarket-ethusd",
+					"phase": "open",
+					"key": "FrA1-cMR",
+					"inv": true,
+					"effective": true,
+					"inverted": true,
+					"reason": null
+				},
+				{
+					"id": 215,
+					"pair": "amarket-ethusd",
+					"phase": "open",
+					"key": "FrA2-cMR",
+					"inv": true,
+					"effective": false,
+					"inverted": false,
+					"reason": "outside_execute_time"
+				},
+				{
+					"id": 216,
+					"pair": "amarket-ethusd",
+					"phase": "close",
+					"key": "FrA1-cMR",
+					"inv": true,
+					"effective": true,
+					"inverted": true,
+					"reason": null
+				}
+			],
+			"blocked": [202, 204, 207, 208, 211, 212, 215],
+			"shadowVoid": [208]
+		},
+		"synthetic-execute-zone-3": {
+			"windows": [
+				{
+					"pair": "poly-ethusd",
+					"kind": "tSP",
+					"day": "2026-09-08",
+					"open": "2026-09-08 05:00",
+					"close": "2026-09-09 04:59",
+					"closedBy": "day-end",
+					"openId": 301,
+					"closeId": null
+				},
+				{
+					"pair": "amarket-ethusd",
+					"kind": "iSP",
+					"day": "2026-09-08",
+					"open": "2026-09-08 22:00",
+					"close": "2026-09-08 23:30",
+					"closedBy": "dePrio",
+					"openId": 313,
+					"closeId": 316
+				},
+				{
+					"pair": "poly-ethusd",
+					"kind": "tSP",
+					"day": "2026-09-09",
+					"open": "2026-09-09 05:00",
+					"close": "2026-09-10 04:59",
+					"closedBy": "day-end",
+					"openId": 311,
+					"closeId": null
+				}
+			],
+			"windowAnomalies": [],
+			"orderAnomalies": [],
+			"decisions": [
+				{
+					"id": 302,
+					"pair": "poly-ethusd",
+					"phase": "open",
+					"key": "FrA1-nMR",
+					"inv": false,
+					"effective": false,
+					"inverted": false,
+					"reason": "outside_execute_time"
+				},
+				{
+					"id": 303,
+					"pair": "poly-ethusd",
+					"phase": "open",
+					"key": "FrA2-nMR",
+					"inv": false,
+					"effective": true,
+					"inverted": false,
+					"reason": null
+				},
+				{
+					"id": 304,
+					"pair": "poly-ethusd",
+					"phase": "close",
+					"key": "FrA1-nMR",
+					"inv": false,
+					"effective": false,
+					"inverted": false,
+					"reason": "no-ticket"
+				},
+				{
+					"id": 305,
+					"pair": "poly-ethusd",
+					"phase": "open",
+					"key": "FrA3-nMR",
+					"inv": false,
+					"effective": true,
+					"inverted": false,
+					"reason": null
+				},
+				{
+					"id": 306,
+					"pair": "poly-ethusd",
+					"phase": "open",
+					"key": "FrA4-nMR",
+					"inv": false,
+					"effective": true,
+					"inverted": false,
+					"reason": null
+				},
+				{
+					"id": 307,
+					"pair": "poly-ethusd",
+					"phase": "open",
+					"key": "FrA5-nMR",
+					"inv": false,
+					"effective": false,
+					"inverted": false,
+					"reason": "outside_execute_time"
+				},
+				{
+					"id": 308,
+					"pair": "poly-ethusd",
+					"phase": "open",
+					"key": "FrA6-nMR",
+					"inv": false,
+					"effective": false,
+					"inverted": false,
+					"reason": "shadowVoid"
+				},
+				{
+					"id": 309,
+					"pair": "poly-ethusd",
+					"phase": "close",
+					"key": "FrA2-nMR",
+					"inv": false,
+					"effective": true,
+					"inverted": false,
+					"reason": null
+				},
+				{
+					"id": 310,
+					"pair": "poly-ethusd",
+					"phase": "close",
+					"key": "FrA4-nMR",
+					"inv": false,
+					"effective": true,
+					"inverted": false,
+					"reason": null
+				},
+				{
+					"id": 311,
+					"pair": "poly-ethusd",
+					"phase": "close",
+					"key": "FrA3-nMR",
+					"inv": false,
+					"effective": false,
+					"inverted": false,
+					"reason": "stale-ticket"
+				},
+				{
+					"id": 312,
+					"pair": "poly-btcusd",
+					"phase": "open",
+					"key": "FrA1-nMR",
+					"inv": false,
+					"effective": false,
+					"inverted": false,
+					"reason": "outside-window"
+				},
+				{
+					"id": 314,
+					"pair": "amarket-ethusd",
+					"phase": "open",
+					"key": "FrA1-cMR",
+					"inv": true,
+					"effective": true,
+					"inverted": true,
+					"reason": null
+				},
+				{
+					"id": 315,
+					"pair": "amarket-ethusd",
+					"phase": "open",
+					"key": "FrA2-cMR",
+					"inv": true,
+					"effective": false,
+					"inverted": false,
+					"reason": "outside_execute_time"
+				},
+				{
+					"id": 316,
+					"pair": "amarket-ethusd",
+					"phase": "close",
+					"key": "FrA1-cMR",
+					"inv": true,
+					"effective": true,
+					"inverted": true,
+					"reason": null
+				}
+			],
+			"blocked": [302, 304, 307, 308, 311, 312, 315],
+			"shadowVoid": [308]
 		}
 	}
 }

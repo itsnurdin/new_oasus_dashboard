@@ -27,7 +27,7 @@ export type SortDir = 'asc' | 'desc';
 
 export interface RecordRef {
 	readonly chart: string;
-	/** Trading day the clock value belongs to (the page day when the time is unparseable). */
+	/** Trading day of the zone the clock value belongs to (the page day when the time is unparseable). */
 	readonly day: TradingDay;
 	readonly dayLabel: string;
 	/** `YYYY-MM-DD` ET calendar date, '' when unparseable. */
@@ -53,7 +53,7 @@ export function contextRefOf(
 	const zoneSuffix = nonDefaultZone(zone) === undefined ? '' : ` · ${zone}`;
 	const ms = Date.parse(record.timestamp);
 	if (Number.isNaN(ms)) {
-		const dayLabel = labelOf(pageDay);
+		const dayLabel = labelOf(pageDay, zone);
 		return {
 			chart,
 			day: pageDay,
@@ -66,8 +66,9 @@ export function contextRefOf(
 	}
 	// D44: a record listed on its owner day names that day; the clock day it was stored on follows in the text.
 	const owner = record.displayOwner;
-	const day = owner?.ownerDay ?? tradingDayOf(ms);
-	const dayLabel = labelOf(day);
+	// An unconfigured zone has no trading day of its own: the page day the API served the record on stands.
+	const day = owner?.ownerDay ?? tradingDayOf(ms, zone) ?? pageDay;
+	const dayLabel = labelOf(day, zone);
 	const dateTime = formatEtDateTime(ms);
 	return {
 		chart,
@@ -76,7 +77,7 @@ export function contextRefOf(
 		date: dateTime.slice(0, 10),
 		time: formatEtTime(ms),
 		dateTime,
-		text: `${chart} · ${dayLabel} · ${dateTime}${zoneSuffix}${owner ? ` (clock day ${labelOf(owner.clockDay)})` : ''}`,
+		text: `${chart} · ${dayLabel} · ${dateTime}${zoneSuffix}${owner ? ` (clock day ${labelOf(owner.clockDay, zone)})` : ''}`,
 	};
 }
 
@@ -135,9 +136,14 @@ function orderOf(label: string): number {
 }
 
 /** D39: the record with its `data gap` mark when it lies in a documented candle hole or is the iSP / MC row of an MC that spans one. */
-function withGapMark(chart: string, record: ShownRecord, ref: RecordRef): ShownRecord {
+function withGapMark(
+	chart: string,
+	record: ShownRecord,
+	ref: RecordRef,
+	zone?: string,
+): ShownRecord {
 	if (ref.date === '') return record;
-	const mark = gapMarkOfRecord(chart, `${ref.date} ${ref.time}`, record.story_action);
+	const mark = gapMarkOfRecord(chart, `${ref.date} ${ref.time}`, record.story_action, zone);
 	return mark === null ? record : { ...record, displayGap: mark };
 }
 
@@ -151,7 +157,7 @@ function flatOf(
 	const ms = Date.parse(record.timestamp);
 	const ref = contextRefOf(chartLabel, day, record, zone);
 	return {
-		record: withGapMark(chartLabel, record, ref),
+		record: withGapMark(chartLabel, record, ref, zone),
 		chartKey: entry.key,
 		chart: entry.chart,
 		chartLabel,

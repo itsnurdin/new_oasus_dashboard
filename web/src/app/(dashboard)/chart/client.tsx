@@ -97,7 +97,7 @@ export function ChartClient() {
 	const greyTint = useViewSettings((state) => state.greyNotInPrezone);
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
 	const sst = useSstRange(days, zone);
-	const span = range ? calendarSpanOf(range) : { from: '', to: '' };
+	const span = range ? calendarSpanOf(range, zoneValue) : { from: '', to: '' };
 	const pipeline = useGetPipelineAll(
 		{ from: span.from, to: span.to, limit: PIPELINE_MAX_LIMIT, zone: requestZone },
 		range !== undefined,
@@ -126,6 +126,7 @@ export function ChartClient() {
 					detectionZone: record.detection_zone,
 				}));
 			}),
+			zoneValue,
 		);
 		// The Chart plots every row next to its candle by clock time, so it keeps the carry rows (D41 hides them in the lists).
 		// `zone` rides along for the Pre/Post grey rule of the row builder (Zone 1 default when absent).
@@ -269,7 +270,7 @@ export function ChartClient() {
 	const hasPrice = bars.length > 0;
 	const counts = useMemo(() => (markers ? markerCounts(markers) : null), [markers]);
 	const tableCounts = useMemo(() => layerCounts(markers ?? []), [markers]);
-	const rangeText = range ? rangeLabel(range) : '';
+	const rangeText = range ? rangeLabel(range, zoneValue) : '';
 	// Zone 1 keeps "trading day starts 17:00 ET"; a named zone says its own window (or that none is configured).
 	const windowText = zoneWindowText(zoneValue);
 	const headInfo = windowText.startsWith('trading') ? `T${windowText.slice(1)}` : windowText;
@@ -287,8 +288,10 @@ export function ChartClient() {
 	const pinnedCandle = pinned === null ? null : candleAt(pinned);
 	const inspectorContent = useMemo(
 		() =>
-			pinned === null ? null : barTooltipOf(chart, pinned, tf, pinnedCandle, pinnedRecords),
-		[chart, pinned, tf, pinnedCandle, pinnedRecords],
+			pinned === null
+				? null
+				: barTooltipOf(chart, pinned, tf, pinnedCandle, pinnedRecords, zoneValue),
+		[chart, pinned, tf, pinnedCandle, pinnedRecords, zoneValue],
 	);
 	const pinnedEvents = [
 		...new Set(
@@ -298,7 +301,7 @@ export function ChartClient() {
 	const pinnedText =
 		pinned === null
 			? null
-			: `${barHeading(chart, pinned, tf)}${pinnedEvents.length > 0 ? ` (${pinnedEvents.join(' ')})` : ''}`;
+			: `${barHeading(chart, pinned, tf, zoneValue)}${pinnedEvents.length > 0 ? ` (${pinnedEvents.join(' ')})` : ''}`;
 	// The strip names the origin of the PINNED bar (the hovered bar's origin is drawn in the chart).
 	const pinnedOrigin = pinned === null ? null : originOfBar(pinnedRecords, pinned, tf, zoneValue);
 	const originText = pinnedOrigin
@@ -382,7 +385,9 @@ export function ChartClient() {
 							<OhlcReadout
 								chart={chart}
 								stamp={
-									readoutTime === null ? null : barHeading(chart, readoutTime, tf)
+									readoutTime === null
+										? null
+										: barHeading(chart, readoutTime, tf, zoneValue)
 								}
 								candle={readoutCandle}
 							/>

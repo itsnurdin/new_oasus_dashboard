@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChartSwitcher } from '@/app/(dashboard)/single-story/_components/chart-switcher';
-import { LOGIC_SUMMARY, LogicCard } from '@/app/(dashboard)/single-story/_components/logic-card';
+import { LogicCard } from '@/app/(dashboard)/single-story/_components/logic-card';
 import { McSection } from '@/app/(dashboard)/single-story/_components/mc-section';
 import { SingleKpis } from '@/app/(dashboard)/single-story/_components/single-kpis';
 import {
@@ -75,7 +75,9 @@ describe('LogicCard', () => {
 		);
 		const details = container.querySelector('details');
 		expect(details?.hasAttribute('open')).toBe(false);
-		expect(details?.querySelector('summary')?.textContent).toBe(LOGIC_SUMMARY);
+		expect(details?.querySelector('summary')?.textContent).toBe(
+			'17:00 ET rule and the MCs that cross it',
+		);
 		expect(details?.querySelector('[data-slot="logic-verdict"]')?.textContent).toBe(
 			'1 MC cross 17:00 ET in this range',
 		);

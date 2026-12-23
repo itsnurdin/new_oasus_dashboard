@@ -55,8 +55,8 @@ export function cycleEventsOf(cells: Readonly<Record<string, string>>): CycleEve
 }
 
 /**
- * Cycle markers of `chart` whose trading day is in `range` (an unparsed clock is kept, table only). Every event, also one
- * inside the dead window of a zone, is compared with the range like any other event.
+ * Cycle markers of `chart` whose trading day in `zone` (default Zone 1) is in `range`. An event without a trading day is
+ * kept: an unparsed clock (table only), and every event of a zone without a configured window.
  */
 export function cycleMarkersOf(
 	chart: ChartId,
@@ -75,9 +75,8 @@ export function cycleMarkersOf(
 			// A TpPdL anchor belongs to the MC, not to the MR of the row it was read from.
 			const mr = event.label === TPPDL ? '' : (row.cells.MR ?? '');
 			const context = dayAndRef(chart, ms, event.clock, zone);
-			if (ms !== null && (context.tradingDay < range.from || context.tradingDay > range.to)) {
-				continue;
-			}
+			const { tradingDay } = context;
+			if (tradingDay !== '' && (tradingDay < range.from || tradingDay > range.to)) continue;
 			byId.set(id, {
 				id,
 				kind: 'cycle',

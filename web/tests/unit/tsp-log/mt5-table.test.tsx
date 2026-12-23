@@ -468,5 +468,8 @@ describe('Mt5Notices', () => {
 		expect(
 			screen.getByText(/aeth · 2026-12-17 · 2026-12-17 10:08 ET · FrA1-nMR · closed/),
 		).toBeTruthy();
+		// D-56: an order whose Set Story row is gone after a regeneration stays listed and says so.
+		expect(screen.getByText(/FrA1-nMR · closed · no matching row$/)).toBeTruthy();
+		expect(screen.getByText(/or a Set Story row that no longer exists/)).toBeTruthy();
 	});
 });

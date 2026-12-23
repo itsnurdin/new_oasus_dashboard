@@ -6,10 +6,8 @@ import (
 	"time"
 
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/apperror"
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/zone"
 )
-
-// dayStartHour is the UTC hour a trading day starts: trading day D = [D-1 17:00Z, D 17:00Z), named "D-1 to D".
-const dayStartHour = 17
 
 const (
 	paramDateFilter        = "date_filter"
@@ -26,9 +24,11 @@ type Window struct {
 	End   time.Time
 }
 
-// TradingWindow parses a date_filter and returns its trading-day window, or nil for an empty filter (no filter, as in
-// v1). A malformed date is a 422 here; the FastAPI answered 200 with success:false.
-func TradingWindow(dateFilter string) (*Window, error) {
+// TradingWindow parses a date_filter and returns the trading day of zoneName on the stored ET wall clock (written as
+// UTC): Zone 1 [D-1 17:00, D 17:00), Zone 2 [D-1 23:00, D 23:00), Zone 3 [D 05:00, D+1 05:00) (D-56). An unknown zone
+// keeps the v1 window: it selects only the legacy rows of the empty zone, which are Zone 1 rows. An empty filter is nil
+// (no filter, as in v1). A malformed date is a 422 here; the FastAPI answered 200 with success:false.
+func TradingWindow(zoneName, dateFilter string) (*Window, error) {
 	if dateFilter == "" {
 		return nil, nil //nolint:nilnil // an empty filter is a valid "no window"
 	}
@@ -42,12 +42,17 @@ func TradingWindow(dateFilter string) (*Window, error) {
 	month, _ := strconv.Atoi(parts[2])
 	day, _ := strconv.Atoi(parts[3])
 
-	end := time.Date(year, time.Month(month), day, dayStartHour, 0, 0, 0, time.UTC)
-	if end.Day() != day || int(end.Month()) != month {
+	date := time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.UTC)
+	if date.Day() != day || int(date.Month()) != month {
 		return nil, invalidDate()
 	}
 
-	return &Window{Start: end.AddDate(0, 0, -1), End: end}, nil
+	clock, known := zone.Of(zoneName)
+	if !known {
+		clock, _ = zone.Of(DefaultZone)
+	}
+
+	return &Window{Start: clock.Start(date, time.UTC), End: clock.End(date, time.UTC)}, nil
 }
 
 func invalidDate() *apperror.Error {

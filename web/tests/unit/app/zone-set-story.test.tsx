@@ -115,8 +115,11 @@ describe('Set Story, Zone 2', () => {
 		renderPage('?zone=Zone%202');
 		const note = document.querySelector('[data-slot="zone-context-note"]');
 		const text = note?.textContent ?? '';
-		expect(text).toContain('Zone 2 window 23:00 -> 07:00 -> 17:00 ET');
-		expect(text).toContain('Prezone 23:00-06:59, Postzone 07:00-16:59');
+		// D-56: the Zone 2 day ends at 23:00, not 17:00.
+		expect(text).toContain('Zone 2 window 23:00 -> 07:00 -> 23:00 ET');
+		expect(text).toContain(
+			'Prezone 23:00-06:59, Postzone 07:00-22:59 (real execute 07:00-17:00, extra time 17:01-22:59)',
+		);
 		const head = screen.getByRole('heading', { level: 1 }).parentElement?.textContent ?? '';
 		expect(head).not.toContain('starts 17:00');
 		expect(head).toContain('Zone 2');
@@ -131,6 +134,17 @@ describe('Set Story, Zone 2', () => {
 		expect(props?.openLiveDays).toBeUndefined();
 		expect(state.stripDays.at(-1)).toEqual([]);
 		expect(document.querySelector('[data-slot="stub-strip"]')).toBeNull();
+	});
+
+	it('Zone 3: names its three phases and the day by its single date (D-56)', () => {
+		renderPage('?zone=Zone%203');
+		const text = document.querySelector('[data-slot="zone-context-note"]')?.textContent ?? '';
+		expect(text).toContain('Zone 3 window 05:00 -> 13:00 -> 05:00 ET');
+		expect(text).toContain('real execute 13:00-23:00, extra time 23:01-04:59');
+		const head = screen.getByRole('heading', { level: 1 }).parentElement?.textContent ?? '';
+		expect(head).toContain('15 Dec · times are ET · Zone 3');
+		expect(head).not.toContain('14-15 Dec');
+		expect(state.dayProps.at(-1)?.live).toBeUndefined();
 	});
 
 	it('renders no per-page zone tabs: the zone lives in the global dropdown', () => {
@@ -148,25 +162,25 @@ describe('Set Story, Zone 2', () => {
 	});
 });
 
-describe('Set Story, a zone the registry does not configure (Zone 3..8)', () => {
+describe('Set Story, a zone the registry does not configure (Zone 4..8)', () => {
 	it('shows the visible "window for this zone is not configured" notice and still renders the data', () => {
-		state.zones = [...BOTH, { zone: 'Zone 3', count: 9 }];
-		renderPage('?zone=Zone%203');
+		state.zones = [...BOTH, { zone: 'Zone 4', count: 9 }];
+		renderPage('?zone=Zone%204');
 		const note = document.querySelector('[data-slot="zone-context-note"]');
 		expect(note?.getAttribute('data-zone-configured')).toBe('false');
 		expect(note?.textContent).toContain('window for this zone is not configured');
 		const props = state.dayProps.at(-1);
-		expect(props).toMatchObject({ zone: 'Zone 3' });
+		expect(props).toMatchObject({ zone: 'Zone 4' });
 		expect(props?.live).toBeUndefined();
 		expect(props?.openLiveDays).toBeUndefined();
 		expect(state.stripDays.at(-1)).toEqual([]);
 	});
 
 	it('never borrows the Zone 1 window text in the heading', () => {
-		renderPage('?zone=Zone%203');
+		renderPage('?zone=Zone%204');
 		const head = screen.getByRole('heading', { level: 1 }).parentElement?.textContent ?? '';
 		expect(head).not.toContain('starts 17:00');
-		expect(head).toContain('Zone 3');
+		expect(head).toContain('Zone 4');
 	});
 });
 
@@ -184,7 +198,8 @@ describe('Set Story, a hand-typed zone that holds no data', () => {
 		state.range = undefined;
 		renderPage('?zone=Zone%202');
 		const zone2 = screen.getByRole('heading', { level: 1 }).parentElement?.textContent ?? '';
-		expect(zone2).toContain('Zone 2 window 23:00 -> 07:00 -> 17:00 ET');
+		// D-56: the Zone 2 day ends at 23:00, not 17:00.
+		expect(zone2).toContain('Zone 2 window 23:00 -> 07:00 -> 23:00 ET');
 		expect(zone2).not.toContain('Trading day starts 17:00 ET');
 		cleanup();
 		renderPage('');

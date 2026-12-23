@@ -5,14 +5,13 @@ import {
 	type McRowInput,
 	normaliseClock,
 } from '@/lib/mc-ownership';
-import { addTradingDays, type TradingDay } from '@/lib/trading-day';
+import { addTradingDays, type TradingDay, zoneSpecOf } from '@/lib/trading-day';
 
 /**
  * D44: the OWNER day of an sst record. Clock values are ET, as stored (D19).
  *
- * The API cuts sst by the clock (trading day D = [D-1 17:00, D 17:00); a Zone 2 record lies inside it, from 23:00 on, and is
- * joined like a Zone 1 record: Zone 2 pipeline rows are served and `ZoneSpec.ownerDayJoin` is true for Zone 2; only a zone the
- * registry does not configure is not joined), but an MC that started before 17:00 and is still
+ * The API cuts sst by the clock (trading day D of the zone: [D-1 17:00, D 17:00) in Zone 1, `windowOf` of `zone` else), but
+ * an MC that started before the day cut and is still
  * running belongs to the trading day it started in (D40, D41). A record that the System C engine counted AFTER 17:00 while
  * its MC had not ended (fxeth 17 Oct 06:55 `0SP pink cMCE`, MC started 16 Oct) therefore belongs to the MC's start day.
  * The record is matched to the pipeline row of its chart and ET minute (`sst.timestamp[:16] == time[:16]`); sst has no
@@ -71,6 +70,8 @@ export interface OwnerIndexInput {
 	readonly loadedFrom: string | null;
 	/** The row limit cut the load (`capped`): nothing is trusted. */
 	readonly truncated: boolean;
+	/** Zone of the records and the rows (default Zone 1): the day cut of the clock days and the owner days. */
+	readonly zone?: string | null;
 }
 
 export interface OwnerIndex {
@@ -119,10 +120,10 @@ function byMinuteOf(owned: readonly McOwnedRow<McRowInput>[]) {
 
 /** Decides the owner day of the records of ONE chart against its loaded pipeline rows (build once, ask per record). */
 export function createOwnerIndex(input: OwnerIndexInput): OwnerIndex {
-	const { rows, loadedFrom, truncated } = input;
+	const { rows, loadedFrom, truncated, zone } = input;
 	const { byMinute, spans } = rows
 		? // D49 (F5): the owner day is the same one the Single Story lists (D45): the trading day of the MC's TpPdLtime.
-			byMinuteOf(assignMcOwnership(rows, (row) => row))
+			byMinuteOf(assignMcOwnership(rows, (row) => row, zone))
 		: { byMinute: new Map(), spans: new Map<string, McSpanOf>() };
 	const openStart = (start: string) => loadedFrom !== null && start.slice(0, 10) <= loadedFrom;
 
@@ -141,7 +142,7 @@ export function createOwnerIndex(input: OwnerIndexInput): OwnerIndex {
 
 	function decide(timestamp: string): OwnerDecision {
 		const clock = normaliseClock(timestamp);
-		const clockDay = dayOfClock(clock);
+		const clockDay = dayOfClock(clock, zone);
 		if (clock === null || clockDay === null) return keep(null, 'kept-unparsed');
 		if (truncated) return keep(clockDay, 'kept-truncated');
 		if (rows === null) return keep(clockDay, 'kept-no-rows');
@@ -171,10 +172,10 @@ export function createOwnerIndex(input: OwnerIndexInput): OwnerIndex {
 		if (covering.length === 0) return keep(clockDay, 'kept-no-mc');
 		if (covering.length > 1) return keep(clockDay, 'kept-ambiguous');
 		const [mcId, span] = covering[0];
-		const ownerDay = dayOfClock(span.start);
+		const ownerDay = dayOfClock(span.start, zone);
 		if (ownerDay === clockDay) return keep(clockDay, 'own');
 		// No `ownerDay > clockDay` case: a covering span has `first <= minute`, the trading day never decreases with the
-		// clock and the roll (17:00) lies on a minute boundary, so the start day is at most the record clock day.
+		// clock and the day cut lies on a minute boundary, so the start day is at most the record clock day.
 		if (ownerDay === null) return keep(clockDay, 'kept-unparsed');
 		if (openStart(span.firstRow)) return keep(clockDay, 'kept-open-start');
 		return moveTo(clockDay, ownerDay, mcId, span.start);
@@ -185,14 +186,20 @@ export function createOwnerIndex(input: OwnerIndexInput): OwnerIndex {
 
 /**
  * Calendar dates of pipeline rows a page of the trading days `start..end` needs: the owner of a record in the clock
- * windows `start..end+3` starts at most 4 trading days before it (`OWNER_LOOKBACK_DATES`).
+ * windows `start..end+3` starts at most 4 trading days before it (`OWNER_LOOKBACK_DATES`). A Zone 3 day runs to 04:59 of the
+ * next date, so its last window needs one date more.
  */
-export function ownerSpanOf(range: { start: TradingDay; end: TradingDay }): {
+export function ownerSpanOf(
+	range: { start: TradingDay; end: TradingDay },
+	zone?: string | null,
+): {
 	from: TradingDay;
 	to: TradingDay;
 } {
+	const spec = zoneSpecOf(zone);
+	const endShift = spec.configured ? spec.startDateShift + 1 : 0;
 	return {
 		from: addTradingDays(range.start, -OWNER_LOOKBACK_DATES),
-		to: addTradingDays(range.end, OWNER_LOOKAHEAD_DAYS),
+		to: addTradingDays(range.end, OWNER_LOOKAHEAD_DAYS + endShift),
 	};
 }

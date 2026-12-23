@@ -71,7 +71,7 @@ function inputOf(row: PipelineRow): PipelineInput {
 }
 
 /**
- * Single Story of one chart over the shared trading-day range: KPI strip, the status header (D57) with the 17:00 ET rule,
+ * Single Story of one chart over the shared trading-day range: KPI strip, the status header (D57) with the day-cut rule (17:00 ET in Zone 1),
  * the Single Story recap (same chart group component as /set-story) and the Single Story encounter list (one card per MC).
  * Clock values are ET as stored (D19). Nothing is capped: the page scrolls.
  */
@@ -104,7 +104,7 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 	const sst = useSstRange(days, zone, openLive);
 	// D44: the recap and the KPIs read the records by OWNER day (the day their MC started); `sst` (clock) feeds the grey index.
 	const owner = useSstOwnerDays(days, zone, openLive);
-	const span = range ? calendarSpanOf(range) : { from: '', to: '' };
+	const span = range ? calendarSpanOf(range, zoneValue) : { from: '', to: '' };
 	const pipeline = useGetPipelineAll(
 		withActiveZone({ from: span.from, to: span.to, limit: PIPELINE_MAX_LIMIT }, zoneValue),
 		range !== undefined,
@@ -129,6 +129,7 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 					detectionZone: record.detection_zone,
 				})),
 			),
+			zoneValue,
 		);
 		// The page lists the rows it owns (D41); the carry rows of the previous day MC are only counted, for the pointer line.
 		const { shown: view, hidden } = splitCarry(
@@ -141,7 +142,7 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 				{ carry: 'list', zone: zoneValue },
 			),
 		);
-		return { view, groups: groupByMc(view), pointers: carryPointersOf(hidden) };
+		return { view, groups: groupByMc(view), pointers: carryPointersOf(hidden, zoneValue) };
 	}, [range, pipeline.data, mine, chartId, sst.isPending, sst.isError, zoneValue]);
 
 	const ownedMine = useMemo(
@@ -157,12 +158,15 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 				ownedMine,
 				ownedMine.reduce((sum, entry) => sum + entry.records.length, 0),
 				range?.start ?? '',
+				zoneValue,
 			),
-		[ownedMine, range],
+		[ownedMine, range, zoneValue],
 	);
 	const mcGroups = groups?.groups.filter((group) => group.mcId !== '') ?? [];
 	const crossing = mcGroups.filter((group) => group.carry > 0 || group.tail > 0);
-	const verdict = groups ? verdictOf(chartId, groups.groups, groups.pointers.length) : null;
+	const verdict = groups
+		? verdictOf(chartId, groups.groups, groups.pointers.length, zoneValue)
+		: null;
 	const compact = settings.density === 'compact';
 	// D57: the status header (latest detection, latest HLOC, state pill) per shown trading day, newest first.
 	const pipelineRows = pipeline.data?.byChart[chartId];
@@ -180,7 +184,7 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 				title={`Single Story · ${chart.label}`}
 				info={
 					range
-						? `${chart.venue} ${chart.asset} · ${rangeLabel(range)} · ${windowText} · times are ET`
+						? `${chart.venue} ${chart.asset} · ${rangeLabel(range, zoneValue)} · ${windowText} · times are ET`
 						: windowSentence
 				}
 			/>
@@ -211,7 +215,12 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 				<Skeleton className="h-96 w-full rounded-2xl" />
 			) : (
 				<div className="flex flex-col gap-6">
-					<SingleKpis kpis={kpis} mcCount={mcGroups.length} crossing={crossing.length} />
+					<SingleKpis
+						kpis={kpis}
+						mcCount={mcGroups.length}
+						crossing={crossing.length}
+						zone={zoneValue}
+					/>
 					{statuses ? (
 						<StatusHeader chart={chart.label} statuses={statuses}>
 							{verdict ? (

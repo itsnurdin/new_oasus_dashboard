@@ -1,4 +1,4 @@
-import { addTradingDays, labelOf, type TradingDay } from '@/lib/trading-day';
+import { addTradingDays, labelOf, type TradingDay, zoneSpecOf } from '@/lib/trading-day';
 
 /**
  * Pure maths of the page-head trading-day range (inclusive start..end, ISO trading days). The URL
@@ -27,11 +27,11 @@ export function daysInRange(range: TradingRange): TradingDay[] {
 	);
 }
 
-/** "7-8 Sep" for one day, "7-8 Sep -> 14-15 Sep" for a range. */
-export function rangeLabel(range: TradingRange): string {
+/** "7-8 Sep" for one day, "7-8 Sep -> 14-15 Sep" for a range; the day names are those of the zone (default Zone 1). */
+export function rangeLabel(range: TradingRange, zone?: string | null): string {
 	return range.start === range.end
-		? labelOf(range.end)
-		: `${labelOf(range.start)} -> ${labelOf(range.end)}`;
+		? labelOf(range.end, zone)
+		: `${labelOf(range.start, zone)} -> ${labelOf(range.end, zone)}`;
 }
 
 /** Swaps an inverted range, then clamps both ends into the bounds. */
@@ -88,18 +88,36 @@ function addMonth(month: string): string {
 }
 
 /** Calendar days a page loads before / after the trading days of its range (`calendarSpanOf`). */
-export const SPAN_DAYS_BEFORE = 2;
-export const SPAN_DAYS_AFTER = 1;
+export interface SpanDays {
+	readonly before: number;
+	readonly after: number;
+}
 
 /**
- * Calendar dates (inclusive) to fetch for a trading-day range. The clock rows of the range lie in
- * [start-1 17:00, end 17:00) (a superset of the Zone 2 window [start-1 23:00, end 17:00)); one extra calendar day on each side makes every touching MC complete
- * (its first row and its MCEND row after midnight), so ownership and the "running" state are right.
+ * The trading day covers two calendar dates: D-1 and D (Zone 1, Zone 2) or D and D+1 (Zone 3). One more date on each side
+ * is loaded. Zone 3 loads two dates before D: its page of D reads the rows up to D+2, so the page of D+2 must read D to
+ * see the start of an MC without a row on D+1, else both pages list its rows. An unconfigured zone reads the widest span,
+ * so none of its rows is missed.
+ */
+export function spanDaysOf(zone?: string | null): SpanDays {
+	const spec = zoneSpecOf(zone);
+	if (!spec.configured || spec.startDateShift === 0) return { before: 2, after: 2 };
+	return { before: 2, after: 1 };
+}
+
+/**
+ * Calendar dates (inclusive) to fetch for a trading-day range of a zone (default Zone 1). The clock rows of the range lie
+ * in the windows of its days (`windowOf`); the extra calendar days on each side (`spanDaysOf`) make every touching MC
+ * complete (its first row and its MCEND row after midnight), so ownership and the "running" state are right.
  * `rowsInRange` trims the surplus.
  */
-export function calendarSpanOf(range: TradingRange): { from: TradingDay; to: TradingDay } {
+export function calendarSpanOf(
+	range: TradingRange,
+	zone?: string | null,
+): { from: TradingDay; to: TradingDay } {
+	const { before, after } = spanDaysOf(zone);
 	return {
-		from: addTradingDays(range.start, -SPAN_DAYS_BEFORE),
-		to: addTradingDays(range.end, SPAN_DAYS_AFTER),
+		from: addTradingDays(range.start, -before),
+		to: addTradingDays(range.end, after),
 	};
 }

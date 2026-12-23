@@ -1,7 +1,7 @@
 import type { ChartId } from '@/config/charts';
 import { type McRowInput, normaliseClock } from '@/lib/mc-ownership';
 import { createOwnerIndex, type OwnerDecision, type OwnerIndex } from '@/lib/sst-owner';
-import type { TradingDay } from '@/lib/trading-day';
+import { nonDefaultZone, type TradingDay } from '@/lib/trading-day';
 import type { OwnerDayResult, OwnerPointer, SetStoryChart, SstOwnedRecord } from '@/types/sst';
 
 /**
@@ -29,6 +29,8 @@ export interface OwnerDaysInput {
 	readonly loadedFrom: string | null;
 	/** Charts whose pipeline load hit the row limit. */
 	readonly capped: readonly ChartId[];
+	/** Zone of the page (default Zone 1): its day cut decides the clock day and the owner day. */
+	readonly zone?: string | null;
 }
 
 interface Placement {
@@ -92,6 +94,9 @@ function pointersOf(
 
 export function ownerDaysOf(input: OwnerDaysInput): Map<TradingDay, OwnerDayResult> {
 	const requested = new Set(input.days);
+	// The marks and pointers name the zone (Zone 1 / none: no key), so their texts use its day names.
+	const active = nonDefaultZone(input.zone);
+	const zoned = active === undefined ? {} : { zone: active };
 	const indexes = new Map<ChartId, OwnerIndex>();
 	const indexOf = (chart: ChartId): OwnerIndex => {
 		const known = indexes.get(chart);
@@ -100,6 +105,7 @@ export function ownerDaysOf(input: OwnerDaysInput): Map<TradingDay, OwnerDayResu
 			rows: input.rows === null ? null : (input.rows[chart] ?? []),
 			loadedFrom: input.loadedFrom,
 			truncated: input.capped.includes(chart),
+			zone: input.zone,
 		});
 		indexes.set(chart, built);
 		return built;
@@ -126,6 +132,7 @@ export function ownerDaysOf(input: OwnerDaysInput): Map<TradingDay, OwnerDayResu
 									ownerDay: decision.ownerDay,
 									mcId: decision.mcId,
 									mcStart: decision.mcStart ?? '',
+									...zoned,
 								},
 							}
 						: record;
@@ -160,7 +167,7 @@ export function ownerDaysOf(input: OwnerDaysInput): Map<TradingDay, OwnerDayResu
 				...entry,
 				records,
 				latestStatus: latestStatusOf(records),
-				pointers: pointersOf(entry, day, gone),
+				pointers: pointersOf(entry, day, gone).map((pointer) => ({ ...pointer, ...zoned })),
 			};
 		});
 		result.set(day, { charts, movedIn, movedOut });

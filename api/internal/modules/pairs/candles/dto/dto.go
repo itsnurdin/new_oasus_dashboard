@@ -12,10 +12,10 @@ import (
 // every bad parameter is named in one 422; the binding only requires from and to.
 type Input struct {
 	Chart string
-	From  string  `query:"from" binding:"required" required:"true" format:"date" description:"First trading day D (inclusive); the window opens at the previous calendar day at the zone day start (from-1 17:00 ET for Zone 1, from-1 23:00 ET for Zone 2)."`
-	To    string  `query:"to" binding:"required" required:"true" format:"date" description:"Last trading day D (inclusive); the window closes before D 17:00 ET. to minus from is at most 30 days."`
-	TF    *int    `query:"tf" default:"15" description:"Candle size in minutes, one of 1, 5, 15, 60, 240; buckets start at the trading-day start of the zone (17:00 ET for Zone 1, 23:00 ET for Zone 2)."`
-	Zone  *string `query:"zone" binding:"omitempty,max=200" maxLength:"200" default:"Zone 1" description:"Zone name, exact text. Missing or Zone 1: window [from-1 17:00 ET, to 17:00 ET) and 17:00 ET buckets. Zone 2: window [from-1 23:00 ET, to 17:00 ET) without the 17:00-22:59 ET dead window, buckets from 23:00 ET. A zone with no configured clock is 422 naming zone."`
+	From  string  `query:"from" binding:"required" required:"true" format:"date" description:"First trading day D (inclusive); the window opens at the previous calendar day at the zone day start (from-1 17:00 ET for Zone 1, from-1 23:00 ET for Zone 2, from 05:00 ET for Zone 3)."`
+	To    string  `query:"to" binding:"required" required:"true" format:"date" description:"Last trading day D (inclusive); the window closes before the zone day end of to (17:00 ET for Zone 1, 23:00 ET for Zone 2, to+1 05:00 ET for Zone 3). to minus from is at most 30 days."`
+	TF    *int    `query:"tf" default:"15" description:"Candle size in minutes, one of 1, 5, 15, 60, 240; buckets start at the trading-day start of the zone (17:00 ET for Zone 1, 23:00 ET for Zone 2, 05:00 ET for Zone 3)."`
+	Zone  *string `query:"zone" binding:"omitempty,max=200" maxLength:"200" default:"Zone 1" description:"Zone name, exact text. Missing or Zone 1: window [from-1 17:00 ET, to 17:00 ET) and 17:00 ET buckets. Zone 2: window [from-1 23:00 ET, to 23:00 ET), buckets from 23:00 ET. Zone 3: window [from 05:00 ET, to+1 05:00 ET), buckets from 05:00 ET. A zone with no configured clock is 422 naming zone."`
 }
 
 // ToRequest maps the input onto the service request.

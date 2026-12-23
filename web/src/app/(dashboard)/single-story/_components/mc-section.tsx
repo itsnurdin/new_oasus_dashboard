@@ -103,14 +103,26 @@ export const NO_OWNER_TITLE =
 	'Rows whose MC_id is empty and whose minute has no single MC close row (MCEND or BA(c)-n) to list them with. In the Sept + Oct 2026 data these are the last candle snapshot rows of the data files (Sept seam, 31 Oct)';
 
 /** Title and screen-reader text of the marker: the rule, the MC, then chart + trading day + HH:MM ET of the row. */
-export function adoptedNote(chart: string, entry: PipelineViewRow<PipelineRow>): string {
-	const day = entry.day === null ? '' : ` · ${labelOf(entry.day)}`;
+export function adoptedNote(
+	chart: string,
+	entry: PipelineViewRow<PipelineRow>,
+	zone?: string | null,
+): string {
+	const day = entry.day === null ? '' : ` · ${labelOf(entry.day, zone)}`;
 	return `${ADOPTED_RULE} ${entry.groupId} · ${chart}${day} · ${clockHhmm(entry.input.time)} ET`;
 }
 
 /** MC_id cell of an adopted row (D43): the stored cell is empty, the muted marker `~ <MC id>` stands in it. */
-function AdoptedMarker({ chart, entry }: { chart: string; entry: PipelineViewRow<PipelineRow> }) {
-	const note = adoptedNote(chart, entry);
+function AdoptedMarker({
+	chart,
+	entry,
+	zone,
+}: {
+	chart: string;
+	entry: PipelineViewRow<PipelineRow>;
+	zone: string | null | undefined;
+}) {
+	const note = adoptedNote(chart, entry, zone);
 	return (
 		<abbr
 			data-slot="adopted-marker"
@@ -149,14 +161,16 @@ function PipelineCell({
 	entry,
 	column,
 	chart,
+	zone,
 }: {
 	entry: PipelineViewRow<PipelineRow>;
 	column: string;
 	chart: string;
+	zone: string | null | undefined;
 }) {
 	const value = entry.row.cells[column] ?? '';
 	if (column === 'MC_id' && entry.adopted && value === '')
-		return <AdoptedMarker chart={chart} entry={entry} />;
+		return <AdoptedMarker chart={chart} entry={entry} zone={zone} />;
 	if (column === 'time')
 		return (
 			<time dateTime={value.replace(' ', 'T')} className="font-semibold">
@@ -262,6 +276,7 @@ function McTable({
 											entry={entry}
 											column={column.id}
 											chart={chart}
+											zone={zone}
 										/>
 									</td>
 								))}
@@ -290,9 +305,9 @@ function McCard({
 	onScroll: React.UIEventHandler<HTMLElement>;
 }) {
 	const title = mcGroupTitle(group);
-	const spanTitle = mcSpanTitle(chart, group);
+	const spanTitle = mcSpanTitle(chart, group, zone);
 	// D45: the first detection row stays reachable for a screen reader when the span starts at the TpPdL.
-	const startNote = group.mcId === '' ? null : mcStartNote(chart, group);
+	const startNote = group.mcId === '' ? null : mcStartNote(chart, group, zone);
 	return (
 		<details
 			open
@@ -380,13 +395,13 @@ function CarryPointers({
 	return (
 		<ul data-slot="carry-pointers" className="m-0 flex list-none flex-col gap-1 p-0">
 			{pointers.map((pointer) => {
-				const { lead, label, day } = carryPointerParts(pointer);
+				const { lead, label, day } = carryPointerParts(pointer, zone);
 				return (
 					<li
 						key={pointer.mcId}
 						data-slot="carry-pointer"
 						data-mc={pointer.mcId}
-						title={carryPointerTitle(chart, context, pointer)}
+						title={carryPointerTitle(chart, context, pointer, zone)}
 						className="font-mono text-xs text-muted-foreground"
 					>
 						{lead}

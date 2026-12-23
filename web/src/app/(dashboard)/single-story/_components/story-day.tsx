@@ -36,11 +36,11 @@ export function StoryDay({
 }) {
 	const autoExpand = useViewSettings((state) => state.autoExpand);
 	const [open, setOpen] = useState<boolean | null>(null);
-	const dayLabel = labelOf(day);
+	const dayLabel = labelOf(day, zone);
 	const section = buildDayView({
 		charts: charts.filter((entry) => entry.chart?.id === chart),
 		day,
-		filters: NO_FILTERS,
+		filters: { ...NO_FILTERS, datasetZone: zone },
 		hiddenCharts: [],
 		dir: 'asc',
 	}).sections[0];

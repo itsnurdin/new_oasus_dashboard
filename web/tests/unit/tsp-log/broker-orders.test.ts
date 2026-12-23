@@ -132,9 +132,10 @@ describe('decisions: a normal order and the ledger', () => {
 	});
 
 	it('E3: carry-over past 16:59 stays open; the next-day AC is a stale ticket, not sent', () => {
-		const ao = rec('peth', '2026-09-08 16:50', 'None', 'FrA1-nMR AO');
+		// D-56: the AO sits in the execute time (it was 16:50, where no order opens any more).
+		const ao = rec('peth', '2026-09-08 10:50', 'None', 'FrA1-nMR AO');
 		const ac = rec('peth', '2026-09-08 18:00', 'None', 'FrA1-nMR AC');
-		const points = [rec('peth', '2026-09-08 16:00', '#tSP-1'), ao, ac];
+		const points = [rec('peth', '2026-09-08 10:00', '#tSP-1'), ao, ac];
 		expect(reasonOf(points, ac)).toBe('stale-ticket');
 		expect(noOrderText('stale-ticket')).toBe('No order (stale ticket)');
 	});
@@ -458,5 +459,97 @@ describe('blocked (Broker pips)', () => {
 		expect(blocked.has(shadow.id)).toBe(true);
 		expect(blocked.has(good.id)).toBe(false);
 		expect(blocked.has(plain.id)).toBe(false);
+	});
+});
+
+describe('D-56: an AO opens only in the real execute time of its zone, checked last', () => {
+	const D1 = '2026-09-09';
+	const cases = [
+		// [zone, last Prezone minute, first and last allowed minute, one minute later, AC in the extra time, last minute]
+		['Zone 1', `${T} 00:59`, `${T} 01:00`, `${T} 11:00`, `${T} 11:01`, `${T} 16:58`],
+		['Zone 2', `${T} 06:59`, `${T} 07:00`, `${T} 17:00`, `${T} 17:01`, `${T} 22:58`],
+		['Zone 3', `${T} 12:59`, `${T} 13:00`, `${T} 23:00`, `${T} 23:01`, `${D1} 04:58`],
+	] as const;
+	const open: Record<string, string> = {
+		'Zone 1': '2026-09-07 18:00',
+		'Zone 2': `${T} 00:00`,
+		'Zone 3': `${T} 06:00`,
+	};
+	const zoned = (zone: string, points: SstPoint[], sides?: Map<number, 'Shadow'>) =>
+		brokerOrdersOf(points, windowsOf(points, zone).windows, sides, zone);
+
+	it.each(cases)(
+		'%s: %s no, %s yes, %s yes, %s no; the close at %s is sent',
+		(zone, pre, first, last, late, extra) => {
+			const holder = rec('peth', open[zone], '#tSP-1');
+			const aoPre = rec('peth', pre, 'None', 'FrA1-nMR AO');
+			const aoFirst = rec('peth', first, 'None', 'FrA2-nMR AO');
+			const aoLast = rec('peth', last, 'None', 'FrA3-nMR AO');
+			const aoLate = rec('peth', late, 'None', 'FrA4-nMR AO');
+			const acLast = rec('peth', extra, 'None', 'FrA3-nMR AC');
+			const acLate = rec('peth', extra, 'None', 'FrA4-nMR AC');
+			const points = [holder, aoPre, aoFirst, aoLast, aoLate, acLast, acLate];
+			const { decisions, blocked } = zoned(zone, points);
+			const reason = (point: SstPoint) => decisions.get(point.id)?.reason;
+			expect(reason(aoPre)).toBe('outside_execute_time');
+			expect(reason(aoFirst)).toBeNull();
+			expect(reason(aoLast)).toBeNull();
+			expect(reason(aoLate)).toBe('outside_execute_time');
+			expect(blocked.has(aoLate.id)).toBe(true);
+			// An AC is never gated: it closes the ticket in the extra time; the refused AO opened none.
+			expect(decisions.get(acLast.id)).toMatchObject({
+				effective: true,
+				openedBy: aoLast.id,
+			});
+			expect(reason(acLate)).toBe('no-ticket');
+		},
+	);
+
+	it('the seconds of the clock do not matter: 11:00:59 is still the minute 11:00', () => {
+		const holder = rec('peth', `${T} 01:00`, '#tSP-1');
+		const ao: SstPoint = {
+			...rec('peth', `${T} 11:00`, 'None', 'FrA1-nMR AO'),
+			timestamp: `${T}T11:00:59+00:00`,
+		};
+		expect(reasonOf([holder, ao], ao)).toBeNull();
+	});
+
+	it('is the last check: every other reason wins outside the execute time', () => {
+		const at = `${T} 12:00`;
+		const holder = rec('peth', `${T} 01:00`, '#tSP-1');
+		const voided = rec('peth', at, '#shadowVoid', 'FrA1-nMR AO');
+		const shadow = rec('peth', at, 'None', 'FrA2-nMR AO');
+		const outside = rec('pbtc', at, 'None', 'FrA3-nMR AO');
+		const inverted = rec('pbtc', at, 'None', 'InV FrA4-nMR AO');
+		const isp = rec('aeth', `${T} 02:00`, '#iSP');
+		const plain = rec('aeth', at, 'None', 'FrA5-nMR AO');
+		const late = rec('aeth', at, 'None', 'InV FrA6-nMR AO');
+		const points = [holder, voided, shadow, outside, inverted, isp, plain, late];
+		const { decisions } = zoned('Zone 1', points, new Map([[shadow.id, 'Shadow']]));
+		expect(
+			[voided, shadow, outside, inverted, plain, late].map(
+				(point) => decisions.get(point.id)?.reason,
+			),
+		).toEqual([
+			'shadowVoid',
+			'fsa',
+			'outside-window',
+			'inv-outside-isp',
+			'anomaly',
+			'outside_execute_time',
+		]);
+	});
+
+	it('shows "No order (outside execute time)"', () => {
+		expect(noOrderText('outside_execute_time')).toBe('No order (outside execute time)');
+	});
+
+	it('an unconfigured zone has no window and no order', () => {
+		const points = [
+			rec('peth', `${T} 02:00`, '#tSP-1'),
+			rec('peth', `${T} 03:00`, 'None', 'FrA1-nMR AO'),
+		];
+		expect(windowsOf(points, 'Zone 9').windows).toEqual([]);
+		expect(zoned('Zone 9', points).decisions.size).toBe(0);
 	});
 });

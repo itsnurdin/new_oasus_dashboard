@@ -1,5 +1,5 @@
 import type { RowKind } from '@/lib/mc-ownership';
-import { zoneOf } from '@/lib/trading-day';
+import { ZONE_RANGES, zoneOf } from '@/lib/trading-day';
 
 /**
  * The pipeline columns both pages (Single Story and TSP Log) show, in this fixed order and with
@@ -46,9 +46,12 @@ export const TSP_LOG_PIPS_KEY = 'sst_pips';
 export const TSP_LOG_BROKER_PIPS_KEY = 'tsp_broker_pips';
 export const TSP_LOG_SIDE_KEY = 'tsp_side';
 export const TSP_LOG_BROKER_KEY = 'tsp_broker';
-/** Header tooltip of the Broker order column and of Broker pips: the decided rule (operator D-51, D60). */
-export const BROKER_RULE_NOTE =
-	'Only a Set Story FrA<n>-<cMR|nMR> AO / AC record is an order; any other row shows a dash. No inversion in a tSP; in an iSP an InV action is sent to the broker as the opposite of the side read (BA(o) -> Open SHORT (SELL), SA(o) -> Open LONG (BUY)). Side (read) is the action as read (Open / Close Buy / Short); Broker order names the order and the position: Open SHORT (SELL), Open LONG (BUY), Close SHORT (BUY), Close LONG (SELL). A close closes the ticket that was opened, so its direction comes from that ticket. No order: #shadowVoid, an FSA (shadow) read, a chart in the eGVA state, an InV open outside an iSP window, an anomaly, a stale ticket. ? = the side could not be joined to a pipeline row.';
+/** "Zone 1 01:00-11:00, Zone 2 07:00-17:00, ...": the real execute time per zone, from the zone table (D-56). */
+const EXECUTE_TIMES = Object.values(ZONE_RANGES)
+	.map((spec) => `${spec.name} ${spec.executeFrom}-${spec.executeTo}`)
+	.join(', ');
+/** Header tooltip of the Broker order column and of Broker pips: the decided rule (operator D-51, D60, D-56). */
+export const BROKER_RULE_NOTE = `Only a Set Story FrA<n>-<cMR|nMR> AO / AC record is an order; any other row shows a dash. No inversion in a tSP; in an iSP an InV action is sent to the broker as the opposite of the side read (BA(o) -> Open SHORT (SELL), SA(o) -> Open LONG (BUY)). Side (read) is the action as read (Open / Close Buy / Short); Broker order names the order and the position: Open SHORT (SELL), Open LONG (BUY), Close SHORT (BUY), Close LONG (SELL). A close closes the ticket that was opened, so its direction comes from that ticket. No order: #shadowVoid, an FSA (shadow) read, a chart in the eGVA state, an InV open outside an iSP window, an open outside the real execute time of its zone (${EXECUTE_TIMES} ET; a close is never held back), an anomaly, a stale ticket. ? = the side could not be joined to a pipeline row.`;
 const TSP_LOG_COLUMNS: readonly PipelineColumn[] = [
 	{ key: TSP_LOG_KIND_KEY, label: 'Kind', width: 64 },
 	{ key: TSP_LOG_STATUS_KEY, label: 'Status', width: 240 },
@@ -221,8 +224,8 @@ const CLOCK = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?::(\d{2}))?/;
 /**
  * Tag text of a pipeline row. Grey rows say "not in Prezone yet"; every other row names its clock
  * zone ("Prezone" / "Postzone" from `zoneOf` of the zone in `options`, default Zone 1: 17:00-00:59 / 01:00-16:59; Zone 2:
- * 23:00-06:59 / 07:00-16:59). A tail or carry kind keeps its prefix. A clock that does not parse, the Zone 2 dead window
- * and a zone the registry does not know get no zone name.
+ * 23:00-06:59 / 07:00-22:59; Zone 3: 05:00-12:59 / 13:00-04:59). A tail or carry kind keeps its prefix. A clock that does not
+ * parse and a zone the registry does not know get no zone name.
  */
 export function pipelineTag(
 	kind: RowKind,

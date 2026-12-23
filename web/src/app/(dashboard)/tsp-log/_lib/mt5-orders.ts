@@ -19,10 +19,12 @@ import {
 	TSP_LOG_MT5_TYPE_KEY,
 	TSP_LOG_MT5_VOLUME_KEY,
 } from '@/lib/pipeline-columns';
-import { DEFAULT_ZONE_NAME, tradingDayOf } from '@/lib/trading-day';
+import { DEFAULT_ZONE_NAME, tradingDayOf, ZONE_RANGES } from '@/lib/trading-day';
 import type { TradeOrder } from '@/types/trade';
 import type { Phase } from './inversion';
 import { etFillText, MT5_DASH, mt5Amount, mt5Number, mt5Plain, mt5Ticket } from './mt5-format';
+
+type Zone = string | null | undefined;
 
 /**
  * The real MT5 orders of the demo executor joined to the TSP Log rows (D61). Pure. The ledger is an ADDITIONAL column
@@ -34,7 +36,7 @@ import { etFillText, MT5_DASH, mt5Amount, mt5Number, mt5Plain, mt5Ticket } from 
  * before unknown before not filled), the rest are listed as unmatched (nothing hidden). A position closed in the terminal
  * has no normal close join for its AC row: the AC row takes the unclaimed terminal-closed order of the same chart and key
  * that was opened at or before the AC minute (the latest such open), when the order's close day or open day is the trading
- * day of the AC row (a position opened before the 17:00 ET roll and closed after it matches). An order a normal close join
+ * day of the AC row (a position opened before the day cut of the zone and closed after it matches). An order a normal close join
  * claimed is never taken.
  *
  * Broker snapshot (D71): `Lot size unit` shows on both rows; on the AO row `Margin` is `<margin> (<percent>%)` (2 decimals, the margin
@@ -101,7 +103,7 @@ export type Mt5Source =
 	| { readonly state: 'unavailable' }
 	| { readonly state: 'too-long' }
 	/**
-	 * The zone of the view is not traded by the executor (Zone 1 and Zone 2 are; any other zone is not): no ledger row is
+	 * The zone of the view is not traded by the executor (`ZoneSpec.ordersTraded`): no ledger row is
 	 * read or joined, whatever the query cache holds (D-g). Every row says so.
 	 */
 	| { readonly state: 'not-traded'; readonly zone: string }
@@ -215,6 +217,12 @@ const cell = (kind: Mt5Kind, status: string): Mt5Cell => ({
 /** A row that is no order: dashes everywhere. */
 export const DASH_CELL: Mt5Cell = cell('dash', MT5_DASH);
 
+/** "Zone 1 and Zone 2": the zones the executor trades, from the zone table. */
+const TRADED_ZONES = Object.values(ZONE_RANGES)
+	.filter((spec) => spec.ordersTraded)
+	.map((spec) => spec.name)
+	.join(' and ');
+
 /** Tooltip of the status cell per kind: why there is no value (the Broker order column stays valid). */
 export function mt5StatusTitle(value: Mt5Cell): string | undefined {
 	switch (value.kind) {
@@ -231,7 +239,7 @@ export function mt5StatusTitle(value: Mt5Cell): string | undefined {
 		case 'too-long':
 			return 'Range over 365 days: not requested';
 		case 'not-traded':
-			return `${value.status}: the demo executor trades Zone 1 and Zone 2 only, so this zone holds no MT5 order and none is read.`;
+			return `${value.status}: the demo executor trades ${TRADED_ZONES} only; MT5 orders of this zone are not read here.`;
 		case 'unknown':
 			return 'The ledger does not know whether the broker filled this order (no answer was recorded).';
 		case 'close_pending':
@@ -359,13 +367,14 @@ function indexTerminalCloses(orders: readonly TradeOrder[]): Map<string, TradeOr
 	return map;
 }
 
-/** The trading day D (`YYYY-MM-DD`) of an ET clock text `YYYY-MM-DD HH:MM`. */
-const dayOfMinute = (minute: string): string => tradingDayOf(`${minute.replace(' ', 'T')}:00Z`);
+/** The trading day D (`YYYY-MM-DD`) of an ET clock text `YYYY-MM-DD HH:MM` in the zone of the page. */
+const dayOfMinute = (minute: string, zone: Zone): string | null =>
+	tradingDayOf(`${minute.replace(' ', 'T')}:00Z`, zone);
 
 /** The trading day of the close of an order (the ET wall clock of `close_time_et`, else its close minute), null when it has none. */
-function closeDayOf(order: TradeOrder): string | null {
-	if (order.closeTimeEt !== null) return tradingDayOf(`${order.closeTimeEt.slice(0, 19)}Z`);
-	return order.closeMinuteEt === null ? null : dayOfMinute(order.closeMinuteEt);
+function closeDayOf(order: TradeOrder, zone: Zone): string | null {
+	if (order.closeTimeEt !== null) return tradingDayOf(`${order.closeTimeEt.slice(0, 19)}Z`, zone);
+	return order.closeMinuteEt === null ? null : dayOfMinute(order.closeMinuteEt, zone);
 }
 
 /**
@@ -376,12 +385,14 @@ function terminalCloseFor(
 	link: OrderLink,
 	candidates: readonly TradeOrder[],
 	claimed: ReadonlySet<TradeOrder>,
+	zone: Zone,
 ): TradeOrder | null {
-	const day = dayOfMinute(link.minute);
+	const day = dayOfMinute(link.minute, zone);
+	if (day === null) return null;
 	let best: TradeOrder | null = null;
 	for (const order of candidates) {
 		if (claimed.has(order) || order.minuteEt === null || order.minuteEt > link.minute) continue;
-		if (order.tradingDay !== day && closeDayOf(order) !== day) continue;
+		if (order.tradingDay !== day && closeDayOf(order, zone) !== day) continue;
 		if (best === null || (best.minuteEt !== null && order.minuteEt > best.minuteEt))
 			best = order;
 	}
@@ -460,10 +471,10 @@ function notTradedJoin(zone: string): Mt5Join {
 }
 
 /** True when a ledger row nobody claimed is worth a notice: the user's range holds its trading day or its close day. */
-function inUserRange(order: TradeOrder, range: Mt5UserRange | undefined): boolean {
+function inUserRange(order: TradeOrder, range: Mt5UserRange | undefined, zone: Zone): boolean {
 	if (range === undefined) return true;
 	const within = (day: string | null) => day !== null && day >= range.start && day <= range.end;
-	return within(order.tradingDay) || within(closeDayOf(order));
+	return within(order.tradingDay) || within(closeDayOf(order, zone));
 }
 
 interface LinkedRow {
@@ -476,12 +487,14 @@ interface LinkedRow {
  * Joins the effective order records of the TSP Log rows to the ledger rows. Every row with an `orderLink` gets a cell
  * (a ledger match, `No MT5 order` (inside the loaded range only), `Not loaded (truncated)`, `Not in demo scope`, or the
  * loading / unavailable text); every other row has the dash cell. A ledger row no row claimed is in `unmatched`, except an
- * order of the extra day before the user's range (`userRange`) whose close day is outside it.
+ * order of the extra day before the user's range (`userRange`) whose close day is outside it. `zone` (default Zone 1) is the
+ * zone of the rows: its day cut gives the close day.
  */
 export function joinMt5Orders(
 	rows: readonly JoinRow[],
 	source: Mt5Source,
 	userRange?: Mt5UserRange,
+	zone?: string | null,
 ): Mt5Join {
 	if (source.state === 'not-traded') return notTradedJoin(source.zone);
 	const base = new Map<string, Mt5Cell>();
@@ -531,6 +544,7 @@ export function joinMt5Orders(
 			link,
 			terminal.get(`${link.chart}|${joinKeyOf(link.key)}`) ?? [],
 			closeClaimed,
+			zone,
 		);
 		if (!pick) continue;
 		found.set(group, [pick]);
@@ -549,7 +563,7 @@ export function joinMt5Orders(
 		);
 	}
 	const unclaimed = orders.filter(
-		(order) => !claimed.has(order) && inUserRange(order, userRange),
+		(order) => !claimed.has(order) && inUserRange(order, userRange, zone),
 	);
 	const fixtures = unclaimed.filter(isFixtureOrder);
 	const unmatched = unclaimed.filter((order) => !isFixtureOrder(order));

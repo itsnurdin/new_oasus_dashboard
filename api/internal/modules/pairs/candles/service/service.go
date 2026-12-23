@@ -9,6 +9,7 @@ import (
 
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/apperror"
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/pairs/candles/model"
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/zone"
 )
 
 const (
@@ -103,7 +104,7 @@ func nonDefaultZone(zone *string) string {
 }
 
 // parse reads from, to, tf and zone and reports every bad one in a single 422.
-func parse(request Request) (from, to time.Time, tf int, clock Clock, err error) {
+func parse(request Request) (from, to time.Time, tf int, clock zone.Zone, err error) {
 	var violations []apperror.Violation
 
 	from, fromErr := time.Parse(time.DateOnly, request.From)
@@ -131,7 +132,7 @@ func parse(request Request) (from, to time.Time, tf int, clock Clock, err error)
 	}
 
 	if len(violations) > 0 {
-		return time.Time{}, time.Time{}, 0, Clock{}, apperror.Validation(detailInvalid, violations...)
+		return time.Time{}, time.Time{}, 0, zone.Zone{}, apperror.Validation(detailInvalid, violations...)
 	}
 
 	return from, to, tf, clock, nil

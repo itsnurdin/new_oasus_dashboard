@@ -89,9 +89,13 @@ export function chartWithBackground(
 		.map((row, index) => ({ ...row, id: `r${index}` }));
 }
 
-/** The rows a page for `range` loads: calendar dates start-2 .. end+1 (`calendarSpanOf`). */
-export function loadedRows(rows: readonly ChartRow[], range: TradingRange): ChartRow[] {
-	const span = calendarSpanOf(range);
+/** The rows a page for `range` loads: calendar dates start-2 .. end+1 in Zone 1 (`calendarSpanOf` of the zone). */
+export function loadedRows(
+	rows: readonly ChartRow[],
+	range: TradingRange,
+	zone?: string,
+): ChartRow[] {
+	const span = calendarSpanOf(range, zone);
 	return rows.filter((row) => {
 		const date = row.input.time.slice(0, 10);
 		return date >= span.from && date <= span.to;
@@ -103,9 +107,10 @@ export function viewOf(
 	rows: readonly ChartRow[],
 	range: TradingRange,
 	carry: 'hide' | 'list' = 'hide',
+	zone?: string,
 ): RangedRow<ChartRow>[] {
-	const owned = assignMcOwnership(loadedRows(rows, range), (row) => row.input);
-	return rowsInRange(owned, { from: range.start, to: range.end }, { carry });
+	const owned = assignMcOwnership(loadedRows(rows, range, zone), (row) => row.input, zone);
+	return rowsInRange(owned, { from: range.start, to: range.end }, { carry, zone });
 }
 
 /** Consecutive ranges of `length` days over `first .. last`; the first starts `offset` days before `first`. */
@@ -143,13 +148,14 @@ export function checkPartition(
 	rows: readonly ChartRow[],
 	ranges: readonly TradingRange[],
 	singleDay: (day: string) => ReadonlySet<string>,
+	zone?: string,
 ): PartitionReport {
 	const views = new Map<string, number>();
 	const twiceInView: string[] = [];
 	const falsePointers: string[] = [];
 	for (const range of ranges) {
 		const label = `${range.start}..${range.end}`;
-		const listed = viewOf(rows, range, 'list');
+		const listed = viewOf(rows, range, 'list', zone);
 		const seen = new Set<string>();
 		for (const entry of listed) {
 			const id = entry.owned.row.id;
@@ -157,7 +163,7 @@ export function checkPartition(
 			seen.add(id);
 			if (entry.kind === 'carry') {
 				// The pointer of the page code (`carryPointersOf`): the fallback day, else the owner day (D45: the TpPdL day).
-				const owner = entry.owned.fallbackDay ?? dayOfClock(entry.owned.ownerStart);
+				const owner = entry.owned.fallbackDay ?? dayOfClock(entry.owned.ownerStart, zone);
 				if (owner === null || !singleDay(owner).has(id))
 					falsePointers.push(
 						`${id} ${entry.owned.row.input.time} in ${label} points to ${owner}`,
@@ -176,13 +182,16 @@ export function checkPartition(
 }
 
 /** The rows the single-day page of `day` lists (default view), cached per chart. */
-export function singleDayLister(rows: readonly ChartRow[]): (day: string) => ReadonlySet<string> {
+export function singleDayLister(
+	rows: readonly ChartRow[],
+	zone?: string,
+): (day: string) => ReadonlySet<string> {
 	const cache = new Map<string, ReadonlySet<string>>();
 	return (day) => {
 		const known = cache.get(day);
 		if (known) return known;
 		const ids = new Set(
-			viewOf(rows, { start: day, end: day }).map((entry) => entry.owned.row.id),
+			viewOf(rows, { start: day, end: day }, 'hide', zone).map((entry) => entry.owned.row.id),
 		);
 		cache.set(day, ids);
 		return ids;
@@ -201,8 +210,9 @@ export function checkAllPartitions(
 	 * is listed on its fallback day, not on that owner day: a D41 (amendment 1) limit that no live MC reaches.
 	 */
 	pointersFromLength = 1,
+	zone?: string,
 ) {
-	const singleDay = singleDayLister(rows);
+	const singleDay = singleDayLister(rows, zone);
 	const failures: string[] = [];
 	/** Per range length: the largest number of rows one partition lists on two or more of its views. */
 	const onSeveralViews = new Map<number, number>();
@@ -212,6 +222,7 @@ export function checkAllPartitions(
 				rows,
 				partitionOf(first, last, length, offset),
 				singleDay,
+				zone,
 			);
 			const tag = `k=${length} offset=${offset}`;
 			for (const problem of report.missing) failures.push(`${tag}: lost ${problem}`);

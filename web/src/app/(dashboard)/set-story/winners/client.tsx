@@ -75,7 +75,7 @@ export function WinnersClient() {
 	const dates = useSstDates({ zone });
 	const day = url.day ?? (dates.data ? latestDayOf(dates.data) : undefined);
 	const winners = useSstWinners(day ? { day, zone } : undefined);
-	const dayLabel = day ? labelOf(day) : '';
+	const dayLabel = day ? labelOf(day, zone) : '';
 
 	return (
 		<PageShell>
@@ -86,6 +86,7 @@ export function WinnersClient() {
 					<TradingDayPicker
 						options={dates.data ?? []}
 						value={day}
+						zone={zone}
 						onChange={(next) => setUrl({ day: next })}
 						disabled={!dates.data}
 					/>

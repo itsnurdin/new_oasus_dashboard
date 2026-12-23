@@ -42,7 +42,11 @@ export async function requestSstDates(
 		active === undefined
 			? await http.get<unknown>(routes.api.sst.dates)
 			: await http.get<unknown>(routes.api.sst.dates, { params: { zone: active } });
-	return toTradingDayOptions(parseWire(sstDatesSchema, response.data, 'sst dates'));
+	return toTradingDayOptions(
+		parseWire(sstDatesSchema, response.data, 'sst dates'),
+		undefined,
+		zone,
+	);
 }
 
 export async function requestSstZones(http: AxiosInstance): Promise<ZoneOption[]> {

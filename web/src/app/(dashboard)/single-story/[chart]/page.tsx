@@ -50,7 +50,7 @@ export default async function SingleStoryPage({ params, searchParams }: SingleSt
 			? prefetchPipeline(
 					queryClient,
 					withActiveZone(
-						{ ...calendarSpanOf(explicit), limit: PIPELINE_MAX_LIMIT },
+						{ ...calendarSpanOf(explicit, urlState.zone), limit: PIPELINE_MAX_LIMIT },
 						urlState.zone,
 					),
 				)

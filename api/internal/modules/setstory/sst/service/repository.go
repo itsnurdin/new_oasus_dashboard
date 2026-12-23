@@ -40,6 +40,6 @@ type Repository interface {
 	WinnerChildren(ctx context.Context, zone string, window *Window) ([]model.Record, error)
 	// Zones counts the rows of every non-empty zone, ORDER BY zone.
 	Zones(ctx context.Context) ([]model.ZoneCount, error)
-	// Dates lists the distinct calendar dates of the rows of zone or of the empty zone, newest first.
+	// Dates lists the distinct days (calendar dates, or trading days of Zone 2 / 3) of zone or the empty zone, newest first.
 	Dates(ctx context.Context, zone string) ([]time.Time, error)
 }

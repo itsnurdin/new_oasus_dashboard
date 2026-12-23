@@ -141,6 +141,7 @@ func TestLowerLayersNeverImportUpperOnes(t *testing.T) {
 	rules := map[string][]string{
 		"internal/apperror/":  {"internal/"},
 		"internal/clock/":     {"internal/"},
+		"internal/zone/":      {"internal/"},
 		"internal/requestid/": {"internal/"},
 		"internal/config/":    {"internal/"},
 		"internal/storage/":   {"internal/transport", "internal/modules", "internal/api", "internal/wiring", "internal/config"},

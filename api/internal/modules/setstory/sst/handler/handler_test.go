@@ -36,7 +36,7 @@ func (s *stubService) List(_ context.Context, filter service.Filter) ([]model.Re
 		return nil, s.err
 	}
 
-	if _, err := service.TradingWindow(filter.DateFilter); err != nil {
+	if _, err := service.TradingWindow(filter.Zone, filter.DateFilter); err != nil {
 		return nil, err
 	}
 

@@ -13,7 +13,7 @@ const minuteOf = (clock: string) => `${clock.slice(0, 16)} ET`;
 
 /** Visible word of the pill on the owner day: `clock day 16-17 Oct`. */
 export function ownerPillLabel(mark: OwnerMark): string {
-	return `clock day ${labelOf(mark.clockDay)}`;
+	return `clock day ${labelOf(mark.clockDay, mark.zone)}`;
 }
 
 /** Title of the pill: chart, stored clock day, owner day, ET minute, MC and the counter note. */
@@ -24,12 +24,12 @@ export function ownerPillNote(timestamp: string, mark: OwnerMark): string {
 	} catch {
 		// Unparseable stored time: the raw text is shown (nothing hidden).
 	}
-	return `${mark.chart} · stored clock day ${labelOf(mark.clockDay)} (${stored}) · listed on its owner day ${labelOf(mark.ownerDay)}: MC ${mark.mcId} started ${minuteOf(mark.mcStart)} · ${COUNTED_BY_C}`;
+	return `${mark.chart} · stored clock day ${labelOf(mark.clockDay, mark.zone)} (${stored}) · listed on its owner day ${labelOf(mark.ownerDay, mark.zone)}: MC ${mark.mcId} started ${minuteOf(mark.mcStart)} · ${COUNTED_BY_C}`;
 }
 
 /** Screen-reader text of the pill (the full note stays in the title). */
 export function ownerPillSrNote(mark: OwnerMark): string {
-	return `${mark.chart}: stored on clock day ${labelOf(mark.clockDay)}, listed on ${labelOf(mark.ownerDay)}`;
+	return `${mark.chart}: stored on clock day ${labelOf(mark.clockDay, mark.zone)}, listed on ${labelOf(mark.ownerDay, mark.zone)}`;
 }
 
 const recordNoun = (count: number) => (count === 1 ? 'record' : 'records');
@@ -52,8 +52,8 @@ export function ownerPointerParts(pointer: OwnerPointer): {
 	tail: string;
 } {
 	return {
-		lead: `${pointer.chartLabel} · clock day ${labelOf(pointer.clockDay)} · ${pointer.count} ${recordNoun(pointer.count)} at ${minutesOf(pointer)} ${pointer.count === 1 ? 'belongs' : 'belong'} to `,
-		label: labelOf(pointer.ownerDay),
+		lead: `${pointer.chartLabel} · clock day ${labelOf(pointer.clockDay, pointer.zone)} · ${pointer.count} ${recordNoun(pointer.count)} at ${minutesOf(pointer)} ${pointer.count === 1 ? 'belongs' : 'belong'} to `,
+		label: labelOf(pointer.ownerDay, pointer.zone),
 		day: pointer.ownerDay,
 		tail: ` (MC ${pointer.mcId} started ${minuteOf(pointer.mcStart)}), listed there`,
 	};
@@ -66,5 +66,5 @@ export function ownerPointerSrNote(pointer: OwnerPointer): string {
 
 /** Title of a pointer line: chart, both trading days, the MC start and the stored minutes of the records. */
 export function ownerPointerTitle(pointer: OwnerPointer): string {
-	return `${pointer.chartLabel} · ${labelOf(pointer.clockDay)} (${pointer.clockDay}) · ${pointer.count} ${recordNoun(pointer.count)} at ${minutesOf(pointer)} belong to ${labelOf(pointer.ownerDay)} (${pointer.ownerDay}): MC ${pointer.mcId} started ${minuteOf(pointer.mcStart)} · ${COUNTED_BY_C}`;
+	return `${pointer.chartLabel} · ${labelOf(pointer.clockDay, pointer.zone)} (${pointer.clockDay}) · ${pointer.count} ${recordNoun(pointer.count)} at ${minutesOf(pointer)} belong to ${labelOf(pointer.ownerDay, pointer.zone)} (${pointer.ownerDay}): MC ${pointer.mcId} started ${minuteOf(pointer.mcStart)} · ${COUNTED_BY_C}`;
 }

@@ -49,7 +49,11 @@ function lookup(row: ResultRow): (key: string) => Cell | undefined {
 	return (key) => lowered.get(key);
 }
 
-/** `tz` = the variant zone the row's wall-clock `time` is stored in (base tables: newyork). */
+/**
+ * The base pair tables hold System A / B rows without a zone column, so their trading day and Prezone / Postzone are the
+ * Zone 1 ones (the default), whatever zone the other pages show. `tz` = the variant zone the row's wall-clock `time` is stored in
+ * (base tables: newyork).
+ */
 export function toMarketRow(row: ResultRow, index: number, tz: QuoteTimezone): MarketRow {
 	const get = lookup(row);
 	const time = cellText(get('time'));

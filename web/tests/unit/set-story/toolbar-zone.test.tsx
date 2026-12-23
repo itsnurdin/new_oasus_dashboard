@@ -40,7 +40,8 @@ describe('toolbar detection-zone pills follow the dataset zone', () => {
 	it('Zone 1 (default): pill titles carry the Zone 1 ranges', () => {
 		toolbar();
 		expect(screen.getByRole('button', { name: 'Prezone' }).getAttribute('title')).toBe(
-			'Prezone 17:00-00:59, Postzone 01:00-16:59',
+			// D-56: the texts name the three phases of the zone.
+			'Prezone 17:00-00:59, Postzone 01:00-16:59 (real execute 01:00-11:00, extra time 11:01-16:59)',
 		);
 	});
 
@@ -48,7 +49,7 @@ describe('toolbar detection-zone pills follow the dataset zone', () => {
 		toolbar('Zone 2');
 		for (const name of ['All zones', 'Prezone', 'Postzone']) {
 			expect(screen.getByRole('button', { name }).getAttribute('title')).toBe(
-				'Prezone 23:00-06:59, Postzone 07:00-16:59',
+				'Prezone 23:00-06:59, Postzone 07:00-22:59 (real execute 07:00-17:00, extra time 17:01-22:59)',
 			);
 		}
 	});

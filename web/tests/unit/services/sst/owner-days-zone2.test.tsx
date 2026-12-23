@@ -84,6 +84,9 @@ describe('what Zone 2 reads', () => {
 		expect(clockDaysOf([D1], 'Zone 2')).toEqual(expected);
 		expect(chunksOfDays([D1], 'Zone 1').length).toBeGreaterThan(0);
 		expect(chunksOfDays([D1], 'Zone 2')).toEqual(chunksOfDays([D1], 'Zone 1'));
+		// Zone 3 (D-56): the last clock window ends at 04:59 of the date after it, so that date is read too.
+		expect(clockDaysOf([D1], 'Zone 3')).toEqual(expected);
+		expect((chunksOfDays([D1], 'Zone 3').at(-1)?.to ?? '') >= '2026-10-21').toBe(true);
 	});
 
 	it('an unconfigured zone reads only the requested days and no pipeline chunk', () => {

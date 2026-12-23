@@ -12,8 +12,8 @@ import { ZONE_NOT_CONFIGURED_TEXT } from '@/lib/trading-day';
 import type { PipelineRow } from '@/types/pipeline';
 
 /**
- * Zone 2 on the Single Story: the trading day 15-16 Sep (2026-09-16) is [15 Sep 23:00, 16 Sep 17:00) ET with the
- * Prezone 23:00-06:59 and the Postzone 07:00-16:59. The owner-day join is the same function as Zone 1 (the day name and
+ * Zone 2 on the Single Story: the trading day 15-16 Sep (2026-09-16) is [15 Sep 23:00, 16 Sep 23:00) ET (D-56) with the
+ * Prezone 23:00-06:59 and the Postzone 07:00-22:59. The owner-day join is the same function as Zone 1 (the day name and
  * the 17:00 day end are shared), only the Prezone clock, the window text and the row ref differ. A zone the registry
  * does not know never borrows Zone 1: no grey, no window.
  */
@@ -118,14 +118,21 @@ describe('pointerContextOf', () => {
 		expect(pointerContextOf(range)).toBe(text);
 		expect(pointerContextOf(range, 'Zone 1')).toBe(text);
 	});
-	it('Zone 2 names its 23:00 window', () => {
+	it('Zone 2 names its 23:00 window (D-56: it ended at 17:00)', () => {
 		expect(pointerContextOf(range, 'Zone 2')).toBe(
-			'15-16 Sep · clock window 2026-09-15 23:00 ET -> 2026-09-16 17:00 ET',
+			'15-16 Sep · clock window 2026-09-15 23:00 ET -> 2026-09-16 23:00 ET',
+		);
+	});
+	it('Zone 3 names its single date and its 05:00 window', () => {
+		expect(pointerContextOf(range, 'Zone 3')).toBe(
+			'16 Sep · clock window 2026-09-16 05:00 ET -> 2026-09-17 05:00 ET',
 		);
 	});
 	it('an unconfigured zone names no window, it says so', () => {
 		const text = pointerContextOf(range, 'Zone 9');
-		expect(text).toContain('15-16 Sep');
+		// D-56: the name of a day depends on the zone, so an unknown zone keeps the ISO day.
+		expect(text).toContain('2026-09-16');
+		expect(text).not.toContain('15-16 Sep');
 		expect(text).toContain(ZONE_NOT_CONFIGURED_TEXT);
 		expect(text).not.toContain('17:00');
 	});
@@ -140,14 +147,15 @@ describe('tradingDayRuleOf', () => {
 		expect(rule).toContain('tail · Postzone from 01:00');
 		expect(tradingDayRuleOf('Zone 1')).toBe(rule);
 	});
-	it('Zone 2 names its clock and the dead window', () => {
+	it('Zone 2 names its clock and its three phases (D-56: no dead window)', () => {
 		const rule = tradingDayRuleOf('Zone 2');
 		expect(rule).toContain(
-			'A trading day starts at 23:00 ET (Prezone 23:00-06:59, Postzone 07:00-16:59).',
+			'A trading day starts at 23:00 ET (Prezone 23:00-06:59, Postzone 07:00-22:59).',
 		);
-		expect(rule).toContain('No row lies in 17:00-22:59');
+		expect(rule).toContain('real execute time 07:00-17:00, then the extra time 17:01-22:59');
+		expect(rule).not.toContain('No row lies');
 		expect(rule).toContain('tail · Postzone from 07:00');
-		expect(rule).toContain('Rows of such an MC at or after the 17:00 that ends the day');
+		expect(rule).toContain('Rows of such an MC at or after the 23:00 that ends the day');
 	});
 	it('an unconfigured zone says its window is not configured and invents no hours', () => {
 		const rule = tradingDayRuleOf('Zone 9');
@@ -185,7 +193,7 @@ describe('dayStatusesOf, zone', () => {
 		expect(statusOf().reason).toContain('partial data gap');
 		expect(statusOf('Zone 1').title).not.toContain('Zone');
 	});
-	it('Zone 2: the same hole lies in the dead window 17:00-22:59, so it is not named; the zone is in the title', () => {
+	it('Zone 2: the same hole lies in the extra time of 24 Oct (D-56), so 25 Oct does not name it; the zone is in the title', () => {
 		const status = statusOf('Zone 2');
 		expect(status.state).toBe('historical');
 		expect(status.reason).not.toContain('partial data gap');

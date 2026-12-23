@@ -85,8 +85,11 @@ export interface DayTotal {
 
 const KIND_ORDER: readonly WindowKind[] = ['tSP', 'iSP'];
 
-/** One total per trading day and window kind that has at least one row, ascending by day, tSP before iSP. */
-export function dayTotalsOf(rows: readonly TspLogRow[]): DayTotal[] {
+/**
+ * One total per trading day and window kind that has at least one row, ascending by day, tSP before iSP; the day is named
+ * in the zone of the rows (default Zone 1).
+ */
+export function dayTotalsOf(rows: readonly TspLogRow[], zone?: string | null): DayTotal[] {
 	const byDay = groupBy(rows, (row) => `${row.tradingDay}|${row.windowKind}`);
 	return [...byDay.entries()]
 		.sort(([a], [b]) => {
@@ -107,7 +110,7 @@ export function dayTotalsOf(rows: readonly TspLogRow[]): DayTotal[] {
 			return {
 				day,
 				windowKind,
-				label: labelOf(day),
+				label: labelOf(day, zone),
 				windows: windows.size,
 				rows: members.length,
 				pipsCentis: sumCentis(members.map((member) => member.pipsCentis)),
@@ -173,8 +176,12 @@ const totalItem = (total: DayTotal): TspLogItem => ({
  * Flat list: date separators and rows as before, plus one Total pips item per trading day. Ascending, it closes the
  * day's block; descending, it is the first item of the block (the end of the day in time terms). `rows` are in `dir`.
  */
-export function flatLogItems(rows: readonly TspLogRow[], dir: SortDir): TspLogItem[] {
-	const totals = groupBy(dayTotalsOf(rows), (total) => total.day);
+export function flatLogItems(
+	rows: readonly TspLogRow[],
+	dir: SortDir,
+	zone?: string | null,
+): TspLogItem[] {
+	const totals = groupBy(dayTotalsOf(rows, zone), (total) => total.day);
 	const items: TspLogItem[] = [];
 	let pending: TspLogItem[] = [];
 	let currentDay: TradingDay | null = null;
@@ -211,8 +218,9 @@ export function groupedLogItems(
 	collapsed: ReadonlySet<string>,
 	rows: readonly TspLogRow[],
 	dir: SortDir,
+	zone?: string | null,
 ): TspLogItem[] {
-	const totals = dayTotalsOf(rows);
+	const totals = dayTotalsOf(rows, zone);
 	if (dir === 'desc') totals.reverse();
 	return [...groupedItems(groups, collapsed), ...totals.map(totalItem)];
 }

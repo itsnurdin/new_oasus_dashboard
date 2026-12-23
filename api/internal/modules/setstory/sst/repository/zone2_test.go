@@ -31,13 +31,26 @@ func TestBuildWinnerStatementsBindZone2(t *testing.T) {
 	assert.Equal(t, []any{"Zone 2"}, childArgs)
 }
 
-// M3: dates are scoped by zone with the same predicate as the rows; the zone is a bound value.
-func TestDatesStatementFiltersByZoneAndBindsIt(t *testing.T) {
+// D-56: Zone 2 and 3 list trading days of the stored ET wall clock; every value is bound.
+func TestBuildDatesOfAShiftedZoneListsTradingDays(t *testing.T) {
 	t.Parallel()
 
-	statement, args := buildDates("Zone 2")
+	for zone, hours := range map[string]int{"Zone 2": 1, "Zone 3": -5} {
+		statement, args := buildDates(zone)
 
-	assert.Equal(t, "SELECT DISTINCT date FROM sst WHERE (zone = ? OR zone = '') ORDER BY date DESC", statement)
-	assert.NotContains(t, statement, "Zone 2")
-	assert.Equal(t, []any{"Zone 2"}, args)
+		assert.Equal(t, "SELECT DISTINCT (timestamp AT TIME ZONE 'UTC' + make_interval(hours => ?))::date AS date "+
+			"FROM sst WHERE (zone = ? OR zone = '') AND timestamp IS NOT NULL ORDER BY date DESC", statement, zone)
+		assert.Equal(t, []any{hours, zone}, args, zone)
+	}
+}
+
+func TestBuildDatesOfZone1AndOfAnUnknownZoneIsTheV1Text(t *testing.T) {
+	t.Parallel()
+
+	for _, zone := range []string{"Zone 1", "Zone 9", "zone 2"} {
+		statement, args := buildDates(zone)
+
+		assert.Equal(t, "SELECT DISTINCT date FROM sst WHERE (zone = ? OR zone = '') ORDER BY date DESC", statement, zone)
+		assert.Equal(t, []any{zone}, args, zone)
+	}
 }

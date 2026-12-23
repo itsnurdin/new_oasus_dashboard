@@ -57,20 +57,20 @@ func row(id int64, pair, status string) model.Record {
 func TestTradingWindowBoundaries(t *testing.T) {
 	t.Parallel()
 
-	window, err := TradingWindow("2026-09-08")
+	window, err := TradingWindow("", "2026-09-08")
 	require.NoError(t, err)
 	assert.Equal(t, time.Date(2026, 9, 7, 17, 0, 0, 0, time.UTC), window.Start, "7-8 Sep starts 7 Sep 17:00Z")
 	assert.Equal(t, time.Date(2026, 9, 8, 17, 0, 0, 0, time.UTC), window.End, "and ends before 8 Sep 17:00Z")
 
-	firstOfMonth, err := TradingWindow("2026-09-01")
+	firstOfMonth, err := TradingWindow("", "2026-09-01")
 	require.NoError(t, err)
 	assert.Equal(t, time.Date(2026, 8, 31, 17, 0, 0, 0, time.UTC), firstOfMonth.Start, "crosses the month")
 
-	short, err := TradingWindow("2026-9-8")
+	short, err := TradingWindow("", "2026-9-8")
 	require.NoError(t, err, "strptime accepts one-digit month and day")
 	assert.Equal(t, window, short)
 
-	none, err := TradingWindow("")
+	none, err := TradingWindow("", "")
 	require.NoError(t, err)
 	assert.Nil(t, none)
 }
@@ -80,18 +80,18 @@ func TestTradingWindowBoundaries(t *testing.T) {
 func TestTradingWindowIsTheStoredWallClockAfterTheUSDSTChange(t *testing.T) {
 	t.Parallel()
 
-	first, err := TradingWindow("2026-11-02")
+	first, err := TradingWindow("", "2026-11-02")
 	require.NoError(t, err)
 	assert.Equal(t, time.Date(2026, 11, 1, 17, 0, 0, 0, time.UTC), first.Start, "TD 11-02 starts 1 Nov 17:00 on the stored clock")
 	assert.Equal(t, time.Date(2026, 11, 2, 17, 0, 0, 0, time.UTC), first.End)
 	assert.Equal(t, 24*time.Hour, first.End.Sub(first.Start))
 
-	last, err := TradingWindow("2026-11-30")
+	last, err := TradingWindow("", "2026-11-30")
 	require.NoError(t, err)
 	assert.Equal(t, time.Date(2026, 11, 29, 17, 0, 0, 0, time.UTC), last.Start)
 	assert.Equal(t, time.Date(2026, 11, 30, 17, 0, 0, 0, time.UTC), last.End)
 
-	gap, err := TradingWindow("2026-11-01")
+	gap, err := TradingWindow("", "2026-11-01")
 	require.NoError(t, err)
 	assert.Equal(t, time.Date(2026, 10, 31, 17, 0, 0, 0, time.UTC), gap.Start, "the gap day TD 11-01 is a 24 h stored-clock window")
 	assert.Equal(t, time.Date(2026, 11, 1, 17, 0, 0, 0, time.UTC), gap.End)
@@ -101,7 +101,7 @@ func TestTradingWindowRejects(t *testing.T) {
 	t.Parallel()
 
 	for _, value := range []string{"bad", "2026-02-30", "2026-13-01", "26-09-08", "2026-09-08T00:00", " 2026-09-08"} {
-		_, err := TradingWindow(value)
+		_, err := TradingWindow("", value)
 		require.Error(t, err, value)
 		assert.Equal(t, apperror.KindValidation, apperror.KindOf(err), value)
 	}

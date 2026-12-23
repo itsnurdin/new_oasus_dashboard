@@ -9,7 +9,7 @@ import (
 
 // Query selects the candles of one chart: tf-minute buckets of the stored minutes in [Start, End). Start and End are
 // instants; the repository never reads the ET clock of the request, only of the stored minutes. Zone is the exact name
-// of a non-default zone and "" for Zone 1 (so the zero Query is Zone 1); it picks the bucket origin and the dead window.
+// of a non-default zone and "" for Zone 1 (so the zero Query is Zone 1); it picks the bucket origin.
 type Query struct {
 	Chart string
 	TF    int

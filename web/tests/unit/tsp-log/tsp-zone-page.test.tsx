@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TspTable } from '@/app/(dashboard)/tsp-log/_components/tsp-table';
@@ -8,6 +8,7 @@ import { joinMt5Orders } from '@/app/(dashboard)/tsp-log/_lib/mt5-orders';
 import { buildTspLogData, flatLogItems } from '@/app/(dashboard)/tsp-log/_lib/tsp-log-view';
 import { PipelineClient } from '@/app/(dashboard)/tsp-log/client';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
+import { ZONE_RANGES } from '@/lib/trading-day';
 import type { TradeOrders } from '@/types/trade';
 
 const mocks = vi.hoisted(() => ({
@@ -230,7 +231,8 @@ describe('TSP Log page, Zone 2', () => {
 		expect(document.querySelector('[data-slot="mt5-notice-not-traded"]')).toBeNull();
 		expect(document.querySelector('[data-slot="mt5-notice-unmatched"]')).toBeNull();
 		const info = document.querySelector('h1 + p')?.textContent ?? '';
-		expect(info).toContain('Zone 2 window 23:00 -> 07:00 -> 17:00 ET');
+		// D-56: the Zone 2 day ends at 23:00, not 17:00.
+		expect(info).toContain('Zone 2 window 23:00 -> 07:00 -> 23:00 ET');
 		expect(info).not.toContain('17:00-17:00');
 		expect(document.querySelector('[data-slot="zone-one-note"]')).toBeNull();
 	});
@@ -255,19 +257,36 @@ describe('TSP Log page, Zone 2', () => {
 	});
 });
 
+describe('TSP Log page, Zone 3', () => {
+	it('sends no orders request while the zone is not traded (ordersTraded false)', async () => {
+		renderPage('?zone=Zone%203');
+		await waitFor(() =>
+			expect(mocks.pipelineAll.mock.calls.at(-1)?.[0]).toMatchObject({ zone: 'Zone 3' }),
+		);
+		expect(ZONE_RANGES['Zone 3']?.ordersTraded).toBe(false);
+		expect(mocks.tradeOrders.mock.calls.length).toBeGreaterThan(0);
+		for (const call of mocks.tradeOrders.mock.calls) expect(call[1]).toBe(false);
+	});
+});
+
 describe('TSP Log page, a zone the registry does not know', () => {
 	it('shows the window-not-configured notice, sends the zone verbatim and never asks for orders', async () => {
 		renderPage('?zone=Zone%209');
-		await screen.findAllByText('07:10');
+		// D-56: an unknown zone has no trading day, so no window is cut with the clock of another zone; the rows are counted.
+		await waitFor(() =>
+			expect(document.querySelector('[data-slot="tsp-outside"]')?.textContent).toMatch(
+				/^1 of 1 transactions of this range are outside/,
+			),
+		);
 		expect(mocks.sstRange.mock.calls.at(-1)?.[1]).toBe('Zone 9');
 		expect(mocks.pipelineAll.mock.calls.at(-1)?.[0]).toMatchObject({ zone: 'Zone 9' });
 		for (const call of mocks.tradeOrders.mock.calls) expect(call[1]).toBe(false);
 		const note = document.querySelector('[data-slot="zone-context-note"]');
 		expect(note?.getAttribute('data-zone-configured')).toBe('false');
 		expect(note?.textContent).toContain('window for this zone is not configured');
-		// D70: no MT5 status column, so no state text in the table; the MT5 cells are dashes.
+		// D70: no MT5 status column, so no state text in the table.
 		expect(screen.queryByText('Not traded in Zone 9')).toBeNull();
-		expect(document.querySelector('[data-slot="mt5-symbol"]')?.textContent).toContain('—');
+		expect(document.querySelector('[data-slot="mt5-symbol"]')).toBeNull();
 	});
 });
 
