@@ -204,7 +204,7 @@ test('the Rows tile shows the whole outside-windows sentence, not an ellipsis', 
 	expect(clipped).toBe(false);
 });
 
-test('one tSP window, row by row: #tSP-1 holder to #dePrio, pips on the opening minute, one total', async ({
+test('one tSP window, row by row: #tSP-1 holder to #dePrio, no xPip pips (D69), one total', async ({
 	page,
 }) => {
 	await stubApi(page);
@@ -213,7 +213,9 @@ test('one tSP window, row by row: #tSP-1 holder to #dePrio, pips on the opening 
 	const rows = page.locator('tr[data-slot="tsp-row"]');
 	await expect(rows).toHaveCount(4);
 	await expect(rows.first()).toContainText('#tSP-1');
-	await expect(rows.first()).toContainText('5.10');
+	// D69: only FrA records count pips. The holder is an xPip record (stored sst.pips 5.10): a dash, never its value.
+	await expect(rows.first()).toContainText('xPip');
+	await expect(rows.first()).not.toContainText('5.10');
 	await expect(rows.last()).toContainText('#dePrio');
 	await expect(rows.first()).toHaveAttribute('data-ref', /tSP window 04:56-05:16 ET/);
 	await expect(rows.first()).toHaveAttribute('data-chart', 'peth');
@@ -222,11 +224,8 @@ test('one tSP window, row by row: #tSP-1 holder to #dePrio, pips on the opening 
 	await expect(totals).toContainText('Total pips');
 	await expect(totals).toContainText('1-2 Sep');
 	await expect(totals).toContainText('1 window, 4 rows');
-	await expect(totals).toContainText('5.10');
-	await expect(totals).toHaveAttribute(
-		'aria-label',
-		/Total pips · 1-2 Sep \(2026-09-02\) · 5\.10/,
-	);
+	await expect(totals).not.toContainText('5.10');
+	await expect(totals).toHaveAttribute('aria-label', /Total pips · 1-2 Sep \(2026-09-02\) · —/);
 	// The total is the last item of the list.
 	await expect(page.locator('tbody tr[data-index]').last()).toHaveAttribute(
 		'data-slot',
@@ -241,10 +240,12 @@ test('an eGVA #tSP-N holder is not listed (2026-09-08 fxeth 00:02 eGVA #tSP-2)',
 	await page.goto(day('2026-09-08'));
 	await expect(page.getByText('34 rows', { exact: true })).toBeVisible();
 	await expect(page.locator('tr[data-slot="tsp-row"]', { hasText: 'eGVA #tSP' })).toHaveCount(0);
-	// A boundary sst record without a pipeline row is a row of its own (pbtc 02:55 #tSP-4, 18.10 pips).
+	// A boundary sst record without a pipeline row is a row of its own (pbtc 02:55 #tSP-4). It is an
+	// xPip record: its stored 18.10 pips are not shown (D69).
 	const boundary = page.locator('tr[data-slot="tsp-row"][data-origin="sst"]').first();
 	await expect(boundary).toContainText('#tSP-4');
-	await expect(boundary).toContainText('18.10');
+	await expect(boundary).toContainText('xPip');
+	await expect(boundary).not.toContainText('18.10');
 	await expect(boundary).toHaveAttribute('data-ref', /sst record/);
 });
 
@@ -252,12 +253,13 @@ test('the pair filter changes the Total pips of the rows shown', async ({ page }
 	await stubApi(page);
 	await page.goto(day('2026-09-08'));
 	// The total row is the last item of a virtualized list: the count line and the tile carry the same number.
-	await expect(page.locator('[data-slot="tsp-total-line"]')).toContainText('26.40');
+	// 3.40 = the FrA records only (D69): the stored 26.40 less the xPip records 18.10 (pbtc) and 4.90 (fxeth AQH).
+	await expect(page.locator('[data-slot="tsp-total-line"]')).toContainText('3.40');
 	await page.getByRole('button', { name: /pbtc/i }).first().click();
-	await expect(page.locator('[data-slot="tsp-total-line"]')).not.toContainText('26.40');
+	await expect(page.locator('[data-slot="tsp-total-line"]')).not.toContainText('3.40');
 	await page.keyboard.press('End');
 	await expect(page.locator('tr[data-slot="tsp-total"]').last()).toBeVisible();
-	await expect(page.locator('tr[data-slot="tsp-total"]').last()).not.toContainText('26.40');
+	await expect(page.locator('tr[data-slot="tsp-total"]').last()).not.toContainText('3.40');
 });
 
 test('Total pips is the first item of a day in Time desc', async ({ page }) => {
@@ -294,7 +296,7 @@ test('Grouped by MC shows MC headers that collapse and expand', async ({ page })
 	await expect(header).toHaveAttribute('aria-expanded', 'true');
 	// Collapsing every group hides no total: the day totals stay at the end of the list.
 	await page.getByRole('button', { name: 'Collapse all' }).click();
-	await expect(page.locator('tr[data-slot="tsp-total"]')).toContainText('26.40');
+	await expect(page.locator('tr[data-slot="tsp-total"]')).toContainText('3.40');
 });
 
 test('Time desc reverses the order', async ({ page }) => {
@@ -410,7 +412,7 @@ test('an iSP window lists its rows, refuses the orders of an eGVA chart state an
 	const totals = page.locator('tr[data-slot="tsp-total"]');
 	await expect(totals).toHaveCount(1);
 	await expect(totals).toContainText('Total pips (iSP)');
-	await expect(totals.locator('[data-slot="tsp-total-pips"]')).toHaveText('-6.90');
+	await expect(totals.locator('[data-slot="tsp-total-pips"]')).toHaveText('-9.20'); // FrA only (D69): -1.30 and -7.90, without the AQH 2.30
 	// every event of the window lies in the eGVA state: no broker pips at all
 	await expect(totals.locator('[data-slot="tsp-total-broker-pips"]')).toHaveCount(0);
 	await expect(page.locator('[data-slot="tsp-isp-total-line"]')).toContainText('Broker pips —');
@@ -458,7 +460,7 @@ test('the CSV export carries Kind, Side (read) and Broker order and one Total li
 	expect(lines.filter((line) => line.startsWith('Total pips,'))).toHaveLength(1);
 	const isp = lines.filter((line) => line.startsWith('Total pips (iSP),'));
 	expect(isp).toHaveLength(1);
-	expect(isp[0]).toContain('-6.90');
+	expect(isp[0]).toContain('-9.20');
 });
 
 /**
