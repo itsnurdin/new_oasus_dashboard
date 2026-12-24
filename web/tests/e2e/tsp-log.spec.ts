@@ -463,7 +463,7 @@ test('the CSV export carries Kind, Side (read) and Broker order and one Total li
 	expect(lines.filter((line) => line.startsWith('Total pips,'))).toHaveLength(1);
 	const isp = lines.filter((line) => line.startsWith('Total pips (iSP),'));
 	expect(isp).toHaveLength(1);
-	expect(isp[0]).toContain('-9.20');
+	expect(isp[0]).toContain(',9.20,'); // inverted (D75)
 });
 
 /**
