@@ -413,9 +413,9 @@ export function TspTable({
 										title={BROKER_RULE_NOTE}
 										className="font-mono text-xs text-foreground tabular-nums"
 									>
-										iSP {centisText(groupIspPips(group)?.pipsCentis ?? null)}{' '}
-										read, broker{' '}
-										{centisText(groupIspPips(group)?.brokerPipsCentis ?? null)}
+										{(groupIspPips(group)?.pipsCentis ?? null) === null
+											? 'iSP no pips'
+											: `iSP ${centisText(groupIspPips(group)?.pipsCentis ?? null)} pips`}
 									</span>
 								) : null}
 								{group.running ? (

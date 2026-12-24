@@ -52,10 +52,13 @@ const EXECUTE_TIMES = Object.values(ZONE_RANGES)
 	.join(', ');
 /** Header tooltip of the Broker order column and of Broker pips: the decided rule (operator D-51, D60, D-56). */
 export const BROKER_RULE_NOTE = `Only a Set Story FrA<n>-<cMR|nMR> AO / AC record is an order; any other row shows a dash. No inversion in a tSP; in an iSP an InV action is sent to the broker as the opposite of the side read (BA(o) -> Open SHORT (SELL), SA(o) -> Open LONG (BUY)). Side (read) is the action as read (Open / Close Buy / Short); Broker order names the order and the position: Open SHORT (SELL), Open LONG (BUY), Close SHORT (BUY), Close LONG (SELL). A close closes the ticket that was opened, so its direction comes from that ticket. No order: #shadowVoid, an FSA (shadow) read, a chart in the eGVA state, an InV open outside an iSP window, an open outside the real execute time of its zone (${EXECUTE_TIMES} ET; a close is never held back), an anomaly, a stale ticket. ? = the side could not be joined to a pipeline row.`;
+/** Header tooltip of the Pips column of the TSP Log (D69, D75). */
+const PIPS_RULE_NOTE =
+	'Pips of the FrA closes only. In an iSP the pips of an InV close are inverted: -4.80 read is +4.80, because the position is the opposite of the side read. A tSP is never inverted.';
 const TSP_LOG_COLUMNS: readonly PipelineColumn[] = [
 	{ key: TSP_LOG_KIND_KEY, label: 'Kind', width: 64 },
 	{ key: TSP_LOG_STATUS_KEY, label: 'Status', width: 240 },
-	{ key: TSP_LOG_PIPS_KEY, label: 'Pips', width: 88 },
+	{ key: TSP_LOG_PIPS_KEY, label: 'Pips', width: 88, hint: PIPS_RULE_NOTE },
 	{ key: TSP_LOG_SIDE_KEY, label: 'Side (read)', width: 96 },
 	{
 		key: TSP_LOG_BROKER_KEY,

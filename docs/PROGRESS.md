@@ -3,6 +3,10 @@
 Living status of the migration from `new_main_dashboard` to this repo. Newest log entry first. Phases follow the
 migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
+### 2026-12-24 - D75: TSP Log shows the pips of an iSP inverted (implemented, not deployed)
+- An InV close of an iSP window shows the opposite sign in the Pips cell, the totals, the tile, the count line and the CSV; tSP rows are unchanged. Real Zone 3 rows of 21 Dec: aeth 15:18 +4.80 (was -4.80), peth tSP total 3.10 as before. Web only, no API or data change.
+- Ladder: biome, tsc, next build ok; vitest 2604 passed / 0 failed / 77 skipped; one review pass (edge cases fixed); e2e updated, runs in CI. Release: together with D74, tag `v0.1.49`.
+
 ### 2026-12-24 - D74: Zones 2 and 3 show LIVE and reload themselves (implemented, not deployed)
 - API: optional `zone` on both live-status routes, `meta.zone` in the answer; Zone 1 SQL unchanged; no migration (the `*_zone` views exist on the VM and `oasus_ro` reads them; 1-2 ms per query there).
 - Web: live strip, live day in the day list and 30 s polling per zone; live days are named by their zone (Zone 3: "23 Dec").

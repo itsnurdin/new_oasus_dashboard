@@ -141,7 +141,10 @@ describe.each([
 			if (expected.length === 0) return;
 			const sums = expected.map((entry) => fraSqlPips(day, entry));
 			// null (a dash) when no window of the kind has a FrA record with pips, never 0.
-			expect(totals[0]?.pipsCentis).toBe(sumCentis(sums.map((sum) => sum.pips)));
+			// D75: an iSP total is the sum with the sign of the InV events inverted; a tSP total is the sum as stored.
+			expect(totals[0]?.pipsCentis).toBe(
+				sumCentis(sums.map((sum) => (kind === 'iSP' ? sum.broker : sum.pips))),
+			);
 			expect(totals[0]?.windows).toBe(expected.length);
 			if (kind === 'iSP')
 				expect(totals[0]?.brokerPipsCentis).toBe(sumCentis(sums.map((sum) => sum.broker)));

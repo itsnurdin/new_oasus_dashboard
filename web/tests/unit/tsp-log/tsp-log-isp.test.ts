@@ -6,6 +6,7 @@ import {
 	dayTotalsOf,
 	flatLogItems,
 	groupedLogItems,
+	groupIspPips,
 	groupTspRows,
 	sortTspRows,
 	type TspLogItem,
@@ -138,11 +139,11 @@ describe('real 24 Nov 2026 fxeth iSP day (fixtures: sst 44587-44593 + B rows 05:
 		expect(byClock('05:23', 'exit')?.brokerOrder).toBe('Close SHORT (BUY)'); // BA(c)-2 closes that ticket
 	});
 
-	it('pips as read and Broker pips (-pips of the InV rows) are separate columns of one window', () => {
-		const asRead = isp.map((row) => row.pipsCentis);
+	it('D75: the Pips of the InV closes are inverted, and Broker pips are the same for orders that trade', () => {
+		const shown = isp.map((row) => row.pipsCentis);
 		// D62: the 05:06 nP-1SP AQH xPip (7.70) is no FrA record: its row shows a dash and no Broker pips; the two InV
-		// FrA ACs (4.10, -1.70) keep theirs.
-		expect(asRead).toEqual([null, null, null, 410, null, -170, null]);
+		// FrA ACs (stored 4.10, -1.70) show the opposite sign.
+		expect(shown).toEqual([null, null, null, -410, null, 170, null]);
 		expect(isp.map((row) => row.brokerPipsCentis)).toEqual([
 			null,
 			null,
@@ -154,22 +155,22 @@ describe('real 24 Nov 2026 fxeth iSP day (fixtures: sst 44587-44593 + B rows 05:
 		]);
 	});
 
-	it('the Total rows are separate per kind (FrA only, D62): tSP -4.70, iSP 2.40 as read and -2.40 broker', () => {
+	it('the Total rows are separate per kind (FrA only, D62): tSP -4.70 as stored, iSP -2.40 inverted (D75)', () => {
 		const totals = dayTotalsOf(data.rows);
 		expect(
 			totals.map((t) => [t.windowKind, t.windows, t.pipsCentis, t.brokerPipsCentis]),
 		).toEqual([
 			// tSP: FrA1-nMR AC -5.30 + FrA2-nMR AC 0.60 (the 8.40 Blue vGVA xPip no longer counts; was 3.70).
 			['tSP', 1, -470, null],
-			// iSP: InV FrA ACs 4.10 + -1.70 = 2.40 as read, flipped -4.10 + 1.70 = -2.40 (the 7.70 AQH no longer counts).
-			['iSP', 1, 240, -240],
+			// iSP: InV FrA ACs stored 4.10 + -1.70 = 2.40, inverted -4.10 + 1.70 = -2.40 (the 7.70 AQH no longer counts).
+			['iSP', 1, -240, -240],
 		]);
 		const kpis = tspLogKpis(data, data.rows, false);
 		expect(kpis).toMatchObject({
 			windows: 1,
 			ispWindows: 1,
 			totalPipsCentis: -470,
-			ispPipsCentis: 240,
+			ispPipsCentis: -240,
 			brokerPipsCentis: -240,
 			invertedActions: 4,
 			overlapAnomalies: 0,
@@ -200,9 +201,9 @@ describe('real 24 Nov 2026 fxeth iSP day (fixtures: sst 44587-44593 + B rows 05:
 		expect(sstOnly.unjoinedOrders).toBe(8);
 		const plain = rows.filter((row) => !row.inverted);
 		expect(plain.every((row) => row.sideRead === null && row.brokerOrder === null)).toBe(true);
-		// the pips (D62, FrA only): 4.10 + -1.70 = 2.40 as read (the 7.70 AQH xPip is no FrA), broker -2.40 (both InV flipped).
+		// the pips (D62, FrA only): stored 4.10 + -1.70 = 2.40 (the 7.70 AQH xPip is no FrA), inverted -2.40 (D75).
 		const totals = dayTotalsOf(rows);
-		expect(totals[0]).toMatchObject({ pipsCentis: 240, brokerPipsCentis: -240 });
+		expect(totals[0]).toMatchObject({ pipsCentis: -240, brokerPipsCentis: -240 });
 	});
 
 	it('tSP rows keep the order as read and an empty Broker pips: nothing inverted in a tSP', () => {
@@ -262,10 +263,10 @@ describe.skipIf(!hasFixtures)(
 			expect(close?.brokerOrder).toBe('Close SHORT (BUY)');
 		});
 
-		it('broker pips of the window (FrA only, D62): -5.10 as read, +5.10 (the InV FrA1-cMR AC flipped)', () => {
+		it('D75: the window shows +5.10 for the stored -5.10 of the InV FrA1-cMR AC (FrA only, D62)', () => {
 			// The fixture window holds nP-1SP AQH xPip 1.2 (id 31562, no FrA: no pips now) and InV FrA1-cMR AC -5.1 (31565).
 			const total = dayTotalsOf(rows).find((entry) => entry.windowKind === 'iSP');
-			expect(total).toMatchObject({ pipsCentis: -510, brokerPipsCentis: 510 });
+			expect(total).toMatchObject({ pipsCentis: 510, brokerPipsCentis: 510 });
 		});
 	},
 );
@@ -462,9 +463,9 @@ describe('buildTspLogData: orders, side and inversion join (synthetic)', () => {
 		const acRow = data.rows.find((row) => row.hhmm === '02:00');
 		expect(acRow).toMatchObject({ origin: 'sst', inverted: true, brokerOrder: '?' });
 		// D62: the eGVA-state record is a Blue-VA1 xPip: its 3.00 is no pips at all any more (was 3.00 as read, no Broker
-		// pips); only the InV FrA1 AC -2.00 counts: -2.00 as read, +2.00 flipped (was 1.00 / 2.00).
+		// pips); only the InV FrA1 AC -2.00 counts: stored -2.00, inverted +2.00 (D75).
 		expect(dayTotalsOf(data.rows)[0]).toMatchObject({
-			pipsCentis: -200,
+			pipsCentis: 200,
 			brokerPipsCentis: 200,
 		});
 	});
@@ -546,7 +547,8 @@ describe('buildTspLogData: orders, side and inversion join (synthetic)', () => {
 		]);
 		expect(pipe(data).map((row) => row.brokerPipsCentis)).toEqual([null, null]);
 		expect(dayTotalsOf(data.rows)[0]).toMatchObject({
-			pipsCentis: 500,
+			// D75: a refused InV order still shows the inverted sign, but it never trades: no Broker pips.
+			pipsCentis: -500,
 			brokerPipsCentis: null,
 		});
 	});
@@ -735,7 +737,7 @@ describe('buildTspLogData: orders, side and inversion join (synthetic)', () => {
 		expect(totals).toHaveLength(1);
 		expect(totals[0]).toMatchObject({
 			windowKind: 'iSP',
-			pipsCentis: -170,
+			pipsCentis: 170,
 			brokerPipsCentis: 170,
 		});
 	});
@@ -755,8 +757,8 @@ describe('buildTspLogData: orders, side and inversion join (synthetic)', () => {
 		);
 		// D62: the second record must be a FrA record to count pips at all; a non-InV FrA AC inside an iSP window trades
 		// nothing ('No order (no open ticket)'), so it has no Broker pips (was 5.70 = 1.70 + the 4.00 cMCE-Landing as
-		// read). Pips as read 2.30 = -1.70 + 4.00; Broker pips 1.70: the non-InV 4.00 is neither flipped (-4.00) nor added.
-		expect(dayTotalsOf(data.rows)[0]).toMatchObject({ pipsCentis: 230, brokerPipsCentis: 170 });
+		// read). D75: Pips 5.70 = 1.70 (inverted) + 4.00 (no InV, as stored); Broker pips 1.70 without the 4.00.
+		expect(dayTotalsOf(data.rows)[0]).toMatchObject({ pipsCentis: 570, brokerPipsCentis: 170 });
 	});
 
 	it('the iSP window and the tSP window of one day get their own Total rows, tSP first', () => {
@@ -775,7 +777,7 @@ describe('buildTspLogData: orders, side and inversion join (synthetic)', () => {
 			totals.map((item) => [item.key, item.total.windowKind, item.total.pipsCentis]),
 		).toEqual([
 			[`total|${T}`, 'tSP', 500],
-			[`total|${T}|iSP`, 'iSP', -200],
+			[`total|${T}|iSP`, 'iSP', 200],
 		]);
 		const desc = flatLogItems(sortTspRows(data.rows, 'desc'), 'desc');
 		const descTotals = desc.filter((item) => item.type === 'total').map((item) => item.key);
@@ -788,7 +790,7 @@ describe('buildTspLogData: orders, side and inversion join (synthetic)', () => {
 		]);
 	});
 
-	it('totalRef names the kind and says the broker pips are separate', () => {
+	it('totalRef names the kind and says the iSP pips are inverted (D75)', () => {
 		const data = build(
 			[],
 			[open(), sst('peth', `${T} 02:00`, 'None', -2, 'InV FrA1 AC', -2), close()],
@@ -796,7 +798,79 @@ describe('buildTspLogData: orders, side and inversion join (synthetic)', () => {
 		const total = dayTotalsOf(data.rows)[0];
 		if (!total) throw new Error('no total');
 		expect(totalRef(total)).toContain('iSP window');
-		expect(totalRef(total)).toContain('Broker pips');
+		expect(totalRef(total)).toContain('an InV close shows the opposite sign');
+		expect(totalRef(total)).not.toContain('as read');
+	});
+
+	it('D75: aeth 21 Dec Zone 3 case: InV FrA1 AC read -4.80 shows +4.80 on the row, the total and the search', () => {
+		const data = build(
+			[
+				entry(0, '01:39', { EntryType: 'BA(o)-1', AQGTAtype: 'FrA1-cMR AO' }),
+				entry(1, '02:18', { ExitType: 'BA(c)-1', AQGTAtype: 'FrA1-cMR AC' }),
+			],
+			[
+				open(),
+				sst('peth', `${T} 01:39`, 'None', null, 'InV FrA1-cMR AO'),
+				sst('peth', `${T} 02:18`, 'None', -4.8, 'InV FrA1-cMR AC', -4.8),
+				close(),
+			],
+		);
+		const row = pipe(data).find((item) => item.hhmm === '02:18');
+		expect(row).toMatchObject({ pipsCentis: 480, brokerOrder: 'Close SHORT (BUY)' });
+		expect(dayTotalsOf(data.rows)[0]).toMatchObject({ pipsCentis: 480 });
+		expect(applyTspFilters(data.rows, { ...NO_FILTER, q: '-4.80' })).toHaveLength(0);
+		expect(applyTspFilters(data.rows, { ...NO_FILTER, q: '4.80' })).toHaveLength(1);
+	});
+
+	it('D75: the sign follows the InV label of the record, Broker pips follow the ticket', () => {
+		const plainClose = build(
+			[],
+			[
+				open(),
+				sst('peth', `${T} 01:10`, 'None', null, 'InV FrA1-cMR AO'),
+				sst('peth', `${T} 01:30`, 'None', -4.8, 'FrA1-cMR AC', -4.8),
+				close(),
+			],
+		);
+		expect(dayTotalsOf(plainClose.rows)[0]).toMatchObject({
+			pipsCentis: -480,
+			brokerPipsCentis: 480,
+		});
+		const invClose = build(
+			[],
+			[
+				sst('peth', `${T} 00:10`, '#tSP-1', 1),
+				sst('peth', `${T} 00:20`, 'None', null, 'FrA1-cMR AO'),
+				sst('peth', `${T} 00:30`, '#dePrio'),
+				open(),
+				sst('peth', `${T} 01:30`, 'None', -4.8, 'InV FrA1-cMR AC', -4.8),
+				close(),
+			],
+		);
+		const isp = dayTotalsOf(invClose.rows).find((total) => total.windowKind === 'iSP');
+		expect(isp).toMatchObject({ pipsCentis: 480 });
+	});
+
+	it('D75: the MC group subtotal of the iSP rows is inverted', () => {
+		const data = build(
+			[entry(0, '02:00', { ExitType: 'BA(c)-1', AQGTAtype: 'FrA1-nMR AC', MC_id: 'm' })],
+			[open(), sst('peth', `${T} 02:00`, 'None', -2, 'InV FrA1-nMR AC', -2), close()],
+		);
+		const sums = groupTspRows(sortTspRows(data.rows, 'asc')).map(groupIspPips);
+		expect(sums.some((sum) => sum?.pipsCentis === 200)).toBe(true);
+	});
+
+	it('D75: an InV record in a tSP window keeps the stored sign (no inversion in a tSP), and 0 stays 0', () => {
+		const inTsp = build(
+			[],
+			[tsp(), sst('peth', `${T} 02:00`, 'None', -2, 'InV FrA1-nMR AC', -2), dePrio()],
+		);
+		expect(dayTotalsOf(inTsp.rows)[0]).toMatchObject({ windowKind: 'tSP', pipsCentis: -200 });
+		const zero = build(
+			[],
+			[open(), sst('peth', `${T} 02:00`, 'None', 0, 'InV FrA1-nMR AC', 0), close()],
+		);
+		expect(Object.is(dayTotalsOf(zero.rows)[0]?.pipsCentis, 0)).toBe(true);
 	});
 });
 
@@ -825,13 +899,13 @@ describe('filters, kpis and csv with an iSP window', () => {
 		expect(applyTspFilters(data.rows, NO_FILTER)).toHaveLength(data.rows.length);
 	});
 
-	it('kpis: total pips is tSP only, the iSP pips and the broker pips have their own figures', () => {
+	it('kpis: total pips is tSP only, the inverted iSP pips have their own figure', () => {
 		const kpis = tspLogKpis(data, data.rows, false);
 		expect(kpis).toMatchObject({
 			windows: 1,
 			ispWindows: 1,
 			totalPipsCentis: 500,
-			ispPipsCentis: -200,
+			ispPipsCentis: 200,
 			brokerPipsCentis: 200,
 			invertedActions: 2,
 		});
@@ -848,8 +922,8 @@ describe('filters, kpis and csv with an iSP window', () => {
 		expect(lines.filter((line) => line.startsWith('Total pips,'))).toHaveLength(1);
 		expect(lines.filter((line) => line.startsWith('Total pips (iSP),'))).toHaveLength(1);
 		const ispLine = lines.find((line) => line.startsWith('Total pips (iSP),')) ?? '';
-		expect(ispLine).toContain('-2.00');
 		expect(ispLine).toContain('2.00');
+		expect(ispLine).not.toContain('-2.00');
 		const kindIndex = header.indexOf('Kind');
 		const body = lines.filter((line) => !line.startsWith('Total pips') && line !== lines[0]);
 		expect(body.some((line) => line.split(',')[kindIndex] === 'iSP')).toBe(true);

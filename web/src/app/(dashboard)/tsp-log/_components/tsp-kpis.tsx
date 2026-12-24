@@ -8,7 +8,7 @@ const fmt = (value: number) => value.toLocaleString('en-US');
 
 /**
  * Five left-aligned stat tiles (D22): tSP windows (non-eGVA, `#tSP-N` until `#dePrio`), iSP windows (`#iSP` until
- * `#dePrio`, with the inverted actions and the broker pips), Rows ("N of M" when filtered, with the transactions of
+ * `#dePrio`, with the inverted actions and the inverted pips), Rows ("N of M" when filtered, with the transactions of
  * the range that lie outside every window), Total pips of the shown tSP rows (iSP pips never added), Last record.
  * Every number follows the filters except the baselines named in the sub-lines (D58). `zone` (default Zone 1) names the clock
  * that ends the trading day.
@@ -37,11 +37,11 @@ export function TspKpiStrip({ kpis, zone }: { kpis: TspLogKpis; zone?: string })
 			<Tile
 				label="iSP windows"
 				value={fmt(kpis.ispWindows)}
-				sub={`${fmt(kpis.invertedActions)} inverted actions, broker pips ${centisText(kpis.brokerPipsCentis)}${
+				sub={`${fmt(kpis.invertedActions)} inverted actions, iSP pips ${centisText(kpis.ispPipsCentis)}${
 					flags.length > 0 ? `, ${flags.join(', ')}` : ''
 				}`}
 				wrap
-				title={`Inversion windows: from a record with #iSP to the first later #dePrio of the chart (inclusive) or the end of the trading day (${dayEnd}). As read ${centisText(kpis.ispPipsCentis)}; Broker pips = -pips of the InV events. ${BROKER_RULE_NOTE}`}
+				title={`Inversion windows: from a record with #iSP to the first later #dePrio of the chart (inclusive) or the end of the trading day (${dayEnd}). iSP pips: an InV close shows the opposite sign of the value read. Broker pips ${centisText(kpis.brokerPipsCentis)} = the same without the orders that never trade. ${BROKER_RULE_NOTE}`}
 			/>
 			<Tile
 				label="Rows"

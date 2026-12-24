@@ -12,7 +12,7 @@ import { expectFrozenHeader } from './frozen-header';
  * 2026-09-08 = 34 rows (fxeth 01:50-02:55, pbtc 02:55-04:48; 26.40 pips, one count per event (33.20 as a plain sum); 422 of 455 transactions outside),
  * 2026-09-01..2026-09-10 = 125 rows in 7 totals: 116 tSP rows in 6 trading days plus the 9 rows of the one iSP window
  * of the range (fxbtc 2026-09-05 10:57-11:30; the iSP window rows are listed after the iSP kind was added to the TSP Log).
- * 2026-09-05 = 11 rows: 2 tSP rows and the 9 iSP rows; the iSP Total row says -6.90 as read and no Broker pips (the chart is in the
+ * 2026-09-05 = 11 rows: 2 tSP rows and the 9 iSP rows; the iSP Total row says 9.20 (inverted, D75) and no Broker pips (the chart is in the
  * eGVA state since 02:11, D-51 E5)
  * (the broker rule is decided: operator D-51, D60).
  */
@@ -412,10 +412,13 @@ test('an iSP window lists its rows, refuses the orders of an eGVA chart state an
 	const totals = page.locator('tr[data-slot="tsp-total"]');
 	await expect(totals).toHaveCount(1);
 	await expect(totals).toContainText('Total pips (iSP)');
-	await expect(totals.locator('[data-slot="tsp-total-pips"]')).toHaveText('-9.20'); // FrA only (D69): -1.30 and -7.90, without the AQH 2.30
+	await expect(totals.locator('[data-slot="tsp-total-pips"]')).toHaveText('9.20'); // FrA only (D69), inverted (D75): stored -1.30 and -7.90, without the AQH 2.30
 	// every event of the window lies in the eGVA state: no broker pips at all
 	await expect(totals.locator('[data-slot="tsp-total-broker-pips"]')).toHaveCount(0);
-	await expect(page.locator('[data-slot="tsp-isp-total-line"]')).toContainText('Broker pips —');
+	await expect(totals).toHaveAttribute('title', /Broker pips —/);
+	await expect(page.locator('[data-slot="tsp-isp-total-line"]')).toContainText(
+		'iSP pips 9.20 (inverted)',
+	);
 	const results = await new AxeBuilder({ page }).analyze();
 	expect(results.violations.map((violation) => violation.id)).toEqual([]);
 });

@@ -73,9 +73,9 @@ export interface DayTotal {
 	readonly label: string;
 	readonly windows: number;
 	readonly rows: number;
-	/** Sum of the Pips column of the day's shown rows, 1/100 pip; null when no shown row has pips. */
+	/** Sum of the Pips column of the day's shown rows, 1/100 pip (iSP: inverted, D75); null when no shown row has pips. */
 	readonly pipsCentis: number | null;
-	/** Sum of the Broker pips column (iSP only, as read for non-InV events, flipped for InV events); null for a tSP total. */
+	/** Broker pips (iSP only): the inverted pips without the events that never trade; null for a tSP total. */
 	readonly brokerPipsCentis: number | null;
 	/** Windows of the day that run to the end of the trading day (no dePrio). */
 	readonly openAtDayEnd: number;
@@ -148,12 +148,10 @@ export const chartsText = (total: DayTotal): string =>
  */
 export const totalRef = (total: DayTotal): string =>
 	`${totalTitle(total)} · ${total.label} (${total.day}) · ${centisText(total.pipsCentis)}${
-		total.windowKind === 'iSP'
-			? ` as read · Broker pips ${centisText(total.brokerPipsCentis)}`
-			: ''
+		total.windowKind === 'iSP' ? ` · Broker pips ${centisText(total.brokerPipsCentis)}` : ''
 	} · ${chartsText(total)} · sum of the Pips column of the ${plural(total.rows, 'shown row')} of ${plural(total.windows, `${total.windowKind} window`)}, after the pair filter, kind filter and search, times in ET · one count per event (same AQ number and pips in one minute)${
 		total.windowKind === 'iSP'
-			? ' · Broker pips = the pips with the sign of the InV events flipped, never mixed with the tSP total'
+			? ' · iSP pips: an InV close shows the opposite sign of the value read, never mixed with the tSP total · Broker pips = the same without the orders that never trade'
 			: ''
 	}`;
 
@@ -229,7 +227,7 @@ export function groupedLogItems(
 export const groupPipsCentis = (group: TspGroup<TspLogRow>): number | null =>
 	sumCentis(group.rows.filter((row) => row.windowKind === 'tSP').map((row) => row.pipsCentis));
 
-/** iSP subtotal of one MC group: pips as read and broker pips; null when the group holds no iSP row with pips. */
+/** iSP subtotal of one MC group: the inverted pips and the broker pips; null when the group holds no iSP row with pips. */
 export function groupIspPips(group: TspGroup<TspLogRow>): {
 	readonly rows: number;
 	readonly pipsCentis: number | null;
@@ -259,7 +257,7 @@ export interface TspLogKpis {
 	readonly ispOpenAtDayEnd: number;
 	/** Sum of the Pips column of the shown tSP rows, 1/100 pip; null when none has pips (iSP pips are never added). */
 	readonly totalPipsCentis: number | null;
-	/** Sum of the Pips column of the shown iSP rows (as read) and of their Broker pips; null when none has pips. */
+	/** Sum of the Pips column of the shown iSP rows (inverted, D75) and of their Broker pips; null when none has pips. */
 	readonly ispPipsCentis: number | null;
 	readonly brokerPipsCentis: number | null;
 	/** Shown rows an InV record is joined to (broker order = opposite of the read side). */

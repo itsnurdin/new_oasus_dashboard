@@ -309,8 +309,8 @@ export function PipelineClient() {
 						</span>
 						{kpis.ispWindows > 0 ? (
 							<span data-slot="tsp-isp-total-line" title={BROKER_RULE_NOTE}>
-								iSP pips as read {centisText(kpis.ispPipsCentis)}, Broker pips{' '}
-								{centisText(kpis.brokerPipsCentis)}, never added to the tSP total
+								iSP pips {centisText(kpis.ispPipsCentis)} (inverted), never added to
+								the tSP total
 							</span>
 						) : null}
 						{data.orderAnomalies.length > 0 ? (

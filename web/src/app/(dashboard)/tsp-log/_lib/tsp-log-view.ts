@@ -72,8 +72,10 @@ export { filterTspRows, groupTspRows, sortTspRows } from './tsp-view';
  * The broker rule is DECIDED (operator D-51, D60; `inversion.ts`, `broker-orders.ts`, `row-orders.ts`): only a Set
  * Story AO / AC record is an order. A pipeline row an order record is joined to shows the Broker order (the side as
  * read, the opposite for an InV action of an iSP window and for the close of its ticket, or `No order (<reason>)`);
- * every other row shows a dash. `Broker pips` (iSP rows only) is the pips with the sign flipped for the events of InV
- * records, without the events of records that never trade; Total rows are per trading day AND per kind, so the tSP
+ * every other row shows a dash. Pips of an iSP row are INVERTED (D75, operator 2026-12-24): the event of an InV record
+ * shows the opposite sign of the stored `sst.pips` (-4.80 is +4.80), because the position is the opposite of the side
+ * read; a tSP row is never inverted. `Broker pips` (iSP rows only) follows the ticket of the
+ * order and leaves out the events of records that never trade; Total rows are per trading day AND per kind, so the tSP
  * totals are never mixed with iSP pips.
  */
 export interface TspLogRow extends TspRow {
@@ -86,14 +88,14 @@ export interface TspLogRow extends TspRow {
 	readonly windowOpenAtDayEnd: boolean;
 	/** Verbatim sst statuses of the chart-minute, without `None`; empty when the minute has no status. */
 	readonly statuses: readonly string[];
-	/** Whole 1/100 pips shown on this row (the minute's when it carries them), null = a dash. */
+	/** Whole 1/100 pips shown on this row (the minute's when it carries them; inverted in an iSP, D75), null = a dash. */
 	readonly pipsCentis: number | null;
 	/**
 	 * The pips carrier key: `chart|YYYY-MM-DD HH:MM` of a pipeline row, `sst|chart|minute|aq_num|centis` of an sst-built
 	 * row (one event); null for an sst-built row without pips. The first shown row of a key carries the pips.
 	 */
 	readonly minuteKey: string | null;
-	/** Whole 1/100 pips of the chart-minute, whichever row of the minute carries them. */
+	/** Whole 1/100 pips of the chart-minute (inverted in an iSP, D75), whichever row of the minute carries them. */
 	readonly minutePipsCentis: number | null;
 	/** Kind of the window the row lies in. */
 	readonly windowKind: WindowKind;
@@ -110,7 +112,7 @@ export interface TspLogRow extends TspRow {
 	 * order, or its join is ambiguous or the order is refused (no real order exists then).
 	 */
 	readonly orderLink?: OrderLink | null;
-	/** Broker pips (iSP rows only, null on a tSP row): the pips of the row with the InV events' sign flipped. */
+	/** Broker pips (iSP rows only, null on a tSP row): the inverted pips of the row without the events that never trade. */
 	readonly brokerPipsCentis: number | null;
 	/** Broker pips of the whole chart-minute (iSP rows only), whichever row of the minute carries them. */
 	readonly minuteBrokerPipsCentis: number | null;
@@ -172,14 +174,16 @@ const eventKey = (point: SstPoint, centis: number): string =>
 interface MinuteEvent {
 	readonly key: string;
 	readonly centis: number;
-	/** At least one record of the event is an inverted order, or an InV record that is no order. */
+	/** At least one record of the event carries the `InV ` label: it decides the sign of the Pips of an iSP (D75). */
 	readonly inv: boolean;
+	/** At least one record of the event closes an inverted ticket, or is an InV record that is no order: Broker pips. */
+	readonly brokerInv: boolean;
 	/** At least one record of the event never trades (no-order decision, eGVA chart state, `#shadowVoid`): D-51 E1, E5, E11. */
 	readonly blocked: boolean;
 }
 
-/** An InV record flips the broker pips; an order record takes the inversion of its decision. */
-function invertsPips(point: SstPoint, orders: BrokerOrders): boolean {
+/** Broker pips take the inversion of the ticket of an order; a record that is no order takes the one of its label. */
+function invertsBrokerPips(point: SstPoint, orders: BrokerOrders): boolean {
 	const decision = orders.decisions.get(point.id);
 	return decision ? decision.inverted : invOf(point.storyAction) !== null;
 }
@@ -200,22 +204,30 @@ function minuteEvents(points: readonly SstPoint[], orders: BrokerOrders): Minute
 		events.set(key, {
 			key,
 			centis,
-			inv: invertsPips(point, orders) || (seen?.inv ?? false),
+			inv: invOf(point.storyAction) !== null || (seen?.inv ?? false),
+			brokerInv: invertsBrokerPips(point, orders) || (seen?.brokerInv ?? false),
 			blocked: orders.blocked.has(point.id) || (seen?.blocked ?? false),
 		});
 	}
 	return [...events.values()];
 }
 
-/** Pips of a minute as read: one count per event; null when no record has pips. */
-const minutePips = (points: readonly SstPoint[], orders: BrokerOrders): number | null =>
-	sumCentis(minuteEvents(points, orders).map((event) => event.centis));
+/** The pips one event shows: as stored in a tSP; in an iSP the opposite sign for an InV event (D75; `0 - x` keeps +0). */
+const shownCentis = (event: MinuteEvent, isp: boolean): number =>
+	isp && event.inv ? 0 - event.centis : event.centis;
 
-/** The Broker pips of one event: null when it never trades, else the pips with the sign flipped for an inverted one. */
+/** Pips of a minute as shown: one count per event; null when no record has pips. */
+const minutePips = (
+	points: readonly SstPoint[],
+	orders: BrokerOrders,
+	isp: boolean,
+): number | null => sumCentis(minuteEvents(points, orders).map((event) => shownCentis(event, isp)));
+
+/** The Broker pips of one iSP event: null when it never trades, else the pips in the direction of the ticket. */
 const brokerCentis = (event: MinuteEvent): number | null =>
-	event.blocked ? null : event.inv ? 0 - event.centis : event.centis;
+	event.blocked ? null : event.brokerInv ? 0 - event.centis : event.centis;
 
-/** Broker pips of a minute: the same events (iSP only; `0 - x` keeps +0); an event that never trades has none. */
+/** Broker pips of a minute: the same events (iSP only); an event that never trades has none. */
 const minuteBrokerPips = (points: readonly SstPoint[], orders: BrokerOrders): number | null =>
 	sumCentis(minuteEvents(points, orders).map(brokerCentis));
 
@@ -245,9 +257,9 @@ function pipelineLogRow(
 	closeOnly = false,
 ): TspLogRow {
 	const statuses = statusesOf(points);
-	const minute = minutePips(points, orders);
-	const pips = carriesPips ? minute : null;
 	const isp = window.kind === 'iSP';
+	const minute = minutePips(points, orders, isp);
+	const pips = carriesPips ? minute : null;
 	const brokerMinute = isp ? minuteBrokerPips(points, orders) : null;
 	// D-51 E2: only a row an order record is joined to has a Broker order; every other row shows a dash.
 	const order = target ? orderJoined(row, target) : orderAsRead(row);
@@ -313,19 +325,20 @@ function sstLogRow(
 	const action = point.storyAction ?? '';
 	const statuses = statusesOf([point]);
 	const counted = countedPips(point);
-	const event = counted === null ? null : toCentis(counted);
-	const pips = carriesPips ? event : null;
+	const stored = counted === null ? null : toCentis(counted);
 	const isp = window.kind === 'iSP';
 	const order = sstOrder(point, orders);
 	const decision = orders.decisions.get(point.id);
 	const link = decision ? linkOf(decision, decision.phase) : null;
 	// One count per event: the event of this record, over the records of its minute (inverted, never trades).
 	const eventOf =
-		event === null
+		stored === null
 			? undefined
 			: minuteEvents(minutePoints, orders).find(
-					(entry) => entry.key === eventKey(point, event),
+					(entry) => entry.key === eventKey(point, stored),
 				);
+	const event = eventOf ? shownCentis(eventOf, isp) : stored;
+	const pips = carriesPips ? event : null;
 	const brokerEvent = eventOf ? brokerCentis(eventOf) : null;
 	const source: PipelineRow = { id: `sst#${point.id}`, cells: { time, action } };
 	return {
@@ -359,7 +372,8 @@ function sstLogRow(
 		recordTypes: recordTypesOf([point]),
 		pipsCentis: pips,
 		// Records of one event (same chart-minute, aq_num and pips) share a key: the first shown row carries the pips.
-		minuteKey: event === null ? null : `sst|${point.chart}|${minute}|${eventKey(point, event)}`,
+		minuteKey:
+			stored === null ? null : `sst|${point.chart}|${minute}|${eventKey(point, stored)}`,
 		minutePipsCentis: event,
 		windowKind: window.kind,
 		...order,

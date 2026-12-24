@@ -58,7 +58,7 @@ describe('TspKpiStrip with iSP windows', () => {
 		...KPIS,
 		ispWindows: 1,
 		hasIspWindows: true,
-		ispPipsCentis: 1010,
+		ispPipsCentis: 730,
 		brokerPipsCentis: 530,
 		invertedActions: 4,
 		overlapAnomalies: 2,
@@ -66,12 +66,12 @@ describe('TspKpiStrip with iSP windows', () => {
 		orderAnomalies: 0,
 	};
 
-	it('adds an iSP windows tile with the inverted actions, the broker pips and the flags', () => {
+	it('adds an iSP windows tile with the inverted actions, the inverted pips (D75) and the flags', () => {
 		render(<TspKpiStrip kpis={ISP} />);
 		expect(screen.getByText('iSP windows')).toBeTruthy();
 		expect(
 			screen.getByText(
-				/4 inverted actions, broker pips 5\.30, 2 overlap anomalies, 1 order records not joined/,
+				/4 inverted actions, iSP pips 7\.30, 2 overlap anomalies, 1 order records not joined/,
 			),
 		).toBeTruthy();
 		expect(screen.getByText(/422 of 455 transactions outside tSP\/iSP windows/)).toBeTruthy();
@@ -80,6 +80,6 @@ describe('TspKpiStrip with iSP windows', () => {
 	it('keeps the iSP pips out of the Total pips tile (tSP rows only)', () => {
 		render(<TspKpiStrip kpis={ISP} />);
 		expect(screen.getByText('33.20')).toBeTruthy();
-		expect(screen.queryByText('10.10')).toBeNull();
+		expect(screen.queryByText('7.30')).toBeNull();
 	});
 });
