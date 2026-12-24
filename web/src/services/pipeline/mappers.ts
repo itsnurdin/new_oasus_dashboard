@@ -1,7 +1,7 @@
 import { CHARTS, type ChartId } from '@/config/charts';
 import type { ResultRow } from '@/schemas/market';
 import type { PipelineAllWire, PipelineLiveStatusWire } from '@/schemas/pipeline';
-import { toLiveDay } from '@/services/sst/mappers';
+import { isLiveAnswerOf, toLiveDay } from '@/services/sst/mappers';
 import type {
 	PipelineAll,
 	PipelineLiveStatus,
@@ -69,12 +69,15 @@ export function toPipelineAll(body: PipelineAllWire, range: PipelineRange): Pipe
 }
 
 /** D-48: live Single Story status wire -> domain. Serving off drops the days and the horizon (O7, enforced again). */
-export function toPipelineLiveStatus(body: PipelineLiveStatusWire): PipelineLiveStatus {
-	const servingEnabled = body.data.serving_enabled;
+export function toPipelineLiveStatus(
+	body: PipelineLiveStatusWire,
+	zone?: string | null,
+): PipelineLiveStatus {
+	const servingEnabled = body.data.serving_enabled && isLiveAnswerOf(body.meta, zone);
 	return {
 		servingEnabled,
 		horizonTd: servingEnabled ? body.data.horizon_td : null,
-		days: servingEnabled ? body.data.days.map(toLiveDay) : [],
+		days: servingEnabled ? body.data.days.map((day) => toLiveDay(day, zone)) : [],
 		asOfEt: body.meta.as_of_et,
 	};
 }

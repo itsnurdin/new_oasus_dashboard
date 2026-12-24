@@ -24,6 +24,8 @@ export interface SstLiveCoverage {
 
 export interface SstLiveDay {
 	readonly tradingDay: TradingDay;
+	/** The zone the day belongs to, for its name ("22-23 Dec" or "23 Dec"); undefined = Zone 1. */
+	readonly zone?: string | undefined;
 	readonly runStatus: 'loading' | 'complete';
 	readonly isFinal: boolean;
 	readonly rowsServed: number;

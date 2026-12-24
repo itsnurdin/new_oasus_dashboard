@@ -81,6 +81,13 @@
       "status": 200
     },
     {
+      "file": "sst-live-status/zone3__open-and-final.json",
+      "operation": "sst-live-status",
+      "pathTemplate": "/api/v2/sst/live-status",
+      "request": "/api/v2/sst/live-status?zone=Zone%203",
+      "status": 200
+    },
+    {
       "file": "sst-live-status/serving-off.json",
       "operation": "sst-live-status",
       "pathTemplate": "/api/v2/sst/live-status",
@@ -100,6 +107,13 @@
       "operation": "pipeline-live-status",
       "pathTemplate": "/api/v2/pipeline/live-status",
       "request": "/api/v2/pipeline/live-status",
+      "status": 200
+    },
+    {
+      "file": "pipeline-live-status/zone3__open-and-final.json",
+      "operation": "pipeline-live-status",
+      "pathTemplate": "/api/v2/pipeline/live-status",
+      "request": "/api/v2/pipeline/live-status?zone=Zone%203",
       "status": 200
     },
     {

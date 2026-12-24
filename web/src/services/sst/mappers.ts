@@ -113,9 +113,10 @@ export function withLiveTradingDays(
 }
 
 /** One live day wire -> domain; shared with the live Single Story status (D-48). */
-export function toLiveDay(day: SstLiveDayWire): SstLiveDay {
+export function toLiveDay(day: SstLiveDayWire, zone?: string | null): SstLiveDay {
 	return {
 		tradingDay: day.trading_day,
+		zone: nonDefaultZone(zone),
 		runStatus: day.run_status,
 		isFinal: day.is_final,
 		rowsServed: day.rows_served,
@@ -140,12 +141,26 @@ export function toLiveDay(day: SstLiveDayWire): SstLiveDay {
 	};
 }
 
-/** Live status wire -> domain. With serving off the days are dropped even if a payload lists one (O7, enforced again). */
-export function toSstLiveStatus(body: SstLiveStatusWire): SstLiveStatus {
-	const servingEnabled = body.data.serving_enabled;
+/**
+ * True when a live-status answer is about the zone that was asked for. An API before v0.1.49 ignores `?zone=` and names no
+ * zone: its answer is Zone 1. Days of another zone must never show as live days of this one.
+ */
+export function isLiveAnswerOf(
+	meta: { readonly zone?: string | undefined },
+	zone: string | null | undefined,
+): boolean {
+	return (meta.zone ?? DEFAULT_ZONE_NAME) === (nonDefaultZone(zone) ?? DEFAULT_ZONE_NAME);
+}
+
+/**
+ * Live status wire -> domain. With serving off the days are dropped even if a payload lists one (O7, enforced again); an
+ * answer about another zone than `zone` (default Zone 1) counts as not serving.
+ */
+export function toSstLiveStatus(body: SstLiveStatusWire, zone?: string | null): SstLiveStatus {
+	const servingEnabled = body.data.serving_enabled && isLiveAnswerOf(body.meta, zone);
 	return {
 		servingEnabled,
-		days: servingEnabled ? body.data.days.map(toLiveDay) : [],
+		days: servingEnabled ? body.data.days.map((day) => toLiveDay(day, zone)) : [],
 		asOfEt: body.meta.as_of_et,
 	};
 }

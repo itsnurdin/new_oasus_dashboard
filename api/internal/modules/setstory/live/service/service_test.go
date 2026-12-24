@@ -23,21 +23,30 @@ type fakeRepository struct {
 	horizon      *string
 	horizonErr   error
 	horizonCalls int
+	zones        []string
 }
 
-func (f *fakeRepository) Installed(context.Context) (bool, error) { return f.installed, f.installedErr }
+func (f *fakeRepository) Installed(_ context.Context, zoneName string) (bool, error) {
+	f.zones = append(f.zones, zoneName)
 
-func (f *fakeRepository) ServingEnabled(context.Context) (bool, error) {
+	return f.installed, f.installedErr
+}
+
+func (f *fakeRepository) ServingEnabled(_ context.Context, zoneName string) (bool, error) {
+	f.zones = append(f.zones, zoneName)
+
 	return f.serving, f.servingErr
 }
 
-func (f *fakeRepository) Horizon(context.Context) (*string, error) {
+func (f *fakeRepository) Horizon(_ context.Context, zoneName string) (*string, error) {
+	f.zones = append(f.zones, zoneName)
 	f.horizonCalls++
 
 	return f.horizon, f.horizonErr
 }
 
-func (f *fakeRepository) Days(context.Context) ([]DayRow, error) {
+func (f *fakeRepository) Days(_ context.Context, zoneName string) ([]DayRow, error) {
+	f.zones = append(f.zones, zoneName)
 	f.daysCalls++
 
 	return f.days, f.daysErr
@@ -83,7 +92,7 @@ func TestNotInstalledIs503(t *testing.T) {
 	t.Parallel()
 
 	repository := &fakeRepository{installed: false}
-	_, err := New(repository, fixed).Status(t.Context())
+	_, err := New(repository, fixed).Status(t.Context(), "")
 
 	require.Error(t, err)
 	assert.Equal(t, apperror.KindUnavailable, apperror.KindOf(err))
@@ -106,7 +115,7 @@ func TestRepositoryErrorsPassThrough(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := New(repository, fixed).Status(t.Context())
+			_, err := New(repository, fixed).Status(t.Context(), "")
 			assert.ErrorIs(t, err, boom)
 		})
 	}
@@ -116,7 +125,7 @@ func TestServingOffNeverListsADay(t *testing.T) {
 	t.Parallel()
 
 	repository := &fakeRepository{installed: true, serving: false, days: []DayRow{openDay()}}
-	status, err := New(repository, fixed).Status(t.Context())
+	status, err := New(repository, fixed).Status(t.Context(), "")
 
 	require.NoError(t, err)
 	assert.False(t, status.ServingEnabled)
@@ -128,7 +137,7 @@ func TestServingOffNeverListsADay(t *testing.T) {
 func TestServingOnWithoutLiveDayIsAnEmptyList(t *testing.T) {
 	t.Parallel()
 
-	status, err := New(&fakeRepository{installed: true, serving: true}, fixed).Status(t.Context())
+	status, err := New(&fakeRepository{installed: true, serving: true}, fixed).Status(t.Context(), "")
 
 	require.NoError(t, err)
 	assert.True(t, status.ServingEnabled)
@@ -139,7 +148,7 @@ func TestServingOnWithoutLiveDayIsAnEmptyList(t *testing.T) {
 func TestAnOpenDayIsMappedOnTheETClock(t *testing.T) {
 	t.Parallel()
 
-	status, err := New(&fakeRepository{installed: true, serving: true, days: []DayRow{openDay()}}, fixed).Status(t.Context())
+	status, err := New(&fakeRepository{installed: true, serving: true, days: []DayRow{openDay()}}, fixed).Status(t.Context(), "")
 	require.NoError(t, err)
 
 	assert.Equal(t, "America/New_York", status.AsOf.Location().String())
@@ -195,7 +204,7 @@ func TestAFinalDayCarriesItsCoverage(t *testing.T) {
 	row.Coverage = new(`{"peth": "ok", "pbtc": {"state": "ok", "last_bar_utc": "2026-12-14T21:59:00Z"}, "fxeth": "incomplete",
 		"fxbtc": {"last_bar_utc": null}, "aeth": 7, "last_bar_utc": "2026-12-14T21:59:00Z"}`)
 
-	status, err := New(&fakeRepository{installed: true, serving: true, days: []DayRow{row}}, fixed).Status(t.Context())
+	status, err := New(&fakeRepository{installed: true, serving: true, days: []DayRow{row}}, fixed).Status(t.Context(), "")
 	require.NoError(t, err)
 
 	day := status.Days[0]
@@ -216,7 +225,7 @@ func TestNullCycleColumnsStayNull(t *testing.T) {
 
 	row := DayRow{TradingDay: "2026-12-15", RunStatus: "loading"}
 
-	status, err := New(&fakeRepository{installed: true, serving: true, days: []DayRow{row}}, fixed).Status(t.Context())
+	status, err := New(&fakeRepository{installed: true, serving: true, days: []DayRow{row}}, fixed).Status(t.Context(), "")
 	require.NoError(t, err)
 
 	day := status.Days[0]
@@ -238,7 +247,7 @@ func TestACycleAfterTheClockIsAgeZero(t *testing.T) {
 	row := openDay()
 	row.LastCycleFinishedAt = instant("2026-12-15T02:06:05Z")
 
-	status, err := New(&fakeRepository{installed: true, serving: true, days: []DayRow{row}}, fixed).Status(t.Context())
+	status, err := New(&fakeRepository{installed: true, serving: true, days: []DayRow{row}}, fixed).Status(t.Context(), "")
 	require.NoError(t, err)
 	assert.Equal(t, int64(0), *status.Days[0].DataAgeSeconds)
 }
@@ -249,7 +258,7 @@ func TestAnUnparseableLastBarIsNull(t *testing.T) {
 	row := openDay()
 	row.Charts = new(`{"peth": {"state": "ok", "last_bar_utc": "yesterday"}, "pbtc": {"state": "ok", "last_bar_utc": "2026-12-15T02:04:00"}}`)
 
-	status, err := New(&fakeRepository{installed: true, serving: true, days: []DayRow{row}}, fixed).Status(t.Context())
+	status, err := New(&fakeRepository{installed: true, serving: true, days: []DayRow{row}}, fixed).Status(t.Context(), "")
 	require.NoError(t, err)
 	assert.Nil(t, status.Days[0].Charts[0].LastBar)
 	require.NotNil(t, status.Days[0].Charts[1].LastBar, "a naive last_bar_utc is read as UTC")
@@ -270,7 +279,7 @@ func TestMalformedJSONIsAnError(t *testing.T) {
 			row := openDay()
 			mutate(&row)
 
-			_, err := New(&fakeRepository{installed: true, serving: true, days: []DayRow{row}}, fixed).Status(t.Context())
+			_, err := New(&fakeRepository{installed: true, serving: true, days: []DayRow{row}}, fixed).Status(t.Context(), "")
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), name)
 			assert.Contains(t, err.Error(), "2026-12-15")
@@ -281,7 +290,7 @@ func TestMalformedJSONIsAnError(t *testing.T) {
 func TestANilClockReadsTheWallClock(t *testing.T) {
 	t.Parallel()
 
-	status, err := New(&fakeRepository{installed: true}, nil).Status(t.Context())
+	status, err := New(&fakeRepository{installed: true}, nil).Status(t.Context(), "")
 	require.NoError(t, err)
 	assert.False(t, status.AsOf.IsZero())
 }
@@ -290,13 +299,13 @@ func TestTheHorizonIsReadOnlyWhileServing(t *testing.T) {
 	t.Parallel()
 
 	on := &fakeRepository{installed: true, serving: true, horizon: new("2026-11-30")}
-	status, err := New(on, fixed).Status(t.Context())
+	status, err := New(on, fixed).Status(t.Context(), "")
 	require.NoError(t, err)
 	require.NotNil(t, status.HorizonTD)
 	assert.Equal(t, "2026-11-30", *status.HorizonTD)
 
 	off := &fakeRepository{installed: true, serving: false, horizon: new("2026-11-30")}
-	status, err = New(off, fixed).Status(t.Context())
+	status, err = New(off, fixed).Status(t.Context(), "")
 	require.NoError(t, err)
 	assert.Nil(t, status.HorizonTD, "serving off reads nothing past the switch")
 	assert.Zero(t, off.horizonCalls)
@@ -305,7 +314,39 @@ func TestTheHorizonIsReadOnlyWhileServing(t *testing.T) {
 func TestALedgerWithoutHorizonStaysNull(t *testing.T) {
 	t.Parallel()
 
-	status, err := New(&fakeRepository{installed: true, serving: true}, fixed).Status(t.Context())
+	status, err := New(&fakeRepository{installed: true, serving: true}, fixed).Status(t.Context(), "")
 	require.NoError(t, err)
 	assert.Nil(t, status.HorizonTD, "the sst ledger has no horizon column")
+}
+
+func TestEveryReadIsOfTheRequestedZoneAndTheAnswerNamesIt(t *testing.T) {
+	t.Parallel()
+
+	for requested, want := range map[string]string{"": "Zone 1", "Zone 1": "Zone 1", "Zone 2": "Zone 2", "Zone 3": "Zone 3"} {
+		t.Run(want+"/"+requested, func(t *testing.T) {
+			t.Parallel()
+
+			repository := &fakeRepository{installed: true, serving: true, days: []DayRow{openDay()}}
+
+			status, err := New(repository, fixed).Status(t.Context(), requested)
+
+			require.NoError(t, err)
+			assert.Equal(t, want, status.Zone)
+			assert.Equal(t, []string{want, want, want, want}, repository.zones)
+		})
+	}
+}
+
+func TestAnUnknownZoneIs422AndReadsNothing(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{"Zone 4", "zone 2", " Zone 2", "Zone 2 "} {
+		repository := &fakeRepository{installed: true, serving: true}
+
+		_, err := New(repository, fixed).Status(t.Context(), name)
+
+		require.Error(t, err, name)
+		assert.Equal(t, apperror.KindOf(apperror.Validation("")), apperror.KindOf(err), name)
+		assert.Empty(t, repository.zones, "never answered from Zone 1: %q", name)
+	}
 }

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { liveDayWireSchema } from '@/schemas/sst';
+import { liveDayWireSchema, liveStatusMetaWireSchema } from '@/schemas/sst';
 
 /**
  * Wire schema of `GET /api/v2/pipeline/live-status` (contract `PipelineLiveStatusV2`, D-48): the live Single Story
@@ -12,10 +12,7 @@ export const pipelineLiveStatusWireSchema = z.object({
 		horizon_td: z.string().nullable(),
 		days: z.array(liveDayWireSchema).max(3),
 	}),
-	meta: z.object({
-		total: z.number().int().nonnegative(),
-		as_of_et: z.string(),
-	}),
+	meta: liveStatusMetaWireSchema,
 });
 
 export type PipelineLiveStatusWire = z.infer<typeof pipelineLiveStatusWireSchema>;

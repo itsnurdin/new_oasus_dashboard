@@ -1,4 +1,4 @@
 {
   "data": {"serving_enabled": false, "horizon_td": null, "days": []},
-  "meta": {"total": 0, "as_of_et": "2026-12-14T21:06:00-05:00"}
+  "meta": {"total": 0, "as_of_et": "2026-12-14T21:06:00-05:00", "zone": "Zone 1"}
 }

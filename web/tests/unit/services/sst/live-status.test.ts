@@ -9,6 +9,7 @@ import {
 	SST_STALE_TIME,
 } from '@/config/cache';
 import { ProblemError } from '@/lib/api/problem';
+import { labelOf } from '@/lib/trading-day';
 import { routes } from '@/routes';
 import { sstLiveStatusWireSchema } from '@/schemas/sst';
 import { sstDatesQueryOptions } from '@/services/sst/get-sst-dates';
@@ -368,5 +369,36 @@ describe('owner days of a live day (no pipeline rows)', () => {
 			.get(day)
 			?.charts.flatMap((chart) => chart.records.map((r) => r.id));
 		expect(listed).toEqual([7]);
+	});
+});
+
+describe('live status per zone (D-56)', () => {
+	const Z3 = 'sst-live-status/zone3__open-and-final.json';
+
+	it.skipIf(!hasSynthetic)('asks for the zone and names its days by the zone', async () => {
+		const get = vi.fn().mockResolvedValue({ data: fixture(Z3) });
+		const result = await requestSstLiveStatus({ get } as unknown as AxiosInstance, 'Zone 3');
+		expect(get).toHaveBeenCalledWith(routes.api.sst.liveStatus, { params: { zone: 'Zone 3' } });
+		expect(result.servingEnabled).toBe(true);
+		expect(result.days.map((day) => day.zone)).toEqual(['Zone 3', 'Zone 3']);
+		expect(result.days.map((day) => labelOf(day.tradingDay, day.zone))).toEqual([
+			'14 Dec',
+			'13 Dec',
+		]);
+	});
+
+	it.skipIf(!hasSynthetic)('never shows the days of another zone', async () => {
+		const http = (body: unknown) =>
+			({ get: vi.fn().mockResolvedValue({ data: body }) }) as unknown as AxiosInstance;
+		const zone3 = await requestSstLiveStatus(http(fixture(Z3)), 'Zone 2');
+		expect(zone3).toMatchObject({ servingEnabled: false, days: [] });
+		const zone1 = await requestSstLiveStatus(http(fixture(Z3)));
+		expect(zone1).toMatchObject({ servingEnabled: false, days: [] });
+	});
+
+	it('Zone 1 keeps its cache key; another zone has its own', () => {
+		expect(sstQueryKeys.liveStatus()).toEqual(['sst', 'live-status']);
+		expect(sstQueryKeys.liveStatus('Zone 1')).toEqual(['sst', 'live-status']);
+		expect(sstQueryKeys.liveStatus('Zone 2')).toEqual(['sst', 'live-status', 'Zone 2']);
 	});
 });

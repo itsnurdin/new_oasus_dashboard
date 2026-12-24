@@ -28,7 +28,7 @@ const minutesOf = (from: string, days: number) => {
 };
 
 describe('zone table (D-56)', () => {
-	it('Zone 3: +12 h, starts 05:00 on D, Postzone from 13:00, ends 05:00 of D+1; no live, no orders', () => {
+	it('Zone 3: +12 h, starts 05:00 on D, Postzone from 13:00, ends 05:00 of D+1; served live, no orders', () => {
 		expect(ZONE_RANGES['Zone 3']).toEqual({
 			name: 'Zone 3',
 			configured: true,
@@ -40,7 +40,7 @@ describe('zone table (D-56)', () => {
 			executeFrom: '13:00',
 			executeTo: '23:00',
 			ownerDayJoin: true,
-			liveServed: false,
+			liveServed: true,
 			ordersTraded: false,
 		});
 		expect(Object.isFrozen(ZONE_RANGES['Zone 3'])).toBe(true);

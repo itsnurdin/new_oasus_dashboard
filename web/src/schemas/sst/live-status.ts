@@ -48,15 +48,22 @@ export const liveDayWireSchema = z.object({
 	alerts: z.array(z.string()),
 });
 
+/**
+ * Meta of both live-status answers. `zone` (the zone the days belong to) is required in the contract; optional here so a
+ * payload of an API before v0.1.49 still parses. That API ignores `?zone=`, so the mapper takes a missing zone as Zone 1.
+ */
+export const liveStatusMetaWireSchema = z.object({
+	total: count,
+	as_of_et: z.string(),
+	zone: z.string().optional(),
+});
+
 export const sstLiveStatusWireSchema = z.object({
 	data: z.object({
 		serving_enabled: z.boolean(),
 		days: z.array(liveDayWireSchema).max(3),
 	}),
-	meta: z.object({
-		total: count,
-		as_of_et: z.string(),
-	}),
+	meta: liveStatusMetaWireSchema,
 });
 
 export type SstLiveStatusWire = z.infer<typeof sstLiveStatusWireSchema>;

@@ -28,10 +28,18 @@ export async function requestPipelineAll(
 	});
 }
 
-/** D-48: live Single Story status (v2). A 503 (live ledger not installed) reaches the caller as an axios error. */
-export async function requestPipelineLiveStatus(http: AxiosInstance): Promise<PipelineLiveStatus> {
-	const response = await http.get<unknown>(routes.api.pipeline.liveStatus);
+/** D-48: live Single Story status (v2) of one zone; Zone 1 / none sends no parameter. A 503 (live ledger not installed) reaches the caller as an axios error. */
+export async function requestPipelineLiveStatus(
+	http: AxiosInstance,
+	zone?: string | null,
+): Promise<PipelineLiveStatus> {
+	const active = nonDefaultZone(zone);
+	const response =
+		active === undefined
+			? await http.get<unknown>(routes.api.pipeline.liveStatus)
+			: await http.get<unknown>(routes.api.pipeline.liveStatus, { params: { zone: active } });
 	return toPipelineLiveStatus(
 		parseWire(pipelineLiveStatusWireSchema, response.data, 'pipeline live status'),
+		zone,
 	);
 }

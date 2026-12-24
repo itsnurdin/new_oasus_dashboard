@@ -191,6 +191,7 @@ test('pipeline live-status (D-48): checker applies the live rules and the horizo
 	assert.deepEqual(verifySyntheticFixtures(spec, index, readJson, dir), []);
 	const cases = [
 		[(b) => { b.data.horizon_td = b.data.days[0].trading_day; }, /horizon/],
+		[(b) => { b.meta.zone = 'Zone 2'; }, /meta\.zone/],
 		[(b) => { b.data.days.reverse(); }, /newest-first/],
 		[(b) => { b.meta.total += 1; }, /total/],
 	];

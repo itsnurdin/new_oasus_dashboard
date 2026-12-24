@@ -7,7 +7,13 @@ import type { PipelineRange } from '@/types/pipeline';
  */
 export const pipelineQueryKeys = {
 	all: ['pipeline'] as const,
-	liveStatus: () => [...pipelineQueryKeys.all, 'live-status'] as const,
+	/** Zone 1 keeps the key `['pipeline', 'live-status']`; another zone is its own cache entry. */
+	liveStatus: (zone?: string | null) => {
+		const active = nonDefaultZone(zone);
+		return active === undefined
+			? ([...pipelineQueryKeys.all, 'live-status'] as const)
+			: ([...pipelineQueryKeys.all, 'live-status', active] as const);
+	},
 	/** The zone is part of the key only when it is not the default Zone 1 (the Zone 1 key is unchanged). */
 	range: ({ from, to, limit, zone }: PipelineRange) => {
 		const active = nonDefaultZone(zone);

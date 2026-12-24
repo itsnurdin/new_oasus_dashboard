@@ -4,6 +4,7 @@ import type { AxiosInstance } from 'axios';
 import { describe, expect, it, vi } from 'vitest';
 import { LIVE_REFETCH_MS, LIVE_STALE_TIME, PIPELINE_STALE_TIME } from '@/config/cache';
 import { ProblemError } from '@/lib/api/problem';
+import { labelOf } from '@/lib/trading-day';
 import { routes } from '@/routes';
 import { pipelineLiveStatusWireSchema } from '@/schemas/pipeline';
 import { pipelineAllQueryOptions } from '@/services/pipeline/get-pipeline-all';
@@ -108,5 +109,45 @@ describe('polling (30 s only while a live day is open)', () => {
 		expect(live.refetchInterval).toBe(LIVE_REFETCH_MS);
 		expect(live.staleTime).toBe(LIVE_STALE_TIME);
 		expect(live.queryKey).toEqual(plain.queryKey);
+	});
+});
+
+describe('live status per zone (D-56)', () => {
+	const Z3 = 'pipeline-live-status/zone3__open-and-final.json';
+
+	it.skipIf(!hasSynthetic)('asks for the zone and names its days by the zone', async () => {
+		const get = vi.fn().mockResolvedValue({ data: fixture(Z3) });
+		const result = await requestPipelineLiveStatus(
+			{ get } as unknown as AxiosInstance,
+			'Zone 3',
+		);
+		expect(get).toHaveBeenCalledWith(routes.api.pipeline.liveStatus, {
+			params: { zone: 'Zone 3' },
+		});
+		expect(result.servingEnabled).toBe(true);
+		expect(result.days.map((day) => day.zone)).toEqual(['Zone 3', 'Zone 3']);
+		expect(result.days.map((day) => labelOf(day.tradingDay, day.zone))).toEqual([
+			'14 Dec',
+			'13 Dec',
+		]);
+	});
+
+	it.skipIf(!hasSynthetic)('never shows the days of another zone', async () => {
+		const http = (body: unknown) =>
+			({ get: vi.fn().mockResolvedValue({ data: body }) }) as unknown as AxiosInstance;
+		const zone3 = await requestPipelineLiveStatus(http(fixture(Z3)), 'Zone 2');
+		expect(zone3).toMatchObject({ servingEnabled: false, days: [] });
+		const zone1 = await requestPipelineLiveStatus(http(fixture(Z3)));
+		expect(zone1).toMatchObject({ servingEnabled: false, days: [] });
+	});
+
+	it('Zone 1 keeps its cache key; another zone has its own', () => {
+		expect(pipelineQueryKeys.liveStatus()).toEqual(['pipeline', 'live-status']);
+		expect(pipelineQueryKeys.liveStatus('Zone 1')).toEqual(['pipeline', 'live-status']);
+		expect(pipelineQueryKeys.liveStatus('Zone 2')).toEqual([
+			'pipeline',
+			'live-status',
+			'Zone 2',
+		]);
 	});
 });

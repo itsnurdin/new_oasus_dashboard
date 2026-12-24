@@ -79,8 +79,18 @@ export async function requestSstWinners(
 	return parseWire(sstWinnersSchema, response.data, 'sst winners');
 }
 
-/** D54: live trading-day status (v2, P3). A 503 (live ledger not installed) reaches the caller as an axios error. */
-export async function requestSstLiveStatus(http: AxiosInstance): Promise<SstLiveStatus> {
-	const response = await http.get<unknown>(routes.api.sst.liveStatus);
-	return toSstLiveStatus(parseWire(sstLiveStatusWireSchema, response.data, 'sst live status'));
+/** D54: live trading-day status (v2, P3) of one zone; Zone 1 / none sends no parameter. A 503 (live ledger not installed) reaches the caller as an axios error. */
+export async function requestSstLiveStatus(
+	http: AxiosInstance,
+	zone?: string | null,
+): Promise<SstLiveStatus> {
+	const active = nonDefaultZone(zone);
+	const response =
+		active === undefined
+			? await http.get<unknown>(routes.api.sst.liveStatus)
+			: await http.get<unknown>(routes.api.sst.liveStatus, { params: { zone: active } });
+	return toSstLiveStatus(
+		parseWire(sstLiveStatusWireSchema, response.data, 'sst live status'),
+		zone,
+	);
 }

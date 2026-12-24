@@ -40,10 +40,10 @@ export function useSstDates({
 	live?: LiveSource;
 	zone?: string | null;
 } = {}) {
-	// The live engine serves Zone 1 only: another zone lists its batch days and never reads a live status.
+	// A zone the live engine does not serve lists its batch days and never reads a live status.
 	const live: LiveSource = zoneSpecOf(zone).liveServed ? requested : false;
-	const sstStatus = useSstLiveStatus(live === 'sst');
-	const pipelineStatus = usePipelineLiveStatus(live === 'pipeline');
+	const sstStatus = useSstLiveStatus(live === 'sst', zone);
+	const pipelineStatus = usePipelineLiveStatus(live === 'pipeline', zone);
 	const status = live === 'pipeline' ? pipelineStatus : sstStatus;
 	const liveStatus = live ? status.data : undefined;
 	const livePoll = openLiveDaysOf(liveStatus).size > 0;

@@ -12,7 +12,7 @@ import { ZoneContextNote } from '@/components/zone-note';
 import { useActiveRange } from '@/hooks/use-active-range';
 import { useActiveZone } from '@/hooks/use-active-zone';
 import { useIsHydrated } from '@/hooks/use-is-hydrated';
-import { zoneWindowText } from '@/lib/trading-day';
+import { zoneSpecOf, zoneWindowText } from '@/lib/trading-day';
 import { daysInRange, rangeLabel } from '@/lib/trading-range';
 import { useSstLiveStatus } from '@/services/sst/get-sst-live-status';
 import { useSstZones } from '@/services/sst/get-sst-zones';
@@ -37,21 +37,21 @@ export function SetStoryClient() {
 	const [url, setUrl] = useQueryStates(setStorySearchParams, setStoryUrlOptions);
 	const { range, isError: datesError, isPending: datesPending } = useActiveRange();
 	const zones = useSstZones();
-	// D54: live status (same query as the day list), 30 s poll; days only while serving is enabled.
-	const liveStatus = useSstLiveStatus();
 	// Cache-dependent branches wait for hydration: the cache can hold data the server HTML lacks.
 	const hydrated = useIsHydrated();
+	// The ONE global zone (top-bar dropdown, `?zone=`): `value` is known on the first render, `zone` once the list settled.
+	const { value: zoneValue, zone, spec, isDefault } = useActiveZone();
+	// A zone the live engine does not serve (an unconfigured zone) reads no live status: no live strip, no live day block
+	// and no polling.
+	const liveServed = spec?.liveServed ?? false;
+	// D54: live status of the zone (same query as the day list), 30 s poll; days only while serving is enabled.
+	const liveStatus = useSstLiveStatus(zoneSpecOf(zoneValue).liveServed, zoneValue);
 	// D54: the open live days poll in every day block whose owner windows reach them.
 	const openLiveDaysAll = useMemo(
 		() => (hydrated ? openLiveDaysOf(liveStatus.data) : undefined),
 		[hydrated, liveStatus.data],
 	);
-	// The ONE global zone (top-bar dropdown, `?zone=`): `value` is known on the first render, `zone` once the list settled.
-	const { value: zoneValue, zone, spec, isDefault } = useActiveZone();
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
-	// A zone the live engine does not serve (Zone 2, an unconfigured zone) shows no live strip, no live day block and no
-	// per-day clock-window polling; the zone-independent live-status query above still polls every 30 s.
-	const liveServed = spec?.liveServed ?? false;
 	// D54 / LIVE-03: the cycle alerts and the open live days outside the range, once per page.
 	const liveDays = hydrated && liveServed ? liveDaysOf(liveStatus.data) : [];
 	const lookupError = hydrated && !range && (datesError || zones.isError);

@@ -15,7 +15,7 @@ interface LivePageStripProps {
 
 /** LIVE-06: one compact line for an open live day the range does not show (e.g. the TD waiting for its finalize). */
 function OpenDayLine({ day }: { day: SstLiveDay }) {
-	const context = `${labelOf(day.tradingDay)} (${day.tradingDay})`;
+	const context = `${labelOf(day.tradingDay, day.zone)} (${day.tradingDay})`;
 	return (
 		<li
 			data-slot="live-open-day"

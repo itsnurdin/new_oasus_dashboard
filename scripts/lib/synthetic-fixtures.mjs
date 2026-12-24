@@ -150,8 +150,10 @@ const GSHEET_CHARTS = ['peth', 'pbtc', 'fxeth', 'fxbtc', 'aeth', 'abtc'];
 
 // Live status (P3, D-43): no day while serving is off, newest first, six charts in gsheet order, coverage only on a
 // final day, is_final equals run_status complete, meta.total = days length.
-function checkLiveStatus(body) {
+function checkLiveStatus(body, request) {
 	const out = [];
+	const asked = new URL(request, 'http://fixture').searchParams.get('zone') || 'Zone 1';
+	if (body.meta.zone !== asked) out.push(`meta.zone "${body.meta.zone}" is not the zone of the request "${asked}"`);
 	const { days, serving_enabled: serving } = body.data;
 	if (body.meta.total !== days.length) out.push(`meta.total ${body.meta.total} != days length ${days.length}`);
 	if (!serving && days.length > 0) out.push('days must be [] while serving_enabled is false');
@@ -168,8 +170,8 @@ function checkLiveStatus(body) {
 }
 
 // Pipeline live status (D-48): the live-status rules, horizon_td null exactly while serving is off, every day after it.
-function checkPipelineLiveStatus(body) {
-	const out = checkLiveStatus(body);
+function checkPipelineLiveStatus(body, request) {
+	const out = checkLiveStatus(body, request);
 	const { horizon_td: horizon, serving_enabled: serving, days } = body.data;
 	if (!serving && horizon !== null) out.push('horizon_td must be null while serving_enabled is false');
 	for (const day of days) {
@@ -324,8 +326,8 @@ function checkTradeOrders(body) {
 function domainChecks(entry, body) {
 	if (entry.status !== 200) return [];
 	if (entry.pathTemplate.endsWith('/candles')) return checkCandles(body);
-	if (entry.pathTemplate === '/api/v2/sst/live-status') return checkLiveStatus(body);
-	if (entry.pathTemplate === '/api/v2/pipeline/live-status') return checkPipelineLiveStatus(body);
+	if (entry.pathTemplate === '/api/v2/sst/live-status') return checkLiveStatus(body, entry.request);
+	if (entry.pathTemplate === '/api/v2/pipeline/live-status') return checkPipelineLiveStatus(body, entry.request);
 	if (entry.pathTemplate === '/api/v2/trade/orders') return checkTradeOrders(body);
 	if (!entry.pathTemplate.includes('/sst/')) return [];
 	const out = sstRecords(entry, body).flatMap(checkMaxCap);

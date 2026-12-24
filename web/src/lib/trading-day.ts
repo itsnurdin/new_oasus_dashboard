@@ -104,10 +104,10 @@ function shiftedZone(name: ZoneName, offsetHours: number, on: ZoneSwitches): Con
  */
 const ZONE_TABLE: readonly ConfiguredZoneSpec[] = [
 	shiftedZone('Zone 1', 0, { ownerDayJoin: true, liveServed: true, ordersTraded: true }),
-	// The live engine is dark; the orders are traded by the demo executor (D72, D-55: ledger chart id `<chart>@z2`).
-	shiftedZone('Zone 2', 6, { ownerDayJoin: true, liveServed: false, ordersTraded: true }),
+	// The orders are traded by the demo executor (D72, D-55: ledger chart id `<chart>@z2`).
+	shiftedZone('Zone 2', 6, { ownerDayJoin: true, liveServed: true, ordersTraded: true }),
 	// Orders stay shadow only until the operator starts them (D-56), so no MT5 order is shown or joined.
-	shiftedZone('Zone 3', 12, { ownerDayJoin: true, liveServed: false, ordersTraded: false }),
+	shiftedZone('Zone 3', 12, { ownerDayJoin: true, liveServed: true, ordersTraded: false }),
 ];
 
 const ZONE_BY_NAME: ReadonlyMap<string, ConfiguredZoneSpec> = new Map(

@@ -11,7 +11,13 @@ export const sstQueryKeys = {
 			? ([...sstQueryKeys.all, 'dates'] as const)
 			: ([...sstQueryKeys.all, 'dates', active] as const);
 	},
-	liveStatus: () => [...sstQueryKeys.all, 'live-status'] as const,
+	/** Zone 1 keeps the key `['sst', 'live-status']`; another zone is its own cache entry. */
+	liveStatus: (zone?: string | null) => {
+		const active = nonDefaultZone(zone);
+		return active === undefined
+			? ([...sstQueryKeys.all, 'live-status'] as const)
+			: ([...sstQueryKeys.all, 'live-status', active] as const);
+	},
 	zones: () => [...sstQueryKeys.all, 'zones'] as const,
 	grouped: (params: SstDayParams) => [...sstQueryKeys.all, 'grouped', params] as const,
 	list: (params: SstListParams) => [...sstQueryKeys.all, 'list', params] as const,

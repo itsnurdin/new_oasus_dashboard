@@ -7,7 +7,7 @@ import type { SstLiveDay, SstLiveStatus } from '@/types/sst';
 
 /**
  * Set Story follows the ONE global zone (`?zone=`, top-bar dropdown): it passes the ACTIVE zone to the zone maths, the
- * headings and the day blocks. Zone 2 shows its own window note, has no live strip and no live polling (ZoneSpec.liveServed),
+ * headings and the day blocks. Zone 2 and Zone 3 show their own window note and the live days of their own zone (ZoneSpec.liveServed),
  * an unconfigured zone says so and an unknown zone shows an honest empty state. No per-page zone tabs.
  */
 const DAY = '2026-12-15';
@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
 	live: undefined as unknown,
 	dayProps: [] as Record<string, unknown>[],
 	stripDays: [] as unknown[],
+	liveArgs: [] as unknown[][],
 }));
 
 vi.mock('next/navigation', () => ({
@@ -43,7 +44,10 @@ vi.mock('@/services/sst/get-sst-zones', () => ({
 	}),
 }));
 vi.mock('@/services/sst/get-sst-live-status', () => ({
-	useSstLiveStatus: () => ({ data: state.live }),
+	useSstLiveStatus: (...args: unknown[]) => {
+		state.liveArgs.push(args);
+		return { data: args[0] === false ? undefined : state.live };
+	},
 }));
 vi.mock('@/app/(dashboard)/set-story/_components/set-story-day', () => ({
 	SetStoryDay: (props: Record<string, unknown>) => {
@@ -95,6 +99,7 @@ beforeEach(() => {
 	state.live = liveStatus;
 	state.dayProps = [];
 	state.stripDays = [];
+	state.liveArgs = [];
 });
 afterEach(cleanup);
 
@@ -126,14 +131,14 @@ describe('Set Story, Zone 2', () => {
 		expect(`${head}${text}`).not.toMatch(/utc/i);
 	});
 
-	it('hands the zone to the day block and gives it no live day, no polling set and no live strip', () => {
+	it('reads the live status of Zone 2 and gives the day block its live day and its polling set', () => {
 		renderPage('?zone=Zone%202');
 		const props = state.dayProps.at(-1);
 		expect(props).toMatchObject({ zone: 'Zone 2' });
-		expect(props?.live).toBeUndefined();
-		expect(props?.openLiveDays).toBeUndefined();
-		expect(state.stripDays.at(-1)).toEqual([]);
-		expect(document.querySelector('[data-slot="stub-strip"]')).toBeNull();
+		expect(props?.live).toMatchObject({ tradingDay: DAY });
+		expect(Array.from(props?.openLiveDays as Set<string>)).toEqual([DAY]);
+		expect(state.stripDays.at(-1)).toHaveLength(1);
+		expect(state.liveArgs.every((args) => args[0] === true && args[1] === 'Zone 2')).toBe(true);
 	});
 
 	it('Zone 3: names its three phases and the day by its single date (D-56)', () => {
@@ -144,7 +149,8 @@ describe('Set Story, Zone 2', () => {
 		const head = screen.getByRole('heading', { level: 1 }).parentElement?.textContent ?? '';
 		expect(head).toContain('15 Dec · times are ET · Zone 3');
 		expect(head).not.toContain('14-15 Dec');
-		expect(state.dayProps.at(-1)?.live).toBeUndefined();
+		expect(state.dayProps.at(-1)?.live).toMatchObject({ tradingDay: DAY });
+		expect(state.liveArgs.at(-1)).toEqual([true, 'Zone 3']);
 	});
 
 	it('renders no per-page zone tabs: the zone lives in the global dropdown', () => {
@@ -174,6 +180,7 @@ describe('Set Story, a zone the registry does not configure (Zone 4..8)', () => 
 		expect(props?.live).toBeUndefined();
 		expect(props?.openLiveDays).toBeUndefined();
 		expect(state.stripDays.at(-1)).toEqual([]);
+		expect(state.liveArgs.every((args) => args[0] === false)).toBe(true);
 	});
 
 	it('never borrows the Zone 1 window text in the heading', () => {

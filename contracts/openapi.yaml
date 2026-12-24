@@ -447,6 +447,16 @@ paths:
       x-status: "implemented"
       summary: "Status of the live (provisional) Set Story trading days written by the per-minute worker (P3, D-43)."
       description: "Source: views oasus_v1.sst_live_status and oasus_v1.sst_live_serving (migration P3_031, read with SELECT only by role oasus_ro through the search_path). data.serving_enabled is the page kill switch oasus.live_serving.enabled. data.days lists the live runs whose trading day is after the current v1 batch release, newest first, at most 3; it is always [] while serving_enabled is false (the view returns no day then, and the API enforces it again). All instants are ET with offset (ISO-8601, D-28). data_age_seconds is the API clock (meta.as_of_et) minus the finish of the last worker cycle. charts always holds the six charts in gsheet order; a chart the last cycle did not report has state 'unknown'. State and outcome tokens are passed through as stored. Answers 503 'live ledger not installed' while either view is missing (before P3_031 or after its rollback)."
+      parameters:
+        - name: "zone"
+          in: "query"
+          required: false
+          description: "Zone of the live days, exact text (no trim, no case folding). Missing, empty or 'Zone 1': the Zone 1 live days (unchanged). 'Zone 2' or 'Zone 3': the live days of that zone, from the per-zone views (P3_038, P3_043). Any other name answers 422 naming zone."
+          schema:
+            type: "string"
+            maxLength: 200
+            enum: ["Zone 1", "Zone 2", "Zone 3"]
+            default: "Zone 1"
       responses:
         "200":
           description: "Live status; data.days is [] when serving is off or no live day is open."
@@ -454,6 +464,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SstLiveStatusV2"
+        "422":
+          $ref: "#/components/responses/Problem"
         "503":
           $ref: "#/components/responses/Problem"
   "/api/v2/pipeline/live-status":
@@ -463,6 +475,16 @@ paths:
       x-status: "implemented"
       summary: "Status of the live (provisional) Single Story / Pipeline Data trading days written by the per-minute worker (D-48)."
       description: "Source: views oasus_v1.pipeline_live_status and oasus_v1.pipeline_live_serving (migration P3_032, read with SELECT only by role oasus_ro through the search_path). data.serving_enabled is the live Single Story switch oasus.live_pipeline_serving.enabled (its own switch, independent of the Set Story switch). data.horizon_td is the trading day of the current api_v1 pipeline release; /api/v1/pipeline serves the live rows of the days after it; null while serving_enabled is false. data.days has the same shape and rules as /api/v2/sst/live-status (newest first, at most 3, [] while serving is off; counts are pipeline rows). Answers 503 'live ledger not installed' while either view is missing (before P3_032 or after its rollback)."
+      parameters:
+        - name: "zone"
+          in: "query"
+          required: false
+          description: "Zone of the live days, exact text (no trim, no case folding). Missing, empty or 'Zone 1': the Zone 1 live days (unchanged). 'Zone 2' or 'Zone 3': the live days of that zone, from the per-zone views (P3_038, P3_043). Any other name answers 422 naming zone."
+          schema:
+            type: "string"
+            maxLength: 200
+            enum: ["Zone 1", "Zone 2", "Zone 3"]
+            default: "Zone 1"
       responses:
         "200":
           description: "Live status; data.days is [] when serving is off or no live day is open."
@@ -470,6 +492,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PipelineLiveStatusV2"
+        "422":
+          $ref: "#/components/responses/Problem"
         "503":
           $ref: "#/components/responses/Problem"
   "/api/v2/trade/orders":
@@ -1395,7 +1419,7 @@ components:
           $ref: "#/components/schemas/SstLiveStatus"
         meta:
           type: "object"
-          required: ["total", "as_of_et"]
+          required: ["total", "as_of_et", "zone"]
           properties:
             total:
               type: "integer"
@@ -1406,6 +1430,9 @@ components:
               type: "string"
               format: "date-time"
               description: "API clock of this answer, ET with offset; data_age_seconds is measured against it."
+            zone:
+              type: "string"
+              description: "Zone the days belong to, the exact zone name ('Zone 1' when the request names none)."
     PipelineLiveStatusV2:
       type: "object"
       required: ["data", "meta"]
@@ -1414,7 +1441,7 @@ components:
           $ref: "#/components/schemas/PipelineLiveStatus"
         meta:
           type: "object"
-          required: ["total", "as_of_et"]
+          required: ["total", "as_of_et", "zone"]
           properties:
             total:
               type: "integer"
@@ -1425,6 +1452,9 @@ components:
               type: "string"
               format: "date-time"
               description: "API clock of this answer, ET with offset; data_age_seconds is measured against it."
+            zone:
+              type: "string"
+              description: "Zone the days belong to, the exact zone name ('Zone 1' when the request names none)."
     PipelineLiveStatus:
       type: "object"
       required: ["serving_enabled", "horizon_td", "days"]

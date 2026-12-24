@@ -7,8 +7,8 @@ import { sstQueryKeys } from './query-keys';
 import { requestSstLiveStatus } from './requests';
 
 /** D54: live trading-day status of the per-minute worker (`GET /v2/sst/live-status`, P3). Polled on /set-story only. */
-export function getSstLiveStatus(): Promise<SstLiveStatus> {
-	return requestSstLiveStatus(axiosClient);
+export function getSstLiveStatus(zone?: string | null): Promise<SstLiveStatus> {
+	return requestSstLiveStatus(axiosClient, zone);
 }
 
 const MAX_RETRIES = 3;
@@ -20,10 +20,10 @@ export function shouldRetryLiveStatus(failureCount: number, error: unknown): boo
 	return failureCount < MAX_RETRIES;
 }
 
-export const sstLiveStatusQueryOptions = (enabled = true) =>
+export const sstLiveStatusQueryOptions = (enabled = true, zone?: string | null) =>
 	queryOptions({
-		queryKey: sstQueryKeys.liveStatus(),
-		queryFn: getSstLiveStatus,
+		queryKey: sstQueryKeys.liveStatus(zone),
+		queryFn: () => getSstLiveStatus(zone),
 		staleTime: LIVE_STALE_TIME,
 		refetchInterval: LIVE_REFETCH_MS,
 		retry: shouldRetryLiveStatus,
@@ -33,6 +33,6 @@ export const sstLiveStatusQueryOptions = (enabled = true) =>
 	});
 
 /** `enabled=false` off /set-story: no other page reads the live status. */
-export function useSstLiveStatus(enabled = true) {
-	return useQuery(sstLiveStatusQueryOptions(enabled));
+export function useSstLiveStatus(enabled = true, zone?: string | null) {
+	return useQuery(sstLiveStatusQueryOptions(enabled, zone));
 }

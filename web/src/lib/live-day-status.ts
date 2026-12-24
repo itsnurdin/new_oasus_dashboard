@@ -160,7 +160,7 @@ function pillText(chart: SstLiveChart): string {
 
 /** One pill per chart whose last-cycle state is not `ok`, in the served (gsheet) order; tokens verbatim. */
 export function liveChartPillsOf(day: SstLiveDay): LiveChartPill[] {
-	const dayLabel = labelOf(day.tradingDay);
+	const dayLabel = labelOf(day.tradingDay, day.zone);
 	return day.charts
 		.filter((chart) => chart.state !== 'ok')
 		.map((chart) => ({
@@ -188,7 +188,7 @@ function srSides(below: number, above: number): string {
 
 /** D-44: one info pill per chart whose SR set was extended (added > 0), in the served (gsheet) order. */
 export function liveSrPillsOf(day: SstLiveDay): LiveSrPill[] {
-	const dayLabel = labelOf(day.tradingDay);
+	const dayLabel = labelOf(day.tradingDay, day.zone);
 	return day.charts
 		.filter((chart) => (chart.srAddedBelow ?? 0) + (chart.srAddedAbove ?? 0) > 0)
 		.map((chart) => {

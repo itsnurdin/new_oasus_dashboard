@@ -7,14 +7,14 @@ import { pipelineQueryKeys } from './query-keys';
 import { requestPipelineLiveStatus } from './requests';
 
 /** D-48: live Single Story status (`GET /v2/pipeline/live-status`). Polled on /single-story only. */
-export function getPipelineLiveStatus(): Promise<PipelineLiveStatus> {
-	return requestPipelineLiveStatus(axiosClient);
+export function getPipelineLiveStatus(zone?: string | null): Promise<PipelineLiveStatus> {
+	return requestPipelineLiveStatus(axiosClient, zone);
 }
 
-export const pipelineLiveStatusQueryOptions = (enabled = true) =>
+export const pipelineLiveStatusQueryOptions = (enabled = true, zone?: string | null) =>
 	queryOptions({
-		queryKey: pipelineQueryKeys.liveStatus(),
-		queryFn: getPipelineLiveStatus,
+		queryKey: pipelineQueryKeys.liveStatus(zone),
+		queryFn: () => getPipelineLiveStatus(zone),
 		staleTime: LIVE_STALE_TIME,
 		refetchInterval: LIVE_REFETCH_MS,
 		// 4xx and 503 (ledger not installed, before P3_032 or after its rollback) do not fix themselves on a retry.
@@ -25,6 +25,6 @@ export const pipelineLiveStatusQueryOptions = (enabled = true) =>
 	});
 
 /** `enabled=false` off /single-story: no other page reads the live Single Story status. */
-export function usePipelineLiveStatus(enabled = true) {
-	return useQuery(pipelineLiveStatusQueryOptions(enabled));
+export function usePipelineLiveStatus(enabled = true, zone?: string | null) {
+	return useQuery(pipelineLiveStatusQueryOptions(enabled, zone));
 }

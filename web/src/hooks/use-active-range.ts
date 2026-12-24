@@ -37,8 +37,8 @@ export function liveSourceOf(pathname: string): LiveSource {
  * Shared by the page head and the TelemetryDesk: one URL range, bounds from the sst dates. On /set-story the live
  * trading days join the list while serving is enabled (D54), so the newest live day is the default day there; on
  * /single-story the live Single Story days do, from their own switch (D-48); every other page keeps the batch list and
- * never reads a live status. The days follow the global zone (`useActiveZone`): another zone lists only its own days and
- * never merges live days (the live engine serves Zone 1 only); Zone 1 keeps the request and the cache key it had.
+ * never reads a live status. The days follow the global zone (`useActiveZone`): another zone lists only its own days,
+ * batch and live; Zone 1 keeps the request and the cache key it had.
  */
 export function useActiveRange(): ActiveRange {
 	const [url, setUrl] = useQueryStates(rangeSearchParams, rangeUrlOptions);

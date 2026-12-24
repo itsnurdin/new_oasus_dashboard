@@ -96,7 +96,7 @@ describe('ZONE_RANGES: the only table of zone boundaries', () => {
 		expect(isKnownZone(undefined)).toBe(false);
 	});
 
-	it('names the page switches: Zone 2 joins the owner day, its live stream is dark and its orders are traded (D72)', () => {
+	it('names the page switches: Zone 2 joins the owner day, is served live and its orders are traded (D72, D-56)', () => {
 		expect(ZONE_RANGES['Zone 1']).toMatchObject({
 			ownerDayJoin: true,
 			liveServed: true,
@@ -104,7 +104,7 @@ describe('ZONE_RANGES: the only table of zone boundaries', () => {
 		});
 		expect(ZONE_RANGES['Zone 2']).toMatchObject({
 			ownerDayJoin: true,
-			liveServed: false,
+			liveServed: true,
 			ordersTraded: true,
 		});
 	});

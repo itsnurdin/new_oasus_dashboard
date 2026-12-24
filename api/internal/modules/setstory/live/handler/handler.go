@@ -44,9 +44,11 @@ func (h *Handler) routes() []route.Route {
 			Summary: "Status of the live (provisional) Set Story trading days",
 			Description: "Views sst_live_status and sst_live_serving (migration P3_031), SELECT only. days is [] while " +
 				"serving is off; instants are ET with offset; data_age_seconds is the API clock minus the last cycle. " +
-				"A missing view is 503 \"live ledger not installed\".",
-		}, route.BindNothing, func(ctx context.Context, _ route.NoInput) (dto.StatusResponse, error) {
-			status, err := h.service.Status(ctx)
+				"zone names the zone (missing, empty or Zone 1: Zone 1); another zone " +
+				"reads the per-zone views (P3_038, P3_043) and meta.zone names the zone of the answer. " +
+				"A missing view is 503 \"live ledger not installed\"; an unknown zone is 422.",
+		}, route.QueryBind[dto.Input](), func(ctx context.Context, input dto.Input) (dto.StatusResponse, error) {
+			status, err := h.service.Status(ctx, input.Zone)
 			if err != nil {
 				return dto.StatusResponse{}, err
 			}

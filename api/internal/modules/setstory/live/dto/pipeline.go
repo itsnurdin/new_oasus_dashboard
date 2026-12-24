@@ -28,6 +28,6 @@ func ToPipelineStatusResponse(status service.Status) PipelineStatusResponse {
 
 	return PipelineStatusResponse{
 		Data: PipelineStatusData{ServingEnabled: status.ServingEnabled, HorizonTD: status.HorizonTD, Days: days},
-		Meta: MetaResponse{Total: len(days), AsOfET: status.AsOf.Format(time.RFC3339)},
+		Meta: MetaResponse{Total: len(days), AsOfET: status.AsOf.Format(time.RFC3339), Zone: status.Zone},
 	}
 }

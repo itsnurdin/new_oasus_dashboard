@@ -23,6 +23,7 @@ const state = vi.hoisted(() => ({
 	ownerArgs: [] as unknown[][],
 	pipelineArgs: [] as unknown[][],
 	liveEnabled: [] as unknown[],
+	liveZones: [] as unknown[],
 	range: undefined as { start: string; end: string } | undefined,
 }));
 vi.mock('next/navigation', () => ({
@@ -72,7 +73,8 @@ vi.mock('@/services/sst/get-sst-owner-days', () => ({
 	},
 }));
 vi.mock('@/services/pipeline/get-pipeline-live-status', () => ({
-	usePipelineLiveStatus: (enabled?: boolean) => {
+	usePipelineLiveStatus: (enabled?: boolean, zone?: string) => {
+		state.liveZones.push(zone);
 		state.liveEnabled.push(enabled);
 		return { data: enabled === false ? undefined : state.live };
 	},
@@ -125,6 +127,7 @@ beforeEach(() => {
 	state.ownerArgs = [];
 	state.pipelineArgs = [];
 	state.liveEnabled = [];
+	state.liveZones = [];
 	state.range = { start: DAY, end: DAY };
 });
 afterEach(cleanup);
@@ -202,11 +205,12 @@ describe('Single Story, Zone 2', () => {
 		expect(screen.queryByText(/trading day starts 17:00 ET/)).toBeNull();
 	});
 
-	it('does not poll or show the live status: the live engine does not serve Zone 2', () => {
+	it('polls and shows the live status of Zone 2, and its open day polls the owner windows', () => {
 		view(SEARCH);
-		expect(state.liveEnabled.every((enabled) => enabled === false)).toBe(true);
-		expect(document.querySelector('[data-slot="single-story-live"]')).toBeNull();
-		for (const args of state.ownerArgs) expect([...(args[2] as Set<string>)]).toEqual([]);
+		expect(state.liveEnabled.every((enabled) => enabled === true)).toBe(true);
+		expect(state.liveZones.every((zone) => zone === 'Zone 2')).toBe(true);
+		expect(document.querySelector('[data-slot="single-story-live"]')).toBeTruthy();
+		expect([...(lastOf(state.ownerArgs)[2] as Set<string>)]).toEqual([DAY]);
 	});
 
 	it('the chart switcher links carry the zone', () => {

@@ -5,6 +5,8 @@ import "time"
 // Status is the answer of one live-status read. AsOf is the API clock on the ET wall clock; every instant below is in
 // the ET location too, so the wire layer only formats.
 type Status struct {
+	// Zone is the zone name the answer is for (a missing or empty request zone is Zone 1).
+	Zone           string
 	ServingEnabled bool
 	// HorizonTD is the api_v1 release horizon of a ledger that has one (live pipeline, P3_032); nil while serving is off
 	// and for the sst ledger.

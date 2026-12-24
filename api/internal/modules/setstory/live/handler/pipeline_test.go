@@ -57,7 +57,7 @@ func TestPipelineLiveStatusWritesTheV2BodyWithTheHorizon(t *testing.T) {
 		"charts":[`+unknown("peth", "poly-ethusd")+`,`+unknown("pbtc", "poly-btcusd")+`,`+unknown("fxeth", "fx-ethusd")+`,
 		`+unknown("fxbtc", "fx-btcusd")+`,`+unknown("aeth", "amarket-ethusd")+`,`+unknown("abtc", "amarket-btcusd")+`],
 		"alerts":["ALERT fxeth: feed start -> down (circuit_open)"]}]},
-		"meta":{"total":1,"as_of_et":"2026-12-14T21:06:00-05:00"}}`, string(result.Body))
+		"meta":{"total":1,"as_of_et":"2026-12-14T21:06:00-05:00","zone":"Zone 1"}}`, string(result.Body))
 }
 
 func TestPipelineServingOffIs200WithNoDayAndNoHorizon(t *testing.T) {
@@ -71,7 +71,7 @@ func TestPipelineServingOffIs200WithNoDayAndNoHorizon(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, result.Status)
 	assert.JSONEq(t, `{"data":{"serving_enabled":false,"horizon_td":null,"days":[]},
-		"meta":{"total":0,"as_of_et":"2026-12-14T21:06:00-05:00"}}`, string(result.Body))
+		"meta":{"total":0,"as_of_et":"2026-12-14T21:06:00-05:00","zone":"Zone 1"}}`, string(result.Body))
 }
 
 func TestPipelineMissingViewsAre503(t *testing.T) {
@@ -106,4 +106,20 @@ func TestPipelineErrorStatuses(t *testing.T) {
 			assert.NotContains(t, string(result.Body), "secret detail")
 		})
 	}
+}
+
+func TestPipelineTheZoneParameterReachesTheReadAndTheAnswer(t *testing.T) {
+	t.Parallel()
+
+	repository := &fakeRepository{installed: true, serving: true, horizon: new("2026-11-30")}
+
+	result := handlertest.Get(t, pipelineRouter(t, repository), pipelineTarget+"?zone=Zone%202")
+
+	require.Equal(t, http.StatusOK, result.Status)
+	assert.Equal(t, "Zone 2", repository.zone)
+	assert.JSONEq(t, `{"data":{"serving_enabled":true,"horizon_td":"2026-11-30","days":[]},
+		"meta":{"total":0,"as_of_et":"2026-12-14T21:06:00-05:00","zone":"Zone 2"}}`, string(result.Body))
+
+	unknown := handlertest.Get(t, pipelineRouter(t, repository), pipelineTarget+"?zone=Zone%204")
+	assert.Equal(t, http.StatusUnprocessableEntity, unknown.Status)
 }

@@ -3,6 +3,11 @@
 Living status of the migration from `new_main_dashboard` to this repo. Newest log entry first. Phases follow the
 migration blueprint (P0-P7); decisions are in [DECISIONS.md](DECISIONS.md).
 
+### 2026-12-24 - D74: Zones 2 and 3 show LIVE and reload themselves (implemented, not deployed)
+- API: optional `zone` on both live-status routes, `meta.zone` in the answer; Zone 1 SQL unchanged; no migration (the `*_zone` views exist on the VM and `oasus_ro` reads them; 1-2 ms per query there).
+- Web: live strip, live day in the day list and 30 s polling per zone; live days are named by their zone (Zone 3: "23 Dec").
+- Ladder: biome, tsc, vitest 2600 passed / 0 failed / 77 skipped, all Go packages, golangci-lint 0 issues, SQL integration test on PostgreSQL 16, contract lint and fixtures PASS. e2e NOT run. Release: API and web together, tag `v0.1.49`.
+
 ### 2026-12-23 - D73 (workspace D-56): three 24 h zones in API and web (code complete locally, not committed, not deployed)
 - Zone 2 day 23:00 -> 23:00 ET (no dead window), Zone 3 05:00 -> 05:00; new orders only in the execute time of the zone. CONTEXT.md and DECISIONS D73 updated.
 - A council review asked for fixes before the release; the release gates and order are in the hub `new_main_crypto/docs/ops/RUNBOOK-D56-ROLLOUT.md`.

@@ -20,9 +20,14 @@ and never writes. Source: the views `oasus_v1.sst_live_status` and `oasus_v1.sst
 and found through the session search_path (`OASUS_POSTGRES__SCHEMA=oasus_v1` -> `oasus_v1,public`), read as role
 `oasus_ro`, which has SELECT on them only.
 
-**Route.** `{data: {serving_enabled, days: [...]}, meta: {total, as_of_et}}` (`contracts/openapi.yaml`, operation
+**Route.** `{data: {serving_enabled, days: [...]}, meta: {total, as_of_et, zone}}` (`contracts/openapi.yaml`, operation
 `getSstLiveStatus`). A day: `trading_day, run_status, is_final, rows_served, rows_provisional, rows_withdrawn,
 last_cycle_at_et, last_closed_minute_et, coverage_complete, coverage, data_age_seconds, outcome, charts, alerts`.
+
+**Zones (D74).** Optional `?zone=` on both routes, exact name of the zone table (`internal/zone`). Missing, empty or `Zone 1`: the
+Zone 1 views above, unchanged. `Zone 2` / `Zone 3`: the same columns from `*_live_status_zone` and `*_live_serving_zone`
+(migrations P3_038, P3_043), the name bound as the only value. Any other name: 422 naming `zone`. `meta.zone` names the zone of
+the answer; the web drops an answer about another zone.
 
 **Rules (`service/`).**
 - Answer order: 503 `live ledger not installed` while `to_regclass` finds either view missing (asked per request, so

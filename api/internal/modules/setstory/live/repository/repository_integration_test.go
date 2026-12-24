@@ -80,7 +80,7 @@ func TestRepositoryReadsTheLiveViewsAsAReadOnlyRole(t *testing.T) {
 	role := readOnlyRole(t, database)
 
 	asRole(t, database, role, func(repository *Repository) {
-		installed, err := repository.Installed(t.Context())
+		installed, err := repository.Installed(t.Context(), "Zone 1")
 		require.NoError(t, err)
 		assert.False(t, installed, "views missing before P3_031")
 	})
@@ -89,15 +89,15 @@ func TestRepositoryReadsTheLiveViewsAsAReadOnlyRole(t *testing.T) {
 	require.NoError(t, database.Exec("GRANT SELECT ON sst_live_status, sst_live_serving TO "+role).Error)
 
 	asRole(t, database, role, func(repository *Repository) {
-		installed, err := repository.Installed(t.Context())
+		installed, err := repository.Installed(t.Context(), "Zone 1")
 		require.NoError(t, err)
 		assert.True(t, installed)
 
-		serving, err := repository.ServingEnabled(t.Context())
+		serving, err := repository.ServingEnabled(t.Context(), "Zone 1")
 		require.NoError(t, err)
 		assert.False(t, serving)
 
-		days, err := repository.Days(t.Context())
+		days, err := repository.Days(t.Context(), "Zone 1")
 		require.NoError(t, err)
 		assert.Empty(t, days, "the view lists no day while serving is off")
 	})
@@ -105,11 +105,11 @@ func TestRepositoryReadsTheLiveViewsAsAReadOnlyRole(t *testing.T) {
 	require.NoError(t, database.Exec("UPDATE fixture_serving SET enabled = true").Error)
 
 	asRole(t, database, role, func(repository *Repository) {
-		serving, err := repository.ServingEnabled(t.Context())
+		serving, err := repository.ServingEnabled(t.Context(), "Zone 1")
 		require.NoError(t, err)
 		assert.True(t, serving)
 
-		days, err := repository.Days(t.Context())
+		days, err := repository.Days(t.Context(), "Zone 1")
 		require.NoError(t, err)
 		require.Len(t, days, 3, "newest three")
 
@@ -139,7 +139,7 @@ func TestRepositoryReadsTheLiveViewsAsAReadOnlyRole(t *testing.T) {
 		assert.Nil(t, final.Charts)
 		assert.Nil(t, final.Alerts)
 
-		status, err := service.New(repository, func() time.Time { return time.Date(2026, 12, 15, 2, 6, 0, 0, time.UTC) }).Status(t.Context())
+		status, err := service.New(repository, func() time.Time { return time.Date(2026, 12, 15, 2, 6, 0, 0, time.UTC) }).Status(t.Context(), "")
 		require.NoError(t, err)
 		assert.Equal(t, "2026-12-14T21:04:00-05:00", status.Days[0].LastClosedMinute.Format(time.RFC3339))
 		assert.Equal(t, "incomplete", status.Days[1].Coverage[2].State)
@@ -198,27 +198,101 @@ func TestRepositoryReadsThePipelineLedgerViews(t *testing.T) {
 	require.NoError(t, database.Exec("GRANT SELECT ON pipeline_live_status, pipeline_live_serving TO "+role).Error)
 
 	check(Pipeline, func(repository *Repository) {
-		installed, err := repository.Installed(t.Context())
+		installed, err := repository.Installed(t.Context(), "Zone 1")
 		require.NoError(t, err)
 		assert.True(t, installed)
 
-		serving, err := repository.ServingEnabled(t.Context())
+		serving, err := repository.ServingEnabled(t.Context(), "Zone 1")
 		require.NoError(t, err)
 		assert.True(t, serving)
 
-		horizon, err := repository.Horizon(t.Context())
+		horizon, err := repository.Horizon(t.Context(), "Zone 1")
 		require.NoError(t, err)
 		require.NotNil(t, horizon)
 		assert.Equal(t, "2026-11-30", *horizon)
 
-		days, err := repository.Days(t.Context())
+		days, err := repository.Days(t.Context(), "Zone 1")
 		require.NoError(t, err)
 		assert.Len(t, days, 3)
 	})
 
 	check(SetStory, func(repository *Repository) {
-		horizon, err := repository.Horizon(t.Context())
+		horizon, err := repository.Horizon(t.Context(), "Zone 1")
 		require.NoError(t, err)
 		assert.Nil(t, horizon, "the sst ledger has no horizon")
+	})
+}
+
+// zoneFixture stands in for the per-zone views of P3_038 / P3_043: the columns of the Zone 1 views plus zone, at most
+// three days per zone, and one switch row per zone. Zone 1 differs from the Zone 1-only views on purpose.
+const zoneFixture = `
+CREATE TABLE fixture_zone_switch (zone text PRIMARY KEY, enabled boolean NOT NULL, horizon date);
+INSERT INTO fixture_zone_switch VALUES ('Zone 1', true, '2026-11-01'), ('Zone 2', true, '2026-11-30'), ('Zone 3', false, '2026-10-31');
+CREATE VIEW sst_live_serving_zone AS SELECT s.zone, s.enabled AS serving_enabled, s.horizon AS horizon_td FROM fixture_zone_switch s;
+CREATE VIEW pipeline_live_serving_zone AS SELECT * FROM sst_live_serving_zone;
+CREATE VIEW sst_live_status_zone AS
+	SELECT d.*, 'Zone 2'::text AS zone FROM fixture_day d WHERE d.trading_day <= '2026-12-14'
+	UNION ALL SELECT d.*, 'Zone 1'::text FROM fixture_day d WHERE d.trading_day = '2026-12-12';
+CREATE VIEW pipeline_live_status_zone AS SELECT * FROM sst_live_status_zone;`
+
+func TestRepositoryReadsOneZoneOfThePerZoneViews(t *testing.T) {
+	t.Parallel()
+
+	database := pgtest.Open(t, "zone_status_it")
+	role := readOnlyRole(t, database)
+	require.NoError(t, database.Exec(fixture).Error)
+	require.NoError(t, database.Exec(pipelineFixture).Error)
+
+	check := func(ledger Ledger, assertions func(repository *Repository)) {
+		require.NoError(t, database.Transaction(func(tx *gorm.DB) error {
+			if err := tx.Exec("SET LOCAL ROLE " + role).Error; err != nil {
+				return err
+			}
+
+			assertions(New(tx, ledger))
+
+			return nil
+		}))
+	}
+
+	check(SetStory, func(repository *Repository) {
+		installed, err := repository.Installed(t.Context(), "Zone 2")
+		require.NoError(t, err)
+		assert.False(t, installed, "the Zone 1 views alone do not serve another zone")
+	})
+
+	require.NoError(t, database.Exec(zoneFixture).Error)
+	require.NoError(t, database.Exec("GRANT SELECT ON sst_live_status_zone, sst_live_serving_zone, "+
+		"pipeline_live_status_zone, pipeline_live_serving_zone TO "+role).Error)
+
+	for _, ledger := range []Ledger{SetStory, Pipeline} {
+		check(ledger, func(repository *Repository) {
+			installed, err := repository.Installed(t.Context(), "Zone 2")
+			require.NoError(t, err)
+			assert.True(t, installed)
+
+			for name, want := range map[string]bool{"Zone 2": true, "Zone 3": false} {
+				serving, err := repository.ServingEnabled(t.Context(), name)
+				require.NoError(t, err)
+				assert.Equal(t, want, serving, name)
+			}
+
+			days, err := repository.Days(t.Context(), "Zone 2")
+			require.NoError(t, err)
+			require.Len(t, days, 3)
+			assert.Equal(t, []string{"2026-12-14", "2026-12-13", "2026-12-12"},
+				[]string{days[0].TradingDay, days[1].TradingDay, days[2].TradingDay})
+
+			none, err := repository.Days(t.Context(), "Zone 3")
+			require.NoError(t, err)
+			assert.Empty(t, none, "never the days of another zone")
+		})
+	}
+
+	check(Pipeline, func(repository *Repository) {
+		horizon, err := repository.Horizon(t.Context(), "Zone 2")
+		require.NoError(t, err)
+		require.NotNil(t, horizon)
+		assert.Equal(t, "2026-11-30", *horizon)
 	})
 }

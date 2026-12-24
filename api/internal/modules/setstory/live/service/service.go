@@ -13,6 +13,7 @@ import (
 
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/apperror"
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/clock"
+	"github.com/itsnurdin/new_oasus_dashboard/api/internal/zone"
 )
 
 const (
@@ -20,6 +21,11 @@ const (
 	DetailNotInstalled = "live ledger not installed"
 	// StateUnknown is the state of a chart the stored JSON does not report.
 	StateUnknown = "unknown"
+	// messageZone is the 422 message of a zone name the zone table does not hold.
+	messageZone = `must be one of ["Zone 1" "Zone 2" "Zone 3"]`
+	paramZone   = "zone"
+	// detailInvalid is the 422 detail, the violation names the parameter.
+	detailInvalid = "the request has invalid parameters"
 	// MaxDays is the most live days one answer lists (view sst_live_status, spec 5.6).
 	MaxDays = 3
 
@@ -65,10 +71,17 @@ func New(repository Repository, now clock.Clock) *Service {
 	return &Service{repository: repository, now: clock.OrReal(now)}
 }
 
-// Status answers the live-status read: 503 DetailNotInstalled while a view is missing, else the serving flag and,
+// Status answers the live-status read of one zone (exact name; empty is Zone 1, a name outside the zone table is 422): 503 DetailNotInstalled while a view is missing, else the serving flag and,
 // only while serving is on, the live days newest first.
-func (s *Service) Status(ctx context.Context) (Status, error) {
-	installed, err := s.repository.Installed(ctx)
+func (s *Service) Status(ctx context.Context, zoneName string) (Status, error) {
+	clockZone, known := zone.Of(zoneName)
+	if !known {
+		return Status{}, apperror.Validation(detailInvalid, apperror.Param(paramZone, messageZone))
+	}
+
+	name := clockZone.Name
+
+	installed, err := s.repository.Installed(ctx, name)
 	if err != nil {
 		return Status{}, err
 	}
@@ -77,26 +90,26 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 		return Status{}, apperror.Unavailable(DetailNotInstalled, nil)
 	}
 
-	serving, err := s.repository.ServingEnabled(ctx)
+	serving, err := s.repository.ServingEnabled(ctx, name)
 	if err != nil {
 		return Status{}, err
 	}
 
 	asOf := s.now().In(eastern)
-	status := Status{ServingEnabled: serving, Days: []Day{}, AsOf: asOf}
+	status := Status{Zone: name, ServingEnabled: serving, Days: []Day{}, AsOf: asOf}
 
 	if !serving {
 		return status, nil
 	}
 
-	horizon, err := s.repository.Horizon(ctx)
+	horizon, err := s.repository.Horizon(ctx, name)
 	if err != nil {
 		return Status{}, err
 	}
 
 	status.HorizonTD = horizon
 
-	rows, err := s.repository.Days(ctx)
+	rows, err := s.repository.Days(ctx, name)
 	if err != nil {
 		return Status{}, err
 	}

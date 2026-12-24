@@ -26,15 +26,20 @@ type fakeRepository struct {
 	days      []service.DayRow
 	horizon   *string
 	err       error
+	zone      string
 }
 
-func (f *fakeRepository) Installed(context.Context) (bool, error) { return f.installed, f.err }
+func (f *fakeRepository) Installed(_ context.Context, zoneName string) (bool, error) {
+	f.zone = zoneName
 
-func (f *fakeRepository) ServingEnabled(context.Context) (bool, error) { return f.serving, nil }
+	return f.installed, f.err
+}
 
-func (f *fakeRepository) Days(context.Context) ([]service.DayRow, error) { return f.days, nil }
+func (f *fakeRepository) ServingEnabled(context.Context, string) (bool, error) { return f.serving, nil }
 
-func (f *fakeRepository) Horizon(context.Context) (*string, error) { return f.horizon, nil }
+func (f *fakeRepository) Days(context.Context, string) ([]service.DayRow, error) { return f.days, nil }
+
+func (f *fakeRepository) Horizon(context.Context, string) (*string, error) { return f.horizon, nil }
 
 func router(t *testing.T, repository *fakeRepository) *gin.Engine {
 	t.Helper()
@@ -79,7 +84,7 @@ func TestLiveStatusWritesTheV2Body(t *testing.T) {
 		"sr_added_below":null,"sr_added_above":null},
 		`+unknown("fxbtc", "fx-btcusd")+`,`+unknown("aeth", "amarket-ethusd")+`,`+unknown("abtc", "amarket-btcusd")+`],
 		"alerts":["ALERT fxeth: feed start -> down (circuit_open)"]}]},
-		"meta":{"total":1,"as_of_et":"2026-12-14T21:06:00-05:00"}}`, string(result.Body))
+		"meta":{"total":1,"as_of_et":"2026-12-14T21:06:00-05:00","zone":"Zone 1"}}`, string(result.Body))
 }
 
 func TestServingOffIs200WithNoDay(t *testing.T) {
@@ -90,7 +95,7 @@ func TestServingOffIs200WithNoDay(t *testing.T) {
 	result := handlertest.Get(t, router(t, repository), target)
 
 	require.Equal(t, http.StatusOK, result.Status)
-	assert.JSONEq(t, `{"data":{"serving_enabled":false,"days":[]},"meta":{"total":0,"as_of_et":"2026-12-14T21:06:00-05:00"}}`,
+	assert.JSONEq(t, `{"data":{"serving_enabled":false,"days":[]},"meta":{"total":0,"as_of_et":"2026-12-14T21:06:00-05:00","zone":"Zone 1"}}`,
 		string(result.Body))
 }
 
@@ -146,4 +151,26 @@ func TestADeadlineIs504(t *testing.T) {
 	result := handlertest.Get(t, router(t, &fakeRepository{err: context.DeadlineExceeded}), target)
 
 	assert.Equal(t, http.StatusGatewayTimeout, result.Status)
+}
+
+func TestTheZoneParameterReachesTheReadAndTheAnswer(t *testing.T) {
+	t.Parallel()
+
+	repository := &fakeRepository{installed: true}
+
+	result := handlertest.Get(t, router(t, repository), target+"?zone=Zone%203")
+
+	require.Equal(t, http.StatusOK, result.Status)
+	assert.Equal(t, "Zone 3", repository.zone)
+	assert.JSONEq(t, `{"data":{"serving_enabled":false,"days":[]},
+		"meta":{"total":0,"as_of_et":"2026-12-14T21:06:00-05:00","zone":"Zone 3"}}`, string(result.Body))
+}
+
+func TestAnUnknownZoneIs422(t *testing.T) {
+	t.Parallel()
+
+	result := handlertest.Get(t, router(t, &fakeRepository{installed: true, serving: true}), target+"?zone=Zone%204")
+
+	assert.Equal(t, http.StatusUnprocessableEntity, result.Status)
+	assert.Contains(t, string(result.Body), "zone")
 }

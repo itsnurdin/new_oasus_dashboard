@@ -24,7 +24,7 @@ export function LiveDayStatus({
 	chart?: string;
 	noun?: string;
 }) {
-	const dayLabel = labelOf(live.tradingDay);
+	const dayLabel = labelOf(live.tradingDay, live.zone);
 	const context = `${dayLabel} (${live.tradingDay})`;
 	const mine = <T extends { chart: string }>(pills: T[]) =>
 		chart ? pills.filter((pill) => pill.chart === chart) : pills;

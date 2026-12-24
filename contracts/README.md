@@ -52,7 +52,8 @@ node scripts/verify-fixtures.mjs                                                
   `meta.total` equal to `data` length; `max_cap` and `max_cap_cum` both set or both null and non-negative (`max_cap_cum` may be below `max_cap`).
   Test: `node --test scripts/lib/synthetic-fixtures.test.mjs`.
 - `/api/v2/pipeline/live-status` (D-48): `pipeline-live-status/` (serving on with an open and a final day, serving off,
-  503 ledger not installed); the checker adds `horizon_td` null exactly while serving is off and every day after it.
+  503 ledger not installed, Zone 3); the checker adds `horizon_td` null exactly while serving is off and every day after it,
+  and `meta.zone` equal to the zone of the request (also for `/api/v2/sst/live-status`).
 - `/api/v2/trade/orders` (D61, `x-status: implemented`): `trade-orders/` (three positions from the demo smoke, empty window, not-filled /
   unknown / orphan rows, closed by the terminal and several close attempts, the byte-wise order tie-break, the amarkets fall-back day
   2026-10-25, 422 window too long, 503 ledger not installed); the checker adds the byte-wise API order, state coherence (state, close_source,

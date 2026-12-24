@@ -97,8 +97,8 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 	const days = useMemo(() => (range ? daysInRange(range) : []), [range]);
 	// D-48: live Single Story status, 30 s poll; days only while its serving switch is on. Only the queries of an
 	// open live day of the range poll; with serving off the page sends the queries of today.
-	// The live engine serves Zone 1 only: another zone neither polls nor shows the live status.
-	const liveStatus = usePipelineLiveStatus(zoneSpec.liveServed);
+	// A zone the live engine does not serve neither polls nor shows the live status.
+	const liveStatus = usePipelineLiveStatus(zoneSpec.liveServed, zoneValue);
 	const live = hydrated && zoneSpec.liveServed ? liveStatus.data : undefined;
 	const openLive = useMemo(() => openLiveDaysInRange(live, days), [live, days]);
 	const sst = useSstRange(days, zone, openLive);

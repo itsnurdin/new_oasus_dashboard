@@ -8,6 +8,11 @@ import (
 	"github.com/itsnurdin/new_oasus_dashboard/api/internal/modules/setstory/live/service"
 )
 
+// Input is the query of both live-status routes. The service checks the name against the zone table (422).
+type Input struct {
+	Zone string `query:"zone" binding:"max=200" maxLength:"200" default:"Zone 1" description:"Zone name, exact text (no trim, no case folding). Missing, empty or Zone 1: the Zone 1 live days (unchanged). Zone 2 or Zone 3: the live days of that zone. Any other name is 422 naming zone."`
+}
+
 // StatusResponse is the body of GET /api/v2/sst/live-status.
 type StatusResponse struct {
 	Data StatusData   `json:"data"`
@@ -20,10 +25,11 @@ type StatusData struct {
 	Days           []DayResponse `json:"days"`
 }
 
-// MetaResponse counts the days and names the API clock the data age is measured against.
+// MetaResponse counts the days, names the zone of the answer and the API clock the data age is measured against.
 type MetaResponse struct {
 	Total  int    `json:"total"`
 	AsOfET string `json:"as_of_et"`
+	Zone   string `json:"zone"`
 }
 
 // DayResponse is one live trading day.
@@ -70,7 +76,7 @@ func ToStatusResponse(status service.Status) StatusResponse {
 
 	return StatusResponse{
 		Data: StatusData{ServingEnabled: status.ServingEnabled, Days: days},
-		Meta: MetaResponse{Total: len(days), AsOfET: status.AsOf.Format(time.RFC3339)},
+		Meta: MetaResponse{Total: len(days), AsOfET: status.AsOf.Format(time.RFC3339), Zone: status.Zone},
 	}
 }
 

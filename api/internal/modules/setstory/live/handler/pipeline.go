@@ -43,9 +43,11 @@ func (h *PipelineHandler) routes() []route.Route {
 			Summary: "Status of the live (provisional) Single Story trading days",
 			Description: "Views pipeline_live_status and pipeline_live_serving (migration P3_032), SELECT only. days is [] " +
 				"and horizon_td is null while serving is off; instants are ET with offset; data_age_seconds is the API " +
-				"clock minus the last cycle. A missing view is 503 \"live ledger not installed\".",
-		}, route.BindNothing, func(ctx context.Context, _ route.NoInput) (dto.PipelineStatusResponse, error) {
-			status, err := h.service.Status(ctx)
+				"clock minus the last cycle. zone names the zone (missing, empty or Zone 1: Zone 1); another zone " +
+				"reads the per-zone views (P3_038, P3_043) and meta.zone names the zone of the answer. " +
+				"A missing view is 503 \"live ledger not installed\"; an unknown zone is 422.",
+		}, route.QueryBind[dto.Input](), func(ctx context.Context, input dto.Input) (dto.PipelineStatusResponse, error) {
+			status, err := h.service.Status(ctx, input.Zone)
 			if err != nil {
 				return dto.PipelineStatusResponse{}, err
 			}

@@ -823,6 +823,8 @@ export interface components {
                  * @description API clock of this answer, ET with offset; data_age_seconds is measured against it.
                  */
                 as_of_et: string;
+                /** @description Zone the days belong to, the exact zone name ('Zone 1' when the request names none). */
+                zone: string;
             };
         };
         PipelineLiveStatusV2: {
@@ -835,6 +837,8 @@ export interface components {
                  * @description API clock of this answer, ET with offset; data_age_seconds is measured against it.
                  */
                 as_of_et: string;
+                /** @description Zone the days belong to, the exact zone name ('Zone 1' when the request names none). */
+                zone: string;
             };
         };
         PipelineLiveStatus: {
@@ -1698,7 +1702,10 @@ export interface operations {
     };
     getSstLiveStatus: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Zone of the live days, exact text (no trim, no case folding). Missing, empty or 'Zone 1': the Zone 1 live days (unchanged). 'Zone 2' or 'Zone 3': the live days of that zone, from the per-zone views (P3_038, P3_043). Any other name answers 422 naming zone. */
+                zone?: "Zone 1" | "Zone 2" | "Zone 3";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1714,12 +1721,16 @@ export interface operations {
                     "application/json": components["schemas"]["SstLiveStatusV2"];
                 };
             };
+            422: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };
     };
     getPipelineLiveStatus: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Zone of the live days, exact text (no trim, no case folding). Missing, empty or 'Zone 1': the Zone 1 live days (unchanged). 'Zone 2' or 'Zone 3': the live days of that zone, from the per-zone views (P3_038, P3_043). Any other name answers 422 naming zone. */
+                zone?: "Zone 1" | "Zone 2" | "Zone 3";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1735,6 +1746,7 @@ export interface operations {
                     "application/json": components["schemas"]["PipelineLiveStatusV2"];
                 };
             };
+            422: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };
     };

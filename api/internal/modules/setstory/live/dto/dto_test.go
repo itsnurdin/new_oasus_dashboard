@@ -27,7 +27,7 @@ func TestAFinalDayMapsCoverageAndKeepsEveryListAnArray(t *testing.T) {
 	t.Parallel()
 
 	finished := eastern(t, "2026-12-14T21:05:31-05:00")
-	status := service.Status{ServingEnabled: true, AsOf: eastern(t, "2026-12-14T21:06:00-05:00"), Days: []service.Day{{
+	status := service.Status{Zone: "Zone 2", ServingEnabled: true, AsOf: eastern(t, "2026-12-14T21:06:00-05:00"), Days: []service.Day{{
 		TradingDay: "2026-12-14", RunStatus: "complete", IsFinal: true, RowsServed: 40,
 		LastCycleAt: &finished, CoverageComplete: new(true), DataAgeSeconds: new(int64(29)),
 		Coverage: []service.Coverage{{Chart: "peth", State: "ok"}},
@@ -45,13 +45,13 @@ func TestAFinalDayMapsCoverageAndKeepsEveryListAnArray(t *testing.T) {
 		"coverage":[{"chart":"peth","state":"ok"}],"data_age_seconds":29,"outcome":null,
 		"charts":[{"chart":"peth","pair":"poly-ethusd","state":"ok","reason":null,"last_bar_et":null,
 		"sr_added_below":9,"sr_added_above":0}],"alerts":[]}]},
-		"meta":{"total":1,"as_of_et":"2026-12-14T21:06:00-05:00"}}`, string(body))
+		"meta":{"total":1,"as_of_et":"2026-12-14T21:06:00-05:00","zone":"Zone 2"}}`, string(body))
 }
 
 func TestNoDayIsAnEmptyArray(t *testing.T) {
 	t.Parallel()
 
-	body, err := json.Marshal(ToStatusResponse(service.Status{AsOf: eastern(t, "2026-12-14T21:06:00-05:00")}))
+	body, err := json.Marshal(ToStatusResponse(service.Status{Zone: "Zone 2", AsOf: eastern(t, "2026-12-14T21:06:00-05:00")}))
 	require.NoError(t, err)
-	assert.JSONEq(t, `{"data":{"serving_enabled":false,"days":[]},"meta":{"total":0,"as_of_et":"2026-12-14T21:06:00-05:00"}}`, string(body))
+	assert.JSONEq(t, `{"data":{"serving_enabled":false,"days":[]},"meta":{"total":0,"as_of_et":"2026-12-14T21:06:00-05:00","zone":"Zone 2"}}`, string(body))
 }
