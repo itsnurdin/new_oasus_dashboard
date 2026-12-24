@@ -163,7 +163,7 @@ New `aq/processors/action_labels.py` (`ActionSequenceTracker`, called once per r
 - Known deltas: ABTC 5 Sep A rows are 1 min later than the sheet (11:07 vs 11:06); FrA2 AO FXBTC/ABTC 5 Sep sheet 11:10 vs order 11:06/11:07; PBTC 10 Sep FrA1 AO sheet 04:51 vs local 04:52; FXETH 5 Sep block 1 and PETH/ABTC 9 Sep, ABTC/FXBTC 10 Sep not in the (incomplete) sheet.
 
 ### (j.2) EZreg (2026-10-25, Lucid "Copy of Horokono" p.2: "on FRA AC 3.5p = EZreg start / {EZreg Range: FRA AC to 1 min before MRE} / MRE landing = regSVA start = EZreg End")
-EZreg is not in the raw A data; it is derived: the first FrA AC of the sequence with a positive AQ >= 4p (`EZREG_MIN_FRA`; Lucid says 3.5p once, 4p in 5 other places and B code `FrA >= 4`; sheet: AC 5.7 / 7.1 = EZreg, 1.3 / 1.1 / negative = none) starts EZreg; the MRE-Landing ends it. Label `regSVA {EZreg range = N minutes}`, N = minutes from that AC to 1 min before the landing, clamped at 0. Sheet has only N = 0 (FXBTC/ABTC 7 Sep 06:42, FXETH 8 Sep 02:56) — all 3 reproduced, no EZreg on the other 12 sheet regSVA rows. N > 0 is untested against the sheet (the "-1 min" reading is from Lucid text only).
+EZreg is not in the raw A data; it is derived: the first FrA AC of the sequence with a positive AQ >= 3.5p (`EZREG_MIN_FRA`, D-61 2026-12-24, same limit as System C; 4p before; Lucid has 3.5p and 4p boxes; sheet: AC 5.7 / 7.1 = EZreg, 1.3 / 1.1 / negative = none) starts EZreg; the MRE-Landing ends it. Label `regSVA {EZreg range = N minutes}`, N = minutes from that AC to 1 min before the landing, clamped at 0. Sheet has only N = 0 (FXBTC/ABTC 7 Sep 06:42, FXETH 8 Sep 02:56) — all 3 reproduced, no EZreg on the other 12 sheet regSVA rows. N > 0 is untested against the sheet (the "-1 min" reading is from Lucid text only).
 
 
 ## 2026-10-28 - laptop-2 verification (no B logic change)
@@ -201,7 +201,7 @@ Note: the script lists ABTC 8 Sep 23:58 as kind `preAQ` (not `preAQ turn eGVA tr
 - VM: reload #5 (AQGTAtype only, 7 cells), backup `rows_backup_pre_aqgta5_20261102`; local vs VM 11,265 x 11, 0 diff.
 
 ## 2026-11-02 (b) - P18 rules 2+3 re-applied (user: "USE REAL SCRIPT, jangan terpaku pada sheet untuk single story script B")
-- Rule 2: a FrA AC that starts the EZreg (>= 4p) on the MR-end row itself -> no `<c|n>MRE-Landing | regSVA` (was `regSVA {EZreg range = 0 minutes}`).
+- Rule 2: a FrA AC that starts the EZreg (>= 3.5p since D-61) on the MR-end row itself -> no `<c|n>MRE-Landing | regSVA` (was `regSVA {EZreg range = 0 minutes}`).
 - Rule 3: FrA orders after an Inversion (sequence started by a Personal-off AQH) -> `InV FrA<n>-<c|n>MR AO/AC`. **Withdrawn 2026-11-03 (B `1de0179`, next entry).**
 - These are script rules decided by the user; the sheet columns A-D still show the EZreg-0 landing and no `InV` (expected difference, not a bug).
 - Tests: `test_p18_va2_on_egva_chart.py` (8), P15 expectations updated; suite 139 passed / 2663 skipped. Replay: 132 label changes (121 `InV`, 11 EZreg-0 landings removed), 0 other column diffs. Sheet effect (measured 2026-11-13, B `3e10013`): 3 of the 11 removed landings are in the sheet range (FXBTC / ABTC 7 Sep 06:42, trading day 6-7 Sep; FXETH 8 Sep 02:56, trading day 7-8 Sep) = 6 sheet parts (`<c|n>MRE-Landing` + `regSVA`), so `compare_all_sept.py` went 261 -> 255 / 275 by design. VM reload #6 (backup `rows_backup_pre_aqgta6_20261102`), local vs VM 0 diff.
