@@ -12,10 +12,10 @@ import (
 // Input is the query of GET /api/v2/trade/orders. The service validates the values so that every bad parameter is
 // named in one 422; the binding only requires from and to.
 type Input struct {
-	From  string  `query:"from" binding:"required" required:"true" format:"date" description:"First trading day D of the zone (inclusive): Zone 1 [D-1 17:00, D 17:00), Zone 2 [D-1 23:00, D 23:00), Zone 3 [D 05:00, D+1 05:00) ET."`
-	To    string  `query:"to" binding:"required" required:"true" format:"date" description:"Last trading day D of the zone (inclusive): Zone 1 [D-1 17:00, D 17:00), Zone 2 [D-1 23:00, D 23:00), Zone 3 [D 05:00, D+1 05:00) ET. to minus from is at most 365."`
+	From  string  `query:"from" binding:"required" required:"true" format:"date" description:"First trading day D of the zone (inclusive): the zone day starts at D-1 11:00 (Zone 0), D-1 14:00 (Zone 0.5), D-1 17:00 (Zone 1), D-1 20:00 (Zone 1.5), D-1 23:00 (Zone 2), D 02:00 (Zone 2.5), D 05:00 (Zone 3) or D 08:00 (Zone 3.5) ET and lasts until the same hour of the next date."`
+	To    string  `query:"to" binding:"required" required:"true" format:"date" description:"Last trading day D of the zone (inclusive): the zone day starts at D-1 11:00 (Zone 0), D-1 14:00 (Zone 0.5), D-1 17:00 (Zone 1), D-1 20:00 (Zone 1.5), D-1 23:00 (Zone 2), D 02:00 (Zone 2.5), D 05:00 (Zone 3) or D 08:00 (Zone 3.5) ET and lasts until the same hour of the next date. to minus from is at most 365."`
 	Chart *string `query:"chart" enum:"peth,pbtc,fxeth,fxbtc,aeth,abtc" description:"Only the rows of this chart. Every chart can have orders (demo scope = all six charts, each executed at amarkets by asset); a chart without orders answers 200 with data []."`
-	Zone  *string `query:"zone" binding:"omitempty,max=200" maxLength:"200" default:"Zone 1" description:"Zone name, exact text. Missing, empty or Zone 1: the Zone 1 orders (unchanged). Zone 2 or Zone 3: the orders of that zone only; an empty list while the database has no zone column or no order of the zone. Any other name is 422 naming zone."`
+	Zone  *string `query:"zone" binding:"omitempty,max=200" maxLength:"200" default:"Zone 1" description:"Zone name, exact text. Missing, empty or Zone 1: the Zone 1 orders (unchanged). Another zone of the zone table (Zone 0, 0.5, 1, 1.5, 2, 2.5, 3 or 3.5): the orders of that zone only; an empty list while the database has no zone column or no order of the zone. Any other name is 422 naming zone."`
 	Limit *int    `query:"limit" minimum:"1" maximum:"5000" default:"1000" description:"Most rows returned; meta.truncated tells when more matched."`
 }
 

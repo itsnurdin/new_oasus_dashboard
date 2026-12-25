@@ -344,7 +344,7 @@ export function ChartClient() {
 				title="Chart"
 				info={range ? `${rangeText} · ${windowText} · times are ET` : headInfo}
 			/>
-			<ZoneContextNote zone={zoneValue} />
+			<ZoneContextNote zone={zoneValue} noData={active.isUnknown} />
 			<ChartTabs value={chart} onChange={setChart} />
 			{error ? (
 				<ProblemErrorState error={error} onRetry={retry} />

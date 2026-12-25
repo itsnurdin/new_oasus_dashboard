@@ -204,6 +204,13 @@
       "status": 200
     },
     {
+      "file": "candles/peth__tf15__zone-35.json",
+      "operation": "candles",
+      "pathTemplate": "/api/v2/pairs/{chart}/candles",
+      "request": "/api/v2/pairs/peth/candles?from=2026-09-08&to=2026-09-08&tf=15&zone=Zone%203.5",
+      "status": 200
+    },
+    {
       "file": "candles/peth__tf15__zone-not-configured.json",
       "operation": "candles",
       "pathTemplate": "/api/v2/pairs/{chart}/candles",

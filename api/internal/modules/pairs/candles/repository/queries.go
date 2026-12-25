@@ -9,7 +9,7 @@ import (
 
 // The statements are fixed text: only `?` placeholders vary, so no request value ever reaches the SQL string, and the
 // one table is a constant. The ET clock of a stored minute is `ts AT TIME ZONE 'America/New_York'`; a bucket is
-// date_bin over that wall clock with the origin at the zone day start (17:00 ET for Zone 1, 23:00 for Zone 2, 05:00 for Zone 3), so every
+// date_bin over that wall clock with the origin at the zone day start (17:00 ET for Zone 1, moved by the zone offset), so every
 // bucket starts on a multiple of tf minutes after it (every tf of the enum divides 24 hours). The origin hour is a bound parameter
 // taken from the zone table (D-56), never from the request text. On the fall-back day the repeated 01:00-01:59 hour folds into one
 // set of buckets, which keeps the ET times of a series unique. Spread (D29, migration 085) is the spread of the bucket's

@@ -25,7 +25,7 @@ type Window struct {
 }
 
 // TradingWindow parses a date_filter and returns the trading day of zoneName on the stored ET wall clock (written as
-// UTC): Zone 1 [D-1 17:00, D 17:00), Zone 2 [D-1 23:00, D 23:00), Zone 3 [D 05:00, D+1 05:00) (D-56). An unknown zone
+// UTC): the 24 h day of the zone table (D-56, D-62). An unknown zone
 // keeps the v1 window: it selects only the legacy rows of the empty zone, which are Zone 1 rows. An empty filter is nil
 // (no filter, as in v1). A malformed date is a 422 here; the FastAPI answered 200 with success:false.
 func TradingWindow(zoneName, dateFilter string) (*Window, error) {

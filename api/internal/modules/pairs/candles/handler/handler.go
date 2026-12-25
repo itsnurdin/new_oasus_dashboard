@@ -56,7 +56,7 @@ func (h *Handler) routes() []route.Route {
 			Path: "/:chart/candles", ID: "getPairCandles", Summary: "OHLC candles of one chart",
 			Description: "1-minute bars of table candles_m1 aggregated to tf-minute buckets aligned to the zone day start (17:00 ET for Zone 1); time is the " +
 				"bucket open on the ET clock (D19). Window [from-1 17:00 ET, to 17:00 ET), at most 31 trading days; optional zone " +
-				"(default Zone 1): Zone 2 is [from-1 23:00 ET, to 23:00 ET), Zone 3 [from 05:00 ET, to+1 05:00 ET), buckets from the zone day start, " +
+				"(default Zone 1): another zone of the zone table has the window of its own trading days, buckets from its day start, " +
 				"meta.zone only for a non-default zone. A bucket with no stored minute is absent. An unknown chart is 404, a " +
 				"bad window, tf or a zone without a configured clock 422, a missing table 503 \"price feed not loaded\".",
 			ErrorStatuses: []int{http.StatusNotFound},

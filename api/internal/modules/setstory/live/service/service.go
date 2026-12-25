@@ -21,9 +21,7 @@ const (
 	DetailNotInstalled = "live ledger not installed"
 	// StateUnknown is the state of a chart the stored JSON does not report.
 	StateUnknown = "unknown"
-	// messageZone is the 422 message of a zone name the zone table does not hold.
-	messageZone = `must be one of ["Zone 1" "Zone 2" "Zone 3"]`
-	paramZone   = "zone"
+	paramZone    = "zone"
 	// detailInvalid is the 422 detail, the violation names the parameter.
 	detailInvalid = "the request has invalid parameters"
 	// MaxDays is the most live days one answer lists (view sst_live_status, spec 5.6).
@@ -31,6 +29,9 @@ const (
 
 	easternZone = "America/New_York"
 )
+
+// messageZone names every zone of the zone table.
+var messageZone = fmt.Sprintf("must be one of %q", zone.Names())
 
 // chart is one chart id and its sst pair name.
 type chart struct {

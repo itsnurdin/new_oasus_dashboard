@@ -75,7 +75,7 @@ func buildRecords(query service.RecordQuery) (string, []any) {
 }
 
 // buildDates is the distinct-dates SELECT of one zone: the same predicate as the rows, the zone bound. Zone 1 (and an
-// unknown zone) reads the stored date column; Zone 2 and 3 name trading days from the timestamp (D-56).
+// unknown zone) reads the stored date column; every other zone names trading days from the timestamp (D-56).
 func buildDates(name string) (string, []any) {
 	if clock, known := zone.Of(name); known && !zone.IsDefault(name) {
 		return sqlTradingDates, []any{clock.DayShiftHours(), name}

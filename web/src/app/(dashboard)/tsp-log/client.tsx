@@ -12,7 +12,7 @@ import { ZoneContextNote } from '@/components/zone-note';
 import { PIPELINE_MAX_LIMIT } from '@/config/paging';
 import { useActiveRange } from '@/hooks/use-active-range';
 import { useActiveZone } from '@/hooks/use-active-zone';
-import { BROKER_RULE_NOTE, pipelineColumnsOf } from '@/lib/pipeline-columns';
+import { brokerRuleNoteOf, pipelineColumnsOf } from '@/lib/pipeline-columns';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
 import { DEFAULT_ZONE_NAME, nonDefaultZone, zoneSpecOf, zoneWindowText } from '@/lib/trading-day';
 import { calendarSpanOf, daysInRange, rangeLabel } from '@/lib/trading-range';
@@ -232,7 +232,7 @@ export function PipelineClient() {
 			{/* One row with the legend: the note adds no vertical gap, so the windowed rows keep their place. */}
 			<div className="flex flex-wrap items-center gap-x-4 gap-y-1">
 				<LegendChips />
-				<ZoneContextNote zone={zoneValue} />
+				<ZoneContextNote zone={zoneValue} noData={active.isUnknown} />
 			</div>
 			<TspToolbar
 				q={url.q}
@@ -308,7 +308,10 @@ export function PipelineClient() {
 							{kpis.hasIspWindows ? ' (tSP rows; iSP pips are separate)' : ''}
 						</span>
 						{kpis.ispWindows > 0 ? (
-							<span data-slot="tsp-isp-total-line" title={BROKER_RULE_NOTE}>
+							<span
+								data-slot="tsp-isp-total-line"
+								title={brokerRuleNoteOf(requestZone)}
+							>
 								iSP pips {centisText(kpis.ispPipsCentis)} (inverted), never added to
 								the tSP total
 							</span>

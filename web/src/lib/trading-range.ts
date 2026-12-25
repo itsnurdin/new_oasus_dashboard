@@ -94,8 +94,8 @@ export interface SpanDays {
 }
 
 /**
- * The trading day covers two calendar dates: D-1 and D (Zone 1, Zone 2) or D and D+1 (Zone 3). One more date on each side
- * is loaded. Zone 3 loads two dates before D: its page of D reads the rows up to D+2, so the page of D+2 must read D to
+ * The trading day covers two calendar dates: D-1 and D (Zones 0 to 2) or D and D+1 (Zones 2.5, 3, 3.5). One more date on each side
+ * is loaded. A zone that starts on D loads two dates before D: its page of D reads the rows up to D+2, so the page of D+2 must read D to
  * see the start of an MC without a row on D+1, else both pages list its rows. An unconfigured zone reads the widest span,
  * so none of its rows is missed.
  */

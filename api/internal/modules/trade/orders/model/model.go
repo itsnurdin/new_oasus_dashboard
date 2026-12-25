@@ -23,7 +23,7 @@ import "time"
 // the account total equity at the END of the trade (nil until the exit is proven) and AccountMarginOpen the account
 // used margin at the open fill.
 //
-// Chart is the BASE chart (peth..abtc) and Zone is "Zone 1" or "Zone 2" (migration P3_042; a view without the column
+// Chart is the BASE chart (peth..abtc) and Zone is a name of the zone table (migration P3_042; a view without the column
 // reads as "Zone 1").
 type Order struct {
 	Chart         string

@@ -58,7 +58,7 @@ func (h *Handler) routes() []route.Route {
 		route.Read(route.Spec{
 			Path: "/dates", ID: "listSstDates", Summary: "Days that hold rows",
 			Description: "Distinct days of the rows of the zone, newest first: the stored column date for Zone 1 (calendar dates), trading " +
-				"days of the zone computed from timestamp for Zone 2 and Zone 3. A missing zone means " +
+				"days of the zone computed from timestamp for every other zone. A missing zone means " +
 				"Zone 1 plus the legacy rows with zone '' (not all zones); an unknown zone answers dates [] apart from the legacy zone '' rows.",
 		}, route.QueryBind[dto.DatesQuery](), func(ctx context.Context, query dto.DatesQuery) (dto.DatesResponse, error) {
 			dates, err := h.service.Dates(ctx, query.Zone)

@@ -336,3 +336,19 @@ test('trade orders (D61): not_filled and an unknown row without a trail deal car
 	assert.ok(compareOrders({ minute_et: 'm', chart: 'aeth', position_key: 'FrA1-nMR', open_idem_key: 'a' }, { minute_et: 'm', chart: 'aeth', position_key: 'FrA10-cMR', open_idem_key: 'b' }) < 0);
 	assert.ok(compareOrders({ minute_et: 'm', chart: 'aeth', position_key: null, open_idem_key: 'a' }, { minute_et: 'm', chart: 'aeth', position_key: 'Z', open_idem_key: 'b' }) > 0);
 });
+
+// D-62: the offsets of the five new zones; Zone 3.5 is [from 08:00, to+1 08:00), so its execute time crosses midnight.
+test('candles checker knows the eight zones: the Zone 3.5 day runs over midnight and is anchored at 08:00', () => {
+	const file = 'candles/peth__tf15__zone-35.json';
+	const run = (change) => {
+		const { index, reader } = mutated(file, change);
+		return verifySyntheticFixtures(spec, index, reader, dir).filter((line) => line.startsWith(file));
+	};
+	assert.deepEqual(run(() => {}), [], 'the committed Zone 3.5 fixture is clean');
+	for (const zone of ['Zone 0', 'Zone 0.5', 'Zone 1.5', 'Zone 2.5']) {
+		assert.equal(run((b) => { b.meta.zone = zone; }).some((line) => /no configured clock/.test(line)), false, zone);
+	}
+	const at = (time) => run((b) => { b.data = [{ ...b.data[0], time }]; b.meta.total = 1; });
+	assert.ok(at('2026-09-08 07:45:00').some((line) => /outside the window/.test(line)), 'before from 08:00');
+	assert.ok(at('2026-09-09 08:00:00').some((line) => /outside the window/.test(line)), 'at to+1 08:00');
+});

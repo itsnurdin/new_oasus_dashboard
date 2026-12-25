@@ -10,7 +10,7 @@ import { type RowAttributes, type VirtualColumn, VirtualTable } from '@/componen
 import { chartById } from '@/config/charts';
 import { mcClosureTitle, mcEndText } from '@/lib/mc-closure';
 import {
-	BROKER_RULE_NOTE,
+	brokerRuleNoteOf,
 	isMt5Key,
 	type PipelineColumn,
 	pipelineColumnsOf,
@@ -169,7 +169,12 @@ function StatusCell({ row }: { row: TspLogRow }) {
 	);
 }
 
-function cellOf(row: TspLogRow, column: PipelineColumn, mt5?: Mt5Join): React.ReactNode {
+function cellOf(
+	row: TspLogRow,
+	column: PipelineColumn,
+	mt5?: Mt5Join,
+	zone?: string | null,
+): React.ReactNode {
 	if (isMt5Key(column.key) && mt5)
 		return <Mt5CellView cell={mt5.cellOf(row.id)} column={column.key} />;
 	switch (column.key) {
@@ -194,7 +199,11 @@ function cellOf(row: TspLogRow, column: PipelineColumn, mt5?: Mt5Join): React.Re
 				<span
 					data-slot="tsp-broker"
 					data-inverted={row.inverted ? 'true' : undefined}
-					title={row.inverted ? `Inverted. ${BROKER_RULE_NOTE}` : BROKER_RULE_NOTE}
+					title={
+						row.inverted
+							? `Inverted. ${brokerRuleNoteOf(zone)}`
+							: brokerRuleNoteOf(zone)
+					}
 					className={cn('font-mono', row.inverted && 'font-semibold text-info')}
 				>
 					{row.brokerOrder}
@@ -320,7 +329,7 @@ function columnsOf(
 			sortable: false,
 			cell: on('chart', (row) => <PairChip chart={chartById(row.chart)} label={row.chart} />),
 		},
-		...pipelineColumnsOf(served, { variant: 'tsp-log', mt5: mt5 !== undefined }).map(
+		...pipelineColumnsOf(served, { variant: 'tsp-log', mt5: mt5 !== undefined, zone }).map(
 			(column): VirtualColumn<TspLogItem> => ({
 				id: column.key,
 				header: column.label,
@@ -328,7 +337,7 @@ function columnsOf(
 				sortable: false,
 				headerHint: column.hint,
 				align: NUMERIC_KEYS.has(column.key) ? 'end' : undefined,
-				cell: on(column.key, (row) => cellOf(row, column, mt5)),
+				cell: on(column.key, (row) => cellOf(row, column, mt5, zone)),
 			}),
 		),
 	];
@@ -410,7 +419,7 @@ export function TspTable({
 								{groupIspPips(group) ? (
 									<span
 										data-slot="tsp-group-isp-pips"
-										title={BROKER_RULE_NOTE}
+										title={brokerRuleNoteOf(zone)}
 										className="font-mono text-xs text-foreground tabular-nums"
 									>
 										{(groupIspPips(group)?.pipsCentis ?? null) === null

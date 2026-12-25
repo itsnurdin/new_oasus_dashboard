@@ -24,7 +24,7 @@ import { useGetPipelineAll } from '@/services/pipeline/get-pipeline-all';
 import { usePipelineLiveStatus } from '@/services/pipeline/get-pipeline-live-status';
 import { useSstOwnerDays } from '@/services/sst/get-sst-owner-days';
 import { useSstRange } from '@/services/sst/get-sst-range';
-import { withActiveZone } from '@/services/sst/mappers';
+import { liveDaysOf, withActiveZone } from '@/services/sst/mappers';
 import { useViewSettings } from '@/stores/view-settings';
 import type { PipelineRow } from '@/types/pipeline';
 import { computeKpis } from '../../set-story/_lib/stats';
@@ -188,16 +188,10 @@ export function SingleStoryClient({ chartId }: { chartId: ChartId }) {
 						: windowSentence
 				}
 			/>
-			<ZoneContextNote zone={zoneValue} />
-			{active.isUnknown ? (
-				<p
-					role="status"
-					data-slot="zone-unknown-note"
-					className="m-0 font-mono text-xs text-muted-foreground"
-				>
-					{zoneValue} is not in the zone list: no records are served for it.
-				</p>
-			) : null}
+			<ZoneContextNote
+				zone={zoneValue}
+				noData={active.isUnknown && liveDaysOf(live).length === 0}
+			/>
 			<ChartSwitcher active={chartId} search={search === '' ? '' : `?${search}`} />
 			<SingleStoryLiveStrip chart={chartId} live={live} shown={days} />
 			{!range && !datesPending && !datesError ? (

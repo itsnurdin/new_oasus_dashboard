@@ -7,28 +7,32 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from '@/components/ui/select';
-import type { ZoneOption } from '@/types/sst';
 
 const COUNT_FORMAT = new Intl.NumberFormat('en-US');
+
+interface ZoneEntry {
+	readonly zone: string;
+	readonly count: number | null;
+}
 
 interface ZoneSelectProps {
 	/** The zone shown in the closed trigger (the URL zone verbatim, or the default). */
 	value: string;
-	/** The zones of the data with their row counts; empty until the list is loaded. */
-	options: readonly ZoneOption[];
+	/** The zones to offer with their row counts; a count of null = the data holds no row of it. */
+	options: readonly ZoneEntry[];
 	/** True once the zone list has answered; only then can a zone be called "no data". */
 	loaded: boolean;
 	onChange: (zone: string) => void;
 }
 
 /**
- * The global zone dropdown (presentational): every zone of the data with its muted global row count. The current zone is
+ * The global zone dropdown (presentational): every offered zone with its muted global row count. The current zone is
  * always an item, so the closed trigger shows its label even before the list loads; a name the data does not hold (a
- * hand-typed `?zone=`) is its own item marked "no data". Nothing is hardcoded: Zone 1..8 are whatever the data lists.
+ * hand-typed `?zone=`) is its own item marked "no data". Nothing is hardcoded here: the caller decides what is offered.
  */
 export function ZoneSelect({ value, options, loaded, onChange }: ZoneSelectProps) {
 	const listed = options.some((option) => option.zone === value);
-	const entries: readonly { zone: string; count: number | null }[] = listed
+	const entries: readonly ZoneEntry[] = listed
 		? options
 		: [...options, { zone: value, count: null }];
 	return (

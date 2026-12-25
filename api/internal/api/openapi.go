@@ -36,8 +36,9 @@ The cause of a 5xx is logged with the request id, never sent.
 
 ## Trading day
 
-date_filter=D selects the trading day D of the zone: Zone 1 [D-1 17:00Z, D 17:00Z) (2026-09-08 is 7-8 Sep), Zone 2
-[D-1 23:00Z, D 23:00Z), Zone 3 [D 05:00Z, D+1 05:00Z).
+date_filter=D selects the trading day D of the zone (Zone 1 2026-09-08 is 7-8 Sep). A zone day starts at D-1 11:00 (Zone 0),
+D-1 14:00 (Zone 0.5), D-1 17:00 (Zone 1), D-1 20:00 (Zone 1.5), D-1 23:00 (Zone 2), D 02:00 (Zone 2.5), D 05:00 (Zone 3) or
+D 08:00 (Zone 3.5) ET and lasts until the same hour of the next date.
 
 ## Operations
 

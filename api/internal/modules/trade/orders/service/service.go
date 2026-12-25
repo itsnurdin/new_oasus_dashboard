@@ -48,10 +48,12 @@ const (
 	messageDate      = "must be a calendar date in the form YYYY-MM-DD"
 	messageBeforeTo  = "must not be before from"
 	messageSpan      = "to minus from is at most 365 days"
-	messageZone      = `must be one of ["Zone 1" "Zone 2" "Zone 3"]`
 
 	easternZone = "America/New_York"
 )
+
+// messageZone names every zone of the zone table.
+var messageZone = fmt.Sprintf("must be one of %q", zone.Names())
 
 // Charts is the allow-list of chart ids in gsheet order. Every chart can have orders (demo scope = all six charts, each
 // executed at amarkets by asset); a chart without orders answers an empty list, an unknown id is 422.
@@ -113,7 +115,7 @@ func (s *Service) Orders(ctx context.Context, request Request) (model.List, erro
 		return model.List{}, err
 	}
 
-	// Fail safe while migration P3_042 is not applied: the view has no order of another zone, so Zone 2 and 3 are empty lists and
+	// Fail safe while migration P3_042 is not applied: the view has no order of another zone, so every other zone is an empty list and
 	// Zone 1 is read exactly as before.
 	var rows []model.Order
 

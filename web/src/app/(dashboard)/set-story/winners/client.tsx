@@ -71,7 +71,7 @@ function WinnerCard({ winner, dayLabel }: { winner: SstWinner; dayLabel: string 
 /** Every winners row of the day, verbatim (legacy statuses such as `iWinner-2` render as outline badges). */
 export function WinnersClient() {
 	const [url, setUrl] = useQueryStates(WINNER_PARAMS, setStoryUrlOptions);
-	const { value: zone, isDefault } = useActiveZone();
+	const { value: zone, isDefault, isUnknown } = useActiveZone();
 	const dates = useSstDates({ zone });
 	const day = url.day ?? (dates.data ? latestDayOf(dates.data) : undefined);
 	const winners = useSstWinners(day ? { day, zone } : undefined);
@@ -92,7 +92,7 @@ export function WinnersClient() {
 					/>
 				}
 			/>
-			{isDefault ? null : <ZoneContextNote zone={zone} />}
+			{isDefault ? null : <ZoneContextNote zone={zone} noData={isUnknown} />}
 			{winners.isError ? (
 				<ProblemErrorState error={winners.error} onRetry={() => void winners.refetch()} />
 			) : !day && dates.isError ? (

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -305,4 +306,18 @@ func TestOrdersAcceptsZone3AndIsEmptyWithoutItsOrders(t *testing.T) {
 		assert.NotNil(t, list.Orders)
 		assert.Equal(t, hasZoneColumn, stub.queried)
 	}
+}
+
+func TestAnUnknownZoneMessageNamesEveryZoneOfTheTable(t *testing.T) {
+	t.Parallel()
+
+	_, err := New(&stubRepository{installed: true}, fixedClock()).Orders(t.Context(),
+		Request{From: "2026-12-17", To: "2026-12-17", Zone: new("Zone 4")})
+
+	var problem *apperror.Error
+
+	require.ErrorAs(t, err, &problem)
+	require.Len(t, problem.Violations(), 1)
+	assert.Contains(t, fmt.Sprintf("%+v", problem.Violations()[0]),
+		`must be one of ["Zone 0" "Zone 0.5" "Zone 1" "Zone 1.5" "Zone 2" "Zone 2.5" "Zone 3" "Zone 3.5"]`)
 }

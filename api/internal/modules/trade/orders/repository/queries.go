@@ -66,7 +66,7 @@ const (
 	account_margin_open::float8 AS account_margin_open,
 	`
 
-	// The last column is the zone of the order (migration P3_042, 'Zone 1' / 'Zone 2'; chart is then the BASE chart). While the view
+	// The last column is the zone of the order (migration P3_042, a name of the zone table; chart is then the BASE chart). While the view
 	// has no zone column yet (the API deployed before the migration) every row is a Zone 1 order: the constant is selected
 	// and no zone filter is added, so the answer is the one of before.
 	sqlZoneSelect = `zone`

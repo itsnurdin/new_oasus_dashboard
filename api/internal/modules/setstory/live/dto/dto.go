@@ -10,7 +10,7 @@ import (
 
 // Input is the query of both live-status routes. The service checks the name against the zone table (422).
 type Input struct {
-	Zone string `query:"zone" binding:"max=200" maxLength:"200" default:"Zone 1" description:"Zone name, exact text (no trim, no case folding). Missing, empty or Zone 1: the Zone 1 live days (unchanged). Zone 2 or Zone 3: the live days of that zone. Any other name is 422 naming zone."`
+	Zone string `query:"zone" binding:"max=200" maxLength:"200" default:"Zone 1" description:"Zone name, exact text (no trim, no case folding). Missing, empty or Zone 1: the Zone 1 live days (unchanged). Another zone of the zone table (Zone 0, 0.5, 1, 1.5, 2, 2.5, 3 or 3.5): the live days of that zone. Any other name is 422 naming zone."`
 }
 
 // StatusResponse is the body of GET /api/v2/sst/live-status.

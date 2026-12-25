@@ -14,7 +14,8 @@
 			"**/*.jsx",
 			"**/*.json",
 			"!src/types/generated",
-			"!**/*.fixture.json"
+			"!**/*.fixture.json",
+			"!tests/unit/lib/fixtures/zones_v1.json"
 		]
 	},
 	"formatter": {

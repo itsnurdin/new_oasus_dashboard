@@ -112,17 +112,28 @@ describe('Single Story day status in Zone 3', () => {
 });
 
 describe('Setting, time basis', () => {
-	it('states three phases for each of the three zones and names no dead window', () => {
+	it('states three phases for each of the eight zones and names no dead window', () => {
 		render(<BasisCard />);
 		const lines = [...document.querySelectorAll('[data-slot="basis-zone"]')].map(
 			(node) => node.textContent,
 		);
-		expect(lines).toEqual(['Zone 1', 'Zone 2', 'Zone 3'].map(zoneBasisText));
-		expect(lines[1]).toBe(
+		expect(lines).toEqual(
+			[
+				'Zone 0',
+				'Zone 0.5',
+				'Zone 1',
+				'Zone 1.5',
+				'Zone 2',
+				'Zone 2.5',
+				'Zone 3',
+				'Zone 3.5',
+			].map(zoneBasisText),
+		);
+		expect(lines[4]).toBe(
 			'Zone 2: Prezone 23:00-06:59 ET (starts the evening before), Postzone (real execute) 07:00-17:00 ET, extra time 17:01-22:59 ET (still Postzone). Trading day 2026-12-23 is named 22-23 Dec.',
 		);
-		expect(lines[2]).toContain('Prezone 05:00-12:59 ET (starts on the day itself)');
-		expect(lines[2]).toContain('is named 23 Dec.');
+		expect(lines[6]).toContain('Prezone 05:00-12:59 ET (starts on the day itself)');
+		expect(lines[6]).toContain('is named 23 Dec.');
 		expect(document.body.textContent).not.toMatch(/dead window/i);
 	});
 });

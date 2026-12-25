@@ -73,7 +73,7 @@ func (s *Service) Zones(ctx context.Context) ([]model.ZoneCount, error) {
 	return s.repository.Zones(ctx)
 }
 
-// Dates returns the distinct days of the rows of zone, newest first: calendar dates for Zone 1, trading days for Zone 2
+// Dates returns the distinct days of the rows of zone, newest first: calendar dates for Zone 1, trading days for every other zone
 // and 3 (D-56). An empty zone is DefaultZone.
 func (s *Service) Dates(ctx context.Context, zone string) ([]time.Time, error) {
 	return s.repository.Dates(ctx, zoneOrDefault(zone))

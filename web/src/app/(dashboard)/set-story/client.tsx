@@ -40,7 +40,7 @@ export function SetStoryClient() {
 	// Cache-dependent branches wait for hydration: the cache can hold data the server HTML lacks.
 	const hydrated = useIsHydrated();
 	// The ONE global zone (top-bar dropdown, `?zone=`): `value` is known on the first render, `zone` once the list settled.
-	const { value: zoneValue, zone, spec, isDefault } = useActiveZone();
+	const { value: zoneValue, zone, spec, isDefault, isUnknown } = useActiveZone();
 	// A zone the live engine does not serve (an unconfigured zone) reads no live status: no live strip, no live day block
 	// and no polling.
 	const liveServed = spec?.liveServed ?? false;
@@ -91,7 +91,9 @@ export function SetStoryClient() {
 							: zoneWindowText(zoneValue)
 				}
 			/>
-			{isDefault ? null : <ZoneContextNote zone={zoneValue} />}
+			{isDefault ? null : (
+				<ZoneContextNote zone={zoneValue} noData={isUnknown && liveDays.length === 0} />
+			)}
 			<LegendChips />
 			<LivePageStrip days={liveDays} shown={days} />
 			<SstToolbar

@@ -9,19 +9,19 @@ import (
 // ListQuery is the query of GET /api/v1/sst/.
 type ListQuery struct {
 	Zone       string `query:"zone" binding:"max=200" description:"Zone filter, any string up to 200 characters, as stored (no enum). A missing zone means Zone 1 plus the legacy rows with zone '', not all zones. An explicit zone also matches rows with zone '' (v1 parity); an unknown zone answers an empty result."`
-	DateFilter string `query:"date_filter" binding:"max=10" description:"Trading day D (YYYY-MM-DD) of the zone on the stored ET wall clock: Zone 1 [D-1 17:00Z, D 17:00Z), Zone 2 [D-1 23:00Z, D 23:00Z), Zone 3 [D 05:00Z, D+1 05:00Z)."`
+	DateFilter string `query:"date_filter" binding:"max=10" description:"Trading day D (YYYY-MM-DD) of the zone on the stored ET wall clock (written Z): the zone day starts at D-1 11:00 (Zone 0), D-1 14:00 (Zone 0.5), D-1 17:00 (Zone 1), D-1 20:00 (Zone 1.5), D-1 23:00 (Zone 2), D 02:00 (Zone 2.5), D 05:00 (Zone 3) or D 08:00 (Zone 3.5) ET and lasts until the same hour of the next date."`
 	Pair       string `query:"pair" binding:"max=200" description:"sst pair name such as fx-ethusd (amarkets charts are amarket-*)."`
 }
 
 // GroupQuery is the query of the grouped and winners views.
 type GroupQuery struct {
 	Zone       string `query:"zone" binding:"max=200" description:"Zone filter, any string up to 200 characters, as stored (no enum). A missing zone means Zone 1 plus the legacy rows with zone '', not all zones. An explicit zone also matches rows with zone '' (v1 parity); an unknown zone answers an empty result."`
-	DateFilter string `query:"date_filter" binding:"max=10" description:"Trading day D (YYYY-MM-DD) of the zone on the stored ET wall clock: Zone 1 [D-1 17:00Z, D 17:00Z), Zone 2 [D-1 23:00Z, D 23:00Z), Zone 3 [D 05:00Z, D+1 05:00Z)."`
+	DateFilter string `query:"date_filter" binding:"max=10" description:"Trading day D (YYYY-MM-DD) of the zone on the stored ET wall clock (written Z): the zone day starts at D-1 11:00 (Zone 0), D-1 14:00 (Zone 0.5), D-1 17:00 (Zone 1), D-1 20:00 (Zone 1.5), D-1 23:00 (Zone 2), D 02:00 (Zone 2.5), D 05:00 (Zone 3) or D 08:00 (Zone 3.5) ET and lasts until the same hour of the next date."`
 }
 
 // DatesQuery is the query of GET /api/v1/sst/dates.
 type DatesQuery struct {
-	Zone string `query:"zone" binding:"max=200" description:"Zone filter, any string up to 200 characters, as stored. A missing zone means Zone 1 plus the legacy rows with zone ''. Zone 2 and Zone 3 list trading days of the zone, Zone 1 the stored dates. An unknown zone answers dates []."`
+	Zone string `query:"zone" binding:"max=200" description:"Zone filter, any string up to 200 characters, as stored. A missing zone means Zone 1 plus the legacy rows with zone ''. Every zone but Zone 1 lists trading days of the zone, Zone 1 the stored dates. An unknown zone answers dates []."`
 }
 
 // RecordResponse is one sst row of the list view, every column of the table.
@@ -100,7 +100,7 @@ type ZonesResponse struct {
 	Zones   []ZoneResponse `json:"zones"`
 }
 
-// DatesResponse is the body of GET /api/v1/sst/dates, newest first: calendar dates (Zone 1) or trading days (Zone 2, 3).
+// DatesResponse is the body of GET /api/v1/sst/dates, newest first: calendar dates (Zone 1) or trading days (the other zones).
 type DatesResponse struct {
 	Success bool     `json:"success"`
 	Dates   []string `json:"dates"`

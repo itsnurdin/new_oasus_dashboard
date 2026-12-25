@@ -1,5 +1,5 @@
 import type { RowKind } from '@/lib/mc-ownership';
-import { ZONE_RANGES, zoneOf } from '@/lib/trading-day';
+import { ZONE_NOT_CONFIGURED_TEXT, zoneOf, zoneSpecOf } from '@/lib/trading-day';
 
 /**
  * The pipeline columns both pages (Single Story and TSP Log) show, in this fixed order and with
@@ -46,16 +46,24 @@ export const TSP_LOG_PIPS_KEY = 'sst_pips';
 export const TSP_LOG_BROKER_PIPS_KEY = 'tsp_broker_pips';
 export const TSP_LOG_SIDE_KEY = 'tsp_side';
 export const TSP_LOG_BROKER_KEY = 'tsp_broker';
-/** "Zone 1 01:00-11:00, Zone 2 07:00-17:00, ...": the real execute time per zone, from the zone table (D-56). */
-const EXECUTE_TIMES = Object.values(ZONE_RANGES)
-	.map((spec) => `${spec.name} ${spec.executeFrom}-${spec.executeTo}`)
-	.join(', ');
-/** Header tooltip of the Broker order column and of Broker pips: the decided rule (operator D-51, D60, D-56). */
-export const BROKER_RULE_NOTE = `Only a Set Story FrA<n>-<cMR|nMR> AO / AC record is an order; any other row shows a dash. No inversion in a tSP; in an iSP an InV action is sent to the broker as the opposite of the side read (BA(o) -> Open SHORT (SELL), SA(o) -> Open LONG (BUY)). Side (read) is the action as read (Open / Close Buy / Short); Broker order names the order and the position: Open SHORT (SELL), Open LONG (BUY), Close SHORT (BUY), Close LONG (SELL). A close closes the ticket that was opened, so its direction comes from that ticket. No order: #shadowVoid, an FSA (shadow) read, a chart in the eGVA state, an InV open outside an iSP window, an open outside the real execute time of its zone (${EXECUTE_TIMES} ET; a close is never held back), an anomaly, a stale ticket. ? = the side could not be joined to a pipeline row.`;
+/** "Zone 1 01:00-11:00 ET": the real execute time of one zone, from the zone table (D-56, D-62). */
+function executeTimeOf(zone?: string | null): string {
+	const spec = zoneSpecOf(zone);
+	if (!spec.configured) return `${spec.name}: ${ZONE_NOT_CONFIGURED_TEXT}`;
+	return `${spec.name} ${spec.executeFrom}-${spec.executeTo} ET`;
+}
+
+/**
+ * Header tooltip of the Broker order column and of Broker pips: the decided rule (operator D-51, D60, D-56) with the
+ * execute time of the zone of the page (default Zone 1).
+ */
+export function brokerRuleNoteOf(zone?: string | null): string {
+	return `Only a Set Story FrA<n>-<cMR|nMR> AO / AC record is an order; any other row shows a dash. No inversion in a tSP; in an iSP an InV action is sent to the broker as the opposite of the side read (BA(o) -> Open SHORT (SELL), SA(o) -> Open LONG (BUY)). Side (read) is the action as read (Open / Close Buy / Short); Broker order names the order and the position: Open SHORT (SELL), Open LONG (BUY), Close SHORT (BUY), Close LONG (SELL). A close closes the ticket that was opened, so its direction comes from that ticket. No order: #shadowVoid, an FSA (shadow) read, a chart in the eGVA state, an InV open outside an iSP window, an open outside the real execute time of its zone (${executeTimeOf(zone)}; a close is never held back), an anomaly, a stale ticket. ? = the side could not be joined to a pipeline row.`;
+}
 /** Header tooltip of the Pips column of the TSP Log (D69, D75). */
 const PIPS_RULE_NOTE =
 	'Pips of the FrA closes only. In an iSP the pips of an InV close are inverted: -4.80 read is +4.80, because the position is the opposite of the side read. A tSP is never inverted.';
-const TSP_LOG_COLUMNS: readonly PipelineColumn[] = [
+const tspLogColumnsOf = (zone?: string | null): PipelineColumn[] => [
 	{ key: TSP_LOG_KIND_KEY, label: 'Kind', width: 64 },
 	{ key: TSP_LOG_STATUS_KEY, label: 'Status', width: 240 },
 	{ key: TSP_LOG_PIPS_KEY, label: 'Pips', width: 88, hint: PIPS_RULE_NOTE },
@@ -64,7 +72,7 @@ const TSP_LOG_COLUMNS: readonly PipelineColumn[] = [
 		key: TSP_LOG_BROKER_KEY,
 		label: 'Broker order',
 		width: 232,
-		hint: BROKER_RULE_NOTE,
+		hint: brokerRuleNoteOf(zone),
 	},
 ];
 
@@ -148,7 +156,12 @@ export const PIPELINE_LABELS: readonly string[] = KNOWN.map((column) => column.l
  */
 export function pipelineColumnsOf(
 	served: readonly string[],
-	options: { readonly variant?: 'tsp-log' | 'single-story'; readonly mt5?: boolean } = {},
+	options: {
+		readonly variant?: 'tsp-log' | 'single-story';
+		readonly mt5?: boolean;
+		/** Zone of the page (default Zone 1): the execute time named by the Broker order hint. */
+		readonly zone?: string | null;
+	} = {},
 ): PipelineColumn[] {
 	const extras = served
 		.filter((key) => !KNOWN_KEYS.has(key))
@@ -158,7 +171,7 @@ export function pipelineColumnsOf(
 		// D61: the MT5 group sits right after Broker order, before the pipeline columns (the TSP Log only).
 		return [
 			time,
-			...TSP_LOG_COLUMNS,
+			...tspLogColumnsOf(options.zone),
 			...(options.mt5 ? TSP_LOG_MT5_COLUMNS : []),
 			...rest,
 			...extras,

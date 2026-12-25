@@ -1,4 +1,4 @@
-import { BROKER_RULE_NOTE } from '@/lib/pipeline-columns';
+import { brokerRuleNoteOf } from '@/lib/pipeline-columns';
 import { dayCutText } from '@/lib/trading-day';
 import { Tile } from '../../set-story/_components/kpi-strip';
 import { centisText } from '../_lib/pips';
@@ -41,7 +41,7 @@ export function TspKpiStrip({ kpis, zone }: { kpis: TspLogKpis; zone?: string })
 					flags.length > 0 ? `, ${flags.join(', ')}` : ''
 				}`}
 				wrap
-				title={`Inversion windows: from a record with #iSP to the first later #dePrio of the chart (inclusive) or the end of the trading day (${dayEnd}). iSP pips: an InV close shows the opposite sign of the value read. Broker pips ${centisText(kpis.brokerPipsCentis)} = the same without the orders that never trade. ${BROKER_RULE_NOTE}`}
+				title={`Inversion windows: from a record with #iSP to the first later #dePrio of the chart (inclusive) or the end of the trading day (${dayEnd}). iSP pips: an InV close shows the opposite sign of the value read. Broker pips ${centisText(kpis.brokerPipsCentis)} = the same without the orders that never trade. ${brokerRuleNoteOf(zone)}`}
 			/>
 			<Tile
 				label="Rows"

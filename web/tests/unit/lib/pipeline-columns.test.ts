@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { storyTokenRole } from '@/lib/glossary-tokens';
 import {
-	BROKER_RULE_NOTE,
+	brokerRuleNoteOf,
 	MT5_EQUITY_NOTE,
 	MT5_MARGIN_NOTE,
 	NOT_IN_PREZONE,
@@ -14,6 +14,7 @@ import {
 	SINGLE_STORY_TAG_WIDTH,
 	storyCharParts,
 	TAG_WIDTH,
+	TSP_LOG_BROKER_KEY,
 } from '@/lib/pipeline-columns';
 import { ZONE_RANGES } from '@/lib/trading-day';
 import { LONGEST_REAL_CHAR, STORYCHAR_CELLS } from './oct-review-shapes';
@@ -33,16 +34,29 @@ const LABELS = [
 	'TpPdLtime',
 ];
 
-describe('BROKER_RULE_NOTE', () => {
-	it('names the real execute time of every zone of the table as a reason for no order (D-56)', () => {
-		const noOrder = BROKER_RULE_NOTE.slice(BROKER_RULE_NOTE.indexOf('No order:'));
-		expect(noOrder).toContain('outside the real execute time');
-		expect(noOrder).toContain('a close is never held back');
-		const zones = Object.values(ZONE_RANGES);
-		expect(zones).toHaveLength(3);
-		for (const zone of zones)
-			expect(noOrder).toContain(`${zone.name} ${zone.executeFrom}-${zone.executeTo}`);
-		expect(noOrder).toContain('Zone 1 01:00-11:00, Zone 2 07:00-17:00, Zone 3 13:00-23:00 ET');
+describe('brokerRuleNoteOf', () => {
+	it('names the real execute time of the active zone only as a reason for no order (D-62)', () => {
+		for (const zone of Object.values(ZONE_RANGES)) {
+			const noOrder = brokerRuleNoteOf(zone.name).split('No order:')[1];
+			expect(noOrder).toContain('outside the real execute time');
+			expect(noOrder).toContain('a close is never held back');
+			expect(noOrder).toContain(`(${zone.name} ${zone.executeFrom}-${zone.executeTo} ET;`);
+			expect(noOrder.match(/Zone \d/g)).toHaveLength(1);
+		}
+	});
+
+	it('is the Zone 1 note without a zone, and assumes no hours for an unconfigured zone', () => {
+		expect(brokerRuleNoteOf()).toContain('(Zone 1 01:00-11:00 ET;');
+		expect(brokerRuleNoteOf('Zone 9')).toContain(
+			'(Zone 9: window for this zone is not configured;',
+		);
+	});
+
+	it('is the header hint of the Broker order column of the zone', () => {
+		const hint = pipelineColumnsOf([], { variant: 'tsp-log', zone: 'Zone 3.5' }).find(
+			(column) => column.key === TSP_LOG_BROKER_KEY,
+		)?.hint;
+		expect(hint).toBe(brokerRuleNoteOf('Zone 3.5'));
 	});
 });
 

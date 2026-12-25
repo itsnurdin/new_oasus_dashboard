@@ -4,7 +4,7 @@
 //
 // Checks: INDEX.json provenance says "synthetic"; every indexed file exists and validates against the response
 // schema of its path + status (application/json or application/problem+json); no unindexed file; candles follow the
-// route rules (ET clock, bucket grid at the zone day start: 17:00 ET Zone 1, 23:00 ET Zone 2, 05:00 ET Zone 3, ASC order, window, high/low, total); Max CAP fields are both-or-neither
+// route rules (ET clock, bucket grid at the zone day start: 17:00 ET Zone 1, the zone day start of the other zones, ASC order, window, high/low, total); Max CAP fields are both-or-neither
 // and non-negative. max_cap_cum may be below max_cap (an event the CAP-01 gate rejects prints V but adds 0; Sept 2026
 // fxbtc / abtc 26 Sep 09:22 ET: V 22.8, cum 0).
 
@@ -49,7 +49,9 @@ function dayMs(date) {
 
 // Offset in hours from Zone 1 per candle zone (D-56: every zone is a 24 h day, no dead window). meta.zone is present
 // only for a non-default zone; absent = Zone 1. Trading day D starts at D 00:00 + (offset - 7) h on the ET clock.
-const ZONE_OFFSET_HOURS = { 'Zone 1': 0, 'Zone 2': 6, 'Zone 3': 12 };
+const ZONE_OFFSET_HOURS = {
+	'Zone 0': -6, 'Zone 0.5': -3, 'Zone 1': 0, 'Zone 1.5': 3, 'Zone 2': 6, 'Zone 2.5': 9, 'Zone 3': 12, 'Zone 3.5': 15,
+};
 const HOUR_MS = 3_600_000;
 
 function zoneStartMinute(meta) {
@@ -97,7 +99,7 @@ function checkCandles(body) {
 	if ((meta.first === null) !== (meta.last === null)) out.push('meta.first and meta.last must be both null or both set');
 	if (meta.first !== null && meta.last !== null && meta.first > meta.last) out.push('meta.first is after meta.last');
 	if (zoneStartMinute(meta) === undefined) {
-		out.push(`meta.zone "${meta.zone}" has no configured clock (Zone 1, Zone 2 and Zone 3 only)`);
+		out.push(`meta.zone "${meta.zone}" has no configured clock (${Object.keys(ZONE_OFFSET_HOURS).join(', ')} only)`);
 		return out;
 	}
 	const lower = dayStart(meta, meta.from);

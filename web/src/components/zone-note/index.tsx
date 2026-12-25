@@ -14,18 +14,41 @@ export function zoneContextText(zone: string | null | undefined): string {
 /**
  * Visible note of a zone page (Set Story, Single Story, TSP Log, Chart): the zone, its window text and ranges. For a zone
  * whose clock is not in the registry it is the visible "window for this zone is not configured" notice instead. Times are
- * ET as stored, never UTC.
+ * ET as stored, never UTC. `noData` (the zone list does not hold the zone) adds the line that says so.
  */
-export function ZoneContextNote({ zone }: { zone: string | null | undefined }) {
+export function ZoneContextNote({
+	zone,
+	noData = false,
+}: {
+	zone: string | null | undefined;
+	noData?: boolean;
+}) {
 	const configured = zoneSpecOf(zone).configured;
 	return (
+		<>
+			<p
+				role="note"
+				data-slot="zone-context-note"
+				data-zone-configured={configured}
+				className="m-0 text-xs text-muted-foreground"
+			>
+				{zoneContextText(zone)}
+			</p>
+			{noData ? <ZoneNoDataNote zone={zone} /> : null}
+		</>
+	);
+}
+
+/** Says plainly that the data holds nothing of this zone, so an empty page is not read as a quiet day. */
+export function ZoneNoDataNote({ zone }: { zone: string | null | undefined }) {
+	return (
 		<p
-			role="note"
-			data-slot="zone-context-note"
-			data-zone-configured={configured}
-			className="m-0 text-xs text-muted-foreground"
+			role="status"
+			data-slot="zone-unknown-note"
+			className="m-0 font-mono text-xs text-muted-foreground"
 		>
-			{zoneContextText(zone)}
+			{zoneSpecOf(zone).name} has no data yet: it is not in the zone list, so no records are
+			served for it.
 		</p>
 	);
 }
