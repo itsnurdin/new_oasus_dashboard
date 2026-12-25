@@ -39,17 +39,18 @@ describe('zone table against the shared fixture', () => {
 		expect(shifted.toISOString()).toBe(`${D}T00:00:00.000Z`);
 	});
 
-	it.each(NEW_ZONES)('%s is served live and shows no order (SHADOW only)', (name) => {
+	it.each(NEW_ZONES)('%s is served live and reads its demo orders', (name) => {
 		expect(ZONE_RANGES[name]).toMatchObject({
 			ownerDayJoin: true,
 			liveServed: true,
-			ordersTraded: false,
+			ordersTraded: true,
 		});
 	});
 
-	it('orders are still traded in Zone 1 and Zone 2 only', () => {
+	it('the ledger is read for every zone of the table, never for an unknown zone', () => {
 		const traded = Object.values(ZONE_RANGES).filter((spec) => spec.ordersTraded);
-		expect(traded.map((spec) => spec.name)).toEqual(['Zone 1', 'Zone 2']);
+		expect(traded.map((spec) => spec.name)).toEqual(fixture.zones.map((zone) => zone.name));
+		expect(zoneSpecOf('Zone 9').ordersTraded).toBe(false);
 	});
 });
 

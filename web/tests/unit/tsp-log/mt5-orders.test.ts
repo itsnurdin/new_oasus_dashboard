@@ -301,7 +301,7 @@ describe('Zone 2 orders (D72)', () => {
 		expect(toTradeOrder(tradeOrderWireSchema.parse(legacy)).zone).toBe('Zone 1');
 	});
 
-	it('names the executor trade of both zones in the tooltip of an untraded zone', () => {
+	it('says in the tooltip that an unknown zone is not in the zone table', () => {
 		const text = mt5StatusTitle({
 			kind: 'not-traded',
 			status: 'Not traded in Zone 9',
@@ -310,7 +310,7 @@ describe('Zone 2 orders (D72)', () => {
 			extra: 0,
 			group: null,
 		});
-		expect(text).toContain('Zone 1 and Zone 2');
+		expect(text).toContain('not in the zone table');
 		expect(text).toContain('Zone 9');
 	});
 });

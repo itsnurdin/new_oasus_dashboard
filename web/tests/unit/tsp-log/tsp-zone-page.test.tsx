@@ -8,7 +8,6 @@ import { joinMt5Orders } from '@/app/(dashboard)/tsp-log/_lib/mt5-orders';
 import { buildTspLogData, flatLogItems } from '@/app/(dashboard)/tsp-log/_lib/tsp-log-view';
 import { PipelineClient } from '@/app/(dashboard)/tsp-log/client';
 import { createPrezoneIndex } from '@/lib/prezone-grey';
-import { ZONE_RANGES } from '@/lib/trading-day';
 import type { TradeOrders } from '@/types/trade';
 
 const mocks = vi.hoisted(() => ({
@@ -258,14 +257,16 @@ describe('TSP Log page, Zone 2', () => {
 });
 
 describe('TSP Log page, Zone 3', () => {
-	it('sends no orders request while the zone is not traded (ordersTraded false)', async () => {
+	it('asks for the orders of the zone and shows no order of another zone (SHADOW: no demo row yet)', async () => {
 		renderPage('?zone=Zone%203');
 		await waitFor(() =>
 			expect(mocks.pipelineAll.mock.calls.at(-1)?.[0]).toMatchObject({ zone: 'Zone 3' }),
 		);
-		expect(ZONE_RANGES['Zone 3']?.ordersTraded).toBe(false);
-		expect(mocks.tradeOrders.mock.calls.length).toBeGreaterThan(0);
-		for (const call of mocks.tradeOrders.mock.calls) expect(call[1]).toBe(false);
+		const [params, enabled] = mocks.tradeOrders.mock.calls.at(-1) ?? [];
+		expect(params).toMatchObject({ zone: 'Zone 3' });
+		expect(enabled).toBe(true);
+		expect(screen.queryByText('424242')).toBeNull();
+		expect(document.body.textContent).not.toContain('Not traded in');
 	});
 });
 

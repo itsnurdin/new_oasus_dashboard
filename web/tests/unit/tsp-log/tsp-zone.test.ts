@@ -155,11 +155,11 @@ describe('MT5 source of a zone that is not traded', () => {
 		{ id: 'b', chart: 'peth' as ChartId },
 	];
 
-	it('Zone 3 is not traded yet (D-56): every row says so and the title names the traded zones', () => {
-		const join = joinMt5Orders(rows, { state: 'not-traded', zone: 'Zone 3' });
-		expect(join.cellOf('a').status).toBe('Not traded in Zone 3');
+	it('a zone outside the table: every row says so and the title gives the reason', () => {
+		const join = joinMt5Orders(rows, { state: 'not-traded', zone: 'Zone 9' });
+		expect(join.cellOf('a').status).toBe('Not traded in Zone 9');
 		const title = mt5StatusTitle(join.cellOf('a'));
-		expect(title).toContain('trades Zone 1 and Zone 2 only');
+		expect(title).toContain('not in the zone table');
 		// The page does not ask, so it must not claim that the ledger holds no order.
 		expect(title).toContain('not read here');
 		expect(title).not.toContain('holds no MT5 order');

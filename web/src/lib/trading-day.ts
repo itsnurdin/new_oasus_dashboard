@@ -44,7 +44,10 @@ interface ZoneSpecBase {
 	readonly ownerDayJoin: boolean;
 	/** True: the live engine serves this zone (live strip and polling). */
 	readonly liveServed: boolean;
-	/** True: the trade connector (MT5 orders) trades this zone. Only a traded zone ever shows or joins MT5 orders. */
+	/**
+	 * True: the page reads the MT5 ledger of this zone and joins its demo orders. It says nothing about how many orders
+	 * were sent: a zone whose connector still runs in SHADOW has no demo row, and every row then says so.
+	 */
 	readonly ordersTraded: boolean;
 }
 
@@ -108,23 +111,22 @@ function shiftedZone(name: ZoneName, offsetHours: number, on: ZoneSwitches): Con
 	} as const);
 }
 
-/** Served live like Zone 1; the orders stay shadow only, so no MT5 order is shown or joined (D-56, D-62). */
-const SHADOW_ONLY: ZoneSwitches = { ownerDayJoin: true, liveServed: true, ordersTraded: false };
+/** Every zone of the table: served live, and its demo orders are shown when the ledger holds them (D-56, D-62, D-67). */
+const LIVE: ZoneSwitches = { ownerDayJoin: true, liveServed: true, ordersTraded: true };
 
 /**
  * The ONE table of zone clocks, in clock order. Adding a zone is one entry here; nothing else lists zone names. A zone
  * absent from this table is "not configured" (`zoneSpecOf(name).configured === false`).
  */
 const ZONE_TABLE: readonly ConfiguredZoneSpec[] = [
-	shiftedZone('Zone 0', -6, SHADOW_ONLY),
-	shiftedZone('Zone 0.5', -3, SHADOW_ONLY),
-	shiftedZone('Zone 1', 0, { ownerDayJoin: true, liveServed: true, ordersTraded: true }),
-	shiftedZone('Zone 1.5', 3, SHADOW_ONLY),
-	// The orders are traded by the demo executor (D72, D-55: ledger chart id `<chart>@z2`).
-	shiftedZone('Zone 2', 6, { ownerDayJoin: true, liveServed: true, ordersTraded: true }),
-	shiftedZone('Zone 2.5', 9, SHADOW_ONLY),
-	shiftedZone('Zone 3', 12, SHADOW_ONLY),
-	shiftedZone('Zone 3.5', 15, SHADOW_ONLY),
+	shiftedZone('Zone 0', -6, LIVE),
+	shiftedZone('Zone 0.5', -3, LIVE),
+	shiftedZone('Zone 1', 0, LIVE),
+	shiftedZone('Zone 1.5', 3, LIVE),
+	shiftedZone('Zone 2', 6, LIVE),
+	shiftedZone('Zone 2.5', 9, LIVE),
+	shiftedZone('Zone 3', 12, LIVE),
+	shiftedZone('Zone 3.5', 15, LIVE),
 ];
 
 const ZONE_BY_NAME: ReadonlyMap<string, ConfiguredZoneSpec> = new Map(

@@ -19,7 +19,7 @@ import {
 	TSP_LOG_MT5_TYPE_KEY,
 	TSP_LOG_MT5_VOLUME_KEY,
 } from '@/lib/pipeline-columns';
-import { DEFAULT_ZONE_NAME, tradingDayOf, ZONE_RANGES } from '@/lib/trading-day';
+import { DEFAULT_ZONE_NAME, tradingDayOf } from '@/lib/trading-day';
 import type { TradeOrder } from '@/types/trade';
 import type { Phase } from './inversion';
 import { etFillText, MT5_DASH, mt5Amount, mt5Number, mt5Plain, mt5Ticket } from './mt5-format';
@@ -217,12 +217,6 @@ const cell = (kind: Mt5Kind, status: string): Mt5Cell => ({
 /** A row that is no order: dashes everywhere. */
 export const DASH_CELL: Mt5Cell = cell('dash', MT5_DASH);
 
-/** "Zone 1 and Zone 2": the zones the executor trades, from the zone table. */
-const TRADED_ZONES = Object.values(ZONE_RANGES)
-	.filter((spec) => spec.ordersTraded)
-	.map((spec) => spec.name)
-	.join(' and ');
-
 /** Tooltip of the status cell per kind: why there is no value (the Broker order column stays valid). */
 export function mt5StatusTitle(value: Mt5Cell): string | undefined {
 	switch (value.kind) {
@@ -239,7 +233,7 @@ export function mt5StatusTitle(value: Mt5Cell): string | undefined {
 		case 'too-long':
 			return 'Range over 365 days: not requested';
 		case 'not-traded':
-			return `${value.status}: the demo executor trades ${TRADED_ZONES} only; MT5 orders of this zone are not read here.`;
+			return `${value.status}: this zone is not in the zone table; MT5 orders of this zone are not read here.`;
 		case 'unknown':
 			return 'The ledger does not know whether the broker filled this order (no answer was recorded).';
 		case 'close_pending':
