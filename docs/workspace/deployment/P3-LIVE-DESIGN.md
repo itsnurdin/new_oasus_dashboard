@@ -373,8 +373,8 @@ its stored candles (state `stale`/`down`, section 6).
 3. `engine_stream.run(a_input, config, pair, platform, RunOptions(aq=True, sr_window=CAUSAL, sr_edge_policy=FAIL))`:
    - the causal window is at `engine_stream.py:92-97`, the default `month_end` must be overridden (`sr_window.py:29`, D-41);
    - `aq=True` matches the batch generator `pipeline/sept_runners/gen_nmc_sept_csv.py:136-152`.
-4. A watermark: keep only A rows with `time < last bar of the window`. The rows at the last input minute are end-of-input
-   artifacts.
+4. A watermark. **Changed by D-63 (2026-12-25):** only the LAST row is dropped, when it is stamped at the last bar and has no `MC_id` (the end-of-input
+   placeholder). Every other row of the last bar is final; dropping them all cost one minute per signal. Old rule: keep only rows with `time < last bar of the window`.
    - Evidence: 80 of 80 random cuts on abtc TD 11-21 and peth TD 11-12. Rows `< last bar` equal the month run, ignoring
      MC_id. Rows `<= last bar` differ at 76 of 80 cuts (3.6).
 5. Write `/work/cycle/A/<pair>_new_maincrypto.csv` with `CsvRowSink` (`infrastructure/sinks/csv_row_sink.py`), exactly as
@@ -965,7 +965,7 @@ Healthcheck (`oasus_live.health`) is healthy when both hold:
   - run_a twice on one read gives equal rows (MC_id canonicalized);
   - an edge-free window equals plain `engine_stream.run`;
   - 0 bars, 30 bars, and an SR hit at bar 10 give a header-only A file and no exception;
-  - watermark drops rows at the last bar only.
+  - watermark drops only the end-of-input placeholder of the last bar (D-63).
 - `run_b`:
   - a B exception at row k gives a chart CSV with rows before k's minute, no `B_error` cell, and an ALERT;
   - a B error on row 0, and a header-only A file, give the B header template (never a `"\n"` file);
