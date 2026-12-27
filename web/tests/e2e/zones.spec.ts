@@ -21,7 +21,7 @@ const PAIRS = [
 const DAY = '2026-09-08';
 const ZONE = 'Zone 3.5';
 const NOTE_35 =
-	'Zone 3.5 · Zone 3.5 window 08:00 -> 16:00 -> 08:00 ET · Prezone 08:00-15:59, Postzone 16:00-07:59 (real execute 16:00-02:00, extra time 02:01-07:59)';
+	'Zone 3.5 · Zone 3.5 window 08:00 -> 16:00 -> 08:00 ET · Prezone 08:00-15:59, Postzone 16:00-02:00 (extra time 02:01-07:59)';
 
 const record = (id: number, timestamp: string, story: string) => ({
 	id,
@@ -162,7 +162,7 @@ for (const path of ['/set-story', '/single-story/peth', '/tsp-log', '/chart']) {
 			'Zone 1.5 has no data yet: it is not in the zone list, so no records are served for it.',
 		);
 		await expect(page.locator('[data-slot="zone-context-note"]')).toContainText(
-			'real execute 04:00-14:00',
+			'Postzone 04:00-14:00 (extra time 14:01-19:59)',
 		);
 	});
 }

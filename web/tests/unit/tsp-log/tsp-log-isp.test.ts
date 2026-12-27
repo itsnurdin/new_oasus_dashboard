@@ -417,7 +417,7 @@ describe('buildTspLogData: orders, side and inversion join (synthetic)', () => {
 		expect(data.unjoinedOrders).toBe(0);
 	});
 
-	it('E5: after an eGVA #tSP holder the chart does not trade: a FrA AO shows "No order (eGVA holder)"', () => {
+	it('D-69: after an eGVA #tSP holder the chart still trades: a FrA AO is a normal order', () => {
 		const data = build(
 			[entry(0, '01:30', { EntryType: 'BA(o)-1', AQGTAtype: 'FrA1-nMR AO' })],
 			[
@@ -430,31 +430,18 @@ describe('buildTspLogData: orders, side and inversion join (synthetic)', () => {
 		expect(pipe(data)[0]).toMatchObject({
 			windowKind: 'tSP',
 			sideRead: 'Buy',
-			brokerOrder: 'No order (eGVA holder)',
+			brokerOrder: 'Open LONG (BUY)',
 			inverted: false,
 		});
 	});
 
-	it('E5: the chart-state, not the minute, decides: an order of the minute before the holder is a normal order', () => {
+	it('D-69: an InV order after an eGVA holder record executes and has Broker pips', () => {
 		const data = build(
-			[entry(0, '01:10', { EntryType: 'BA(o)-1', AQGTAtype: 'FrA1-nMR AO' })],
-			[
-				tsp(),
-				sst('peth', `${T} 01:10`, 'None', null, 'FrA1-nMR AO'),
-				sst('peth', `${T} 01:20`, 'eGVA #tSP-2', 2, 'Blue-VA1-XPip to eGVA', 2),
-				dePrio(),
-			],
-		);
-		expect(pipe(data)[0]).toMatchObject({ brokerOrder: 'Open LONG (BUY)' });
-	});
-
-	it('E5: the pips of the eGVA state are not Broker pips, and an AC that closes an open InV ticket still closes', () => {
-		const data = build(
-			[entry(0, '01:10', { EntryType: 'SA(o)-2', AQGTAtype: 'FrA1-nMR AO' })],
+			[entry(0, '01:40', { EntryType: 'SA(o)-2', AQGTAtype: 'FrA1-nMR AO' })],
 			[
 				open(),
-				sst('peth', `${T} 01:10`, 'None', null, 'InV FrA1-nMR AO'),
 				sst('peth', `${T} 01:30`, 'eGVA #tSP-2', 3, 'Blue-VA1-XPip to eGVA', 3),
+				sst('peth', `${T} 01:40`, 'None', null, 'InV FrA1-nMR AO'),
 				sst('peth', `${T} 02:00`, 'None', -2, 'InV FrA1-nMR AC', -2),
 				close(),
 			],
@@ -462,8 +449,7 @@ describe('buildTspLogData: orders, side and inversion join (synthetic)', () => {
 		expect(pipe(data)[0]).toMatchObject({ inverted: true, brokerOrder: 'Open LONG (BUY)' });
 		const acRow = data.rows.find((row) => row.hhmm === '02:00');
 		expect(acRow).toMatchObject({ origin: 'sst', inverted: true, brokerOrder: '?' });
-		// D62: the eGVA-state record is a Blue-VA1 xPip: its 3.00 is no pips at all any more (was 3.00 as read, no Broker
-		// pips); only the InV FrA1 AC -2.00 counts: stored -2.00, inverted +2.00 (D75).
+		// only the InV FrA1 AC counts (D69 pips are FrA only): stored -2.00, inverted +2.00 (D75).
 		expect(dayTotalsOf(data.rows)[0]).toMatchObject({
 			pipsCentis: 200,
 			brokerPipsCentis: 200,

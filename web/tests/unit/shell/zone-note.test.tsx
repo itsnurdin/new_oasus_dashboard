@@ -11,7 +11,7 @@ describe('ZoneContextNote', () => {
 		const note = screen.getByRole('note');
 		expect(note.textContent).toBe(
 			// D-56: the note names the three phases.
-			'Zone 1 · trading day starts 17:00 ET · Prezone 17:00-00:59, Postzone 01:00-16:59 (real execute 01:00-11:00, extra time 11:01-16:59)',
+			'Zone 1 · trading day starts 17:00 ET · Prezone 17:00-00:59, Postzone 01:00-11:00 (extra time 11:01-16:59)',
 		);
 		expect(note.getAttribute('data-zone-configured')).toBe('true');
 		expect(note.textContent).not.toMatch(/utc/i);
@@ -24,7 +24,7 @@ describe('ZoneContextNote', () => {
 	it('Zone 2: states its 23:00 -> 07:00 -> 23:00 window and its phases (D-56)', () => {
 		render(<ZoneContextNote zone="Zone 2" />);
 		expect(screen.getByRole('note').textContent).toBe(
-			'Zone 2 · Zone 2 window 23:00 -> 07:00 -> 23:00 ET · Prezone 23:00-06:59, Postzone 07:00-22:59 (real execute 07:00-17:00, extra time 17:01-22:59)',
+			'Zone 2 · Zone 2 window 23:00 -> 07:00 -> 23:00 ET · Prezone 23:00-06:59, Postzone 07:00-17:00 (extra time 17:01-22:59)',
 		);
 	});
 

@@ -192,18 +192,18 @@ describe('the real #shadowVoid AO rows (aeth 21 Sep, abtc 30 Oct, fx-btcusd 30 N
 	});
 });
 
-describe('real 24 Nov 2026 eGVA holders: the chart-state (E5)', () => {
+describe('real 24 Nov 2026 eGVA holders: they execute orders (D-69)', () => {
 	const points = pointsOf(nov24.rows as FixtureRow[]);
 	const holders = points.filter((p) => (p.status ?? '').startsWith('eGVA #tSP'));
 
-	it('the real eGVA holder records are blocked (no Broker pips) and open no window', () => {
+	it('the real eGVA holder records are not blocked and still open no window', () => {
 		expect(holders.length).toBeGreaterThan(0);
 		const { orders, windows } = run(points);
-		for (const holder of holders) expect(orders.blocked.has(holder.id)).toBe(true);
+		for (const holder of holders) expect(orders.blocked.has(holder.id)).toBe(false);
 		expect(windows.every((w) => !holders.some((h) => h.id === w.openId))).toBe(true);
 	});
 
-	it('a FrA AO of the chart after the real holder, before its dePrio, is no order; another chart trades', () => {
+	it('a FrA AO of the chart after the real holder is judged as if the holder record were not there', () => {
 		const holder = holders[0];
 		if (!holder) throw new Error('no eGVA holder in the fixture');
 		const stamp = (minutes: number) => {
@@ -221,9 +221,8 @@ describe('real 24 Nov 2026 eGVA holders: the chart-state (E5)', () => {
 			storyAction: 'FrA9-nMR AO',
 		});
 		const same = probe(930001, holder.chart);
-		const other = probe(930002, holder.chart === 'peth' ? 'pbtc' : 'peth');
-		const { orders } = run([...points, same, other]);
-		expect(orders.decisions.get(same.id)).toMatchObject({ effective: false, reason: 'egva' });
-		expect(orders.decisions.get(other.id)?.reason).not.toBe('egva');
+		const without = points.filter((p) => !holders.some((h) => h.id === p.id));
+		const decisionOf = (records: SstPoint[]) => run(records).orders.decisions.get(same.id);
+		expect(decisionOf([...points, same])).toEqual(decisionOf([...without, same]));
 	});
 });

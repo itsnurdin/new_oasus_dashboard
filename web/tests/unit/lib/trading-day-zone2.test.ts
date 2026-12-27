@@ -240,10 +240,10 @@ describe('zone texts', () => {
 
 	it('zoneRangesText gives both ranges of the zone', () => {
 		expect(zoneRangesText('Zone 1')).toBe(
-			'Prezone 17:00-00:59, Postzone 01:00-16:59 (real execute 01:00-11:00, extra time 11:01-16:59)',
+			'Prezone 17:00-00:59, Postzone 01:00-11:00 (extra time 11:01-16:59)',
 		);
 		expect(zoneRangesText('Zone 2')).toBe(
-			'Prezone 23:00-06:59, Postzone 07:00-22:59 (real execute 07:00-17:00, extra time 17:01-22:59)',
+			'Prezone 23:00-06:59, Postzone 07:00-17:00 (extra time 17:01-22:59)',
 		);
 	});
 

@@ -20,8 +20,6 @@ const INV_PREFIX = /^InV\s+(\S.*)$/;
 const TAG = /\s*\{[^}]*\}/g;
 
 export const NO_ORDER = 'No order (shadow)';
-/** A chart in the eGVA state (from an `eGVA #tSP-N` record to its dePrio) never trades (D-50, D-51 E5). */
-export const NO_ORDER_EGVA = 'No order (eGVA holder)';
 /** A record with `#shadowVoid` never opens an order (D-51 E1, E11). */
 export const NO_ORDER_SHADOWVOID = 'No order (shadowVoid)';
 /** An InV AO outside an iSP window is no order (D-51 E4). */

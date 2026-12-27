@@ -176,7 +176,7 @@ describe('texts name the three phases', () => {
 	it('Zone 3 window and phases', () => {
 		expect(zoneWindowText('Zone 3')).toBe('Zone 3 window 05:00 -> 13:00 -> 05:00 ET');
 		expect(zoneRangesText('Zone 3')).toBe(
-			'Prezone 05:00-12:59, Postzone 13:00-04:59 (real execute 13:00-23:00, extra time 23:01-04:59)',
+			'Prezone 05:00-12:59, Postzone 13:00-23:00 (extra time 23:01-04:59)',
 		);
 	});
 });

@@ -12,8 +12,8 @@ import { expectFrozenHeader } from './frozen-header';
  * 2026-09-08 = 34 rows (fxeth 01:50-02:55, pbtc 02:55-04:48; 26.40 pips, one count per event (33.20 as a plain sum); 422 of 455 transactions outside),
  * 2026-09-01..2026-09-10 = 125 rows in 7 totals: 116 tSP rows in 6 trading days plus the 9 rows of the one iSP window
  * of the range (fxbtc 2026-09-05 10:57-11:30; the iSP window rows are listed after the iSP kind was added to the TSP Log).
- * 2026-09-05 = 11 rows: 2 tSP rows and the 9 iSP rows; the iSP Total row says 9.20 (inverted, D75) and no Broker pips (the chart is in the
- * eGVA state since 02:11, D-51 E5)
+ * 2026-09-05 = 11 rows: 2 tSP rows and the 9 iSP rows; the iSP Total row says 9.20 (inverted, D75) and Broker pips 1.30 (fxbtc
+ * holds `eGVA #tSP-3` since 02:11 and executes its orders, D-69; only the 11:06 close has a ticket)
  * (the broker rule is decided: operator D-51, D60).
  */
 const FIXTURES = join(process.cwd(), '..', 'contracts', 'fixtures', 'v1');
@@ -380,7 +380,7 @@ test('the TSP Log table shows Tag, Chart, Time, Kind, Status, Pips, the broker c
 
 const ISP_DAY = day('2026-09-05');
 
-test('an iSP window lists its rows, refuses the orders of an eGVA chart state and has its own Total row', async ({
+test('an iSP window lists its rows, sends the orders of an eGVA holder chart and has its own Total row', async ({
 	page,
 }) => {
 	await stubApi(page);
@@ -390,13 +390,12 @@ test('an iSP window lists its rows, refuses the orders of an eGVA chart state an
 	await expect(rows).toHaveCount(9);
 	await expect(rows.first()).toHaveAttribute('data-window-kind', 'iSP');
 	await expect(rows.first()).toHaveAttribute('data-ref', /iSP window 10:57-11:30 ET/);
-	// D-51 E5 (chart state): fx-btcusd holds `eGVA #tSP-3` since 02:11 and no dePrio came before the iSP, so the chart
-	// does not trade in this window: the three FrA orders are refused, the closing AC has no open ticket. Nothing is
-	// inverted, nothing is sent.
-	await expect(page.locator('tr[data-slot="tsp-row"][data-inverted="true"]')).toHaveCount(0);
-	await expect(rows.nth(2)).toContainText('No order (eGVA holder)');
-	await expect(rows.nth(3)).toContainText('No order (eGVA holder)');
-	await expect(rows.nth(4)).toContainText('No order (eGVA holder)');
+	// D-69: fx-btcusd holds `eGVA #tSP-3` since 02:11 and still executes orders. The 11:00 AO opens an inverted ticket,
+	// the 11:06 AO is past the execute time, the 11:06 AC closes the ticket, the 11:30 AC has none.
+	await expect(page.locator('tr[data-slot="tsp-row"][data-inverted="true"]')).toHaveCount(2);
+	await expect(rows.nth(2)).toContainText('Open LONG (BUY)');
+	await expect(rows.nth(3)).toContainText('No order (outside execute time)');
+	await expect(rows.nth(4)).toContainText('Close LONG (SELL)');
 	await expect(rows.nth(8)).toContainText('No order (no open ticket)');
 	// E2: the AQH row of the opener minute is no order: a dash, side as read.
 	await expect(rows.nth(1).locator('[data-slot="tsp-broker"]')).toContainText('—');
@@ -413,9 +412,8 @@ test('an iSP window lists its rows, refuses the orders of an eGVA chart state an
 	await expect(totals).toHaveCount(1);
 	await expect(totals).toContainText('Total pips (iSP)');
 	await expect(totals.locator('[data-slot="tsp-total-pips"]')).toHaveText('9.20'); // FrA only (D69), inverted (D75): stored -1.30 and -7.90, without the AQH 2.30
-	// every event of the window lies in the eGVA state: no broker pips at all
-	await expect(totals.locator('[data-slot="tsp-total-broker-pips"]')).toHaveCount(0);
-	await expect(totals).toHaveAttribute('title', /Broker pips —/);
+	// only the close that was sent has Broker pips: the refused 11:30 AC (7.90) has none
+	await expect(totals).toHaveAttribute('title', /Broker pips 1\.30/);
 	await expect(page.locator('[data-slot="tsp-isp-total-line"]')).toContainText(
 		'iSP pips 9.20 (inverted)',
 	);
@@ -458,7 +456,8 @@ test('the CSV export carries Kind, Side (read) and Broker order and one Total li
 	expect(header).toContain('Kind');
 	expect(header).toContain('Side (read)');
 	expect(header).toContain('Broker order');
-	expect(lines.some((line) => line.includes('No order (eGVA holder)'))).toBe(true);
+	expect(lines.some((line) => line.includes('Open LONG (BUY)'))).toBe(true);
+	expect(lines.some((line) => line.includes('eGVA holder'))).toBe(false);
 	expect(lines.some((line) => /unverif/i.test(line))).toBe(false);
 	expect(lines.filter((line) => line.startsWith('Total pips,'))).toHaveLength(1);
 	const isp = lines.filter((line) => line.startsWith('Total pips (iSP),'));

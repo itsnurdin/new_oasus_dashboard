@@ -123,7 +123,7 @@ describe('Set Story, Zone 2', () => {
 		// D-56: the Zone 2 day ends at 23:00, not 17:00.
 		expect(text).toContain('Zone 2 window 23:00 -> 07:00 -> 23:00 ET');
 		expect(text).toContain(
-			'Prezone 23:00-06:59, Postzone 07:00-22:59 (real execute 07:00-17:00, extra time 17:01-22:59)',
+			'Prezone 23:00-06:59, Postzone 07:00-17:00 (extra time 17:01-22:59)',
 		);
 		const head = screen.getByRole('heading', { level: 1 }).parentElement?.textContent ?? '';
 		expect(head).not.toContain('starts 17:00');
@@ -145,7 +145,7 @@ describe('Set Story, Zone 2', () => {
 		renderPage('?zone=Zone%203');
 		const text = document.querySelector('[data-slot="zone-context-note"]')?.textContent ?? '';
 		expect(text).toContain('Zone 3 window 05:00 -> 13:00 -> 05:00 ET');
-		expect(text).toContain('real execute 13:00-23:00, extra time 23:01-04:59');
+		expect(text).toContain('Postzone 13:00-23:00 (extra time 23:01-04:59)');
 		const head = screen.getByRole('heading', { level: 1 }).parentElement?.textContent ?? '';
 		expect(head).toContain('15 Dec · times are ET · Zone 3');
 		expect(head).not.toContain('14-15 Dec');

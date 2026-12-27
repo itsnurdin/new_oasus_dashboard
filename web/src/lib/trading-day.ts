@@ -380,13 +380,14 @@ export function zonePhasesOf(zone?: string | null): ZonePhases | null {
 }
 
 /**
- * The phases as one text: "Prezone 17:00-00:59, Postzone 01:00-16:59 (real execute 01:00-11:00, extra time 11:01-16:59)";
- * the not-configured text for an unknown zone.
+ * The phases as one text: "Prezone 17:00-00:59, Postzone 01:00-11:00 (extra time 11:01-16:59)". The Postzone range shown
+ * is the real execute time (operator order); the extra time is still stored and tagged as Postzone. The not-configured
+ * text for an unknown zone.
  */
 export function zoneRangesText(zone?: string | null): string {
 	const phases = zonePhasesOf(zone);
 	if (phases === null) return ZONE_NOT_CONFIGURED_TEXT;
-	return `Prezone ${phases.prezone}, Postzone ${phases.postzone} (real execute ${phases.execute}, extra time ${phases.extra})`;
+	return `Prezone ${phases.prezone}, Postzone ${phases.execute} (extra time ${phases.extra})`;
 }
 
 /** Clock that starts and ends a trading day of the zone, "17:00 ET"; "day end" for an unconfigured zone (no hour is known). */

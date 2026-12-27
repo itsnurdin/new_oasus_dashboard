@@ -3,7 +3,6 @@ import { inExecuteTime, type TradingDay } from '@/lib/trading-day';
 import {
 	NO_ORDER,
 	NO_ORDER_ANOMALY,
-	NO_ORDER_EGVA,
 	NO_ORDER_INV_OUTSIDE,
 	NO_ORDER_NO_TICKET,
 	NO_ORDER_OUTSIDE_EXECUTE,
@@ -14,15 +13,7 @@ import {
 	type SideRead,
 	storyLabelOf,
 } from './inversion';
-import {
-	type Dated,
-	datedOf,
-	isDePrio,
-	isEgvaTspHolder,
-	isShadowVoid,
-	type SstPoint,
-	type TspWindow,
-} from './tsp-windows';
+import { type Dated, datedOf, isShadowVoid, type SstPoint, type TspWindow } from './tsp-windows';
 
 /**
  * The order machine of the TSP Log (D60 = operator decisions D-51, 2026-12-15). Pure; reads only the sst records and
@@ -33,29 +24,28 @@ import {
  * `FSP`, `AQH`, `Inversion-...`, `cMCE`, landing, `regSVA`, `preAQ`, `general-preMCE` and a `FHR ` prefixed row are
  * NOT orders.
  *
- * Records are walked in the order of `datedOf` (stored clock to the second, then sst id), with one state per chart:
- * - eGVA chart state (E5): a record whose status is an `eGVA #tSP-N` holder switches it on; a dePrio record of the
- *   chart (any dePrio token) switches it off, and the state ends at the trading day end. While it is on, no NEW order
- *   of the chart opens.
- * - ledger: one ticket per (chart, position key). An effective AO sets the ticket, an effective AC deletes it.
+ * Records are walked in the order of `datedOf` (stored clock to the second, then sst id), with one ledger: one ticket
+ * per (chart, position key). An effective AO sets the ticket, an effective AC deletes it.
+ *
+ * D-69: an eGVA holder executes orders. There is no eGVA chart state. An `eGVA #tSP-N` record still opens and closes
+ * no window (`tsp-windows.ts`), so it changes no decision.
  *
  * An AO is NOT an order, in this order of checks (the first that applies is the reason):
  *   1. `#shadowVoid` in its status (E1, E11)             -> `shadowVoid`
- *   2. the chart is in the eGVA state (E5)                -> `egva`
- *   3. InV AO whose minute is in no iSP window (E4)       -> `inv-outside-isp`
- *   4. InV AO in the dePrio minute of its iSP window that sorts AFTER the dePrio record (E7) -> `anomaly`,
+ *   2. InV AO whose minute is in no iSP window (E4)       -> `inv-outside-isp`
+ *   3. InV AO in the dePrio minute of its iSP window that sorts AFTER the dePrio record (E7) -> `anomaly`,
  *      reported `inv-after-dePrio`
- *   5. AO without InV inside an iSP window (E10)          -> `anomaly`, reported `plain-in-iSP`
- *   6. AO without InV in no window at all (F3, fail closed) -> `outside-window`
- *   7. AO read as FSA (shadow side of its joined B row, F1)  -> `fsa`, shown `No order (shadow)`
- *   8. AO outside the real execute time of its zone (D-56, `inExecuteTime`: HH:MM, both ends inclusive; Zone 1 01:00-11:00,
+ *   4. AO without InV inside an iSP window (E10)          -> `anomaly`, reported `plain-in-iSP`
+ *   5. AO without InV in no window at all (F3, fail closed) -> `outside-window`
+ *   6. AO read as FSA (shadow side of its joined B row, F1)  -> `fsa`, shown `No order (shadow)`
+ *   7. AO outside the real execute time of its zone (D-56, `inExecuteTime`: HH:MM, both ends inclusive; Zone 1 01:00-11:00,
  *      Zone 2 07:00-17:00, Zone 3 13:00-23:00) -> `outside_execute_time`; it opens no ticket
- * An InV AO (3) is an `anomaly`, reported `inv-after-dePrio`, when an iSP window of the same chart and trading day
+ * An InV AO (2) is an `anomaly`, reported `inv-after-dePrio`, when an iSP window of the same chart and trading day
  * was closed by a dePrio record that sorts BEFORE it and no iSP window holds its minute (E7, F2: any later minute).
  * The execute time is asked of an AO only: an AC closes its ticket at any minute of the trading day, also in the extra time.
  * An AC closes the ticket of its chart and key, inside or outside the window, whatever its status (E1 exception,
- * E5, E7) and with the inversion of the ticket. It is NOT an order when there is no ticket (`no-ticket`; reason
- * `shadowVoid` / `egva` when it carries them), or the ticket was opened on an earlier trading day (`stale-ticket`, E3:
+ * E7) and with the inversion of the ticket. It is NOT an order when there is no ticket (`no-ticket`; reason
+ * `shadowVoid` when it carries it), or the ticket was opened on an earlier trading day (`stale-ticket`, E3:
  * the ticket stays open, the operator closes it by hand).
  * Window membership is by minute (`tsp-windows.ts`). The side of an order is NOT decided here: it comes from the B
  * row (E9). The caller may pass `sides` (side read per order record id, from the joined B rows): an AO read as `Shadow`
@@ -64,7 +54,6 @@ import {
  */
 export type NoOrderReason =
 	| 'shadowVoid'
-	| 'egva'
 	| 'inv-outside-isp'
 	| 'outside-window'
 	| 'fsa'
@@ -116,7 +105,7 @@ export interface OrderAnomaly {
 export interface BrokerOrders {
 	/** One decision per order record, by sst id. */
 	readonly decisions: ReadonlyMap<number, OrderDecision>;
-	/** Records that never trade: no-order decisions, and records of the eGVA state or with `#shadowVoid` (no Broker pips). */
+	/** Records that never trade: no-order decisions, and records with `#shadowVoid` (no Broker pips). */
 	readonly blocked: ReadonlySet<number>;
 	/** Records whose status holds `#shadowVoid` (E11: they show `No order (shadowVoid)`). */
 	readonly shadowVoid: ReadonlySet<number>;
@@ -139,7 +128,6 @@ export function orderLabelOf(storyAction: string | null | undefined): OrderLabel
 
 const NO_ORDER_TEXT: Record<NoOrderReason, string> = {
 	shadowVoid: NO_ORDER_SHADOWVOID,
-	egva: NO_ORDER_EGVA,
 	'inv-outside-isp': NO_ORDER_INV_OUTSIDE,
 	'outside-window': NO_ORDER_OUTSIDE_WINDOW,
 	fsa: NO_ORDER,
@@ -200,14 +188,12 @@ function ispClosedBefore(
 function checkOpen(
 	entry: Dated,
 	label: OrderLabel,
-	egva: boolean,
 	windows: readonly TspWindow[],
 	byId: ReadonlyMap<number, Dated>,
 	side: SideRead | undefined,
 	zone: string | null | undefined,
 ): OpenCheck {
 	if (isShadowVoid(entry.point.status)) return { reason: 'shadowVoid', anomaly: null };
-	if (egva) return { reason: 'egva', anomaly: null };
 	const window = windowAt(windows, entry.point.chart, entry.minute);
 	const isp = window?.kind === 'iSP' ? window : null;
 	const afterDePrio: OpenCheck = { reason: 'anomaly', anomaly: 'inv-after-dePrio' };
@@ -248,20 +234,14 @@ export function brokerOrdersOf(
 	const blocked = new Set<number>();
 	const shadowVoid = new Set<number>();
 	const anomalies: OrderAnomaly[] = [];
-	const chartState = new Map<ChartId, { readonly day: TradingDay; readonly on: boolean }>();
 	const ledger = new Map<string, Ticket>();
 	for (const entry of dated) {
 		const { point } = entry;
-		const state = chartState.get(point.chart);
-		let egva = state !== undefined && state.day === entry.day ? state.on : false;
-		if (isDePrio(point.status)) egva = false;
-		else if (isEgvaTspHolder(point.status)) egva = true;
-		chartState.set(point.chart, { day: entry.day, on: egva });
 		const shadow = isShadowVoid(point.status);
 		if (shadow) shadowVoid.add(point.id);
 		const label = orderLabelOf(point.storyAction);
 		if (!label) {
-			if (egva || shadow) blocked.add(point.id);
+			if (shadow) blocked.add(point.id);
 			continue;
 		}
 		const ticketKey = `${point.chart}|${label.key}`;
@@ -271,7 +251,7 @@ export function brokerOrdersOf(
 		let ticketSide: SideRead | null = null;
 		if (label.phase === 'open') {
 			const side = sides.get(point.id);
-			const check = checkOpen(entry, label, egva, windows, byId, side, zone);
+			const check = checkOpen(entry, label, windows, byId, side, zone);
 			reason = check.reason;
 			if (check.anomaly)
 				anomalies.push({
@@ -292,7 +272,7 @@ export function brokerOrdersOf(
 			}
 		} else {
 			const ticket = ledger.get(ticketKey);
-			if (!ticket) reason = shadow ? 'shadowVoid' : egva ? 'egva' : 'no-ticket';
+			if (!ticket) reason = shadow ? 'shadowVoid' : 'no-ticket';
 			else if (ticket.day !== entry.day) reason = 'stale-ticket';
 			else {
 				inverted = ticket.inv;

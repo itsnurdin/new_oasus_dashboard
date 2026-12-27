@@ -14,7 +14,7 @@ import dec15 from './fixtures/real-sst-2026-12-15-pbtc-isp.json';
  * `tsp-windows.ts` + `broker-orders.ts` and must give exactly this output on the same sst rows). The golden is
  * `fixtures/parity-golden.json`; regenerate it only on a decided rule change (then `biome format --write` the file): `UPDATE_PARITY_GOLDEN=1 vitest run
  * tests/unit/tsp-log/tsp-parity-golden.test.ts`. Plus two synthetic day files that pin the rules the real days do not
- * hold (eGVA state, ledger, anomalies, plain dePrio).
+ * hold (eGVA holder, ledger, anomalies, plain dePrio).
  */
 interface Row {
 	readonly id: number;
@@ -52,7 +52,7 @@ const synthetic = (
 	aq_num: null,
 });
 
-/** Rules the real days do not hold: eGVA state, ledger, stale ticket, anomalies, plain dePrio, FHR, tail close. */
+/** Rules the real days do not hold: eGVA holder (D-69), ledger, stale ticket, anomalies, plain dePrio, FHR, tail close. */
 const RULES_DAY: readonly Row[] = [
 	synthetic(1, 'poly-ethusd', '2026-09-08 01:00', '#tSP-1', 'FSP'),
 	synthetic(2, 'poly-ethusd', '2026-09-08 01:10', 'None', 'FrA1-nMR AO'),
@@ -184,7 +184,7 @@ describe('parity golden of the windows and the order machine (for the Python exe
 	if (process.env.UPDATE_PARITY_GOLDEN === '1')
 		writeFileSync(
 			GOLDEN,
-			`${JSON.stringify({ note: 'Output of tsp-windows.ts windowsOf + broker-orders.ts brokerOrdersOf (D60 = D-51). The synthetic-rules-day rows are listed in tsp-parity-golden.test.ts (RULES_DAY) and exported below as input. D-56: the synthetic-execute-zone-N rows (EXECUTE_DAYS) belong to the zone named in zones, every other day to Zone 1; an AO outside the real execute time of its zone has reason outside_execute_time (last check), an AC is never gated.', zones: ZONES, input: INPUT, expected: computed }, null, '\t')}\n`,
+			`${JSON.stringify({ note: 'Output of tsp-windows.ts windowsOf + broker-orders.ts brokerOrdersOf (D60 = D-51). The synthetic-rules-day rows are listed in tsp-parity-golden.test.ts (RULES_DAY) and exported below as input. D-56: the synthetic-execute-zone-N rows (EXECUTE_DAYS) belong to the zone named in zones, every other day to Zone 1; an AO outside the real execute time of its zone has reason outside_execute_time (last check), an AC is never gated. D-69: no eGVA chart state, an eGVA holder executes orders.', zones: ZONES, input: INPUT, expected: computed }, null, '\t')}\n`,
 		);
 
 	it('matches the golden file on the real days and the synthetic rules day', () => {
@@ -203,10 +203,10 @@ describe('parity golden of the windows and the order machine (for the Python exe
 		const byId = Object.fromEntries(decisions.map((d) => [d.id, d.reason]));
 		expect(byId).toMatchObject({
 			2: null, // normal AO in a tSP
-			4: 'egva', // chart state after the eGVA holder
-			5: null, // AC (tail close) still closes the ticket of id 2 in the eGVA state
-			6: 'egva', // still in the eGVA state, before the dePrio at 02:00
-			8: 'outside-window', // dePrio ended the state, but a plain AO outside every window is no order (F3)
+			4: null, // D-69: an AO after an eGVA holder is an order
+			5: null, // AC (tail close) closes the ticket of id 2
+			6: 'inv-outside-isp', // InV AO in a tSP window (E4)
+			8: 'outside-window', // the dePrio closed the window: a plain AO outside every window is no order (F3)
 			12: null, // InV AO inside the iSP window (plain #dePrio at 03:05 did not close it)
 			13: 'anomaly', // FrA without InV inside an iSP window
 			14: null, // the iSP dePrio row closes the ticket

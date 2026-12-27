@@ -35,6 +35,10 @@ const LABELS = [
 ];
 
 describe('brokerRuleNoteOf', () => {
+	it('names no eGVA reason: an eGVA holder executes orders (D-69)', () => {
+		expect(brokerRuleNoteOf('Zone 1')).not.toContain('eGVA');
+	});
+
 	it('names the real execute time of the active zone only as a reason for no order (D-62)', () => {
 		for (const zone of Object.values(ZONE_RANGES)) {
 			const noOrder = brokerRuleNoteOf(zone.name).split('No order:')[1];

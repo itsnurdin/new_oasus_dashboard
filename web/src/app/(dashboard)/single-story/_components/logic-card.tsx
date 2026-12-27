@@ -1,5 +1,10 @@
 import { DataGapPill } from '@/components/display-pill/data-gap-pill';
-import { dayCutText, ZONE_NOT_CONFIGURED_TEXT, zonePhasesOf, zoneSpecOf } from '@/lib/trading-day';
+import {
+	dayCutText,
+	ZONE_NOT_CONFIGURED_TEXT,
+	zoneRangesText,
+	zoneSpecOf,
+} from '@/lib/trading-day';
 import { cn } from '@/lib/utils';
 import {
 	type McGroup,
@@ -28,12 +33,11 @@ const ruleRestOf = (cut: string, postStart: string | null): string =>
  */
 export function tradingDayRuleOf(zone?: string | null): string {
 	const spec = zoneSpecOf(zone);
-	const phases = zonePhasesOf(zone);
-	if (!spec.configured || phases === null) {
+	if (!spec.configured) {
 		return `${spec.name}: ${ZONE_NOT_CONFIGURED_TEXT}, so no start hour and no Prezone / Postzone clock are assumed and the rows are shown as served. ${ruleRestOf('clock', null)}`;
 	}
 	const hh = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
-	const head = `A trading day starts at ${hh(spec.dayStartHour)} ET (Prezone ${phases.prezone}, Postzone ${phases.postzone}). The Postzone is the real execute time ${phases.execute}, then the extra time ${phases.extra}. `;
+	const head = `A trading day starts at ${hh(spec.dayStartHour)} ET: ${zoneRangesText(zone)}. `;
 	return head + ruleRestOf(hh(spec.dayEndHour), hh(spec.postStartHour));
 }
 

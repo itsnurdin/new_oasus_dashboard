@@ -18,7 +18,8 @@ import { dayLastMinuteOf, type TradingDay, tradingDayOf } from '@/lib/trading-da
  * whose status holds a dePrio token (`#dePrio`, `dePrio`; so also `#dePrio #iSP`, `#isoeGVA #dePrio`) closes it,
  * inclusive (`closedBy: 'dePrio'`). Without one it closes at 16:59 of its trading day (`closedBy: 'day-end'`): a window
  * never crosses 17:00. A later non-eGVA holder inside an open window extends it. An `eGVA #tSP-N` record opens
- * nothing and closes nothing. A dePrio with no open window is ignored.
+ * nothing and closes nothing: D-69 lets an eGVA holder execute orders, but its record still opens no window (a window
+ * for it was measured to lose InV orders). A dePrio with no open window is ignored.
  *
  * Pass 2, iSP windows (D-51 E4, E6), laid around the tSP windows, never overlapping them. One machine per (chart,
  * trading day). A record whose status holds `#iSP` (and no dePrio token) opens a window, unless its minute lies inside
@@ -80,15 +81,6 @@ export function isNonEgvaTspHolder(status: string | null | undefined): boolean {
 	return (
 		tokens.some((token) => TSP_TOKEN.test(token)) &&
 		!tokens.some((token) => EGVA_TOKENS.has(token))
-	);
-}
-
-/** True for an `eGVA #tSP-N` holder record (D-50, operator: an eGVA holder never trades). */
-export function isEgvaTspHolder(status: string | null | undefined): boolean {
-	const tokens = tokensOf(status);
-	return (
-		tokens.some((token) => TSP_TOKEN.test(token)) &&
-		tokens.some((token) => EGVA_TOKENS.has(token))
 	);
 }
 

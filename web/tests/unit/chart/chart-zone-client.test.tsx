@@ -249,7 +249,7 @@ describe('Chart, Zone 2', () => {
 		expect(info).toContain('Zone 2 window 23:00 -> 07:00 -> 23:00 ET');
 		expect(info).not.toContain('starts 17:00');
 		expect(screen.getByRole('note').textContent).toContain(
-			'Prezone 23:00-06:59, Postzone 07:00-22:59 (real execute 07:00-17:00, extra time 17:01-22:59)',
+			'Prezone 23:00-06:59, Postzone 07:00-17:00 (extra time 17:01-22:59)',
 		);
 	});
 

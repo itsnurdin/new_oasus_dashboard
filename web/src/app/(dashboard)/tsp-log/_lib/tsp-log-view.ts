@@ -178,7 +178,7 @@ interface MinuteEvent {
 	readonly inv: boolean;
 	/** At least one record of the event closes an inverted ticket, or is an InV record that is no order: Broker pips. */
 	readonly brokerInv: boolean;
-	/** At least one record of the event never trades (no-order decision, eGVA chart state, `#shadowVoid`): D-51 E1, E5, E11. */
+	/** At least one record of the event never trades (no-order decision, `#shadowVoid`): D-51 E1, E11. */
 	readonly blocked: boolean;
 }
 
@@ -662,7 +662,7 @@ export function buildTspLogData(
 	// D41: the carry rows stay hidden (the stored ownership of the TSP Log is unchanged).
 	const base = buildTspData(byChart, prezone, range, { zone: options.zone });
 	const all = windowsOf(sst, options.zone);
-	// The order machine walks every record (the ledger and the eGVA state run across the range), then the rows are cut.
+	// The order machine walks every record (the ledger runs across the range), then the rows are cut.
 	const orders = ordersWithSides(sst, all.windows, base.rows, options.zone);
 	const windows = all.windows.filter(
 		(window) => window.day >= range.from && window.day <= range.to,

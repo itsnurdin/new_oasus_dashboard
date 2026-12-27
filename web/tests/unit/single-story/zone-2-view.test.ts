@@ -142,7 +142,7 @@ describe('tradingDayRuleOf', () => {
 	it('Zone 1 (default) keeps the Zone 1 sentence', () => {
 		const rule = tradingDayRuleOf();
 		expect(rule).toContain(
-			'A trading day starts at 17:00 ET (Prezone 17:00-00:59, Postzone 01:00-16:59).',
+			'A trading day starts at 17:00 ET: Prezone 17:00-00:59, Postzone 01:00-11:00 (extra time 11:01-16:59).',
 		);
 		expect(rule).toContain('tail · Postzone from 01:00');
 		expect(tradingDayRuleOf('Zone 1')).toBe(rule);
@@ -150,9 +150,9 @@ describe('tradingDayRuleOf', () => {
 	it('Zone 2 names its clock and its three phases (D-56: no dead window)', () => {
 		const rule = tradingDayRuleOf('Zone 2');
 		expect(rule).toContain(
-			'A trading day starts at 23:00 ET (Prezone 23:00-06:59, Postzone 07:00-22:59).',
+			'A trading day starts at 23:00 ET: Prezone 23:00-06:59, Postzone 07:00-17:00 (extra time 17:01-22:59).',
 		);
-		expect(rule).toContain('real execute time 07:00-17:00, then the extra time 17:01-22:59');
+		expect(rule).not.toContain('07:00-22:59');
 		expect(rule).not.toContain('No row lies');
 		expect(rule).toContain('tail · Postzone from 07:00');
 		expect(rule).toContain('Rows of such an MC at or after the 23:00 that ends the day');

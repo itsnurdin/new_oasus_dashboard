@@ -179,55 +179,43 @@ describe('E1 / E11: shadowVoid', () => {
 	});
 });
 
-describe('E5: eGVA chart state', () => {
-	const egva = (clock: string) => rec('peth', `${T} ${clock}`, 'eGVA #tSP-2', 'Blue-VA1-XPip', 3);
+describe('D-69: an eGVA holder executes its orders (no eGVA chart state)', () => {
+	const egva = (clock: string, status = 'eGVA #tSP-2') =>
+		rec('peth', `${T} ${clock}`, status, 'Blue-VA1-XPip', 3);
 
-	it('from an eGVA holder record to the dePrio of the chart no new order opens', () => {
+	it('an AO after an eGVA holder record is an order like any other, and its AC closes it', () => {
 		const ao = rec('peth', `${T} 01:30`, 'None', 'FrA1-nMR AO');
-		const points = [rec('peth', `${T} 01:00`, '#tSP-1'), egva('01:20'), ao];
-		expect(reasonOf(points, ao)).toBe('egva');
-		expect(noOrderText('egva')).toBe('No order (eGVA holder)');
-	});
-
-	it('an AC that closes an already-open ledger ticket still closes', () => {
-		const ao = rec('peth', `${T} 01:10`, 'None', 'FrA1-nMR AO');
 		const ac = rec('peth', `${T} 01:40`, 'None', 'FrA1-nMR AC');
-		const points = [rec('peth', `${T} 01:00`, '#tSP-1'), ao, egva('01:20'), ac];
-		expect(run(points).decisions.get(ac.id)).toMatchObject({ effective: true });
-		expect(run(points).blocked.has(ac.id)).toBe(false);
+		const points = [rec('peth', `${T} 01:00`, '#tSP-1'), egva('01:20'), ao, ac];
+		expect(run(points).decisions.get(ao.id)).toMatchObject({ effective: true, reason: null });
+		expect(run(points).decisions.get(ac.id)).toMatchObject({
+			effective: true,
+			openedBy: ao.id,
+		});
+		expect(run(points).blocked.has(ao.id)).toBe(false);
 	});
 
-	it('the chart trades again after its dePrio; the state ends at the trading day end too', () => {
-		const before = rec('peth', `${T} 01:30`, 'None', 'FrA1-nMR AO');
-		const after = rec('peth', `${T} 02:30`, 'None', 'FrA2-nMR AO');
-		const next = rec('peth', '2026-09-09 02:30', 'None', 'FrA3-nMR AO');
-		const points = [
-			rec('peth', `${T} 01:00`, '#tSP-1'),
-			egva('01:20'),
-			before,
-			rec('peth', `${T} 02:00`, '#dePrio'),
-			rec('peth', `${T} 02:10`, '#tSP-2'),
-			after,
-			rec('peth', '2026-09-09 02:00', '#tSP-1'),
-			next,
-		];
-		expect(reasonOf(points, before)).toBe('egva');
-		expect(run(points).decisions.get(after.id)).toMatchObject({ effective: true });
-		// the state of the first trading day does not run into the next one
-		const lonely = [egva('01:20'), rec('peth', '2026-09-09 02:00', '#tSP-1'), next];
-		expect(run(lonely).decisions.get(next.id)).toMatchObject({ effective: true });
-	});
-
-	it('is a per-chart state: another chart keeps trading', () => {
-		const pbtc = rec('pbtc', `${T} 01:30`, 'None', 'FrA1-nMR AO');
-		const points = [rec('pbtc', `${T} 01:00`, '#tSP-1'), egva('01:20'), pbtc];
-		expect(run(points).decisions.get(pbtc.id)).toMatchObject({ effective: true });
-	});
-
-	it('the pips of the records of the state are blocked (no Broker pips)', () => {
+	it('the records of an eGVA holder are not blocked (they have Broker pips)', () => {
 		const holder = egva('01:20');
-		const orders = run([holder]);
-		expect(orders.blocked.has(holder.id)).toBe(true);
+		expect(run([holder]).blocked.has(holder.id)).toBe(false);
+	});
+
+	it('an eGVA holder record still opens no window: a plain AO with only that record is outside window', () => {
+		const ao = rec('peth', `${T} 01:30`, 'None', 'FrA1-nMR AO');
+		expect(reasonOf([egva('01:20'), ao], ao)).toBe('outside-window');
+	});
+
+	it('a close without a ticket is no-ticket, or shadowVoid when it carries #shadowVoid', () => {
+		const plain = rec('peth', `${T} 01:30`, 'None', 'FrA1-nMR AC');
+		const voided = rec('peth', `${T} 01:40`, '#shadowVoid', 'FrA2-nMR AC');
+		const points = [rec('peth', `${T} 01:00`, '#tSP-1'), egva('01:20'), plain, voided];
+		expect(reasonOf(points, plain)).toBe('no-ticket');
+		expect(reasonOf(points, voided)).toBe('shadowVoid');
+	});
+
+	it('an eGVA holder with #shadowVoid is blocked for #shadowVoid, not for eGVA', () => {
+		const holder = egva('01:20', 'eGVA #tSP-2 #shadowVoid');
+		expect(run([holder]).blocked.has(holder.id)).toBe(true);
 	});
 });
 
