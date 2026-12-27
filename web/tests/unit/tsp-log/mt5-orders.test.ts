@@ -5,6 +5,8 @@ import {
 	DASH_CELL,
 	isFixtureOrder,
 	joinMt5Orders,
+	MT5_BROKER_CLOSE,
+	MT5_BROKER_CLOSE_COMMENT,
 	MT5_NO_ORDER,
 	MT5_OUT_OF_SCOPE,
 	MT5_SEE_FIRST,
@@ -1421,5 +1423,180 @@ describe('the ledger position key is the FrA number only (connector: key before 
 		expect(mt5Text(joined.cellOf('ao'), TSP_LOG_MT5_MARGIN_KEY)).toBe('25.31 (0.51%)');
 		expect(mt5Text(joined.cellOf('ac'), TSP_LOG_MT5_EQUITY_KEY)).toBe('4962.88');
 		expect(joined.unmatched).toHaveLength(0);
+	});
+});
+
+describe('a position the broker closed (its stop-loss or by hand, D-70)', () => {
+	const stopped = (over: Record<string, unknown> = {}): TradeOrder =>
+		order({
+			close_reason: 'broker_close',
+			close_minute_et: '2026-12-17 10:11',
+			close_time_et: '2026-12-17T10:11:05-05:00',
+			price_close_or_current: 1447.08,
+			profit: -345.1,
+			equity_close: null,
+			...over,
+		});
+	const link = (minute: string, phase: 'open' | 'close' = 'close') => ({
+		chart: 'aeth' as const,
+		minute,
+		key: 'FrA1-nMR',
+		phase,
+	});
+	const row = (id: string, minute: string, phase: 'open' | 'close' = 'close') => ({
+		id,
+		chart: 'aeth' as const,
+		orderLink: link(minute, phase),
+	});
+	const data = logData();
+	const ao = byTime(data.rows, '10:08');
+	const ac = byTime(data.rows, '10:12');
+
+	it('shows the exit on the AC row although the signal minute differs, and says the broker closed it', () => {
+		const join = joinMt5Orders(data.rows, ready(stopped()));
+		const close = join.cellOf(ac.id);
+		expect(close.kind).toBe('terminal');
+		expect(mt5Text(close, TSP_LOG_MT5_STATUS_KEY)).toBe(MT5_BROKER_CLOSE);
+		expect(mt5Text(close, TSP_LOG_MT5_COMMENT_KEY)).toBe(MT5_BROKER_CLOSE_COMMENT);
+		expect(mt5Text(close, TSP_LOG_MT5_COMMENT_KEY, 'csv')).toBe(MT5_BROKER_CLOSE_COMMENT);
+		expect(mt5Text(close, TSP_LOG_MT5_PRICE_CLOSE_KEY)).toBe('1447.08');
+		expect(mt5Text(close, TSP_LOG_MT5_PROFIT_KEY)).toBe('-345.10');
+		expect(mt5Text(close, TSP_LOG_MT5_FILL_ET_KEY)).toBe('2026-12-17 10:11:05 ET');
+		const open = join.cellOf(ao.id);
+		expect(mt5Text(open, TSP_LOG_MT5_STATUS_KEY)).toBe('Filled');
+		expect(mt5Text(open, TSP_LOG_MT5_COMMENT_KEY)).toBe('ot:aaaaaaaaaaaa:o');
+		expect(join.unmatched).toEqual([]);
+		expect(join.brokerExits).toEqual([]);
+	});
+
+	it('says the broker closed it also when the close minute equals the AC minute', () => {
+		const join = joinMt5Orders(
+			data.rows,
+			ready(stopped({ close_minute_et: '2026-12-17 10:12' })),
+		);
+		const close = join.cellOf(ac.id);
+		expect(close.kind).toBe('terminal');
+		expect(mt5Text(close, TSP_LOG_MT5_STATUS_KEY)).toBe(MT5_BROKER_CLOSE);
+	});
+
+	it('a close of the executor keeps its own comment and status', () => {
+		const join = joinMt5Orders(data.rows, ready(order()));
+		const close = join.cellOf(ac.id);
+		expect(close.kind).toBe('filled');
+		expect(mt5Text(close, TSP_LOG_MT5_COMMENT_KEY)).toBe('ot:bbbbbbbbbbbb:c');
+		expect(join.brokerExits).toEqual([]);
+	});
+
+	it('with no AC row yet, lists the exit so it is not hidden', () => {
+		const gone = stopped();
+		const join = joinMt5Orders([row('ao', '2026-12-17 10:08', 'open')], ready(gone));
+		expect(mt5Text(join.cellOf('ao'), TSP_LOG_MT5_STATUS_KEY)).toBe('Filled');
+		expect(join.brokerExits).toEqual([gone]);
+		expect(join.unmatched).toEqual([]);
+		expect(join.carry([{ id: 'ao' }]).brokerExits).toEqual([gone]);
+	});
+
+	it('lists a terminal-closed position with no AC row the same way', () => {
+		const gone = stopped({ close_source: 'terminal', close_reason: null });
+		const join = joinMt5Orders([row('ao', '2026-12-17 10:08', 'open')], ready(gone));
+		expect(join.brokerExits).toEqual([gone]);
+	});
+
+	it('an order no row shows stays unmatched only, never in both lists', () => {
+		const gone = stopped();
+		const join = joinMt5Orders([], ready(gone));
+		expect(join.unmatched).toEqual([gone]);
+		expect(join.brokerExits).toEqual([]);
+	});
+
+	it('leaves out of the list an exit outside the range of the user', () => {
+		const join = joinMt5Orders([row('ao', '2026-12-17 10:08', 'open')], ready(stopped()), {
+			start: '2026-12-20',
+			end: '2026-12-21',
+		});
+		expect(join.brokerExits).toEqual([]);
+	});
+
+	it('never gives the exit to the AC row of a later position (a later AO row of the same key)', () => {
+		const gone = stopped();
+		const join = joinMt5Orders(
+			[
+				row('ao1', '2026-12-17 10:08', 'open'),
+				row('ao2', '2026-12-17 11:00', 'open'),
+				row('ac2', '2026-12-17 11:30'),
+			],
+			ready(gone),
+		);
+		expect(join.cellOf('ac2').kind).toBe('none');
+		expect(join.brokerExits).toEqual([gone]);
+	});
+
+	it('never gives the exit to the AC row of a later ledger order that did not fill', () => {
+		const gone = stopped();
+		const refused = order({
+			minute_et: '2026-12-17 11:00',
+			open_idem_key: '3'.repeat(64),
+			close_idem_key: null,
+			close_minute_et: null,
+			close_source: null,
+			close_status: null,
+			close_reason: null,
+			state: 'not_filled',
+			status: 'rejected_guard',
+			reason: 'margin_cap',
+		});
+		const join = joinMt5Orders([row('ac2', '2026-12-17 11:30')], ready(gone, refused));
+		expect(join.cellOf('ac2').kind).toBe('none');
+	});
+
+	it('gives each AC row its own exit when both positions were closed by the broker', () => {
+		const first = stopped();
+		const second = stopped({
+			minute_et: '2026-12-17 11:00',
+			open_idem_key: '4'.repeat(64),
+			close_minute_et: '2026-12-17 11:10',
+			close_time_et: '2026-12-17T11:10:05-05:00',
+			profit: -12,
+		});
+		const join = joinMt5Orders(
+			[row('ac1', '2026-12-17 10:30'), row('ac2', '2026-12-17 11:30')],
+			ready(first, second),
+		);
+		expect(join.cellOf('ac1').order).toBe(first);
+		expect(join.cellOf('ac2').order).toBe(second);
+		expect(join.brokerExits).toEqual([]);
+	});
+
+	it('a later AO row of the OTHER suffix that never became a position does not take the exit away', () => {
+		const gone = stopped();
+		const join = joinMt5Orders(
+			[
+				row('ao1', '2026-12-17 10:08', 'open'),
+				{
+					id: 'ao2',
+					chart: 'aeth' as const,
+					orderLink: { ...link('2026-12-17 10:30', 'open'), key: 'FrA1-cMR' },
+				},
+				row('ac1', '2026-12-17 11:30'),
+			],
+			ready(gone),
+		);
+		expect(join.cellOf('ac1').order).toBe(gone);
+		expect(join.brokerExits).toEqual([]);
+	});
+
+	it('does not count the broker record itself as a close attempt', () => {
+		const status = (attempts: number) => {
+			const join = joinMt5Orders(data.rows, ready(stopped({ close_attempts: attempts })));
+			return mt5Text(join.cellOf(ac.id), TSP_LOG_MT5_STATUS_KEY);
+		};
+		expect(status(1)).toBe(MT5_BROKER_CLOSE);
+		expect(status(2)).toBe(`${MT5_BROKER_CLOSE} · after 1 failed close attempt`);
+		expect(status(4)).toBe(`${MT5_BROKER_CLOSE} · after 3 failed close attempts`);
+	});
+
+	it('a zone that is not traded lists no exit', () => {
+		const join = joinMt5Orders(data.rows, { state: 'not-traded', zone: 'Zone 9' });
+		expect(join.brokerExits).toEqual([]);
 	});
 });

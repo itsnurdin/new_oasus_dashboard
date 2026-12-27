@@ -3,12 +3,15 @@ import type React from 'react';
 import { Button } from '@/components/ui/button';
 import { toProblemError } from '@/lib/api/problem';
 import type { TradeOrder, TradeOrders } from '@/types/trade';
+import { etFillText, MT5_DASH, mt5Number } from '../_lib/mt5-format';
+import { closedOutside, isBrokerClose } from '../_lib/mt5-orders';
 
 /**
  * Notices of the MT5 column group (D61). An error says the derived Broker order column is still valid, truncated and
  * unmatched ledger rows are counted and listed. A range with no order, and a zone the executor does not trade, show no
  * notice: every order row already says `No MT5 order` or `Not in demo scope` (D68). The test orders (`watch-fixture` check, connector smoke run) are intentionally not shown (D67,
- * D68); every other unclaimed order is listed.
+ * D68); every other unclaimed order is listed. A position the broker closed (stop-loss or by hand) that no AC row shows
+ * yet is listed with its price and profit, whether or not a row shows its entry (D78).
  */
 function Notice({
 	slot,
@@ -48,8 +51,23 @@ export const TOO_LONG_TEXT =
 /** What the page says of an order no TSP Log row claims, e.g. one whose sst row is gone after a regeneration (D-56). */
 export const NO_MATCHING_ROW_TEXT = 'no matching row';
 
+const amount = (value: number | null): string => (value === null ? MT5_DASH : mt5Number(value));
+
+const closedAt = (order: TradeOrder): string =>
+	(order.closeTimeEt === null ? null : etFillText(order.closeTimeEt)) ??
+	`${order.closeMinuteEt ?? 'unknown time'} ET`;
+
+const brokerExitLine = (order: TradeOrder): string =>
+	`${order.chart} · ${order.tradingDay} · ${order.positionKey ?? 'no key'} · opened ${order.minuteEt ?? 'no minute'} ET · closed ${closedAt(order)} · price ${amount(order.priceCloseOrCurrent)} · profit ${amount(order.profit)}`;
+
+/** The exit of an unclaimed order closed outside the executor: a stop-loss must show its price and profit here too. */
+const exitPart = (order: TradeOrder): string =>
+	closedOutside(order)
+		? ` · closed ${isBrokerClose(order) ? 'at the broker' : 'in the terminal'} ${closedAt(order)} · price ${amount(order.priceCloseOrCurrent)} · profit ${amount(order.profit)}`
+		: '';
+
 const unmatchedLine = (order: TradeOrder): string =>
-	`${order.chart} · ${order.tradingDay} · ${order.minuteEt ?? order.closeMinuteEt ?? 'no minute'} ET · ${order.positionKey ?? 'no key'} · ${order.state}${order.mode === 'demo' ? '' : ` · mode ${order.mode}`} · ${NO_MATCHING_ROW_TEXT}`;
+	`${order.chart} · ${order.tradingDay} · ${order.minuteEt ?? order.closeMinuteEt ?? 'no minute'} ET · ${order.positionKey ?? 'no key'} · ${order.state}${exitPart(order)}${order.mode === 'demo' ? '' : ` · mode ${order.mode}`} · ${NO_MATCHING_ROW_TEXT}`;
 
 export interface Mt5NoticesProps {
 	readonly query: {
@@ -61,6 +79,8 @@ export interface Mt5NoticesProps {
 	/** The range is too long to ask for (more than 365 days). */
 	readonly tooLong: boolean;
 	readonly unmatched: readonly TradeOrder[];
+	/** Positions closed outside the executor whose exit no TSP Log row shows (`Mt5Join.brokerExits`). */
+	readonly brokerExits: readonly TradeOrder[];
 	readonly onRetry: () => void;
 }
 
@@ -84,7 +104,7 @@ function ErrorNotice({ error, onRetry }: { error: unknown; onRetry: () => void }
 	);
 }
 
-export function Mt5Notices({ query, tooLong, unmatched, onRetry }: Mt5NoticesProps) {
+export function Mt5Notices({ query, tooLong, unmatched, brokerExits, onRetry }: Mt5NoticesProps) {
 	if (tooLong) return <Notice slot="mt5-notice-too-long">{TOO_LONG_TEXT}</Notice>;
 	const orders = query.data;
 	// A refetch that fails while earlier data exists keeps that data in use: the error notice AND the notices of the data.
@@ -97,6 +117,22 @@ export function Mt5Notices({ query, tooLong, unmatched, onRetry }: Mt5NoticesPro
 				<Notice slot="mt5-notice-truncated" tone="warning">
 					Showing the first {orders.orders.length.toLocaleString('en-US')} MT5 orders of
 					this range. Narrow the range to see the rest.
+				</Notice>
+			) : null}
+			{brokerExits.length > 0 ? (
+				<Notice slot="mt5-notice-broker-exit" tone="warning">
+					<span>
+						{brokerExits.length.toLocaleString('en-US')} MT5 position
+						{brokerExits.length === 1 ? '' : 's'} of this range closed at the broker
+						(stop-loss or by hand) with no close row in the TSP Log:
+					</span>
+					<ul className="m-0 list-none p-0 font-mono">
+						{brokerExits.map((order) => (
+							<li key={`${order.openIdemKey ?? ''}|${order.closeIdemKey ?? ''}`}>
+								{brokerExitLine(order)}
+							</li>
+						))}
+					</ul>
 				</Notice>
 			) : null}
 			{unmatched.length > 0 ? (

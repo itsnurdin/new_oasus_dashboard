@@ -377,12 +377,69 @@ const emptyOrders: TradeOrders = {
 const ok = (value: TradeOrders) => ({ data: value, error: null, isError: false, isPending: false });
 
 describe('Mt5Notices', () => {
+	it('shows price and profit of a broker close that no row claims at all', () => {
+		const gone: TradeOrder = {
+			...smoke,
+			chart: 'peth',
+			tradingDay: '2026-12-26',
+			minuteEt: '2026-12-26 16:40',
+			closeTimeEt: '2026-12-27T05:02:11-05:00',
+			positionKey: 'FrA1',
+			state: 'closed',
+			closeReason: 'broker_close',
+			priceCloseOrCurrent: 1618.5,
+			profit: -348,
+		};
+		const { container } = render(
+			<Mt5Notices
+				query={ok({ ...emptyOrders, orders: [gone] })}
+				tooLong={false}
+				unmatched={[gone]}
+				brokerExits={[]}
+				onRetry={() => undefined}
+			/>,
+		);
+		expect(
+			container.querySelector('[data-slot="mt5-notice-unmatched"]')?.textContent,
+		).toContain('closed at the broker 2026-12-27 05:02:11 ET · price 1618.50 · profit -348.00');
+	});
+
+	it('lists a position the broker closed that no close row shows yet, with its price and profit', () => {
+		const gone: TradeOrder = {
+			...smoke,
+			chart: 'peth',
+			tradingDay: '2026-12-27',
+			minuteEt: '2026-12-27 04:31',
+			closeMinuteEt: '2026-12-27 05:02',
+			closeTimeEt: '2026-12-27T05:02:11-05:00',
+			positionKey: 'FrA1',
+			priceCloseOrCurrent: 1618.5,
+			profit: -348,
+		};
+		const { container } = render(
+			<Mt5Notices
+				query={ok({ ...emptyOrders, orders: [gone] })}
+				tooLong={false}
+				unmatched={[]}
+				brokerExits={[gone]}
+				onRetry={() => undefined}
+			/>,
+		);
+		const notice = container.querySelector('[data-slot="mt5-notice-broker-exit"]');
+		expect(notice?.textContent).toContain('1 MT5 position');
+		expect(notice?.textContent).toContain(
+			'peth · 2026-12-27 · FrA1 · opened 2026-12-27 04:31 ET · closed 2026-12-27 05:02:11 ET · price 1618.50 · profit -348.00',
+		);
+		expect(container.querySelector('[data-slot="mt5-notice-unmatched"]')).toBeNull();
+	});
+
 	it('shows no notice for an empty range: every order row already says No MT5 order (D68)', () => {
 		const { container } = render(
 			<Mt5Notices
 				query={ok(emptyOrders)}
 				tooLong={false}
 				unmatched={[]}
+				brokerExits={[]}
 				onRetry={() => undefined}
 			/>,
 		);
@@ -402,6 +459,7 @@ describe('Mt5Notices', () => {
 				query={query(503)}
 				tooLong={false}
 				unmatched={[]}
+				brokerExits={[]}
 				onRetry={() => undefined}
 			/>,
 		);
@@ -412,6 +470,7 @@ describe('Mt5Notices', () => {
 				query={query(500)}
 				tooLong={false}
 				unmatched={[]}
+				brokerExits={[]}
 				onRetry={() => undefined}
 			/>,
 		);
@@ -430,6 +489,7 @@ describe('Mt5Notices', () => {
 				}}
 				tooLong={false}
 				unmatched={[smoke]}
+				brokerExits={[]}
 				onRetry={() => undefined}
 			/>,
 		);
@@ -445,6 +505,7 @@ describe('Mt5Notices', () => {
 				query={ok({ ...emptyOrders, orders: [fixture] })}
 				tooLong={false}
 				unmatched={[]}
+				brokerExits={[]}
 				onRetry={() => undefined}
 			/>,
 		);
@@ -460,6 +521,7 @@ describe('Mt5Notices', () => {
 				query={ok({ ...emptyOrders, orders: [smoke], truncated: true })}
 				tooLong={false}
 				unmatched={[smoke]}
+				brokerExits={[]}
 				onRetry={() => undefined}
 			/>,
 		);

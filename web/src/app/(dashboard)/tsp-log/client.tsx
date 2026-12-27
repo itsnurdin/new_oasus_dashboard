@@ -281,6 +281,7 @@ export function PipelineClient() {
 							query={orders}
 							tooLong={tooLong}
 							unmatched={mt5?.unmatched ?? []}
+							brokerExits={mt5?.brokerExits ?? []}
 							onRetry={() => void orders.refetch()}
 						/>
 					) : null}

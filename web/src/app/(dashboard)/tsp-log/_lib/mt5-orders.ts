@@ -33,11 +33,15 @@ type Zone = string | null | undefined;
  * Join key: an effective AO order record matches the ledger row with the same (chart, `minute_et`, `position_key`); an
  * effective AC record matches (chart, `close_minute_et`, `position_key`). The idempotency key of the executor needs
  * `aq_num`, which the web does not know, so it is not used. Several ledger rows on one key: the first is shown (filled
- * before unknown before not filled), the rest are listed as unmatched (nothing hidden). A position closed in the terminal
- * has no normal close join for its AC row: the AC row takes the unclaimed terminal-closed order of the same chart and key
- * that was opened at or before the AC minute (the latest such open), when the order's close day or open day is the trading
- * day of the AC row (a position opened before the day cut of the zone and closed after it matches). An order a normal close join
- * claimed is never taken.
+ * before unknown before not filled), the rest are listed as unmatched (nothing hidden). A position closed outside the
+ * executor's own close (in the terminal, or by the broker: `close_reason` `broker_close`, its stop-loss or by hand, D78) has no
+ * normal close join for its AC row: the AC row takes the unclaimed such order of the same chart and key that was opened at or
+ * before the AC minute (the latest such open), when the order's close day or open day is the trading day of the AC row (a
+ * position opened before the day cut of the zone and closed after it matches). An order a normal close join claimed is never
+ * taken, and neither is one that has a later open up to the AC minute: a later AO row of the same position key, or a later
+ * ledger order of the same FrA number. Such a close no AC row shows (the signal has not come) is listed with its price and
+ * profit: in `brokerExits` when a row shows its entry, else in `unmatched`. Only the fetched window is known (open trading
+ * day from one day before the range, `tradeOrdersWindow`): the exit of an older position is not listed on its close day.
  *
  * Broker snapshot (D71): `Lot size unit` shows on both rows; on the AO row `Margin` is `<margin> (<percent>%)` (2 decimals, the margin
  * alone when the percent is unknown, a dash otherwise) and `Total equity` is the starting equity of the trade; on the AC row
@@ -148,6 +152,11 @@ export interface Mt5Join {
 	 */
 	readonly fixtures: readonly TradeOrder[];
 	/**
+	 * Ledger rows closed outside the executor's close whose entry a row shows but whose exit no AC row shows (the exit signal
+	 * has not come yet, or never does). The page lists them.
+	 */
+	readonly brokerExits: readonly TradeOrder[];
+	/**
 	 * The same join with the carrier of each order chosen over the given rows in the given order (the rows shown, after the
 	 * filters and the sort): the first row of a group keeps the ledger values, the others get `See the first row`.
 	 */
@@ -199,6 +208,11 @@ export const MT5_SEE_FIRST = 'See the first row of this order';
 /** CSV text of a row that points to the first row of its order (empty stays for a row that is no order). */
 export const MT5_SEE_FIRST_CSV = 'See first row';
 export const MT5_TERMINAL_CLOSE = 'Closed in the terminal (not by the executor)';
+export const MT5_BROKER_CLOSE = 'Closed at the broker (stop-loss or by hand)';
+/** `Comment` of the AC row of a broker close: the ledger holds no broker comment, only the id of its own record. */
+export const MT5_BROKER_CLOSE_COMMENT = 'Closed at broker (S/L or manual)';
+/** `close_reason` the executor writes for a position the broker closed (hub `oasus_trade/ledger.py`, `REASON_BROKER_CLOSE`). */
+const BROKER_CLOSE_REASON = 'broker_close';
 /** CSV text of a cell whose ledger answer is missing (loading, failed, not asked): never a status look-alike. */
 export const MT5_NOT_LOADED = 'Not loaded';
 /** Status text of every row of a zone that is not traded: `Not traded in Zone 9` (the zone verbatim). */
@@ -253,8 +267,21 @@ const withReason = (head: string, status: string | null, reason: string | null):
 const attemptsText = (order: TradeOrder): string =>
 	order.closeAttempts > 1 ? ` · ${order.closeAttempts} close attempts` : '';
 
+/** The broker record is itself one of the counted close intents and sends no order: only the others were attempts. */
+const failedAttemptsText = (order: TradeOrder): string => {
+	const failed = order.closeAttempts - 1;
+	return failed < 1 ? '' : ` · after ${failed} failed close attempt${failed === 1 ? '' : 's'}`;
+};
+
 /** A close that is still in flight (the executor retries it), not a final failure. */
 const CLOSE_IN_FLIGHT: ReadonlySet<string> = new Set(['retry', 'pending', 'sending']);
+
+export const isBrokerClose = (order: TradeOrder): boolean =>
+	order.state === 'closed' && order.closeReason === BROKER_CLOSE_REASON;
+
+/** A position that was not closed by the executor's own close order: broker close (D-70) or terminal history. */
+export const closedOutside = (order: TradeOrder): boolean =>
+	isBrokerClose(order) || (order.state === 'closed' && order.closeSource === 'terminal');
 
 /** The status cell of one ledger row for the role of the row (open = AO, close = AC). */
 function filledCell(order: TradeOrder, phase: Phase, extra: number, group: string): Mt5Cell {
@@ -279,10 +306,15 @@ function filledCell(order: TradeOrder, phase: Phase, extra: number, group: strin
 			return make('not_filled', withReason('Not filled', order.status, order.reason));
 		return order.state === 'closed' ? make('filled', 'Filled') : make('open', 'Open');
 	}
-	if (order.state === 'closed')
-		return order.closeSource === 'terminal'
-			? make('terminal', `${MT5_TERMINAL_CLOSE}${attemptsText(order)}`)
-			: make('filled', `Filled${attemptsText(order)}`);
+	if (order.state === 'closed') {
+		if (!closedOutside(order)) return make('filled', `Filled${attemptsText(order)}`);
+		return make(
+			'terminal',
+			isBrokerClose(order)
+				? `${MT5_BROKER_CLOSE}${failedAttemptsText(order)}`
+				: `${MT5_TERMINAL_CLOSE}${attemptsText(order)}`,
+		);
+	}
 	if (order.state === 'orphan_close')
 		return make(
 			'not_filled',
@@ -341,14 +373,13 @@ function indexOrders(
 	return map;
 }
 
-/** Orders the terminal closed (manual close, S/L, T/P), by chart and key: candidates of an AC row with no normal join. */
-function indexTerminalCloses(orders: readonly TradeOrder[]): Map<string, TradeOrder[]> {
+/** Orders closed outside the executor's close (broker, terminal), by chart and key: candidates of an AC row with no normal join. */
+function indexOutsideCloses(orders: readonly TradeOrder[]): Map<string, TradeOrder[]> {
 	const map = new Map<string, TradeOrder[]>();
 	for (const order of orders) {
 		if (
 			!joinable(order) ||
-			order.state !== 'closed' ||
-			order.closeSource !== 'terminal' ||
+			!closedOutside(order) ||
 			order.minuteEt === null ||
 			order.positionKey === null
 		)
@@ -372,23 +403,51 @@ function closeDayOf(order: TradeOrder, zone: Zone): string | null {
 }
 
 /**
- * The terminal-closed order an AC row with no normal join takes: unclaimed, same chart and key, opened at or before the AC
- * minute (the LATEST such open wins), its close day or open day being the trading day of the AC row.
+ * The open minutes that can stand between a position and an AC row: AO rows by chart and full position key (cMR and nMR
+ * are separate tickets), ledger orders (filled or not) by chart and FrA number (the ledger key has no suffix).
  */
-function terminalCloseFor(
+function openMinutes(
+	linked: readonly LinkedRow[],
+	orders: readonly TradeOrder[],
+): (link: OrderLink) => readonly string[] {
+	const map = new Map<string, string[]>();
+	const add = (id: string, minute: string) => {
+		const bucket = map.get(id);
+		if (bucket) bucket.push(minute);
+		else map.set(id, [minute]);
+	};
+	for (const { link } of linked)
+		if (link.phase === 'open') add(`row|${link.chart}|${link.key}`, link.minute);
+	for (const order of orders)
+		if (joinable(order) && order.minuteEt !== null && order.positionKey !== null)
+			add(`ledger|${order.chart}|${joinKeyOf(order.positionKey)}`, order.minuteEt);
+	return (link) => [
+		...(map.get(`row|${link.chart}|${link.key}`) ?? []),
+		...(map.get(`ledger|${link.chart}|${joinKeyOf(link.key)}`) ?? []),
+	];
+}
+
+/**
+ * The order closed outside the executor an AC row with no normal join takes: unclaimed, same chart and key, opened at or
+ * before the AC minute (the LATEST such open wins), its close day or open day being the trading day of the AC row, and no
+ * later open (`opened`) up to the AC minute (that AC row belongs to the later position).
+ */
+function outsideCloseFor(
 	link: OrderLink,
 	candidates: readonly TradeOrder[],
 	claimed: ReadonlySet<TradeOrder>,
+	opened: readonly string[],
 	zone: Zone,
 ): TradeOrder | null {
 	const day = dayOfMinute(link.minute, zone);
 	if (day === null) return null;
 	let best: TradeOrder | null = null;
 	for (const order of candidates) {
-		if (claimed.has(order) || order.minuteEt === null || order.minuteEt > link.minute) continue;
+		const from = order.minuteEt;
+		if (claimed.has(order) || from === null || from > link.minute) continue;
+		if (opened.some((minute) => minute > from && minute <= link.minute)) continue;
 		if (order.tradingDay !== day && closeDayOf(order, zone) !== day) continue;
-		if (best === null || (best.minuteEt !== null && order.minuteEt > best.minuteEt))
-			best = order;
+		if (best === null || (best.minuteEt !== null && from > best.minuteEt)) best = order;
 	}
 	return best;
 }
@@ -428,6 +487,7 @@ function carried(
 	base: ReadonlyMap<string, Mt5Cell>,
 	unmatched: readonly TradeOrder[],
 	fixtures: readonly TradeOrder[],
+	brokerExits: readonly TradeOrder[],
 	rows: readonly { readonly id: string }[],
 ): Mt5Join {
 	const cells = new Map<string, Mt5Cell>();
@@ -448,7 +508,8 @@ function carried(
 		cellOf: (rowId) => cells.get(rowId) ?? base.get(rowId) ?? DASH_CELL,
 		unmatched,
 		fixtures,
-		carry: (next) => carried(base, unmatched, fixtures, next),
+		brokerExits,
+		carry: (next) => carried(base, unmatched, fixtures, brokerExits, next),
 	};
 }
 
@@ -459,6 +520,7 @@ function notTradedJoin(zone: string): Mt5Join {
 		cellOf: () => value,
 		unmatched: [],
 		fixtures: [],
+		brokerExits: [],
 		carry: () => join,
 	};
 	return join;
@@ -496,7 +558,7 @@ export function joinMt5Orders(
 	const orders = source.state === 'ready' ? source.orders : [];
 	const opens = indexOrders(orders, (order) => order.minuteEt);
 	const closes = indexOrders(orders, (order) => order.closeMinuteEt);
-	const terminal = indexTerminalCloses(orders);
+	const outside = indexOutsideCloses(orders);
 	const claimed = new Set<TradeOrder>();
 	const closeClaimed = new Set<TradeOrder>();
 	const linked: LinkedRow[] = [];
@@ -528,16 +590,18 @@ export function joinMt5Orders(
 			if (link.phase === 'close') closeClaimed.add(first);
 		}
 	}
-	// Pass 2: an AC group with no normal join takes a terminal-closed order, never one a normal close join claimed.
+	// Pass 2: an AC group with no normal join takes an order closed outside the executor, never one a normal close join claimed.
+	const opened = openMinutes(linked, orders);
 	const done = new Set<string>();
 	for (const { link, group } of linked) {
 		if (done.has(group)) continue;
 		done.add(group);
 		if (link.phase !== 'close' || (found.get(group) ?? []).length > 0) continue;
-		const pick = terminalCloseFor(
+		const pick = outsideCloseFor(
 			link,
-			terminal.get(`${link.chart}|${joinKeyOf(link.key)}`) ?? [],
+			outside.get(`${link.chart}|${joinKeyOf(link.key)}`) ?? [],
 			closeClaimed,
+			opened(link),
 			zone,
 		);
 		if (!pick) continue;
@@ -561,7 +625,15 @@ export function joinMt5Orders(
 	);
 	const fixtures = unclaimed.filter(isFixtureOrder);
 	const unmatched = unclaimed.filter((order) => !isFixtureOrder(order));
-	return carried(base, unmatched, fixtures, rows);
+	const brokerExits = orders.filter(
+		(order) =>
+			closedOutside(order) &&
+			claimed.has(order) &&
+			!closeClaimed.has(order) &&
+			!isFixtureOrder(order) &&
+			inUserRange(order, userRange, zone),
+	);
+	return carried(base, unmatched, fixtures, brokerExits, rows);
 }
 
 type Raw = string | number | null;
@@ -598,7 +670,11 @@ function rawOf(value: Mt5Cell): Record<string, Raw> {
 		[TSP_LOG_MT5_SWAP_KEY]: entry ? null : order.swap,
 		[TSP_LOG_MT5_COMMISSION_KEY]: entry ? null : order.commission,
 		[TSP_LOG_MT5_PROFIT_KEY]: entry ? null : order.profit,
-		[TSP_LOG_MT5_COMMENT_KEY]: entry ? order.comment : order.closeComment,
+		[TSP_LOG_MT5_COMMENT_KEY]: entry
+			? order.comment
+			: isBrokerClose(order)
+				? MT5_BROKER_CLOSE_COMMENT
+				: order.closeComment,
 		[TSP_LOG_MT5_LOT_UNIT_KEY]: order.lotUnit,
 		[TSP_LOG_MT5_MARGIN_KEY]: entry ? marginText(order) : null,
 		[TSP_LOG_MT5_EQUITY_KEY]: entry ? order.equity : order.equityClose,
